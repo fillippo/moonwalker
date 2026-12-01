@@ -1,0 +1,356 @@
+import React, { useMemo } from 'react';
+import { BellPlus, Clock, Footprints, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { useI18n } from '@/core/i18n';
+import type { OperationalNightForecast } from '@/core/network';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import {
+  downloadOptimalWindowIcs,
+  formatTemperature,
+  formatWindSpeed,
+  triggerSubtleHaptic,
+} from '@/core/utils/formatters';
+import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import {
+  formatDurationMinutes,
+  formatLocalShortDate,
+  formatLocalTime,
+} from '@/core/utils/timeUtils';
+import {
+  GlassCard,
+  MoonArcVisualizer,
+  NightVisionToggle,
+  ScoreRing,
+} from '@/design_system';
+import type { SavedLocation } from '@/domain/models';
+
+export interface PlannerScreenProps {
+  location: SavedLocation;
+  forecast: OperationalNightForecast;
+}
+
+const DURATION_PRESETS = [60, 120, 240, 360, 480] as const;
+
+export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast }) => {
+  const { lang, t } = useI18n();
+  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
+  const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
+  const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
+  const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
+  const settings = useMoonWalkerStore((s) => s.settings);
+
+  const durationMinutes = plannedDurationMinutes ?? 120;
+
+  const plannedWindow = useMemo(
+    () => findBestWindowForDuration(forecast.evaluations, durationMinutes),
+    [forecast.evaluations, durationMinutes, lang],
+  );
+
+  const { startIndex, minTempC, maxWindMs } = useMemo(() => {
+    if (!plannedWindow) return { startIndex: 0, minTempC: 10, maxWindMs: 0 };
+    let idx = 0;
+    let minT = Infinity;
+    let maxW = 0;
+    forecast.evaluations.forEach((ev, i) => {
+      if (ev.timestampUtcMs === plannedWindow.startUtcMs) idx = i;
+      if (
+        ev.timestampUtcMs >= plannedWindow.startUtcMs &&
+        ev.timestampUtcMs <= plannedWindow.endUtcMs
+      ) {
+        if (ev.weather.temperatureC < minT) minT = ev.weather.temperatureC;
+        if (ev.weather.windSpeedMs > maxW) maxW = ev.weather.windSpeedMs;
+      }
+    });
+    return {
+      startIndex: idx,
+      minTempC: Number.isFinite(minT) ? minT : 10,
+      maxWindMs: maxW,
+    };
+  }, [forecast.evaluations, plannedWindow]);
+
+  const handleChangeDuration = (val: number) => {
+    setPlannedDurationMinutes(val);
+    triggerSubtleHaptic();
+  };
+
+  const handleSimulateInHome = () => {
+    if (!plannedWindow) return;
+    setPlannedDurationMinutes(durationMinutes);
+    openDateInSimulator(selectedDateIso, plannedWindow.startUtcMs);
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+        }}
+      >
+        <div>
+          <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
+            {t.planner.title}
+          </h1>
+          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+            {location.name} · {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
+          </div>
+        </div>
+        <NightVisionToggle compact />
+      </header>
+
+      {/* Selector de duración deseada (30 min a 8h) */}
+      <GlassCard padding="md">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '6px',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Footprints size={15} color="var(--mw-gold)" />
+            {t.planner.howLong}
+          </span>
+          <span
+            className="mw-display mw-tabular"
+            style={{ fontSize: '20px', fontWeight: 700, color: 'var(--mw-gold)' }}
+          >
+            {formatDurationMinutes(durationMinutes)}
+          </span>
+        </div>
+
+        <input
+          type="range"
+          className="mw-scrubber"
+          min={30}
+          max={480}
+          step={15}
+          value={durationMinutes}
+          onChange={(e) => handleChangeDuration(Number(e.target.value))}
+          aria-label="Duración deseada de la actividad en minutos (30 min a 8h)"
+        />
+
+        <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+          {DURATION_PRESETS.map((preset) => {
+            const active = preset === durationMinutes;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => handleChangeDuration(preset)}
+                style={{
+                  flex: 1,
+                  padding: '7px 0',
+                  borderRadius: '10px',
+                  border: active
+                    ? '1px solid var(--mw-border-hero)'
+                    : '1px solid var(--mw-border)',
+                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {formatDurationMinutes(preset)}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            marginTop: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            fontSize: '11.5px',
+            color: 'var(--mw-text-secondary)',
+          }}
+        >
+          <span>
+            {plannedDurationMinutes !== null
+              ? t.planner.appliedHint(formatDurationMinutes(plannedDurationMinutes))
+              : t.planner.pickHint}
+          </span>
+          {plannedDurationMinutes !== null && (
+            <button
+              type="button"
+              onClick={() => setPlannedDurationMinutes(null)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 8px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-secondary)',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <RotateCcw size={10} />
+              {t.common.auto}
+            </button>
+          )}
+        </div>
+      </GlassCard>
+
+      {/* Resultado óptimo para la duración elegida */}
+      {plannedWindow && (
+        <GlassCard variant="hero" padding="md">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                <Sparkles size={13} />
+                {t.planner.bestSlotFor(formatDurationMinutes(durationMinutes))}
+              </div>
+
+              <div
+                className="mw-display mw-tabular"
+                style={{ fontSize: '26px', fontWeight: 700, marginTop: '6px' }}
+              >
+                {formatLocalTime(plannedWindow.startUtcMs, lang)} –{' '}
+                {formatLocalTime(plannedWindow.endUtcMs, lang)}
+              </div>
+
+              <div
+                className="mw-tabular"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                  fontSize: '12px',
+                  color: 'var(--mw-text-secondary)',
+                  marginTop: '6px',
+                }}
+              >
+                <span>{t.planner.avgLight(plannedWindow.averageIlluminationPercent)}</span>
+                <span>{t.planner.clouds(plannedWindow.averageCloudsPercent)}</span>
+                <span>{t.planner.minTemp(formatTemperature(minTempC, settings.temperatureUnit))}</span>
+                <span>{t.planner.gustWind(formatWindSpeed(maxWindMs, settings.windUnit))}</span>
+              </div>
+            </div>
+
+            <ScoreRing score={plannedWindow.averageScore} size={94} strokeWidth={8} compact />
+          </div>
+
+          <p
+            style={{
+              margin: '10px 0 12px',
+              fontSize: '13px',
+              lineHeight: 1.45,
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            {plannedWindow.summaryText}
+          </p>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleSimulateInHome}
+              style={{
+                flex: '1 1 160px',
+                minHeight: '42px',
+                borderRadius: '12px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                fontSize: '13px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Play size={14} />
+              {t.planner.simulateBtn}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => downloadOptimalWindowIcs(location, plannedWindow, lang)}
+              style={{
+                flex: '1 1 150px',
+                minHeight: '42px',
+                borderRadius: '12px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-primary)',
+                fontSize: '13px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <BellPlus size={14} />
+              {t.planner.reminderBtn}
+            </button>
+          </div>
+        </GlassCard>
+      )}
+
+      {/* Visualización del tramo elegido sobre el arco lunar */}
+      <GlassCard padding="md">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '13px',
+            fontWeight: 600,
+            marginBottom: '8px',
+          }}
+        >
+          <Clock size={14} color="var(--mw-gold)" />
+          <span>{t.planner.highlightedArc}</span>
+        </div>
+        <MoonArcVisualizer
+          evaluations={forecast.evaluations}
+          selectedIndex={startIndex}
+          optimalWindow={plannedWindow}
+          height={176}
+        />
+      </GlassCard>
+    </div>
+  );
+};

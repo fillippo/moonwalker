@@ -1,0 +1,25 @@
+{
+  "name": "MoonWalker — Caminatas bajo la Luna",
+  "short_name": "MoonWalker",
+  "description": "Planificador visual de caminatas nocturnas bajo la luna con simulación de altitud, azimut y fase lunar en tiempo real.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#081229",
+  "theme_color": "#081229",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}

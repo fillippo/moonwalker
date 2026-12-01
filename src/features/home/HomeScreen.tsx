@@ -1,0 +1,1361 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BellPlus,
+  CalendarDays,
+  ChevronDown,
+  Cloud,
+  Compass,
+  FileText,
+  MapPin,
+  Moon,
+  Navigation,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Thermometer,
+  WifiOff,
+} from 'lucide-react';
+import { AstronomyConstants } from '@/core/constants/appConstants';
+import { useI18n } from '@/core/i18n';
+import {
+  formatCacheAgeBadge,
+  type OperationalNightForecast,
+  type WeatherSeriesResult,
+} from '@/core/network';
+import {
+  isTodayIso,
+  useMoonWalkerStore,
+} from '@/core/state/useMoonWalkerStore';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import {
+  computeOperationalNightAstronomySeries,
+  getMoonDataAt,
+  getMoonPosition,
+} from '@/core/utils/astronomyEngine';
+import {
+  downloadOptimalWindowIcs,
+  formatTemperature,
+  formatWindSpeed,
+  triggerSubtleHaptic,
+} from '@/core/utils/formatters';
+import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
+import { calculateMoonWalkingScore } from '@/core/utils/moonScoreCalculator';
+import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import {
+  formatAltitudeDeg,
+  formatAzimuth,
+  formatDurationMinutes,
+  formatLocalShortDate,
+  formatLocalTime,
+} from '@/core/utils/timeUtils';
+import {
+  computeSignedAngleDelta,
+  useDeviceCompass,
+} from '@/core/utils/useDeviceCompass';
+import { interpolateWeatherAt } from '@/core/utils/weatherInterpolator';
+import {
+  AzimuthCompass,
+  ELEVATION_TOLERANCE_DEG,
+  ElevationInclinometer,
+  GlassCard,
+  MoonArcVisualizer,
+  NightVisionToggle,
+  RealisticMoonWidget,
+  ScoreRing,
+} from '@/design_system';
+import type { HourlyMoonEvaluation, SavedLocation } from '@/domain/models';
+
+export interface HomeScreenProps {
+  location: SavedLocation;
+  forecast: OperationalNightForecast;
+  weatherResult: WeatherSeriesResult;
+  isRefreshing: boolean;
+  onRefresh: () => void;
+}
+
+/** Ventana visible simultánea en el gráfico: 24h = 96 intervalos = 97 puntos */
+const VISIBLE_STEPS = 96;
+const VISIBLE_COUNT = VISIBLE_STEPS + 1;
+/** Margen scrollable hacia el pasado (12h = 48 pasos) y futuro (36h = 144 pasos) -> 72h continuas */
+const PAST_BUFFER_STEPS = 48;
+const FUTURE_BUFFER_STEPS = 144;
+const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  location,
+  forecast,
+  weatherResult,
+  isRefreshing,
+  onRefresh,
+}) => {
+  const { lang, t } = useI18n();
+  const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
+  const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
+  const clearJumpToUtcMs = useMoonWalkerStore((s) => s.clearJumpToUtcMs);
+  const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
+  const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
+  const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
+  const settings = useMoonWalkerStore((s) => s.settings);
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+
+  const viewingToday = isTodayIso(selectedDateIso);
+  const [liveNowUtcMs, setLiveNowUtcMs] = useState<number>(() => Date.now());
+  const [isLiveTracking, setIsLiveTracking] = useState<boolean>(false);
+
+  // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) para scroll fluido en el gráfico
+  const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
+    const extStartUtcMs = forecast.bounds.startUtcMs - PAST_BUFFER_STEPS * STEP_MS;
+    const extEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
+    const { series } = computeOperationalNightAstronomySeries(
+      extStartUtcMs,
+      extEndUtcMs,
+      location.latitude,
+      location.longitude,
+      AstronomyConstants.TIME_STEP_MINUTES,
+      settings.twilightThresholdDeg,
+    );
+
+    return series.map((moon) => {
+      const { weather } = interpolateWeatherAt(weatherResult.hourly, moon.timestampUtcMs);
+      return calculateMoonWalkingScore(moon, weather, {
+        twilightThresholdDeg: settings.twilightThresholdDeg,
+      });
+    });
+  }, [
+    forecast.bounds.startUtcMs,
+    forecast.bounds.endUtcMs,
+    location.latitude,
+    location.longitude,
+    settings.twilightThresholdDeg,
+    lang,
+    weatherResult.hourly,
+  ]);
+
+  const defaultViewStart = PAST_BUFFER_STEPS;
+  const maxViewStart = Math.max(0, extendedEvaluations.length - VISIBLE_COUNT);
+
+  // Si el usuario fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella
+  const activeWindow = useMemo(() => {
+    if (plannedDurationMinutes !== null) {
+      return findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes);
+    }
+    return forecast.optimalWindow;
+  }, [forecast.evaluations, forecast.optimalWindow, plannedDurationMinutes, lang]);
+
+  const optimalStartIndex = useMemo(() => {
+    if (!activeWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
+    const idx = extendedEvaluations.findIndex(
+      (e) => e.timestampUtcMs >= activeWindow.startUtcMs,
+    );
+    return idx >= 0 ? idx : defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
+  }, [extendedEvaluations, activeWindow, defaultViewStart]);
+
+  const nowIndex = useMemo(() => {
+    if (extendedEvaluations.length === 0) return null;
+    const first = extendedEvaluations[0].timestampUtcMs;
+    const last = extendedEvaluations[extendedEvaluations.length - 1].timestampUtcMs;
+    if (liveNowUtcMs < first || liveNowUtcMs > last) return null;
+    let bestIdx = 0;
+    let minDiff = Infinity;
+    extendedEvaluations.forEach((e, idx) => {
+      const d = Math.abs(e.timestampUtcMs - liveNowUtcMs);
+      if (d < minDiff) {
+        minDiff = d;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  }, [extendedEvaluations, liveNowUtcMs]);
+
+  const [viewStartIndex, setViewStartIndex] = useState<number>(defaultViewStart);
+  const [selectedIndex, setSelectedIndex] = useState<number>(optimalStartIndex);
+  const lastHapticIdxRef = useRef<number>(optimalStartIndex);
+  const compass = useDeviceCompass({ autoStart: true });
+
+  // Reloj en tiempo real: actualiza cada 15s y al desbloquear la pantalla en plena caminata
+  useEffect(() => {
+    const syncNow = () => setLiveNowUtcMs(Date.now());
+    const interval = setInterval(syncNow, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Cuando está activo el modo "En Vivo", mantener el cursor enganchado al reloj real y dentro de la vista
+  useEffect(() => {
+    if (isLiveTracking && nowIndex !== null) {
+      setSelectedIndex(nowIndex);
+      setViewStartIndex((prev) => {
+        if (nowIndex < prev || nowIndex > prev + VISIBLE_STEPS) {
+          return Math.max(0, Math.min(maxViewStart, nowIndex - Math.floor(VISIBLE_STEPS * 0.5)));
+        }
+        return prev;
+      });
+    } else if (isLiveTracking && nowIndex === null) {
+      setIsLiveTracking(false);
+    }
+  }, [isLiveTracking, nowIndex, maxViewStart]);
+
+  // Al cambiar de fecha, ubicación o recibir salto desde el Planificador, centrar en la Noche Operativa
+  useEffect(() => {
+    if (jumpToUtcMs !== null) {
+      let closest = defaultViewStart;
+      let bestDiff = Infinity;
+      extendedEvaluations.forEach((e, idx) => {
+        const diff = Math.abs(e.timestampUtcMs - jumpToUtcMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          closest = idx;
+        }
+      });
+      setIsLiveTracking(false);
+      setViewStartIndex(defaultViewStart);
+      setSelectedIndex(closest);
+      clearJumpToUtcMs();
+      return;
+    }
+    setIsLiveTracking(false);
+    setViewStartIndex(defaultViewStart);
+    setSelectedIndex(optimalStartIndex);
+  }, [
+    selectedDateIso,
+    location.id,
+    optimalStartIndex,
+    jumpToUtcMs,
+    clearJumpToUtcMs,
+    extendedEvaluations,
+    defaultViewStart,
+  ]);
+
+  // Al hacer scroll horizontal en el gráfico, adaptar el rango del slider y mantener el cursor dentro de la ventana visible
+  const handlePanViewStart = (nextStart: number) => {
+    const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
+    setViewStartIndex(clampedStart);
+    setSelectedIndex((prev) => {
+      const clampedSel = Math.max(clampedStart, Math.min(clampedStart + VISIBLE_STEPS, prev));
+      if (clampedSel !== prev && isLiveTracking) {
+        setIsLiveTracking(false);
+      }
+      return clampedSel;
+    });
+  };
+
+  const handleManualScrub = (nextGlobalIdx: number) => {
+    if (isLiveTracking) setIsLiveTracking(false);
+    const clamped = Math.max(0, Math.min(extendedEvaluations.length - 1, nextGlobalIdx));
+    setSelectedIndex(clamped);
+    if (clamped !== lastHapticIdxRef.current) {
+      lastHapticIdxRef.current = clamped;
+      triggerSubtleHaptic();
+    }
+  };
+
+  const handleToggleLiveNow = () => {
+    if (nowIndex === null) return;
+    const now = Date.now();
+    setLiveNowUtcMs(now);
+    setIsLiveTracking(true);
+    setSelectedIndex(nowIndex);
+    // Si "Ahora" está muy pegado al borde derecho (ej. 11:00h), dar al menos 6h de margen visible hacia el día
+    setViewStartIndex((prev) => {
+      if (nowIndex < prev + 4 || nowIndex > prev + VISIBLE_STEPS - 24) {
+        return Math.max(0, Math.min(maxViewStart, nowIndex - Math.floor(VISIBLE_STEPS * 0.55)));
+      }
+      return prev;
+    });
+    triggerSubtleHaptic();
+  };
+
+  const handleJumpToOptimalStart = () => {
+    setIsLiveTracking(false);
+    setViewStartIndex(defaultViewStart);
+    setSelectedIndex(optimalStartIndex);
+    triggerSubtleHaptic();
+  };
+
+  const safeViewStart = Math.max(0, Math.min(maxViewStart, viewStartIndex));
+  const viewEndIndex = Math.min(extendedEvaluations.length - 1, safeViewStart + VISIBLE_STEPS);
+  const safeIdx = Math.max(safeViewStart, Math.min(viewEndIndex, selectedIndex));
+  const isPannedAway = safeViewStart !== defaultViewStart;
+
+  // En modo "En Vivo", calcular posición lunar y meteo para el minuto exacto actual (liveNowUtcMs)
+  const current: HourlyMoonEvaluation = useMemo(() => {
+    if (isLiveTracking && nowIndex !== null) {
+      const exactMoon = getMoonDataAt(
+        liveNowUtcMs,
+        location.latitude,
+        location.longitude,
+        forecast.events,
+        settings.twilightThresholdDeg,
+      );
+      const { weather } = interpolateWeatherAt(weatherResult.hourly, liveNowUtcMs);
+      return calculateMoonWalkingScore(exactMoon, weather, {
+        twilightThresholdDeg: settings.twilightThresholdDeg,
+      });
+    }
+    return extendedEvaluations[safeIdx] ?? forecast.evaluations[0];
+  }, [
+    isLiveTracking,
+    nowIndex,
+    liveNowUtcMs,
+    location.latitude,
+    location.longitude,
+    forecast.events,
+    forecast.evaluations,
+    extendedEvaluations,
+    settings.twilightThresholdDeg,
+    lang,
+    weatherResult.hourly,
+    safeIdx,
+  ]);
+
+  // Azimut exacto de salida y puesta para los marcadores del borde de la brújula
+  const { riseAzimuth, setAzimuth } = useMemo(() => {
+    const riseAz = forecast.events.moonriseUtcMs
+      ? getMoonPosition(forecast.events.moonriseUtcMs, location.latitude, location.longitude).azimuthDeg
+      : null;
+    const setAz = forecast.events.moonsetUtcMs
+      ? getMoonPosition(forecast.events.moonsetUtcMs, location.latitude, location.longitude).azimuthDeg
+      : null;
+    return { riseAzimuth: riseAz, setAzimuth: setAz };
+  }, [forecast.events.moonriseUtcMs, forecast.events.moonsetUtcMs, location.latitude, location.longitude]);
+
+  const cacheBadge = formatCacheAgeBadge(
+    forecast.dataSource,
+    forecast.updatedAtUtcMs,
+    Date.now(),
+    lang,
+  );
+  const vetoMessage =
+    current.breakdown.vetoReason === 'none' ? null : t.vetos[current.breakdown.vetoReason];
+
+  const trendText = t.trends[current.moon.position.trend];
+  const momentNarrative = useMemo(
+    () =>
+      buildMomentNarrative(
+        current,
+        {
+          temperatureUnit: settings.temperatureUnit,
+          windUnit: settings.windUnit,
+        },
+        lang,
+      ),
+    [current, settings.temperatureUnit, settings.windUnit, lang],
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Header: Selector de ubicación + Actualizar + Toggle Visión Nocturna */}
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab('favorites')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            minWidth: 0,
+            padding: '7px 12px',
+            borderRadius: '14px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface)',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+          aria-label="Cambiar ubicación"
+        >
+          <MapPin size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
+            <div
+              className="mw-display"
+              style={{
+                fontSize: '15px',
+                fontWeight: 700,
+                lineHeight: 1.15,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: 'var(--mw-text-primary)',
+              }}
+            >
+              {location.name}
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--mw-text-secondary)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {location.region}
+            </div>
+          </div>
+          <ChevronDown size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            aria-label={t.common.refreshWeather}
+            title={cacheBadge}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface)',
+              color: 'var(--mw-text-secondary)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: isRefreshing ? 'wait' : 'pointer',
+            }}
+          >
+            <RefreshCw
+              size={14}
+              style={{ animation: isRefreshing ? 'spin 1s linear infinite' : undefined }}
+            />
+          </button>
+          <NightVisionToggle />
+        </div>
+      </header>
+
+      {/* Fila de estado offline / fecha seleccionada */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          fontSize: '11.5px',
+          color: 'var(--mw-text-secondary)',
+          padding: '0 2px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          {(forecast.dataSource === 'offline_fallback' || forecast.dataSource === 'stale_cache') && (
+            <WifiOff size={12} color="var(--mw-gold)" />
+          )}
+          {cacheBadge}
+        </span>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <span
+            className="mw-tabular"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              color: viewingToday ? 'var(--mw-text-secondary)' : 'var(--mw-gold)',
+              fontWeight: viewingToday ? 500 : 600,
+            }}
+          >
+            <CalendarDays size={12} />
+            {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
+          </span>
+          {!viewingToday && (
+            <button
+              type="button"
+              onClick={resetToToday}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <RotateCcw size={10} />
+              {t.common.today}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada */}
+      {activeWindow && (
+        <GlassCard variant="hero" padding="md">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              marginBottom: '6px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: 'var(--mw-gold)',
+              }}
+            >
+              <Sparkles size={13} />
+              {plannedDurationMinutes !== null
+                ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+                : t.optimalWindow.title}
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {plannedDurationMinutes !== null && (
+                <button
+                  type="button"
+                  onClick={() => setPlannedDurationMinutes(null)}
+                  title={t.optimalWindow.title}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    padding: '2px 7px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'var(--mw-surface-subtle)',
+                    color: 'var(--mw-text-secondary)',
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={10} />
+                  {t.common.auto}
+                </button>
+              )}
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--mw-text-primary)',
+                  background: 'var(--mw-gold-soft)',
+                  padding: '2px 8px',
+                  borderRadius: '9999px',
+                }}
+              >
+                {formatDurationMinutes(activeWindow.durationMinutes)}
+              </span>
+              <button
+                type="button"
+                onClick={() => downloadOptimalWindowIcs(location, activeWindow, lang)}
+                title={t.planner.reminderBtn}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '3px 8px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'transparent',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <BellPlus size={12} />
+                {t.optimalWindow.alertBtn}
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div
+              className="mw-display mw-tabular"
+              style={{ fontSize: '26px', fontWeight: 700, color: 'var(--mw-text-primary)' }}
+            >
+              {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
+              {formatLocalTime(activeWindow.endUtcMs, lang)}
+            </div>
+            <span
+              className="mw-tabular"
+              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mw-gold)' }}
+            >
+              {t.optimalWindow.avgScore(activeWindow.averageScore)}
+            </span>
+          </div>
+
+          <p
+            style={{
+              margin: '6px 0 0',
+              fontSize: '13px',
+              lineHeight: 1.45,
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            {activeWindow.summaryText}
+          </p>
+        </GlassCard>
+      )}
+
+      {/* 2. MARCO DE LA LUNA + SCORE RING (justo encima del Simulador Horario) */}
+      <GlassCard padding="md">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '6px',
+            fontSize: '11.5px',
+            color: 'var(--mw-text-secondary)',
+          }}
+        >
+          <span className="mw-tabular" style={{ fontWeight: 600, color: 'var(--mw-text-primary)' }}>
+            {isLiveTracking
+              ? `${t.common.live} · `
+              : `${formatLocalShortDate(current.timestampUtcMs, lang)} · `}
+            {formatLocalTime(current.timestampUtcMs, lang)}
+          </span>
+          <span className="mw-tabular">
+            {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
+            {formatAzimuth(current.moon.position.azimuthDeg, lang)}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-around',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <RealisticMoonWidget
+              phase={current.moon.phase}
+              visualTiltRad={current.moon.position.visualTiltRad}
+              altitudeDeg={current.moon.position.altitudeDeg}
+              cloudsPercent={current.weather.cloudsPercent}
+              precipitationProbabilityPercent={current.weather.precipitationProbabilityPercent}
+              precipitationMm={current.weather.precipitationMm}
+              windSpeedMs={current.weather.windSpeedMs}
+              temperatureC={current.weather.temperatureC}
+              visibilityMeters={current.weather.visibilityMeters}
+              weatherSeverity={current.weather.severity}
+              size={122}
+            />
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: '12px',
+                fontWeight: 600,
+                color: 'var(--mw-text-primary)',
+                marginTop: '-6px',
+              }}
+            >
+              {t.phases[current.moon.phaseName]}
+            </span>
+            <span
+              className="mw-tabular"
+              style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}
+            >
+              {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+              {current.weather.cloudsPercent}% {t.common.cloudsShort}
+              {current.weather.precipitationMm >= 0.1
+                ? ` · ${
+                    current.weather.severity === 'snow' || current.weather.temperatureC < 0
+                      ? t.common.snowWord
+                      : t.common.rainWord
+                  } ${current.weather.precipitationMm.toFixed(1)} mm`
+                : current.weather.precipitationProbabilityPercent >= 45
+                  ? ` · ${current.weather.precipitationProbabilityPercent}% ${
+                      current.weather.severity === 'snow' || current.weather.temperatureC < 0
+                        ? t.common.snowWord.toLowerCase()
+                        : t.common.rainShort
+                    }`
+                  : current.weather.severity === 'fog'
+                    ? ` · ${t.common.fogWord}`
+                    : ''}
+            </span>
+          </div>
+
+          {current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
+            <ScoreRing
+              score={current.daytimeVisibility.visibilityPercent}
+              mode="daytime_visibility"
+              customLabel={
+                current.daytimeVisibility.isTwilight
+                  ? t.daytime.twilightPill
+                  : t.daytime.daytimePill
+              }
+              size={126}
+              strokeWidth={10}
+            />
+          ) : (
+            <ScoreRing score={current.score} size={126} strokeWidth={10} />
+          )}
+        </div>
+
+        {current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
+          <div
+            style={{
+              marginTop: '10px',
+              padding: '8px 12px',
+              borderRadius: '12px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+              fontSize: '12px',
+              lineHeight: 1.4,
+              color: 'var(--mw-text-secondary)',
+              textAlign: 'center',
+            }}
+          >
+            <strong style={{ color: 'var(--mw-text-primary)' }}>
+              {current.daytimeVisibility.label} ({current.daytimeVisibility.visibilityPercent}%):
+            </strong>{' '}
+            {current.daytimeVisibility.description}
+          </div>
+        ) : vetoMessage ? (
+          <div
+            style={{
+              marginTop: '10px',
+              padding: '7px 12px',
+              borderRadius: '12px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+              fontSize: '12px',
+              color: 'var(--mw-text-secondary)',
+              textAlign: 'center',
+            }}
+          >
+            {vetoMessage}
+          </div>
+        ) : null}
+      </GlassCard>
+
+      {/* 3. SIMULADOR HORARIO + ARCO CELESTE DESLIZABLE + BRÚJULA & ELEVACIÓN */}
+      <GlassCard padding="md">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginBottom: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Compass size={15} color="var(--mw-gold)" />
+            <span className="mw-display" style={{ fontSize: '14px', fontWeight: 600 }}>
+              {t.home.simulatorTitle}
+            </span>
+          </div>
+
+          <div style={{ display: 'inline-flex', gap: '6px' }}>
+            {nowIndex !== null && (
+              <button
+                type="button"
+                onClick={handleToggleLiveNow}
+                aria-pressed={isLiveTracking}
+                title={t.home.scrubLiveHint}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  background: isLiveTracking
+                    ? 'rgba(56, 189, 248, 0.18)'
+                    : 'var(--mw-surface-subtle)',
+                  border: isLiveTracking
+                    ? '1px solid rgba(56, 189, 248, 0.65)'
+                    : '1px solid var(--mw-border)',
+                  color: isLiveTracking ? '#7DD3FC' : 'var(--mw-text-primary)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: '9999px',
+                  cursor: 'pointer',
+                }}
+              >
+                <Radio size={11} />
+                <span>{isLiveTracking ? t.common.live : t.common.now}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleJumpToOptimalStart}
+              style={{
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                color: 'var(--mw-gold)',
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: '4px 9px',
+                borderRadius: '9999px',
+                cursor: 'pointer',
+              }}
+            >
+              {isPannedAway ? t.home.centerWindowBtn : t.home.windowStartBtn}
+            </button>
+          </div>
+        </div>
+
+        <MoonArcVisualizer
+          evaluations={extendedEvaluations}
+          selectedIndex={safeIdx}
+          optimalWindow={activeWindow}
+          viewStartIndex={safeViewStart}
+          viewCount={VISIBLE_COUNT}
+          onPanViewStart={handlePanViewStart}
+          onSelectIndex={handleManualScrub}
+        />
+
+        <div style={{ marginTop: '10px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+              marginBottom: '2px',
+            }}
+          >
+            <span>
+              {isLiveTracking ? t.home.scrubLiveHint : t.home.scrubExploreHint}
+            </span>
+            <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
+              {formatLocalTime(current.timestampUtcMs, lang)}
+            </strong>
+          </div>
+          <input
+            type="range"
+            className="mw-scrubber"
+            min={safeViewStart}
+            max={viewEndIndex}
+            step={1}
+            value={safeIdx}
+            onChange={(e) => handleManualScrub(Number(e.target.value))}
+            aria-label={t.home.simulatorTitle}
+          />
+          <div
+            className="mw-tabular"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '10.5px',
+              color: 'var(--mw-text-muted)',
+              marginTop: '-4px',
+            }}
+          >
+            <span>
+              {formatLocalShortDate(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}{' '}
+              {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
+            </span>
+            <span>
+              {formatLocalShortDate(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}{' '}
+              {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
+            </span>
+          </div>
+        </div>
+
+        {/* Condiciones textuales autónomas para el momento seleccionado (entre el simulador y la brújula) */}
+        {(() => {
+          const toneAccent = nightVision
+            ? momentNarrative.tone === 'alert'
+              ? '#E0483E'
+              : 'var(--mw-gold)'
+            : momentNarrative.tone === 'good'
+              ? '#26AD7C'
+              : momentNarrative.tone === 'alert'
+                ? '#F97316'
+                : momentNarrative.tone === 'caution'
+                  ? '#FBBF24'
+                  : '#7DD3FC';
+          const toneBg = nightVision
+            ? 'rgba(18, 3, 5, 0.92)'
+            : momentNarrative.tone === 'good'
+              ? 'rgba(38, 173, 124, 0.08)'
+              : momentNarrative.tone === 'alert'
+                ? 'rgba(249, 115, 22, 0.09)'
+                : 'var(--mw-surface-subtle)';
+          const toneBorder = nightVision
+            ? 'var(--mw-border)'
+            : momentNarrative.tone === 'good'
+              ? 'rgba(38, 173, 124, 0.30)'
+              : momentNarrative.tone === 'alert'
+                ? 'rgba(249, 115, 22, 0.34)'
+                : 'var(--mw-border)';
+
+          return (
+            <div
+              style={{
+                marginTop: '12px',
+                padding: '10px 12px',
+                borderRadius: '13px',
+                background: toneBg,
+                border: `1px solid ${toneBorder}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span
+                  className="mw-tabular"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    color: 'var(--mw-text-primary)',
+                  }}
+                >
+                  <FileText size={12} color={toneAccent} />
+                  {momentNarrative.sectionTitle}
+                </span>
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    color: toneAccent,
+                    background: nightVision ? 'var(--mw-gold-soft)' : `${toneAccent}1A`,
+                    border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${toneAccent}44`}`,
+                    padding: '2px 8px',
+                    borderRadius: '9999px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {momentNarrative.badge}
+                </span>
+              </div>
+
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '12px',
+                  lineHeight: 1.45,
+                  color: 'var(--mw-text-secondary)',
+                }}
+              >
+                {momentNarrative.summary}
+              </p>
+
+              {momentNarrative.gearChips.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '1px' }}>
+                  {momentNarrative.gearChips.map((chip) => (
+                    <span
+                      key={chip}
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 600,
+                        color: 'var(--mw-text-primary)',
+                        background: 'var(--mw-bg-deep)',
+                        border: '1px solid var(--mw-border)',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Brújula de Azimut + Barra de Elevación (aparece al alinear en verde) + Guía */}
+        {(() => {
+          const isCompassActive = compass.status === 'active' && compass.headingDeg !== null;
+          const azDelta = isCompassActive
+            ? computeSignedAngleDelta(compass.headingDeg!, current.moon.position.azimuthDeg)
+            : null;
+          const isAzimuthAligned = azDelta !== null && Math.abs(azDelta) <= 10;
+
+          const moonAlt = current.moon.position.altitudeDeg;
+          const aboveHorizon = moonAlt > 0;
+          const hasPitch = compass.pitchDeg !== null;
+          const pitchDelta = hasPitch ? Math.max(0, moonAlt) - compass.pitchDeg! : null;
+          const isElevationLocked =
+            isAzimuthAligned &&
+            aboveHorizon &&
+            pitchDelta !== null &&
+            Math.abs(pitchDelta) <= ELEVATION_TOLERANCE_DEG;
+
+          let guidanceText: string;
+          if (isCompassActive && azDelta !== null) {
+            if (isAzimuthAligned) {
+              if (!aboveHorizon) {
+                guidanceText = t.home.compassAlignedBelow(formatAltitudeDeg(moonAlt));
+              } else if (isElevationLocked) {
+                guidanceText = t.home.compassExactLock(formatAltitudeDeg(moonAlt));
+              } else if (pitchDelta !== null) {
+                const absPitch = Math.round(Math.abs(pitchDelta));
+                guidanceText =
+                  pitchDelta > 0
+                    ? t.home.compassTiltUp(absPitch)
+                    : t.home.compassTiltDown(absPitch);
+              } else {
+                guidanceText = t.home.compassAlignedSimple(formatAltitudeDeg(moonAlt));
+              }
+            } else {
+              const absDeg = Math.round(Math.abs(azDelta));
+              guidanceText =
+                azDelta > 0 ? t.home.compassTurnRight(absDeg) : t.home.compassTurnLeft(absDeg);
+            }
+          } else if (compass.status === 'requesting') {
+            guidanceText = t.home.compassCalibrating;
+          } else if (compass.status === 'needs_permission') {
+            guidanceText = t.home.compassNeedsTap;
+          } else if (compass.status === 'denied') {
+            guidanceText = t.home.compassBlockedFallback;
+          } else {
+            guidanceText = t.home.compassFixedNorth;
+          }
+
+          const showActionButton =
+            compass.status === 'needs_permission' || compass.status === 'denied';
+
+          return (
+            <div
+              style={{
+                marginTop: '10px',
+                paddingTop: '12px',
+                borderTop: '1px solid var(--mw-border)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <AzimuthCompass
+                  azimuthDeg={current.moon.position.azimuthDeg}
+                  altitudeDeg={moonAlt}
+                  deviceHeadingDeg={compass.headingDeg}
+                  moonriseAzimuthDeg={riseAzimuth}
+                  moonsetAzimuthDeg={setAzimuth}
+                  size={isAzimuthAligned ? 108 : 118}
+                />
+
+                {isAzimuthAligned && (
+                  <ElevationInclinometer
+                    targetAltitudeDeg={moonAlt}
+                    devicePitchDeg={compass.pitchDeg}
+                    height={108}
+                  />
+                )}
+
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12.5px' }}>
+                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAltitude}</span>
+                    <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
+                      {formatAltitudeDeg(moonAlt)} · {trendText}
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12.5px' }}>
+                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAzimuth}</span>
+                    <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap' }}>
+                      {formatAzimuth(current.moon.position.azimuthDeg, lang)}
+                    </strong>
+                  </div>
+                  {compass.headingDeg !== null && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12.5px' }}>
+                      <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.phoneHeading}</span>
+                      <strong className="mw-tabular" style={{ color: '#38BDF8', whiteSpace: 'nowrap' }}>
+                        {formatAzimuth(compass.headingDeg, lang)}
+                      </strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12.5px' }}>
+                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.visibility}</span>
+                    <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
+                      {(current.weather.visibilityMeters / 1000).toFixed(1)} km
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '11px' }}>
+                    <span style={{ color: 'var(--mw-text-muted)' }}>{t.home.scoreBreakdown}</span>
+                    <span className="mw-tabular" style={{ color: 'var(--mw-text-secondary)', textAlign: 'right' }}>
+                      {t.home.breakdownLine(
+                        Math.round(current.breakdown.illuminationComponent),
+                        Math.round(current.breakdown.clearSkyComponent),
+                        Math.round(current.breakdown.visibilityComponent),
+                        Math.round(current.breakdown.altitudeComponent),
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  padding: '8px 10px',
+                  borderRadius: '12px',
+                  background: isElevationLocked
+                    ? nightVision
+                      ? 'var(--mw-gold-soft)'
+                      : 'rgba(38, 173, 124, 0.14)'
+                    : isAzimuthAligned
+                      ? 'var(--mw-gold-soft)'
+                      : 'var(--mw-surface-subtle)',
+                  border: isElevationLocked
+                    ? nightVision
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid rgba(38, 173, 124, 0.46)'
+                    : isAzimuthAligned
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid var(--mw-border)',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: '160px' }}>
+                  <div
+                    className="mw-tabular"
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: isAzimuthAligned ? 700 : 500,
+                      color: isElevationLocked
+                        ? nightVision
+                          ? 'var(--mw-gold)'
+                          : '#26AD7C'
+                        : isAzimuthAligned
+                          ? 'var(--mw-gold)'
+                          : 'var(--mw-text-primary)',
+                    }}
+                  >
+                    {guidanceText}
+                  </div>
+                  {isCompassActive && !compass.isAbsolute && (
+                    <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+                      {t.home.compassRelativeHint}
+                    </div>
+                  )}
+                </div>
+
+                {showActionButton && (
+                  <button
+                    type="button"
+                    onClick={() => compass.start()}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: 'var(--mw-gold-soft)',
+                      color: 'var(--mw-gold)',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Navigation size={12} />
+                    <span>
+                      {compass.status === 'denied' ? t.common.retry : t.home.compassActivateBtn}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </GlassCard>
+
+      {/* 4. GRID DE 4 MÉTRICAS */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '10px',
+        }}
+      >
+        <GlassCard padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Sunrise size={13} color="var(--mw-gold)" />
+            <span>{t.home.riseSet}</span>
+          </div>
+          <div
+            className="mw-display mw-tabular"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
+              marginTop: '6px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '13.5px',
+                fontWeight: 700,
+                color: 'var(--mw-text-primary)',
+                whiteSpace: 'nowrap',
+              }}
+              title={t.common.moonWord}
+            >
+              <Moon size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span>
+                ↑{current.moon.moonriseUtcMs ? formatLocalTime(current.moon.moonriseUtcMs, lang) : '--:--'}{' '}
+                ↓{current.moon.moonsetUtcMs ? formatLocalTime(current.moon.moonsetUtcMs, lang) : '--:--'}
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                color: 'var(--mw-text-secondary)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Sun size={12} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
+              <span>
+                ↑{forecast.events.sunriseUtcMs ? formatLocalTime(forecast.events.sunriseUtcMs, lang) : '--:--'}{' '}
+                ↓{forecast.events.sunsetUtcMs ? formatLocalTime(forecast.events.sunsetUtcMs, lang) : '--:--'}
+              </span>
+            </div>
+          </div>
+          <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '3px' }}>
+            {forecast.events.nauticalDuskUtcMs && forecast.events.nauticalDawnUtcMs
+              ? t.home.darknessRange(
+                  formatLocalTime(forecast.events.nauticalDuskUtcMs, lang),
+                  formatLocalTime(forecast.events.nauticalDawnUtcMs, lang),
+                )
+              : t.home.operationalNight}
+          </div>
+        </GlassCard>
+
+        <GlassCard padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Compass size={13} color="var(--mw-silver)" />
+            <span>{t.home.altAz}</span>
+          </div>
+          <div
+            className="mw-display mw-tabular"
+            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+          >
+            {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
+            {formatAzimuth(current.moon.position.azimuthDeg, lang)}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+            {trendText}
+          </div>
+        </GlassCard>
+
+        <GlassCard padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Cloud size={13} color="var(--mw-silver)" />
+            <span>{t.home.cloudsRain}</span>
+          </div>
+          <div
+            className="mw-display mw-tabular"
+            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+          >
+            {current.weather.cloudsPercent}% · {current.weather.precipitationProbabilityPercent}%
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+            {forecast.hasRealWeatherForNight ? t.home.interpolatedOpenMeteo : t.home.astroEstimate}
+          </div>
+        </GlassCard>
+
+        <GlassCard padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Thermometer size={13} color="var(--mw-gold)" />
+            <span>{t.home.tempWind}</span>
+          </div>
+          <div
+            className="mw-display mw-tabular"
+            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+          >
+            {formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} ·{' '}
+            {formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+            {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
+          </div>
+        </GlassCard>
+      </div>
+    </div>
+  );
+};

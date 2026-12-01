@@ -1,0 +1,59 @@
+import { useCallback } from 'react';
+import {
+  applyLanguageToDocument,
+  getActiveLanguage,
+  getTranslations,
+  isSupportedLanguage,
+  setActiveLanguage,
+} from '@/core/i18n/activeLanguage';
+import {
+  detectBrowserLanguage,
+  getLocaleTag,
+  SUPPORTED_LANGUAGES,
+  TRANSLATIONS,
+  type AppLanguage,
+  type TranslationDict,
+} from '@/core/i18n/translations';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+
+export {
+  applyLanguageToDocument,
+  detectBrowserLanguage,
+  getActiveLanguage,
+  getLocaleTag,
+  getTranslations,
+  isSupportedLanguage,
+  setActiveLanguage,
+  SUPPORTED_LANGUAGES,
+  TRANSLATIONS,
+};
+export type { AppLanguage, TranslationDict };
+
+export interface UseI18nResult {
+  readonly lang: AppLanguage;
+  readonly localeTag: string;
+  readonly t: TranslationDict;
+  readonly setLanguage: (lang: AppLanguage) => void;
+}
+
+/**
+ * Hook ligero y reactivo de internacionalización para componentes de MoonWalker.
+ */
+export function useI18n(): UseI18nResult {
+  const lang = useMoonWalkerStore((s) => s.settings.language);
+  const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+
+  const setLanguage = useCallback(
+    (nextLang: AppLanguage) => {
+      updateSettings({ language: nextLang });
+    },
+    [updateSettings],
+  );
+
+  return {
+    lang,
+    localeTag: getLocaleTag(lang),
+    t: TRANSLATIONS[lang] ?? TRANSLATIONS.es,
+    setLanguage,
+  };
+}

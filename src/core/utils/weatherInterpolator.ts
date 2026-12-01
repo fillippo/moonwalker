@@ -1,0 +1,123 @@
+/**
+ * Interpolador Lineal de Variables Meteorológicas (horas enteras -> intervalos de 15 min)
+ *
+ * Permite mover el Time Scrubber a 60fps con transiciones suaves de nubosidad,
+ * visibilidad, temperatura, viento y probabilidad de precipitación, preservando
+ * las alertas de clima severo entre horas adyacentes.
+ */
+
+import type { WeatherData } from '@/domain/models';
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * Fallback meteorológico neutro cuando el usuario consulta una fecha fuera
+ * del horizonte meteorológico de 7-8 días (ej. calendario mensual futuro)
+ * o está en modo 100% offline sin caché previa.
+ */
+export function createAstronomicalReferenceWeather(timestampUtcMs: number): WeatherData {
+  return {
+    timestampUtcMs,
+    cloudsPercent: 20,
+    visibilityMeters: 12_000,
+    temperatureC: 10.0,
+    windSpeedMs: 2.0,
+    precipitationProbabilityPercent: 0,
+    precipitationMm: 0,
+    weatherCode: 1,
+    severity: 'clear',
+    isSevereWeather: false,
+    isInterpolated: true,
+  };
+}
+
+/**
+ * Interpola linealmente un registro `WeatherData` para `targetUtcMs` a partir de
+ * una serie horaria ordenada ascendentemente por `timestampUtcMs`.
+ *
+ * Complejidad: O(log n) mediante búsqueda binaria.
+ */
+export function interpolateWeatherAt(
+  hourlySorted: readonly WeatherData[],
+  targetUtcMs: number,
+): { weather: WeatherData; withinForecastRange: boolean } {
+  if (hourlySorted.length === 0) {
+    return {
+      weather: createAstronomicalReferenceWeather(targetUtcMs),
+      withinForecastRange: false,
+    };
+  }
+
+  const first = hourlySorted[0];
+  const last = hourlySorted[hourlySorted.length - 1];
+
+  // Fuera del rango horario disponible (con tolerancia de 1 hora en bordes)
+  const EDGE_TOLERANCE_MS = 60 * 60_000;
+  if (targetUtcMs < first.timestampUtcMs - EDGE_TOLERANCE_MS || targetUtcMs > last.timestampUtcMs + EDGE_TOLERANCE_MS) {
+    return {
+      weather: createAstronomicalReferenceWeather(targetUtcMs),
+      withinForecastRange: false,
+    };
+  }
+
+  if (targetUtcMs <= first.timestampUtcMs) {
+    return {
+      weather: { ...first, timestampUtcMs: targetUtcMs, isInterpolated: targetUtcMs !== first.timestampUtcMs },
+      withinForecastRange: true,
+    };
+  }
+  if (targetUtcMs >= last.timestampUtcMs) {
+    return {
+      weather: { ...last, timestampUtcMs: targetUtcMs, isInterpolated: targetUtcMs !== last.timestampUtcMs },
+      withinForecastRange: true,
+    };
+  }
+
+  // Búsqueda binaria del mayor índice `lo` tal que hourlySorted[lo].timestampUtcMs <= targetUtcMs
+  let lo = 0;
+  let hi = hourlySorted.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (hourlySorted[mid].timestampUtcMs <= targetUtcMs) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  const p0 = hourlySorted[lo];
+  const p1 = hourlySorted[hi];
+
+  if (p0.timestampUtcMs === targetUtcMs) {
+    return { weather: p0, withinForecastRange: true };
+  }
+  if (p1.timestampUtcMs === targetUtcMs) {
+    return { weather: p1, withinForecastRange: true };
+  }
+
+  const span = Math.max(1, p1.timestampUtcMs - p0.timestampUtcMs);
+  const alpha = Math.max(0, Math.min(1, (targetUtcMs - p0.timestampUtcMs) / span));
+  const nearest = alpha < 0.5 ? p0 : p1;
+
+  return {
+    withinForecastRange: true,
+    weather: {
+      timestampUtcMs: targetUtcMs,
+      cloudsPercent: Math.round(lerp(p0.cloudsPercent, p1.cloudsPercent, alpha)),
+      visibilityMeters: Math.round(lerp(p0.visibilityMeters, p1.visibilityMeters, alpha)),
+      temperatureC: Number(lerp(p0.temperatureC, p1.temperatureC, alpha).toFixed(1)),
+      windSpeedMs: Number(lerp(p0.windSpeedMs, p1.windSpeedMs, alpha).toFixed(1)),
+      precipitationProbabilityPercent: Math.round(
+        lerp(p0.precipitationProbabilityPercent, p1.precipitationProbabilityPercent, alpha),
+      ),
+      precipitationMm: Number(lerp(p0.precipitationMm, p1.precipitationMm, alpha).toFixed(2)),
+      weatherCode: nearest.weatherCode,
+      severity: nearest.severity,
+      // Seguridad en montaña: si cualquiera de las horas adyacentes tiene clima severo, mantener alerta
+      isSevereWeather: p0.isSevereWeather || p1.isSevereWeather,
+      isInterpolated: true,
+    },
+  };
+}

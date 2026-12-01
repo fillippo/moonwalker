@@ -1,0 +1,252 @@
+import { create } from 'zustand';
+import { DefaultPresetLocations } from '@/core/constants/appConstants';
+import {
+  applyLanguageToDocument,
+  isSupportedLanguage,
+  setActiveLanguage,
+} from '@/core/i18n/activeLanguage';
+import { detectBrowserLanguage, type AppLanguage } from '@/core/i18n/translations';
+import type { SavedLocation, UserSettings } from '@/domain/models';
+
+export type AppTab = 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
+
+export interface ExtendedUserSettings extends UserSettings {
+  /** Activa automáticamente el filtro rojo OLED cuando el Sol baja de -6° */
+  readonly autoNightVisionAtDusk: boolean;
+  /** Idioma activo de la app (detectado del navegador por defecto y editable en Ajustes) */
+  readonly language: AppLanguage;
+}
+
+const STORAGE_KEY = 'moonwalker_app_state_v1';
+
+interface PersistedSlice {
+  onboardingCompleted: boolean;
+  savedLocations: SavedLocation[];
+  selectedLocationId: string;
+  /** Duración personalizada elegida en Planificador de Ruta (en min), o null para modo automático */
+  plannedDurationMinutes: number | null;
+  settings: ExtendedUserSettings;
+}
+
+function getDefaultLanguage(): AppLanguage {
+  return typeof window === 'undefined' ? 'es' : detectBrowserLanguage();
+}
+
+const DEFAULT_SETTINGS: ExtendedUserSettings = {
+  temperatureUnit: 'C',
+  windUnit: 'kmh',
+  twilightThresholdDeg: -12,
+  notificationScoreThreshold: 80,
+  notificationsEnabled: false,
+  nightVisionMode: false,
+  autoNightVisionAtDusk: false,
+  language: getDefaultLanguage(),
+};
+
+function getTodayIsoLocal(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function loadPersisted(): PersistedSlice {
+  const defaults: PersistedSlice = {
+    onboardingCompleted: false,
+    savedLocations: DefaultPresetLocations.map((l) => ({ ...l })),
+    selectedLocationId: DefaultPresetLocations[0].id,
+    plannedDurationMinutes: null,
+    settings: { ...DEFAULT_SETTINGS },
+  };
+
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<PersistedSlice>;
+    const savedLocations =
+      Array.isArray(parsed.savedLocations) && parsed.savedLocations.length > 0
+        ? parsed.savedLocations
+        : defaults.savedLocations;
+    const selectedLocationId = savedLocations.some((l) => l.id === parsed.selectedLocationId)
+      ? (parsed.selectedLocationId as string)
+      : savedLocations[0].id;
+    const plannedDurationMinutes =
+      typeof parsed.plannedDurationMinutes === 'number' &&
+      parsed.plannedDurationMinutes >= 30 &&
+      parsed.plannedDurationMinutes <= 480
+        ? parsed.plannedDurationMinutes
+        : null;
+
+    const mergedLanguage = isSupportedLanguage(parsed.settings?.language)
+      ? parsed.settings.language
+      : defaults.settings.language;
+
+    return {
+      onboardingCompleted: Boolean(parsed.onboardingCompleted),
+      savedLocations,
+      selectedLocationId,
+      plannedDurationMinutes,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...(parsed.settings ?? {}),
+        language: mergedLanguage,
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function persistState(slice: PersistedSlice): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slice));
+  } catch {
+    // Ignorar si localStorage está restringido
+  }
+}
+
+interface MoonWalkerState extends PersistedSlice {
+  activeTab: AppTab;
+  /** Fecha local seleccionada YYYY-MM-DD (por defecto hoy) */
+  selectedDateIso: string;
+  /** Hora opcional a la que saltar al abrir Home (ej. desde el Planificador) */
+  jumpToUtcMs: number | null;
+
+  setActiveTab: (tab: AppTab) => void;
+  completeOnboarding: () => void;
+  selectLocation: (locationId: string) => void;
+  addLocation: (location: SavedLocation, selectImmediately?: boolean) => void;
+  removeLocation: (locationId: string) => void;
+  openDateInSimulator: (dateIso: string, jumpToUtcMs?: number | null) => void;
+  resetToToday: () => void;
+  clearJumpToUtcMs: () => void;
+  setPlannedDurationMinutes: (minutes: number | null) => void;
+  updateSettings: (partial: Partial<ExtendedUserSettings>) => void;
+}
+
+const initial = loadPersisted();
+setActiveLanguage(initial.settings.language);
+applyLanguageToDocument(initial.settings.language);
+
+export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
+  const save = () => {
+    const s = get();
+    persistState({
+      onboardingCompleted: s.onboardingCompleted,
+      savedLocations: s.savedLocations,
+      selectedLocationId: s.selectedLocationId,
+      plannedDurationMinutes: s.plannedDurationMinutes,
+      settings: s.settings,
+    });
+  };
+
+  return {
+    ...initial,
+    activeTab: 'home',
+    selectedDateIso: getTodayIsoLocal(),
+    jumpToUtcMs: null,
+
+    setActiveTab: (tab) => set({ activeTab: tab }),
+
+    completeOnboarding: () => {
+      set({ onboardingCompleted: true });
+      save();
+    },
+
+    selectLocation: (locationId) => {
+      const exists = get().savedLocations.some((l) => l.id === locationId);
+      if (!exists) return;
+      set({ selectedLocationId: locationId, jumpToUtcMs: null });
+      save();
+    },
+
+    addLocation: (location, selectImmediately = true) => {
+      const existing = get().savedLocations;
+      const already = existing.find(
+        (l) =>
+          l.id === location.id ||
+          (Math.abs(l.latitude - location.latitude) < 0.01 &&
+            Math.abs(l.longitude - location.longitude) < 0.01),
+      );
+
+      if (already) {
+        if (selectImmediately) {
+          set({ selectedLocationId: already.id, jumpToUtcMs: null });
+          save();
+        }
+        return;
+      }
+
+      const nextList: SavedLocation[] = [
+        ...existing,
+        { ...location, createdAtUtcMs: Date.now() },
+      ];
+      set({
+        savedLocations: nextList,
+        selectedLocationId: selectImmediately ? location.id : get().selectedLocationId,
+        jumpToUtcMs: null,
+      });
+      save();
+    },
+
+    removeLocation: (locationId) => {
+      const current = get().savedLocations;
+      if (current.length <= 1) return; // Mantener siempre al menos 1 ubicación
+      const filtered = current.filter((l) => l.id !== locationId);
+      const nextSelected =
+        get().selectedLocationId === locationId ? filtered[0].id : get().selectedLocationId;
+      set({ savedLocations: filtered, selectedLocationId: nextSelected });
+      save();
+    },
+
+    openDateInSimulator: (dateIso, jumpToUtcMs = null) => {
+      set({
+        selectedDateIso: dateIso,
+        jumpToUtcMs,
+        activeTab: 'home',
+      });
+    },
+
+    resetToToday: () => {
+      set({ selectedDateIso: getTodayIsoLocal(), jumpToUtcMs: null });
+    },
+
+    clearJumpToUtcMs: () => set({ jumpToUtcMs: null }),
+
+    setPlannedDurationMinutes: (minutes) => {
+      const sanitized =
+        minutes === null ? null : Math.max(30, Math.min(480, Math.round(minutes / 15) * 15));
+      set({ plannedDurationMinutes: sanitized });
+      save();
+    },
+
+    updateSettings: (partial) => {
+      const nextSettings = { ...get().settings, ...partial };
+      if (partial.language && isSupportedLanguage(partial.language)) {
+        setActiveLanguage(partial.language);
+        applyLanguageToDocument(partial.language);
+      }
+      set({ settings: nextSettings });
+      save();
+    },
+  };
+});
+
+export function getSelectedLocation(state: MoonWalkerState): SavedLocation {
+  return (
+    state.savedLocations.find((l) => l.id === state.selectedLocationId) ??
+    state.savedLocations[0]
+  );
+}
+
+export function parseLocalDateIso(dateIso: string): Date {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 15, 0, 0, 0);
+}
+
+export function isTodayIso(dateIso: string): boolean {
+  return dateIso === getTodayIsoLocal();
+}

@@ -1,0 +1,745 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppColors, NightVisionColors } from '@/core/constants/appConstants';
+import { useI18n } from '@/core/i18n';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import {
+  formatAltitudeDeg,
+  formatAzimuth,
+  formatLocalShortDate,
+  formatLocalTime,
+} from '@/core/utils/timeUtils';
+import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
+
+export interface MoonArcVisualizerProps {
+  /** Serie temporal completa (24h estándar o buffer extendido ej. 72h para scroll horizontal) */
+  evaluations: readonly HourlyMoonEvaluation[];
+  /** Índice global actualmente seleccionado por el Time Scrubber */
+  selectedIndex: number;
+  /** Ventana Óptima Lunar™ a destacar sobre la trayectoria */
+  optimalWindow: OptimalWindow | null;
+  /** Índice inicial de la ventana visible (por defecto 0) */
+  viewStartIndex?: number;
+  /** Número de puntos visibles simultáneamente (por defecto toda la serie) */
+  viewCount?: number;
+  /** Callback al arrastrar horizontalmente el gráfico para desplazar la ventana temporal */
+  onPanViewStart?: (nextViewStartIndex: number) => void;
+  /** Callback al tocar (click/tap sin arrastre) un punto del gráfico */
+  onSelectIndex?: (globalIndex: number) => void;
+  /** Altura del lienzo en px */
+  height?: number;
+}
+
+const PADDING = {
+  top: 40,
+  right: 14,
+  bottom: 30,
+  left: 40,
+} as const;
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+/**
+ * Devuelve un color RGBA elegante y sutil según la altitud solar (luminosidad diurna,
+ * hora dorada/crepúsculo y oscuridad nocturna), respetando el filtro rojo OLED en
+ * modo Visión Nocturna.
+ */
+function getSolarSkyColor(sunAltitudeDeg: number, nightVision: boolean): string {
+  if (nightVision) {
+    if (sunAltitudeDeg <= -12) return 'rgba(0, 0, 0, 0.96)';
+    if (sunAltitudeDeg < 0) {
+      const t = clamp01((sunAltitudeDeg + 12) / 12);
+      const r = Math.round(lerp(8, 52, t));
+      const g = Math.round(lerp(1, 9, t));
+      const b = Math.round(lerp(2, 11, t));
+      const a = lerp(0.92, 0.52, t);
+      return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+    }
+    const t = clamp01(sunAltitudeDeg / 25);
+    const r = Math.round(lerp(52, 84, t));
+    const g = Math.round(lerp(9, 15, t));
+    const b = Math.round(lerp(11, 18, t));
+    const a = lerp(0.52, 0.44, t);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+  }
+
+  if (sunAltitudeDeg <= -14) {
+    return 'rgba(5, 11, 26, 0.86)';
+  }
+  if (sunAltitudeDeg <= -6) {
+    const t = clamp01((sunAltitudeDeg + 14) / 8);
+    const r = Math.round(lerp(5, 28, t));
+    const g = Math.round(lerp(11, 52, t));
+    const b = Math.round(lerp(26, 108, t));
+    const a = lerp(0.86, 0.56, t);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+  }
+  if (sunAltitudeDeg <= 2) {
+    const t = clamp01((sunAltitudeDeg + 6) / 8);
+    const r = Math.round(lerp(28, 126, t));
+    const g = Math.round(lerp(52, 108, t));
+    const b = Math.round(lerp(108, 146, t));
+    const a = lerp(0.56, 0.40, t);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+  }
+  const t = clamp01((sunAltitudeDeg - 2) / 26);
+  const r = Math.round(lerp(126, 98, t));
+  const g = Math.round(lerp(108, 156, t));
+  const b = Math.round(lerp(146, 224, t));
+  const a = lerp(0.40, 0.46, t);
+  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+}
+
+export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
+  evaluations,
+  selectedIndex,
+  optimalWindow,
+  viewStartIndex = 0,
+  viewCount,
+  onPanViewStart,
+  onSelectIndex,
+  height = 224,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const isDraggingRef = useRef(false);
+  const didPanRef = useRef(false);
+  const dragStartClientXRef = useRef(0);
+  const dragStartViewIdxRef = useRef(0);
+  const [isGrabbing, setIsGrabbing] = useState(false);
+
+  const [width, setWidth] = useState(340);
+  const [nowUtcMs, setNowUtcMs] = useState(() => Date.now());
+  const { lang, t } = useI18n();
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+
+  const effectiveCount = Math.min(
+    evaluations.length,
+    Math.max(2, viewCount ?? evaluations.length),
+  );
+  const maxStart = Math.max(0, evaluations.length - effectiveCount);
+  const safeViewStart = Math.max(0, Math.min(maxStart, viewStartIndex));
+  const canPan = Boolean(onPanViewStart && maxStart > 0);
+
+  // Actualizar la franja vertical de hora actual cada 60 segundos
+  useEffect(() => {
+    const timer = setInterval(() => setNowUtcMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Observar ancho responsivo del contenedor
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const next = Math.max(240, Math.floor(el.getBoundingClientRect().width));
+      setWidth(next);
+    };
+    update();
+
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const globalIndexFromClientX = useCallback(
+    (clientX: number): number => {
+      const canvas = canvasRef.current;
+      if (!canvas || effectiveCount < 2) return safeViewStart;
+      const rect = canvas.getBoundingClientRect();
+      const plotW = rect.width - PADDING.left - PADDING.right;
+      const relX = Math.max(0, Math.min(plotW, clientX - rect.left - PADDING.left));
+      const ratio = relX / Math.max(1, plotW);
+      const localIdx = Math.round(ratio * (effectiveCount - 1));
+      return Math.max(0, Math.min(evaluations.length - 1, safeViewStart + localIdx));
+    },
+    [effectiveCount, evaluations.length, safeViewStart],
+  );
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!canPan && !onSelectIndex) return;
+    isDraggingRef.current = true;
+    didPanRef.current = false;
+    dragStartClientXRef.current = e.clientX;
+    dragStartViewIdxRef.current = safeViewStart;
+    if (canPan) setIsGrabbing(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    // Si no tiene modo pan (ej. PlannerScreen), seleccionar directamente
+    if (!canPan && onSelectIndex) {
+      onSelectIndex(globalIndexFromClientX(e.clientX));
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDraggingRef.current) return;
+
+    if (canPan && onPanViewStart) {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const dx = e.clientX - dragStartClientXRef.current;
+      if (Math.abs(dx) >= 5) {
+        didPanRef.current = true;
+      }
+      if (didPanRef.current) {
+        const plotW = Math.max(1, canvas.getBoundingClientRect().width - PADDING.left - PADDING.right);
+        const pxPerStep = plotW / Math.max(1, effectiveCount - 1);
+        // Arrastrar hacia la izquierda (dx < 0) avanza hacia horas posteriores (deltaSteps > 0)
+        const deltaSteps = Math.round(-dx / pxPerStep);
+        const nextStart = Math.max(0, Math.min(maxStart, dragStartViewIdxRef.current + deltaSteps));
+        onPanViewStart(nextStart);
+      }
+      return;
+    }
+
+    if (onSelectIndex) {
+      onSelectIndex(globalIndexFromClientX(e.clientX));
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    setIsGrabbing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    // Un toque limpio sin arrastre en modo pan salta el cursor a la hora tocada
+    if (canPan && !didPanRef.current && onSelectIndex) {
+      onSelectIndex(globalIndexFromClientX(e.clientX));
+    }
+  };
+
+  // Soporte de scroll horizontal con rueda/trackpad en escritorio
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (!canPan || !onPanViewStart) return;
+    const dominantDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (dominantDelta === 0) return;
+    e.preventDefault();
+    const stepDelta = dominantDelta > 0 ? 2 : -2;
+    onPanViewStart(Math.max(0, Math.min(maxStart, safeViewStart + stepDelta)));
+  };
+
+  // Dibujo del arco lunar visible a 60/120fps
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || evaluations.length < 2) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const visible = evaluations.slice(safeViewStart, safeViewStart + effectiveCount);
+    if (visible.length < 2) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const palette = nightVision ? NightVisionColors : AppColors;
+
+    const plotLeft = PADDING.left;
+    const plotRight = width - PADDING.right;
+    const plotTop = PADDING.top;
+    const plotBottom = height - PADDING.bottom;
+    const plotW = plotRight - plotLeft;
+    const plotH = plotBottom - plotTop;
+
+    // Escala vertical estable basada en toda la serie para que al hacer scroll horizontal la curva no "salte" en altura
+    let maxAlt = 65;
+    let minAlt = -35;
+    for (const ev of evaluations) {
+      if (ev.moon.position.altitudeDeg + 10 > maxAlt) {
+        maxAlt = Math.min(90, Math.ceil((ev.moon.position.altitudeDeg + 10) / 10) * 10);
+      }
+      if (ev.moon.position.altitudeDeg - 8 < minAlt) {
+        minAlt = Math.max(-75, Math.floor((ev.moon.position.altitudeDeg - 8) / 10) * 10);
+      }
+    }
+
+    const xOf = (localIdx: number) => plotLeft + (localIdx / (visible.length - 1)) * plotW;
+    const yOf = (altDeg: number) =>
+      plotTop + ((maxAlt - altDeg) / (maxAlt - minAlt)) * plotH;
+
+    const horizonY = yOf(0);
+    const skyH = Math.max(0, horizonY - plotTop);
+
+    // 1. Degradado elegante de luminosidad solar sobre el cielo
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(plotLeft, plotTop, plotW, plotH, 10);
+    ctx.clip();
+
+    ctx.fillStyle = nightVision ? '#000000' : '#050B1A';
+    ctx.fillRect(plotLeft, plotTop, plotW, plotH);
+
+    const solarGrad = ctx.createLinearGradient(plotLeft, 0, plotRight, 0);
+    const stopStep = Math.max(1, Math.floor(visible.length / 48));
+    for (let i = 0; i < visible.length; i += stopStep) {
+      const stop = i / (visible.length - 1);
+      solarGrad.addColorStop(
+        stop,
+        getSolarSkyColor(visible[i].moon.sunAltitudeDeg, nightVision),
+      );
+    }
+    solarGrad.addColorStop(
+      1,
+      getSolarSkyColor(visible[visible.length - 1].moon.sunAltitudeDeg, nightVision),
+    );
+
+    ctx.fillStyle = solarGrad;
+    ctx.fillRect(plotLeft, plotTop, plotW, skyH);
+
+    const zenithShade = ctx.createLinearGradient(0, plotTop, 0, horizonY);
+    zenithShade.addColorStop(0, nightVision ? 'rgba(0, 0, 0, 0.45)' : 'rgba(5, 11, 26, 0.34)');
+    zenithShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = zenithShade;
+    ctx.fillRect(plotLeft, plotTop, plotW, skyH);
+
+    ctx.fillStyle = nightVision ? 'rgba(0, 0, 0, 0.96)' : 'rgba(4, 9, 20, 0.78)';
+    ctx.fillRect(plotLeft, horizonY, plotW, Math.max(0, plotBottom - horizonY));
+
+    // 2. Líneas de guía de altitud + separador sutil de cambio de día (00:00 local)
+    const guideAlts = [60, 30, -30].filter((a) => a < maxAlt - 4 && a > minAlt + 4);
+    for (const alt of guideAlts) {
+      const y = yOf(alt);
+      ctx.strokeStyle = nightVision
+        ? 'rgba(153, 52, 52, 0.16)'
+        : 'rgba(221, 229, 242, 0.10)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, y);
+      ctx.lineTo(plotRight, y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Separadores sutiles de medianoche (00:00) para ubicar qué día estás viendo al hacer scroll
+    for (let i = 1; i < visible.length - 1; i += 1) {
+      const dPrev = new Date(visible[i - 1].timestampUtcMs);
+      const dCurr = new Date(visible[i].timestampUtcMs);
+      if (dCurr.getDate() !== dPrev.getDate()) {
+        const mx = xOf(i);
+        ctx.strokeStyle = nightVision
+          ? 'rgba(153, 52, 52, 0.22)'
+          : 'rgba(221, 229, 242, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(mx, plotTop);
+        ctx.lineTo(mx, plotBottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '600 9px Inter, sans-serif';
+        ctx.fillStyle = nightVision
+          ? 'rgba(184, 57, 57, 0.75)'
+          : 'rgba(164, 176, 192, 0.72)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(formatLocalShortDate(visible[i].timestampUtcMs, lang), mx + 4, plotTop + 4);
+      }
+    }
+
+    // 3. Franja dorada de la Ventana Óptima Lunar™ bajo la curva (si es visible en este tramo)
+    if (optimalWindow) {
+      const winIndices: number[] = [];
+      for (let i = 0; i < visible.length; i += 1) {
+        const ts = visible[i].timestampUtcMs;
+        if (ts >= optimalWindow.startUtcMs && ts <= optimalWindow.endUtcMs) {
+          winIndices.push(i);
+        }
+      }
+
+      if (winIndices.length >= 2) {
+        const first = winIndices[0];
+        const last = winIndices[winIndices.length - 1];
+
+        const areaGrad = ctx.createLinearGradient(0, plotTop, 0, horizonY);
+        if (nightVision) {
+          areaGrad.addColorStop(0, 'rgba(224, 72, 62, 0.25)');
+          areaGrad.addColorStop(1, 'rgba(224, 72, 62, 0.04)');
+        } else {
+          areaGrad.addColorStop(0, 'rgba(247, 210, 106, 0.32)');
+          areaGrad.addColorStop(1, 'rgba(247, 210, 106, 0.05)');
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(xOf(first), horizonY);
+        for (const i of winIndices) {
+          const alt = Math.max(0, visible[i].moon.position.altitudeDeg);
+          ctx.lineTo(xOf(i), yOf(alt));
+        }
+        ctx.lineTo(xOf(last), horizonY);
+        ctx.closePath();
+        ctx.fillStyle = areaGrad;
+        ctx.fill();
+      }
+    }
+
+    // 4. Franja vertical de la HORA ACTUAL ("Ahora") si entra dentro de la ventana visible
+    const startTs = visible[0].timestampUtcMs;
+    const endTs = visible[visible.length - 1].timestampUtcMs;
+    let nowX: number | null = null;
+    if (nowUtcMs >= startTs && nowUtcMs <= endTs) {
+      const nowRatio = (nowUtcMs - startTs) / Math.max(1, endTs - startTs);
+      nowX = plotLeft + nowRatio * plotW;
+
+      const bandW = 14;
+      const nowBandGrad = ctx.createLinearGradient(nowX - bandW / 2, 0, nowX + bandW / 2, 0);
+      if (nightVision) {
+        nowBandGrad.addColorStop(0, 'rgba(216, 74, 74, 0)');
+        nowBandGrad.addColorStop(0.5, 'rgba(216, 74, 74, 0.22)');
+        nowBandGrad.addColorStop(1, 'rgba(216, 74, 74, 0)');
+      } else {
+        nowBandGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        nowBandGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.20)');
+        nowBandGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      }
+      ctx.fillStyle = nowBandGrad;
+      ctx.fillRect(nowX - bandW / 2, plotTop, bandW, plotH);
+
+      ctx.strokeStyle = nightVision
+        ? 'rgba(216, 74, 74, 0.72)'
+        : 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(nowX, plotTop);
+      ctx.lineTo(nowX, plotBottom);
+      ctx.stroke();
+
+      ctx.fillStyle = nightVision ? '#D84A4A' : '#38BDF8';
+      ctx.beginPath();
+      ctx.arc(nowX, horizonY, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Línea del horizonte (0°)
+    ctx.strokeStyle = nightVision
+      ? 'rgba(184, 57, 57, 0.44)'
+      : 'rgba(221, 229, 242, 0.46)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, horizonY);
+    ctx.lineTo(plotRight, horizonY);
+    ctx.stroke();
+
+    // 6. Curva de altitud lunar (bajo horizonte atenuado, sobre horizonte brillante)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, horizonY, plotW, plotBottom - horizonY);
+    ctx.clip();
+    ctx.strokeStyle = nightVision
+      ? 'rgba(104, 33, 33, 0.56)'
+      : 'rgba(128, 144, 172, 0.56)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    visible.forEach((ev, idx) => {
+      const x = xOf(idx);
+      const y = yOf(ev.moon.position.altitudeDeg);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, plotW, skyH);
+    ctx.clip();
+    ctx.strokeStyle = palette.moonSilver;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    visible.forEach((ev, idx) => {
+      const x = xOf(idx);
+      const y = yOf(ev.moon.position.altitudeDeg);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    if (optimalWindow) {
+      ctx.strokeStyle = palette.accentGold;
+      ctx.lineWidth = 3.2;
+      ctx.shadowColor = nightVision
+        ? 'rgba(224, 72, 62, 0.35)'
+        : 'rgba(247, 210, 106, 0.65)';
+      ctx.shadowBlur = nightVision ? 5 : 10;
+      ctx.beginPath();
+      let started = false;
+      visible.forEach((ev, idx) => {
+        if (
+          ev.timestampUtcMs >= optimalWindow.startUtcMs &&
+          ev.timestampUtcMs <= optimalWindow.endUtcMs
+        ) {
+          const x = xOf(idx);
+          const y = yOf(ev.moon.position.altitudeDeg);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+
+    // 7. Etiqueta discreta "AHORA" / "NOW" / "MAINT." / "JETZT"
+    if (nowX !== null) {
+      const nowLabel = t.home.nowBadge;
+      const labelW = Math.max(40, nowLabel.length * 6.5 + 10);
+      const labelH = 14;
+      const lx = Math.max(plotLeft + 4, Math.min(plotRight - labelW - 4, nowX - labelW / 2));
+      const ly = plotBottom - labelH - 4;
+      ctx.fillStyle = nightVision
+        ? 'rgba(28, 5, 8, 0.92)'
+        : 'rgba(8, 25, 48, 0.88)';
+      ctx.strokeStyle = nightVision
+        ? 'rgba(216, 74, 74, 0.5)'
+        : 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly, labelW, labelH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 8.5px Inter, sans-serif';
+      ctx.fillStyle = nightVision ? '#D84A4A' : '#7DD3FC';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(nowLabel, lx + labelW / 2, ly + labelH / 2 + 0.5);
+    }
+
+    // 8. Marcadores de Salida y Puesta lunar visibles en el tramo actual
+    for (let i = 1; i < visible.length; i += 1) {
+      const prevAlt = visible[i - 1].moon.position.altitudeDeg;
+      const currAlt = visible[i].moon.position.altitudeDeg;
+      if ((prevAlt <= 0 && currAlt > 0) || (prevAlt >= 0 && currAlt < 0)) {
+        const frac = Math.abs(prevAlt) / Math.max(0.0001, Math.abs(currAlt - prevAlt));
+        const crossIdx = i - 1 + frac;
+        const cx = xOf(crossIdx);
+        const isRise = currAlt > prevAlt;
+        const crossTs =
+          visible[i - 1].timestampUtcMs +
+          frac * (visible[i].timestampUtcMs - visible[i - 1].timestampUtcMs);
+
+        ctx.fillStyle = isRise ? palette.accentGold : palette.cloudGray;
+        ctx.beginPath();
+        ctx.arc(cx, horizonY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isRise ? palette.accentGold : palette.cloudGray;
+        ctx.fillText(
+          `${isRise ? '↑' : '↓'} ${formatLocalTime(crossTs, lang)}`,
+          Math.max(plotLeft + 26, Math.min(plotRight - 26, cx)),
+          horizonY + 6,
+        );
+      }
+    }
+
+    // Indicadores muy discretos en los bordes si se puede hacer scroll horizontal
+    if (canPan) {
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.42)';
+      if (safeViewStart > 0) {
+        ctx.textAlign = 'left';
+        ctx.fillText('‹', plotLeft + 5, plotTop + 14);
+      }
+      if (safeViewStart < maxStart) {
+        ctx.textAlign = 'right';
+        ctx.fillText('›', plotRight - 5, plotTop + 14);
+      }
+    }
+
+    ctx.strokeStyle = nightVision
+      ? 'rgba(52, 10, 16, 0.7)'
+      : 'rgba(221, 229, 242, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(plotLeft, plotTop, plotW, plotH, 10);
+    ctx.stroke();
+
+    ctx.restore(); // Fin clip interior
+
+    // Eje Y (altitud)
+    ctx.font = '500 11px Inter, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (const alt of guideAlts) {
+      ctx.fillStyle = nightVision
+        ? 'rgba(153, 52, 52, 0.78)'
+        : 'rgba(164, 176, 192, 0.74)';
+      ctx.fillText(`${alt > 0 ? '+' : ''}${alt}°`, plotLeft - 6, yOf(alt));
+    }
+    ctx.fillStyle = palette.moonSilver;
+    ctx.fillText('0°', plotLeft - 6, horizonY);
+
+    // Eje X (5 marcas dinámicas del tramo visible)
+    const tickFractions = [0, 0.25, 0.5, 0.75, 1];
+    ctx.font = '600 11px Inter, sans-serif';
+    ctx.fillStyle = nightVision
+      ? 'rgba(153, 52, 52, 0.82)'
+      : 'rgba(164, 176, 192, 0.80)';
+    ctx.textBaseline = 'top';
+
+    tickFractions.forEach((f, idx) => {
+      const localIdx = Math.round(f * (visible.length - 1));
+      const x = xOf(localIdx);
+      ctx.textAlign = idx === 0 ? 'left' : idx === tickFractions.length - 1 ? 'right' : 'center';
+      ctx.fillText(formatLocalTime(visible[localIdx].timestampUtcMs, lang), x, plotBottom + 8);
+    });
+
+    // 9. Cursor del instante seleccionado + Orbe Lunar + Pill HUD
+    const localSel = selectedIndex - safeViewStart;
+    if (localSel >= 0 && localSel < visible.length) {
+      const current = visible[localSel];
+      const curX = xOf(localSel);
+      const curAlt = current.moon.position.altitudeDeg;
+      const curY = yOf(curAlt);
+      const aboveHorizon = curAlt > 0;
+
+      ctx.strokeStyle = aboveHorizon
+        ? nightVision
+          ? 'rgba(224, 72, 62, 0.48)'
+          : 'rgba(247, 210, 106, 0.52)'
+        : nightVision
+          ? 'rgba(104, 33, 33, 0.38)'
+          : 'rgba(164, 176, 192, 0.34)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(curX, plotTop);
+      ctx.lineTo(curX, plotBottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (aboveHorizon && !nightVision) {
+        const orbGlow = ctx.createRadialGradient(curX, curY, 2, curX, curY, 16);
+        orbGlow.addColorStop(0, 'rgba(247, 210, 106, 0.68)');
+        orbGlow.addColorStop(1, 'rgba(247, 210, 106, 0)');
+        ctx.fillStyle = orbGlow;
+        ctx.beginPath();
+        ctx.arc(curX, curY, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = aboveHorizon ? palette.accentGold : palette.mutedSlate;
+      ctx.strokeStyle = palette.midnightBlue;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const trendArrow =
+        current.moon.position.trend === 'rising'
+          ? '↗'
+          : current.moon.position.trend === 'setting'
+            ? '↘'
+            : '★';
+      const hudText = `${formatLocalTime(current.timestampUtcMs, lang)} · ${formatAltitudeDeg(curAlt)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)} ${trendArrow}`;
+
+      // Píldora HUD ampliada y de alta legibilidad para lectura rápida en móvil de noche
+      const isNarrow = width < 360;
+      const hudFontSize = isNarrow ? 13.5 : 15;
+      ctx.font = `700 ${hudFontSize}px Inter, sans-serif`;
+      const textW = ctx.measureText(hudText).width;
+      const pillW = Math.min(width - 8, textW + 24);
+      const pillH = 32;
+      const pillX = Math.max(4, Math.min(width - pillW - 4, curX - pillW / 2));
+      const pillY = 3;
+
+      ctx.fillStyle = nightVision
+        ? 'rgba(18, 3, 6, 0.98)'
+        : aboveHorizon
+          ? 'rgba(19, 28, 51, 0.96)'
+          : 'rgba(19, 28, 51, 0.88)';
+      ctx.strokeStyle = aboveHorizon
+        ? nightVision
+          ? 'rgba(216, 74, 74, 0.6)'
+          : 'rgba(247, 210, 106, 0.62)'
+        : nightVision
+          ? 'rgba(104, 33, 33, 0.5)'
+          : 'rgba(164, 176, 192, 0.42)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = aboveHorizon ? palette.starlight : palette.cloudGray;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hudText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+    }
+
+    ctx.restore();
+  }, [
+    evaluations,
+    selectedIndex,
+    optimalWindow,
+    safeViewStart,
+    effectiveCount,
+    maxStart,
+    canPan,
+    width,
+    height,
+    nightVision,
+    nowUtcMs,
+    lang,
+    t.home.nowBadge,
+  ]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        width: '100%',
+        position: 'relative',
+        userSelect: 'none',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleWheel}
+        style={{
+          width: '100%',
+          height: `${height}px`,
+          display: 'block',
+          borderRadius: '14px',
+          cursor: canPan
+            ? isGrabbing
+              ? 'grabbing'
+              : 'grab'
+            : onSelectIndex
+              ? 'ew-resize'
+              : 'default',
+          touchAction: 'none',
+        }}
+        aria-label="Gráfico interactivo deslizable de trayectoria lunar, luminosidad solar, hora actual y Ventana Óptima Lunar"
+      />
+    </div>
+  );
+};

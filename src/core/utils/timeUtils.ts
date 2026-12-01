@@ -1,0 +1,127 @@
+/**
+ * Utilidades de tiempo (UTC Strict -> Local solo en UI), Noche Operativa
+ * y formateo localizado de azimut/altitud/duración.
+ */
+
+import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
+import { getLocaleTag, type AppLanguage } from '@/core/i18n/translations';
+
+export interface OperationalNightBounds {
+  /** 12:00 PM local del día seleccionado (almacenado como epoch UTC ms) */
+  readonly startUtcMs: number;
+  /** 12:00 PM local del día siguiente (almacenado como epoch UTC ms) */
+  readonly endUtcMs: number;
+  /** Clave de fecha local YYYY-MM-DD de inicio de la noche */
+  readonly nightDateKey: string;
+}
+
+/**
+ * Calcula los límites de la "Noche Operativa" para una fecha dada:
+ * Bloque continuo de 12:00 PM local del día seleccionado a 12:00 PM local del día siguiente.
+ * Si la fecha de referencia es anterior a las 12:00 PM local y `autoAlignToActiveNight` es true,
+ * pertenece a la Noche Operativa que comenzó el día anterior.
+ */
+export function getOperationalNightBounds(
+  referenceDate: Date = new Date(),
+  autoAlignToActiveNight = true,
+): OperationalNightBounds {
+  const localYear = referenceDate.getFullYear();
+  const localMonth = referenceDate.getMonth();
+  const localDay = referenceDate.getDate();
+  const localHour = referenceDate.getHours();
+
+  const dayOffset = autoAlignToActiveNight && localHour < 12 ? -1 : 0;
+
+  const startLocal = new Date(localYear, localMonth, localDay + dayOffset, 12, 0, 0, 0);
+  const endLocal = new Date(localYear, localMonth, localDay + dayOffset + 1, 12, 0, 0, 0);
+
+  const y = startLocal.getFullYear();
+  const m = String(startLocal.getMonth() + 1).padStart(2, '0');
+  const d = String(startLocal.getDate()).padStart(2, '0');
+
+  return {
+    startUtcMs: startLocal.getTime(),
+    endUtcMs: endLocal.getTime(),
+    nightDateKey: `${y}-${m}-${d}`,
+  };
+}
+
+/** Formatea un instante UTC (ms) en hora local HH:mm */
+export function formatLocalTime(utcMs: number, lang: AppLanguage = getActiveLanguage()): string {
+  const date = new Date(utcMs);
+  return date.toLocaleTimeString(getLocaleTag(lang), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+/** Formatea un instante UTC (ms) en fecha legible corta, ej. "Lun 30 Nov" */
+export function formatLocalShortDate(
+  utcMs: number,
+  lang: AppLanguage = getActiveLanguage(),
+): string {
+  const date = new Date(utcMs);
+  const formatted = date.toLocaleDateString(getLocaleTag(lang), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+/** Formatea una duración en minutos como "3h 25m" o "45m" */
+export function formatDurationMinutes(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(safe / 60);
+  const minutes = safe % 60;
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}
+
+const CARDINAL_DIRECTIONS_16_BY_LANG: Record<AppLanguage, readonly string[]> = {
+  es: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
+  en: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
+  fr: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
+  de: ['N', 'NNO', 'NO', 'ONO', 'O', 'OSO', 'SO', 'SSO', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
+};
+
+/** Normaliza un ángulo en grados al rango [0, 360) */
+export function normalizeDegrees(deg: number): number {
+  const mod = deg % 360;
+  return mod < 0 ? mod + 360 : mod;
+}
+
+/** Convierte un azimut en grados (0° = N, 90° = E, 180° = S, 270° = O/W) a punto cardinal */
+export function azimuthToCardinal(
+  azimuthDeg: number,
+  precision: 8 | 16 = 8,
+  lang: AppLanguage = getActiveLanguage(),
+): string {
+  const normalized = normalizeDegrees(azimuthDeg);
+  if (precision === 16) {
+    const idx = Math.round(normalized / 22.5) % 16;
+    return CARDINAL_DIRECTIONS_16_BY_LANG[lang][idx];
+  }
+  const idx = Math.round(normalized / 45) % 8;
+  return getTranslations(lang).cardinals8[idx];
+}
+
+/** Formatea altitud con signo explícito, ej. "+42.5°" o "-14.2°" */
+export function formatAltitudeDeg(altitudeDeg: number): string {
+  const rounded = Number(altitudeDeg.toFixed(1));
+  const sign = rounded > 0 ? '+' : '';
+  return `${sign}${rounded.toFixed(1)}°`;
+}
+
+/** Formatea azimut completo, ej. "138° SE" */
+export function formatAzimuth(azimuthDeg: number, lang: AppLanguage = getActiveLanguage()): string {
+  const norm = Math.round(normalizeDegrees(azimuthDeg)) % 360;
+  return `${norm}° ${azimuthToCardinal(norm, 8, lang)}`;
+}
+
+/** Clave de caché geoespacial redondeada a 2 decimales (~1.1 km) */
+export function buildGeospatialCacheKey(latitude: number, longitude: number): string {
+  return `weather_${latitude.toFixed(2)}_${longitude.toFixed(2)}`;
+}

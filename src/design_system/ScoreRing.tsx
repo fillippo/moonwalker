@@ -1,0 +1,180 @@
+import React, { useId } from 'react';
+import { useI18n } from '@/core/i18n';
+import { getScoreVisualMeta } from '@/core/theme/appTheme';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+
+export interface ScoreRingProps {
+  /** Puntuación Moon Walking Score 2.0 (0 a 100) o porcentaje de visibilidad diurna */
+  score: number;
+  /** Modo de visualización: puntuación nocturna (/100) o visibilidad diurna (%) */
+  mode?: 'night_score' | 'daytime_visibility';
+  /** Etiqueta personalizada opcional en la píldora inferior */
+  customLabel?: string;
+  /** Tamaño exterior en px */
+  size?: number;
+  /** Grosor del anillo en px */
+  strokeWidth?: number;
+  /** Muestra etiqueta semántica debajo del número */
+  showLabel?: boolean;
+  /** Etiqueta compacta opcional */
+  compact?: boolean;
+}
+
+export const ScoreRing: React.FC<ScoreRingProps> = ({
+  score,
+  mode = 'night_score',
+  customLabel,
+  size = 128,
+  strokeWidth = 10,
+  showLabel = true,
+  compact = false,
+}) => {
+  const gradId = useId();
+  const { lang, t } = useI18n();
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  const isDaytime = mode === 'daytime_visibility';
+
+  const baseMeta = getScoreVisualMeta(clamped, nightVision, lang);
+  const color = isDaytime
+    ? nightVision
+      ? '#C43B35'
+      : clamped >= 40
+        ? '#38BDF8'
+        : '#94A3B8'
+    : baseMeta.color;
+  const accentColor = isDaytime
+    ? nightVision
+      ? '#DF4840'
+      : '#DDE5F2'
+    : baseMeta.accentColor;
+  const glowColor = isDaytime
+    ? nightVision
+      ? 'rgba(196, 59, 53, 0.14)'
+      : 'rgba(56, 189, 248, 0.20)'
+    : baseMeta.glowColor;
+  const pillLabel = customLabel ?? (isDaytime ? t.daytime.daytimePill : baseMeta.label);
+
+  const center = size / 2;
+  const radius = center - strokeWidth - 2;
+  const circumference = 2 * Math.PI * radius;
+  const progressOffset = circumference * (1 - clamped / 100);
+
+  return (
+    <div
+      style={{
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: compact ? '4px' : '8px',
+        userSelect: 'none',
+      }}
+    >
+      <div style={{ position: 'relative', width: size, height: size }}>
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          style={{
+            transform: 'rotate(-90deg)',
+            filter: nightVision ? 'none' : `drop-shadow(0 0 12px ${glowColor})`,
+          }}
+          aria-label={
+            isDaytime
+              ? `Visibilidad diurna lunar ${clamped} por ciento`
+              : `Moon Score ${clamped} sobre 100, ${baseMeta.shortLabel}`
+          }
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={accentColor} />
+              <stop offset="100%" stopColor={color} />
+            </linearGradient>
+          </defs>
+
+          {/* Pista de fondo */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill={nightVision ? 'rgba(0, 0, 0, 0.7)' : 'rgba(8, 18, 41, 0.55)'}
+            stroke={nightVision ? 'rgba(153, 52, 52, 0.24)' : 'rgba(221, 229, 242, 0.1)'}
+            strokeWidth={strokeWidth}
+          />
+
+          {/* Progreso animado */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={progressOffset}
+            style={{
+              transition: 'stroke-dashoffset 140ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          />
+        </svg>
+
+        {/* Valor numérico central */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <span
+            className="mw-display mw-tabular"
+            style={{
+              fontSize: compact ? `${Math.round(size * 0.30)}px` : `${Math.round(size * 0.28)}px`,
+              fontWeight: 700,
+              lineHeight: 1,
+              color: 'var(--mw-text-primary)',
+            }}
+          >
+            {isDaytime ? `${clamped}%` : clamped}
+          </span>
+          <span
+            className="mw-tabular"
+            style={{
+              fontSize: compact ? '9.5px' : '10.5px',
+              fontWeight: 500,
+              color: 'var(--mw-text-secondary)',
+              marginTop: '3px',
+              letterSpacing: '0.04em',
+            }}
+          >
+            {isDaytime ? t.daytime.visibleUnit : '/ 100'}
+          </span>
+        </div>
+      </div>
+
+      {showLabel && (
+        <span
+          className="mw-display"
+          style={{
+            fontSize: compact ? '10px' : '10.5px',
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            color,
+            background: glowColor,
+            border: `1px solid ${color}44`,
+            padding: compact ? '3px 8px' : '4px 10px',
+            borderRadius: '9999px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {pillLabel}
+        </span>
+      )}
+    </div>
+  );
+};

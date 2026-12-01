@@ -1,0 +1,848 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { WeatherSeverity } from '@/domain/models';
+
+export interface RealisticMoonWidgetProps {
+  /**
+   * Ciclo sinódico normalizado (0.0 a 1.0):
+   * 0.0 = Luna Nueva, 0.25 = Cuarto Creciente, 0.5 = Luna Llena, 0.75 = Cuarto Menguante
+   */
+  phase: number;
+  /**
+   * Rotación topocéntrica neta del disco lunar en radianes (brightLimbAngle - parallacticAngle).
+   * Hace que la inclinación de la luna en pantalla coincida con su orientación real en el cielo.
+   */
+  visualTiltRad?: number;
+  /** Altitud lunar actual en grados (si <= 0°, se atenúa ligeramente indicando bajo horizonte) */
+  altitudeDeg?: number;
+  /** Porcentaje de nubosidad actual (0 a 100 %) */
+  cloudsPercent?: number;
+  /** Probabilidad de precipitación (0 a 100 %) */
+  precipitationProbabilityPercent?: number;
+  /** Precipitación en mm/h */
+  precipitationMm?: number;
+  /** Velocidad del viento en m/s (modula deriva de nubes e inclinación de gotas/nieve) */
+  windSpeedMs?: number;
+  /** Temperatura del aire en °C (si es < 0°C, cualquier precipitación se renderiza como nieve) */
+  temperatureC?: number;
+  /** Visibilidad horizontal en metros (baja visibilidad añade bruma/niebla realista) */
+  visibilityMeters?: number;
+  /** Condición meteorológica simplificada (rain, storm, snow, fog, etc.) */
+  weatherSeverity?: WeatherSeverity;
+  /** Anima suavemente nubes, lluvia y nieve en el visor principal */
+  animateAtmosphere?: boolean;
+  /** Diámetro visual del disco lunar en px (el aura ocupa un pequeño margen adicional) */
+  size?: number;
+  /** Ruta opcional de textura fotográfica HD de Luna Llena sobre fondo transparente */
+  textureUrl?: string;
+  /** Opacidad de la luz cenicienta (Earthshine) en la cara oscura (defecto ~0.075) */
+  earthshineOpacity?: number;
+  /** Muestra un sutil halo atmosférico proporcional a la iluminación */
+  showGlow?: boolean;
+  /** Etiqueta accesible opcional */
+  ariaLabel?: string;
+}
+
+const TEXTURE_RES = 256;
+const CLOUD_W = 256;
+const CLOUD_H = 128;
+
+let cachedProceduralAlbedo: Uint8ClampedArray | null = null;
+let cachedCloudDensity: Float32Array | null = null;
+
+/** Semillas deterministas de partículas de lluvia/nieve (cero allocs por frame) */
+interface PrecipParticle {
+  readonly x0: number; // [0, 1)
+  readonly y0: number; // [0, 1)
+  readonly speed: number; // multiplicador de velocidad
+  readonly length: number; // longitud relativa de gota o radio de copo
+  readonly alpha: number; // opacidad base
+  readonly swayPhase: number;
+}
+
+const PRECIP_PARTICLES: readonly PrecipParticle[] = Array.from({ length: 44 }, (_, i) => {
+  const s1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453;
+  const s2 = Math.sin(i * 78.233 + 4.56) * 24634.6345;
+  const s3 = Math.sin(i * 39.425 + 7.89) * 19384.2134;
+  const s4 = Math.sin(i * 93.117 + 2.34) * 31823.7321;
+  const f = (v: number) => v - Math.floor(v);
+  return {
+    x0: f(s1),
+    y0: f(s2),
+    speed: 0.78 + f(s3) * 0.55,
+    length: 0.72 + f(s4) * 0.65,
+    alpha: 0.35 + f(s1 + s3) * 0.5,
+    swayPhase: f(s2 + s4) * Math.PI * 2,
+  };
+});
+
+function hash2D(ix: number, iy: number): number {
+  const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function smoothNoise(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const a = hash2D(ix, iy);
+  const b = hash2D(ix + 1, iy);
+  const c = hash2D(ix, iy + 1);
+  const d = hash2D(ix + 1, iy + 1);
+
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function tileableNoiseX(x: number, y: number, periodX: number): number {
+  const ix0 = ((Math.floor(x) % periodX) + periodX) % periodX;
+  const ix1 = (ix0 + 1) % periodX;
+  const iy = Math.floor(y);
+  const fx = x - Math.floor(x);
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const a = hash2D(ix0, iy);
+  const b = hash2D(ix1, iy);
+  const c = hash2D(ix0, iy + 1);
+  const d = hash2D(ix1, iy + 1);
+
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm(x: number, y: number, octaves = 4): number {
+  let value = 0;
+  let amp = 0.5;
+  let freq = 1;
+  for (let i = 0; i < octaves; i += 1) {
+    value += amp * smoothNoise(x * freq, y * freq);
+    freq *= 2.04;
+    amp *= 0.5;
+  }
+  return value;
+}
+
+function getSeamlessCloudDensity(): Float32Array {
+  if (cachedCloudDensity) return cachedCloudDensity;
+
+  const field = new Float32Array(CLOUD_W * CLOUD_H);
+  for (let y = 0; y < CLOUD_H; y += 1) {
+    const ny = y / CLOUD_H;
+    const vertFade = Math.sin(ny * Math.PI);
+
+    for (let x = 0; x < CLOUD_W; x += 1) {
+      const nx = x / CLOUD_W;
+      const n1 = tileableNoiseX(nx * 4, ny * 6.5 + 1.3, 4);
+      const n2 = tileableNoiseX(nx * 8 + 1.7, ny * 13.0 + 4.1, 8);
+      const n3 = tileableNoiseX(nx * 16 + 3.1, ny * 26.0 + 8.7, 16);
+      const n4 = tileableNoiseX(nx * 32 + 5.9, ny * 48.0 + 2.4, 32);
+
+      const raw = n1 * 0.5 + n2 * 0.28 + n3 * 0.14 + n4 * 0.08;
+      field[y * CLOUD_W + x] = Math.max(0, Math.min(1, raw * (0.45 + 0.55 * vertFade)));
+    }
+  }
+
+  cachedCloudDensity = field;
+  return field;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function getProceduralLunarAlbedo(): Uint8ClampedArray {
+  if (cachedProceduralAlbedo) return cachedProceduralAlbedo;
+
+  const data = new Uint8ClampedArray(TEXTURE_RES * TEXTURE_RES * 4);
+  const half = TEXTURE_RES / 2;
+
+  const maria = [
+    { x: -0.34, y: -0.14, rx: 0.34, ry: 0.44, depth: 0.30 },
+    { x: -0.18, y: -0.36, rx: 0.28, ry: 0.24, depth: 0.34 },
+    { x: 0.14, y: -0.30, rx: 0.21, ry: 0.19, depth: 0.31 },
+    { x: 0.31, y: -0.08, rx: 0.22, ry: 0.20, depth: 0.33 },
+    { x: 0.46, y: 0.10, rx: 0.18, ry: 0.20, depth: 0.27 },
+    { x: 0.62, y: -0.18, rx: 0.13, ry: 0.11, depth: 0.32 },
+    { x: -0.16, y: 0.25, rx: 0.22, ry: 0.18, depth: 0.24 },
+    { x: 0.20, y: 0.22, rx: 0.15, ry: 0.14, depth: 0.21 },
+    { x: 0.02, y: -0.62, rx: 0.32, ry: 0.11, depth: 0.24 },
+  ];
+
+  const craters = [
+    { x: -0.10, y: 0.62, r: 0.085, bright: 0.24, rayReach: 0.62 },
+    { x: -0.26, y: -0.06, r: 0.075, bright: 0.20, rayReach: 0.36 },
+    { x: -0.49, y: -0.08, r: 0.055, bright: 0.16, rayReach: 0.25 },
+    { x: -0.62, y: -0.34, r: 0.048, bright: 0.18, rayReach: 0.18 },
+    { x: 0.06, y: -0.02, r: 0.06, bright: 0.09, rayReach: 0.0 },
+    { x: 0.34, y: 0.44, r: 0.08, bright: 0.11, rayReach: 0.0 },
+    { x: -0.40, y: 0.40, r: 0.07, bright: 0.10, rayReach: 0.0 },
+  ];
+
+  for (let py = 0; py < TEXTURE_RES; py += 1) {
+    for (let px = 0; px < TEXTURE_RES; px += 1) {
+      const idx = (py * TEXTURE_RES + px) * 4;
+      const nx = (px + 0.5 - half) / half;
+      const ny = (py + 0.5 - half) / half;
+      const r2 = nx * nx + ny * ny;
+
+      if (r2 > 1.0) {
+        data[idx + 3] = 0;
+        continue;
+      }
+
+      const nz = Math.sqrt(Math.max(0, 1 - r2));
+      const sx = nx / (0.65 + 0.35 * nz);
+      const sy = ny / (0.65 + 0.35 * nz);
+
+      const macroNoise = fbm(sx * 3.4 + 4.2, sy * 3.4 + 1.9, 4);
+      const microNoise = fbm(sx * 14.0 + 11.3, sy * 14.0 + 7.1, 3);
+
+      let albedo = 0.72 + (macroNoise - 0.5) * 0.24 + (microNoise - 0.5) * 0.13;
+
+      for (const m of maria) {
+        const dx = (nx - m.x) / m.rx;
+        const dy = (ny - m.y) / m.ry;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const edgeJitter = (macroNoise - 0.5) * 0.42;
+        if (dist + edgeJitter < 1.0) {
+          const influence = Math.max(0, 1 - (dist + edgeJitter));
+          const smooth = influence * influence * (3 - 2 * influence);
+          albedo -= m.depth * smooth;
+        }
+      }
+
+      for (const c of craters) {
+        const dx = nx - c.x;
+        const dy = ny - c.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < c.r * 1.45) {
+          const rim = Math.exp(-Math.pow((d - c.r * 0.78) / (c.r * 0.26), 2));
+          const bowl = d < c.r * 0.65 ? -0.07 * (1 - d / (c.r * 0.65)) : 0;
+          albedo += rim * c.bright + bowl;
+        }
+        if (c.rayReach > 0 && d > c.r * 0.5 && d < c.rayReach) {
+          const angle = Math.atan2(dy, dx);
+          const rayPattern = Math.pow(0.5 + 0.5 * Math.sin(angle * 7 + c.x * 13), 4);
+          const fade = 1 - d / c.rayReach;
+          albedo += rayPattern * fade * c.bright * 0.48;
+        }
+      }
+
+      const limb = 0.84 + 0.16 * Math.pow(nz, 0.35);
+      albedo = Math.max(0.24, Math.min(0.98, albedo * limb));
+
+      data[idx] = Math.round(Math.min(255, albedo * 246));
+      data[idx + 1] = Math.round(Math.min(255, albedo * 241));
+      data[idx + 2] = Math.round(Math.min(255, albedo * 230));
+      data[idx + 3] = 255;
+    }
+  }
+
+  cachedProceduralAlbedo = data;
+  return data;
+}
+
+function extractImageAlbedo(img: HTMLImageElement): Uint8ClampedArray {
+  const off = document.createElement('canvas');
+  off.width = TEXTURE_RES;
+  off.height = TEXTURE_RES;
+  const ctx = off.getContext('2d');
+  if (!ctx) return getProceduralLunarAlbedo();
+  ctx.drawImage(img, 0, 0, TEXTURE_RES, TEXTURE_RES);
+  return ctx.getImageData(0, 0, TEXTURE_RES, TEXTURE_RES).data;
+}
+
+function buildCloudLayerCanvas(
+  targetCanvas: HTMLCanvasElement,
+  cloudsPercent: number,
+  illumination: number,
+  isStorm: boolean,
+  nightVision: boolean,
+): void {
+  const ctx = targetCanvas.getContext('2d');
+  if (!ctx) return;
+
+  const density = getSeamlessCloudDensity();
+  const img = ctx.createImageData(CLOUD_W, CLOUD_H);
+  const out = img.data;
+
+  const cov = Math.max(0, Math.min(1, cloudsPercent / 100));
+  const threshold = 0.78 - cov * 0.64;
+  const softness = 0.24 + (1 - cov) * 0.08;
+  const maxOpacity = Math.min(0.94, 0.34 + cov * 0.62 + (isStorm ? 0.08 : 0));
+
+  for (let y = 0; y < CLOUD_H; y += 1) {
+    for (let x = 0; x < CLOUD_W; x += 1) {
+      const i = y * CLOUD_W + x;
+      const d = density[i];
+      const idx = i * 4;
+
+      const alphaMask = smoothstep(threshold - softness * 0.5, threshold + softness, d);
+      if (alphaMask <= 0.004) {
+        out[idx + 3] = 0;
+        continue;
+      }
+
+      const thinEdge = Math.sin(Math.min(1, alphaMask) * Math.PI);
+      const coreThickness = alphaMask * alphaMask;
+      const backlit =
+        thinEdge * (0.28 + 0.72 * illumination) * (1 - cov * 0.35) * (isStorm ? 0.75 : 1);
+
+      let r: number;
+      let g: number;
+      let b: number;
+
+      if (nightVision) {
+        r = 10 + backlit * 82 + (1 - coreThickness) * 14;
+        g = 2 + backlit * 15;
+        b = 3 + backlit * 13;
+      } else {
+        const stormDark = isStorm ? 0.72 : 1;
+        const baseR = (11 + (1 - coreThickness) * 26) * stormDark;
+        const baseG = (21 + (1 - coreThickness) * 38) * stormDark;
+        const baseB = (45 + (1 - coreThickness) * 56) * stormDark;
+
+        r = baseR + backlit * 185;
+        g = baseG + backlit * 188;
+        b = baseB + backlit * 192;
+      }
+
+      out[idx] = Math.max(0, Math.min(255, Math.round(r)));
+      out[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      out[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      out[idx + 3] = Math.round(Math.min(1, alphaMask * maxOpacity) * 255);
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Calcula la intensidad visual de precipitación (0.0 a 1.0) y tipo ('none' | 'rain' | 'snow')
+ * combinando mm/h, probabilidad de precipitación (%) y código WMO (`weatherSeverity`).
+ */
+function resolvePrecipitationVisual(
+  precipitationMm: number,
+  precipitationProbabilityPercent: number,
+  severity: WeatherSeverity,
+  temperatureC = 10,
+): { kind: 'none' | 'rain' | 'snow'; intensity: number; isStorm: boolean } {
+  const isStorm = severity === 'storm';
+  const hasAnyPrecip =
+    severity === 'rain' ||
+    severity === 'snow' ||
+    isStorm ||
+    precipitationMm >= 0.05 ||
+    precipitationProbabilityPercent >= 45;
+
+  if (severity === 'snow' || (temperatureC < 0 && hasAnyPrecip && !isStorm)) {
+    const mmFactor = Math.min(1, precipitationMm / 2.2);
+    const popFactor = Math.max(0, (precipitationProbabilityPercent - 20) / 80);
+    return {
+      kind: 'snow',
+      intensity: Math.max(0.28, Math.min(1, Math.max(mmFactor, popFactor * 0.75))),
+      isStorm: false,
+    };
+  }
+
+  if (hasAnyPrecip) {
+    const mmFactor = Math.min(1, Math.sqrt(Math.max(0, precipitationMm) / 3.5));
+    const popFactor = Math.max(0, (precipitationProbabilityPercent - 35) / 65);
+    const base = isStorm ? 0.78 : severity === 'rain' ? 0.38 : 0.16;
+    return {
+      kind: temperatureC < 0 ? 'snow' : 'rain',
+      intensity: Math.max(base, Math.min(1, Math.max(mmFactor, popFactor * 0.72))),
+      isStorm,
+    };
+  }
+
+  return { kind: 'none', intensity: 0, isStorm: false };
+}
+
+export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
+  phase,
+  visualTiltRad = 0,
+  altitudeDeg = 30,
+  cloudsPercent = 0,
+  precipitationProbabilityPercent = 0,
+  precipitationMm = 0,
+  windSpeedMs = 2,
+  temperatureC = 10,
+  visibilityMeters = 12_000,
+  weatherSeverity = 'clear',
+  animateAtmosphere = true,
+  size = 136,
+  textureUrl = '/images/moon_full_hd.png',
+  earthshineOpacity = 0.075,
+  showGlow = true,
+  ariaLabel,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const shadedSphereRef = useRef<HTMLCanvasElement | null>(null);
+  const cloudLayerRef = useRef<HTMLCanvasElement | null>(null);
+  const atmosphereBufferRef = useRef<HTMLCanvasElement | null>(null);
+
+  const lastShadedKeyRef = useRef<string>('');
+  const lastCloudKeyRef = useRef<string>('');
+  const animTimeRef = useRef<number>(0);
+
+  const [photoAlbedo, setPhotoAlbedo] = useState<Uint8ClampedArray | null>(null);
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+
+  useEffect(() => {
+    if (!textureUrl) return;
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!cancelled && img.naturalWidth > 0) {
+        setPhotoAlbedo(extractImageAlbedo(img));
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setPhotoAlbedo(null);
+    };
+    img.src = textureUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [textureUrl]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pad = showGlow ? Math.round(size * 0.24) : 8;
+    const totalCss = size + pad * 2;
+    const clampedClouds = Math.max(0, Math.min(100, cloudsPercent));
+    const precip = resolvePrecipitationVisual(
+      precipitationMm,
+      precipitationProbabilityPercent,
+      weatherSeverity,
+      temperatureC,
+    );
+    // Niebla/bruma atmosférica cuando hay código fog o visibilidad < 6 km
+    const fogFactor =
+      weatherSeverity === 'fog'
+        ? Math.max(0.45, Math.min(0.88, 1 - visibilityMeters / 6_000))
+        : visibilityMeters < 5_000
+          ? Math.max(0, Math.min(0.55, (5_000 - visibilityMeters) / 5_000 * 0.55))
+          : 0;
+
+    if (canvas.width !== Math.round(totalCss * dpr) || canvas.height !== Math.round(totalCss * dpr)) {
+      canvas.width = Math.round(totalCss * dpr);
+      canvas.height = Math.round(totalCss * dpr);
+    }
+
+    const normPhase = ((phase % 1) + 1) % 1;
+    const illumination = (1 - Math.cos(2 * Math.PI * normPhase)) / 2;
+
+    // 1. Esfera lunar sombreada
+    const shadedKey = `${Math.round(normPhase * 360)}_${photoAlbedo ? 'photo' : 'proc'}_${Math.round(earthshineOpacity * 1000)}_${nightVision ? 'nv' : 'std'}`;
+    if (!shadedSphereRef.current) {
+      const off = document.createElement('canvas');
+      off.width = TEXTURE_RES;
+      off.height = TEXTURE_RES;
+      shadedSphereRef.current = off;
+    }
+
+    if (lastShadedKeyRef.current !== shadedKey) {
+      const offCtx = shadedSphereRef.current.getContext('2d');
+      if (offCtx) {
+        const albedo = photoAlbedo ?? getProceduralLunarAlbedo();
+        const outImg = offCtx.createImageData(TEXTURE_RES, TEXTURE_RES);
+        const out = outImg.data;
+
+        const half = TEXTURE_RES / 2;
+        const phi = 2 * Math.PI * normPhase;
+        const sx = Math.sin(phi);
+        const sz = -Math.cos(phi);
+
+        for (let py = 0; py < TEXTURE_RES; py += 1) {
+          for (let px = 0; px < TEXTURE_RES; px += 1) {
+            const idx = (py * TEXTURE_RES + px) * 4;
+            const nx = (px + 0.5 - half) / (half - 1.5);
+            const ny = (py + 0.5 - half) / (half - 1.5);
+            const r2 = nx * nx + ny * ny;
+
+            if (r2 >= 1.0) {
+              out[idx + 3] = 0;
+              continue;
+            }
+
+            const r = Math.sqrt(r2);
+            const nz = Math.sqrt(Math.max(0, 1 - r2));
+            const edgeAlpha = 1 - smoothstep(0.975, 1.0, r);
+            const srcAlpha = albedo[idx + 3] / 255;
+            const finalAlpha = edgeAlpha * srcAlpha;
+
+            const dot = nx * sx + nz * sz;
+            const penumbra = smoothstep(-0.075, 0.11, dot);
+            const diffuse = dot > 0 ? Math.pow(dot, 0.42) : 0;
+            const litFactor = penumbra * (0.28 + 0.72 * diffuse);
+            const darkFactor = (1 - litFactor) * earthshineOpacity;
+
+            const baseR = albedo[idx];
+            const baseG = albedo[idx + 1];
+            const baseB = albedo[idx + 2];
+
+            let outR: number;
+            let outG: number;
+            let outB: number;
+
+            if (nightVision) {
+              const luma = 0.299 * baseR + 0.587 * baseG + 0.114 * baseB;
+              outR = luma * (litFactor * 0.76 + darkFactor * 0.82);
+              outG = luma * (litFactor * 0.15 + darkFactor * 0.14);
+              outB = luma * (litFactor * 0.13 + darkFactor * 0.12);
+            } else {
+              outR = baseR * (litFactor * 1.04 + darkFactor * 0.78);
+              outG = baseG * (litFactor * 1.01 + darkFactor * 0.88);
+              outB = baseB * (litFactor * 0.94 + darkFactor * 1.28);
+            }
+
+            out[idx] = Math.max(0, Math.min(255, Math.round(outR)));
+            out[idx + 1] = Math.max(0, Math.min(255, Math.round(outG)));
+            out[idx + 2] = Math.max(0, Math.min(255, Math.round(outB)));
+            out[idx + 3] = Math.round(finalAlpha * 255);
+          }
+        }
+
+        offCtx.putImageData(outImg, 0, 0);
+        lastShadedKeyRef.current = shadedKey;
+      }
+    }
+
+    // 2. Capa de nubes + búfer atmosférico (nubes + niebla + lluvia/nieve con máscara radial suave)
+    const effectiveClouds =
+      precip.kind !== 'none' ? Math.max(clampedClouds, 38) : clampedClouds;
+    const hasClouds = effectiveClouds >= 5;
+    const hasAtmosphereOverlay = hasClouds || precip.kind !== 'none' || fogFactor > 0.05;
+
+    if (hasClouds) {
+      if (!cloudLayerRef.current) {
+        const c = document.createElement('canvas');
+        c.width = CLOUD_W;
+        c.height = CLOUD_H;
+        cloudLayerRef.current = c;
+      }
+      const cloudKey = `${Math.round(effectiveClouds / 2)}_${Math.round(illumination * 20)}_${precip.isStorm ? 's' : 'n'}_${nightVision ? 'nv' : 'std'}`;
+      if (lastCloudKeyRef.current !== cloudKey) {
+        buildCloudLayerCanvas(
+          cloudLayerRef.current,
+          effectiveClouds,
+          illumination,
+          precip.isStorm,
+          nightVision,
+        );
+        lastCloudKeyRef.current = cloudKey;
+      }
+    }
+
+    if (hasAtmosphereOverlay) {
+      if (!atmosphereBufferRef.current) {
+        atmosphereBufferRef.current = document.createElement('canvas');
+      }
+      const bufPx = Math.round(totalCss * dpr);
+      if (
+        atmosphereBufferRef.current.width !== bufPx ||
+        atmosphereBufferRef.current.height !== bufPx
+      ) {
+        atmosphereBufferRef.current.width = bufPx;
+        atmosphereBufferRef.current.height = bufPx;
+      }
+    }
+
+    // Velocidad de deriva de nubes acoplada al viento real (m/s)
+    const cloudDriftSpeed = 4.2 + Math.min(16, Math.max(0, windSpeedMs)) * 1.15;
+    // Inclinación horizontal de la lluvia/nieve según el viento real
+    const windSlantFactor = Math.min(0.45, 0.06 + Math.max(0, windSpeedMs) * 0.032);
+
+    const drawFrame = (tSec: number) => {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, totalCss, totalCss);
+
+      const cx = totalCss / 2;
+      const cy = totalCss / 2;
+      const radius = size / 2;
+      const isBelowHorizon = altitudeDeg <= 0;
+      const cov = effectiveClouds / 100;
+
+      // Relámpago sutil interno en nubes de tormenta (desactivado en modo Visión Nocturna)
+      let stormPulse = 0;
+      if (precip.isStorm && !nightVision) {
+        const cycle = tSec % 5.4;
+        if (cycle > 4.8 && cycle < 5.05) {
+          stormPulse = Math.sin(((cycle - 4.8) / 0.25) * Math.PI) * 0.42;
+        }
+      }
+
+      // Halo / corona atmosférica lunar (más difusa con niebla o nubosidad media)
+      if (showGlow) {
+        const cloudHaloMod = cov > 0.75 ? 1 - (cov - 0.75) * 2.1 : 1 + cov * 0.25;
+        const glowStrength =
+          (0.08 + illumination * 0.34 + fogFactor * 0.16) *
+          (isBelowHorizon ? 0.32 : 1) *
+          (nightVision ? 0.42 : 1) *
+          Math.max(0.25, cloudHaloMod);
+        const haloRadius = radius * (1.28 + illumination * 0.2 + cov * 0.14 + fogFactor * 0.16);
+        const grad = ctx.createRadialGradient(cx, cy, radius * 0.65, cx, cy, haloRadius);
+        if (nightVision) {
+          grad.addColorStop(0, `rgba(180, 38, 34, ${glowStrength})`);
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else if (isBelowHorizon) {
+          grad.addColorStop(0, `rgba(164, 176, 192, ${glowStrength})`);
+          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+        } else {
+          grad.addColorStop(0, `rgba(247, 210, 106, ${glowStrength})`);
+          grad.addColorStop(
+            0.55,
+            `rgba(221, 229, 242, ${glowStrength * (0.42 + cov * 0.24 + fogFactor * 0.35)})`,
+          );
+          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Disco lunar sombreado con rotación topocéntrica
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(visualTiltRad);
+      const cloudMoonDim = cov > 0.65 ? 1 - (cov - 0.65) * 0.92 : 1;
+      const fogMoonDim = 1 - fogFactor * 0.32;
+      ctx.globalAlpha =
+        (isBelowHorizon ? 0.48 : 1.0) * Math.max(0.38, cloudMoonDim * fogMoonDim);
+
+      if (shadedSphereRef.current) {
+        ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
+      }
+
+      ctx.strokeStyle = nightVision
+        ? 'rgba(153, 52, 52, 0.28)'
+        : isBelowHorizon
+          ? 'rgba(164, 176, 192, 0.22)'
+          : 'rgba(221, 229, 242, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Atmósfera compuesta (Nubes + Bruma/Niebla + Lluvia/Nieve) con viñeta circular suave
+      if (hasAtmosphereOverlay && atmosphereBufferRef.current) {
+        const aCtx = atmosphereBufferRef.current.getContext('2d');
+        if (aCtx) {
+          aCtx.save();
+          aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          aCtx.clearRect(0, 0, totalCss, totalCss);
+
+          // 3A. Nubes volumétricas con deriva acoplada al viento
+          if (hasClouds && cloudLayerRef.current) {
+            const tileW = size * 1.9;
+            const tileH = size * 1.08;
+            const driftPx = tSec * cloudDriftSpeed;
+            const offset1 = ((driftPx % tileW) + tileW) % tileW;
+            const offset2 = (((driftPx * 0.58 + tileW * 0.43) % tileW) + tileW) % tileW;
+
+            const y1 = cy - tileH * 0.42;
+            aCtx.globalAlpha = 0.92;
+            aCtx.drawImage(cloudLayerRef.current, -offset1, y1, tileW, tileH);
+            aCtx.drawImage(cloudLayerRef.current, tileW - offset1, y1, tileW, tileH);
+
+            if (effectiveClouds >= 28) {
+              const y2 = cy - tileH * 0.62;
+              aCtx.globalAlpha = Math.min(0.76, (cov - 0.22) * 0.95);
+              aCtx.drawImage(cloudLayerRef.current, -offset2, y2, tileW * 1.15, tileH * 0.9);
+              aCtx.drawImage(
+                cloudLayerRef.current,
+                tileW * 1.15 - offset2,
+                y2,
+                tileW * 1.15,
+                tileH * 0.9,
+              );
+            }
+
+            if (effectiveClouds > 80) {
+              const veil = ((effectiveClouds - 80) / 20) * 0.36;
+              aCtx.globalAlpha = 1;
+              aCtx.fillStyle = nightVision
+                ? `rgba(8, 1, 2, ${veil})`
+                : `rgba(11, 21, 44, ${veil})`;
+              aCtx.fillRect(0, 0, totalCss, totalCss);
+            }
+          }
+
+          // 3B. Bruma / Niebla realista en montaña (baja visibilidad)
+          if (fogFactor > 0.05) {
+            const mistGrad = aCtx.createLinearGradient(0, cy - radius, 0, cy + radius * 1.2);
+            if (nightVision) {
+              mistGrad.addColorStop(0, `rgba(60, 12, 14, ${fogFactor * 0.16})`);
+              mistGrad.addColorStop(1, `rgba(92, 18, 22, ${fogFactor * 0.45})`);
+            } else {
+              mistGrad.addColorStop(0, `rgba(176, 196, 224, ${fogFactor * 0.14})`);
+              mistGrad.addColorStop(0.65, `rgba(148, 174, 210, ${fogFactor * 0.36})`);
+              mistGrad.addColorStop(1, `rgba(120, 148, 188, ${fogFactor * 0.50})`);
+            }
+            aCtx.globalAlpha = 1;
+            aCtx.fillStyle = mistGrad;
+            aCtx.fillRect(0, 0, totalCss, totalCss);
+          }
+
+          // 3C. Destello interno sutil en tormentas
+          if (stormPulse > 0.01) {
+            const flashGrad = aCtx.createRadialGradient(
+              cx - radius * 0.25,
+              cy - radius * 0.2,
+              4,
+              cx,
+              cy,
+              radius * 1.15,
+            );
+            flashGrad.addColorStop(0, `rgba(210, 232, 255, ${stormPulse})`);
+            flashGrad.addColorStop(1, 'rgba(180, 210, 255, 0)');
+            aCtx.globalAlpha = 1;
+            aCtx.fillStyle = flashGrad;
+            aCtx.fillRect(0, 0, totalCss, totalCss);
+          }
+
+          // 3D. Precipitación realista: Lluvia inclinada por el viento o Nieve flotante
+          if (precip.kind === 'rain') {
+            const activeCount = Math.max(8, Math.round(PRECIP_PARTICLES.length * precip.intensity));
+            const fallSpeed = 145 + precip.intensity * 115; // px/s
+            const dropLenBase = Math.max(7, size * (0.095 + precip.intensity * 0.06));
+            const dxPerPx = -windSlantFactor; // el viento inclina los hilos de lluvia
+
+            aCtx.lineCap = 'round';
+            for (let i = 0; i < activeCount; i += 1) {
+              const p = PRECIP_PARTICLES[i];
+              const yProgress = ((p.y0 * totalCss + tSec * fallSpeed * p.speed) % (totalCss + 24)) - 12;
+              const xShift = (yProgress * dxPerPx) % totalCss;
+              const xPos = ((p.x0 * totalCss + xShift) % totalCss + totalCss) % totalCss;
+
+              const len = dropLenBase * p.length;
+              const xEnd = xPos + len * dxPerPx;
+              const yEnd = yProgress + len;
+
+              const dropAlpha = p.alpha * (0.38 + precip.intensity * 0.55);
+              aCtx.strokeStyle = nightVision
+                ? `rgba(195, 58, 52, ${dropAlpha * 0.72})`
+                : `rgba(186, 218, 252, ${dropAlpha})`;
+              aCtx.lineWidth = precip.intensity > 0.65 ? 1.25 : 1.0;
+
+              aCtx.beginPath();
+              aCtx.moveTo(xPos, yProgress);
+              aCtx.lineTo(xEnd, yEnd);
+              aCtx.stroke();
+            }
+          } else if (precip.kind === 'snow') {
+            const activeCount = Math.max(10, Math.round(PRECIP_PARTICLES.length * precip.intensity));
+            const fallSpeed = 24 + precip.intensity * 26; // caída lenta de nieve
+
+            for (let i = 0; i < activeCount; i += 1) {
+              const p = PRECIP_PARTICLES[i];
+              const yPos = ((p.y0 * totalCss + tSec * fallSpeed * p.speed) % (totalCss + 12)) - 6;
+              const sway = Math.sin(tSec * 1.8 + p.swayPhase) * 6;
+              const windDrift = -tSec * (6 + windSpeedMs * 2.5) * p.speed;
+              const xPos = (((p.x0 * totalCss + sway + windDrift) % totalCss) + totalCss) % totalCss;
+              const flakeR = 1.2 + p.length * 1.4;
+              const flakeAlpha = p.alpha * (0.55 + precip.intensity * 0.42);
+
+              aCtx.fillStyle = nightVision
+                ? `rgba(216, 74, 74, ${flakeAlpha * 0.75})`
+                : `rgba(236, 244, 255, ${flakeAlpha})`;
+              aCtx.beginPath();
+              aCtx.arc(xPos, yPos, flakeR, 0, Math.PI * 2);
+              aCtx.fill();
+            }
+          }
+
+          // Máscara radial suave para que nubes, bruma y lluvia se fundan en el fondo sin recuadro
+          aCtx.globalCompositeOperation = 'destination-in';
+          const maskR = showGlow ? radius * 1.35 : radius * 1.04;
+          const radMask = aCtx.createRadialGradient(cx, cy, radius * 0.64, cx, cy, maskR);
+          radMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          radMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.88)');
+          radMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          aCtx.fillStyle = radMask;
+          aCtx.fillRect(0, 0, totalCss, totalCss);
+          aCtx.restore();
+
+          ctx.drawImage(atmosphereBufferRef.current, 0, 0, totalCss, totalCss);
+        }
+      }
+
+      ctx.restore();
+    };
+
+    drawFrame(animTimeRef.current);
+
+    const shouldAnimate =
+      animateAtmosphere &&
+      size >= 80 &&
+      (hasClouds || precip.kind !== 'none');
+    if (!shouldAnimate) return;
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      animTimeRef.current += dt;
+      drawFrame(animTimeRef.current);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [
+    phase,
+    visualTiltRad,
+    altitudeDeg,
+    cloudsPercent,
+    precipitationProbabilityPercent,
+    precipitationMm,
+    windSpeedMs,
+    temperatureC,
+    visibilityMeters,
+    weatherSeverity,
+    animateAtmosphere,
+    size,
+    earthshineOpacity,
+    showGlow,
+    photoAlbedo,
+    nightVision,
+  ]);
+
+  const pad = showGlow ? Math.round(size * 0.24) : 8;
+  const totalCss = size + pad * 2;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        width: `${totalCss}px`,
+        height: `${totalCss}px`,
+        display: 'block',
+        flexShrink: 0,
+      }}
+      role="img"
+      aria-label={
+        ariaLabel ??
+        `Representación lunar en fase ${Math.round(((phase % 1) + 1) % 1 * 100)}%, altitud ${altitudeDeg.toFixed(1)} grados, nubosidad ${Math.round(cloudsPercent)}%, lluvia ${Math.round(precipitationProbabilityPercent)}%`
+      }
+    />
+  );
+};

@@ -1,0 +1,428 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Cloud,
+  LocateFixed,
+  MapPin,
+  Plus,
+  Search,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
+import { useI18n } from '@/core/i18n';
+import {
+  moonNightRepository,
+  searchLocationsByName,
+  type OperationalNightForecast,
+} from '@/core/network';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { getScoreVisualMeta } from '@/core/theme/appTheme';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { formatLocalTime } from '@/core/utils/timeUtils';
+import { GlassCard, NightVisionToggle } from '@/design_system';
+import type { SavedLocation } from '@/domain/models';
+
+interface RankedLocationEntry {
+  location: SavedLocation;
+  forecast: OperationalNightForecast | null;
+  score: number;
+}
+
+export const FavoritesScreen: React.FC = () => {
+  const { lang, t } = useI18n();
+  const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
+  const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
+  const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
+  const addLocation = useMoonWalkerStore((s) => s.addLocation);
+  const removeLocation = useMoonWalkerStore((s) => s.removeLocation);
+  const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const settings = useMoonWalkerStore((s) => s.settings);
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+
+  const [ranked, setRanked] = useState<RankedLocationEntry[]>([]);
+  const [isLoadingScores, setIsLoadingScores] = useState(true);
+  const [query, setQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SavedLocation[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [gpsNoticeKey, setGpsNoticeKey] = useState<
+    'gpsUnavailable' | 'gpsLoading' | 'gpsDenied' | null
+  >(null);
+
+  // Evaluar todas las ubicaciones guardadas en paralelo (reutilizando caché geoespacial 6h) y ordenar por mejor Score
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoadingScores(true);
+
+    const evaluateAll = async () => {
+      const entries = await Promise.all(
+        savedLocations.map(async (loc): Promise<RankedLocationEntry> => {
+          const forecast = await moonNightRepository.getOperationalNightForecast({
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            twilightThresholdDeg: settings.twilightThresholdDeg,
+          });
+          return {
+            location: loc,
+            forecast,
+            score: forecast.optimalWindow?.averageScore ?? 0,
+          };
+        }),
+      );
+
+      if (!cancelled) {
+        entries.sort((a, b) => b.score - a.score);
+        setRanked(entries);
+        setIsLoadingScores(false);
+      }
+    };
+
+    void evaluateAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [savedLocations, settings.twilightThresholdDeg]);
+
+  // Búsqueda con debounce ligero
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await searchLocationsByName(trimmed);
+        if (!cancelled) setSearchResults(res);
+      } finally {
+        if (!cancelled) setIsSearching(false);
+      }
+    }, 280);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const handleOpenInHome = (locationId: string) => {
+    selectLocation(locationId);
+    setActiveTab('home');
+  };
+
+  const handleAddGpsLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsNoticeKey('gpsUnavailable');
+      return;
+    }
+    setGpsNoticeKey('gpsLoading');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(4));
+        const lon = Number(pos.coords.longitude.toFixed(4));
+        addLocation(
+          {
+            id: `gps_${lat.toFixed(2)}_${lon.toFixed(2)}`,
+            name: t.favorites.myGpsLocation,
+            region: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+            latitude: lat,
+            longitude: lon,
+          },
+          true,
+        );
+        setGpsNoticeKey(null);
+        setActiveTab('home');
+      },
+      () => {
+        setGpsNoticeKey('gpsDenied');
+      },
+      { enableHighAccuracy: false, timeout: 7_000, maximumAge: 600_000 },
+    );
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+        }}
+      >
+        <div>
+          <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
+            {t.favorites.title}
+          </h1>
+          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+            {t.favorites.subtitle}
+          </div>
+        </div>
+        <NightVisionToggle compact />
+      </header>
+
+      {/* Buscador de ubicaciones + GPS */}
+      <GlassCard padding="sm">
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '9px 12px',
+              borderRadius: '12px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-bg-deep)',
+            }}
+          >
+            <Search size={15} color="var(--mw-text-secondary)" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.favorites.searchPlaceholder}
+              style={{
+                width: '100%',
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                fontSize: '13.5px',
+                color: 'var(--mw-text-primary)',
+              }}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddGpsLocation}
+            title={t.favorites.myGpsLocation}
+            aria-label={t.favorites.myGpsLocation}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: '12px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-gold-soft)',
+              color: 'var(--mw-gold)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <LocateFixed size={17} />
+          </button>
+        </div>
+
+        {gpsNoticeKey && (
+          <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
+            {t.favorites[gpsNoticeKey]}
+          </div>
+        )}
+
+        {(isSearching || searchResults.length > 0) && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              marginTop: '10px',
+              paddingTop: '10px',
+              borderTop: '1px solid var(--mw-border)',
+            }}
+          >
+            {isSearching && (
+              <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)' }}>
+                {t.common.loading}
+              </div>
+            )}
+            {searchResults.map((loc) => (
+              <button
+                key={loc.id}
+                type="button"
+                onClick={() => {
+                  addLocation(loc, true);
+                  setQuery('');
+                  setSearchResults([]);
+                  setActiveTab('home');
+                }}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '9px 10px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  cursor: 'pointer',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--mw-text-primary)' }}>
+                    {loc.name}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+                    {loc.region} · {loc.latitude.toFixed(2)}°, {loc.longitude.toFixed(2)}°
+                  </div>
+                </div>
+                <Plus size={16} color="var(--mw-gold)" />
+              </button>
+            ))}
+          </div>
+        )}
+      </GlassCard>
+
+      {/* Lista comparativa en tiempo real */}
+      {isLoadingScores && ranked.length === 0 ? (
+        <GlassCard padding="md">
+          <div style={{ fontSize: '13px', color: 'var(--mw-text-secondary)' }}>
+            {t.favorites.comparing}
+          </div>
+        </GlassCard>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {ranked.map((entry, idx) => {
+            const { location, forecast, score } = entry;
+            const meta = getScoreVisualMeta(score, nightVision, lang);
+            const isSelected = location.id === selectedLocationId;
+            const opt = forecast?.optimalWindow;
+
+            return (
+              <GlassCard
+                key={location.id}
+                variant={idx === 0 ? 'hero' : 'default'}
+                padding="md"
+                onClick={() => handleOpenInHome(location.id)}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {idx === 0 ? (
+                        <Trophy size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                      ) : (
+                        <MapPin size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+                      )}
+                      <span
+                        className="mw-display"
+                        style={{
+                          fontSize: '15.5px',
+                          fontWeight: 700,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {location.name}
+                      </span>
+                      {isSelected && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '2px',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            color: 'var(--mw-gold)',
+                            background: 'var(--mw-gold-soft)',
+                            padding: '2px 6px',
+                            borderRadius: '9999px',
+                          }}
+                        >
+                          <Check size={10} /> {t.common.active}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        color: 'var(--mw-text-secondary)',
+                        marginTop: '3px',
+                      }}
+                    >
+                      {location.region}
+                    </div>
+
+                    {opt && (
+                      <div
+                        className="mw-tabular"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          fontSize: '11.5px',
+                          color: 'var(--mw-text-muted)',
+                          marginTop: '6px',
+                        }}
+                      >
+                        <span>
+                          {t.favorites.windowPrefix} {formatLocalTime(opt.startUtcMs, lang)}–
+                          {formatLocalTime(opt.endUtcMs, lang)}
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <Cloud size={11} /> {opt.averageCloudsPercent}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div
+                        className="mw-display mw-tabular"
+                        style={{ fontSize: '24px', fontWeight: 700, color: meta.color, lineHeight: 1 }}
+                      >
+                        {score}
+                      </div>
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: meta.color }}>
+                        {meta.shortLabel}
+                      </div>
+                    </div>
+
+                    {savedLocations.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Eliminar ${location.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeLocation(location.id);
+                        }}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '10px',
+                          border: '1px solid var(--mw-border)',
+                          background: 'transparent',
+                          color: 'var(--mw-text-muted)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </GlassCard>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

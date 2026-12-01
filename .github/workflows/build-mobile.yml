@@ -1,0 +1,117 @@
+name: Build MoonWalker Mobile (Android & iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Plataforma a compilar'
+        required: true
+        default: 'android'
+        type: choice
+        options:
+          - android
+          - ios
+          - both
+      version_code:
+        description: 'Android versionCode (entero creciente: 1, 2, 3...)'
+        required: true
+        default: '1'
+        type: string
+      version_name:
+        description: 'Versión visible (ej. 1.0.0)'
+        required: true
+        default: '1.0.0'
+        type: string
+
+jobs:
+  build-android:
+    if: github.event.inputs.platform == 'android' || github.event.inputs.platform == 'both'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build web bundle & sync Capacitor Android
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Decode Android upload keystore (if secrets configured)
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "${{ runner.temp }}/moonwalker-upload.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Keystore de firma detectado: se generará AAB y APK FIRMADOS para Google Play."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Sin secrets de keystore: se generará APK debug instalable + AAB sin firmar."
+          fi
+
+      - name: Build Android APK & AAB
+        working-directory: android
+        env:
+          MW_KEYSTORE_PATH: ${{ steps.keystore.outputs.signed == 'true' && format('{0}/moonwalker-upload.jks', runner.temp) || '' }}
+          MW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease bundleRelease \
+            -PmwVersionCode=${{ github.event.inputs.version_code }} \
+            -PmwVersionName=${{ github.event.inputs.version_name }}
+
+      - name: Upload Android artifacts (.aab for Play Store + .apk for phone testing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonwalker-android-v${{ github.event.inputs.version_name }}-b${{ github.event.inputs.version_code }}
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/debug/*.apk
+
+  build-ios:
+    if: github.event.inputs.platform == 'ios' || github.event.inputs.platform == 'both'
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle & sync Capacitor iOS
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Build iOS App (unsigned archive verification)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
