@@ -1,0 +1,153 @@
+package com.alvarvaillo.moonwalker;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.widget.RemoteViews;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+
+public final class MoonWalkerWidgetHelper {
+
+    public static final String PREFS_NAME = "moonwalker_widget_prefs";
+    public static final String KEY_LINE1 = "line1";
+    public static final String KEY_LINE2 = "line2";
+    public static final String KEY_LOCATION = "location";
+    public static final String KEY_MOON_EMOJI = "moon_emoji";
+    public static final String KEY_WINDOW_RANGE = "window_range";
+    public static final String KEY_RISE_SET = "rise_set";
+    public static final String KEY_SCORE = "score";
+    public static final String KEY_PERSISTENT_ENABLED = "persistent_enabled";
+
+    private static final String CHANNEL_ID = "moonwalker_live_bar";
+    private static final int NOTIFICATION_ID = 4107;
+
+    private MoonWalkerWidgetHelper() {}
+
+    public static void updateAllWidgets(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        if (manager == null) return;
+
+        ComponentName compactComp = new ComponentName(context, MoonWalkerCompactWidgetProvider.class);
+        int[] compactIds = manager.getAppWidgetIds(compactComp);
+        if (compactIds != null && compactIds.length > 0) {
+            for (int id : compactIds) {
+                updateCompactWidget(context, manager, id);
+            }
+        }
+
+        ComponentName cardComp = new ComponentName(context, MoonWalkerCardWidgetProvider.class);
+        int[] cardIds = manager.getAppWidgetIds(cardComp);
+        if (cardIds != null && cardIds.length > 0) {
+            for (int id : cardIds) {
+                updateCardWidget(context, manager, id);
+            }
+        }
+    }
+
+    public static void updateCompactWidget(Context context, AppWidgetManager manager, int widgetId) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String line1 = prefs.getString(KEY_LINE1, "MoonWalker · Abre la app para sincronizar");
+
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_moonwalker_compact);
+        views.setTextViewText(R.id.mw_compact_line, line1);
+        views.setOnClickPendingIntent(R.id.mw_compact_root, buildLaunchPendingIntent(context));
+
+        manager.updateAppWidget(widgetId, views);
+    }
+
+    public static void updateCardWidget(Context context, AppWidgetManager manager, int widgetId) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String location = prefs.getString(KEY_LOCATION, "MoonWalker");
+        String moonEmoji = prefs.getString(KEY_MOON_EMOJI, "\uD83C\uDF15");
+        String windowRange = prefs.getString(KEY_WINDOW_RANGE, "--:--");
+        String riseSet = prefs.getString(KEY_RISE_SET, "");
+        int score = prefs.getInt(KEY_SCORE, 0);
+
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_moonwalker_card);
+        views.setTextViewText(R.id.mw_card_location, location);
+        views.setTextViewText(R.id.mw_card_emoji, moonEmoji);
+        views.setTextViewText(R.id.mw_card_score, score + "/100");
+        views.setTextViewText(R.id.mw_card_window, windowRange);
+        views.setTextViewText(R.id.mw_card_riseset, riseSet);
+        views.setOnClickPendingIntent(R.id.mw_card_root, buildLaunchPendingIntent(context));
+
+        manager.updateAppWidget(widgetId, views);
+    }
+
+    public static void syncPersistentNotification(Context context, boolean enabled) {
+        NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+        if (!enabled) {
+            nm.cancel(NOTIFICATION_ID);
+            return;
+        }
+
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager sysNm = context.getSystemService(NotificationManager.class);
+            if (sysNm != null) {
+                NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "MoonWalker Live Bar",
+                    NotificationManager.IMPORTANCE_LOW
+                );
+                channel.setDescription("Persistent 1-line lunar night summary");
+                channel.setShowBadge(false);
+                channel.enableVibration(false);
+                channel.setSound(null, null);
+                sysNm.createNotificationChannel(channel);
+            }
+        }
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String line1 = prefs.getString(KEY_LINE1, "MoonWalker");
+        String line2 = prefs.getString(KEY_LINE2, "");
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(line1)
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(buildLaunchPendingIntent(context));
+
+        if (!line2.isEmpty()) {
+            builder.setContentText(line2);
+            builder.setStyle(new NotificationCompat.BigTextStyle().bigText(line2));
+        }
+
+        try {
+            nm.notify(NOTIFICATION_ID, builder.build());
+        } catch (SecurityException ignored) {
+            // Permiso denegado por el usuario
+        }
+    }
+
+    private static PendingIntent buildLaunchPendingIntent(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, 0, intent, flags);
+    }
+}

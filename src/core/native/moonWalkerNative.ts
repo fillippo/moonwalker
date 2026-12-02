@@ -1,0 +1,83 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+export interface MoonWalkerLiveSurfacePayload {
+  readonly line1: string;
+  readonly line2: string;
+  readonly locationName: string;
+  readonly moonEmoji: string;
+  readonly windowRange: string;
+  readonly riseSet: string;
+  readonly score: number;
+  readonly persistentEnabled: boolean;
+}
+
+interface MoonWalkerNativePluginAPI {
+  getBuildInfo(): Promise<{ isDebuggable: boolean; platform: string }>;
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
+  syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
+}
+
+const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
+
+/**
+ * Devuelve `true` ÚNICAMENTE en compilaciones Debug (`app-debug.apk` en Android o `vite dev` en local).
+ * En producción (`app-release.aab`, `app-release.apk` o `workers.dev`) SIEMPRE devuelve `false`.
+ */
+export async function detectDebugBuild(): Promise<boolean> {
+  if (import.meta.env.DEV) {
+    return true;
+  }
+  if (!Capacitor.isNativePlatform()) {
+    return false;
+  }
+  try {
+    const info = await MoonWalkerNative.getBuildInfo();
+    return Boolean(info?.isDebuggable);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestNativeNotificationPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        const res = await Notification.requestPermission();
+        return res === 'granted';
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+  try {
+    const res = await MoonWalkerNative.requestNotificationPermission();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function syncNativeWidgetsAndStatusBar(
+  payload: MoonWalkerLiveSurfacePayload,
+): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.syncLiveSurface(payload);
+  } catch {
+    // Silencioso en plataformas sin soporte nativo de widget/notificación persistente
+  }
+}
+
+/** Devuelve el emoji lunar más fiel a la fase sinódica (0..1) */
+export function phaseToMoonEmoji(phase: number): string {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < 0.06 || p >= 0.94) return '🌑';
+  if (p < 0.22) return '🌒';
+  if (p < 0.28) return '🌓';
+  if (p < 0.44) return '🌔';
+  if (p < 0.56) return '🌕';
+  if (p < 0.72) return '🌖';
+  if (p < 0.78) return '🌗';
+  return '🌘';
+}

@@ -6,6 +6,11 @@ import {
   setActiveLanguage,
 } from '@/core/i18n/activeLanguage';
 import { detectBrowserLanguage, type AppLanguage } from '@/core/i18n/translations';
+import {
+  DEFAULT_CELESTIAL_PREFS,
+  type CelestialEventPrefs,
+} from '@/core/utils/celestialEvents';
+import type { TerrainMode } from '@/core/utils/horizonProfile';
 import type { SavedLocation, UserSettings } from '@/domain/models';
 
 export type AppTab = 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
@@ -15,6 +20,12 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly autoNightVisionAtDusk: boolean;
   /** Idioma activo de la app (detectado del navegador por defecto y editable en Ajustes) */
   readonly language: AppLanguage;
+  /** Corrección de relieve: auto (DEM 30m real en Pro) o presets manuales */
+  readonly terrainMode: TerrainMode;
+  /** Preferencias de eventos celestes en calendario e Inicio */
+  readonly celestialEvents: CelestialEventPrefs;
+  /** Notificación silenciosa fija de 1 línea en la barra de estado (Android · Pro) */
+  readonly persistentStatusBarEnabled: boolean;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -41,6 +52,9 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   nightVisionMode: false,
   autoNightVisionAtDusk: false,
   language: getDefaultLanguage(),
+  terrainMode: 'flat',
+  celestialEvents: DEFAULT_CELESTIAL_PREFS,
+  persistentStatusBarEnabled: false,
 };
 
 function getTodayIsoLocal(): string {
@@ -91,6 +105,10 @@ function loadPersisted(): PersistedSlice {
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {}),
+        celestialEvents: {
+          ...DEFAULT_CELESTIAL_PREFS,
+          ...(parsed.settings?.celestialEvents ?? {}),
+        },
         language: mergedLanguage,
       },
     };

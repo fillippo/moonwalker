@@ -1,5 +1,20 @@
 import React, { useState } from 'react';
-import { Bell, Crown, EyeOff, Globe, Moon, RotateCcw, ShieldCheck, Trash2, Wind } from 'lucide-react';
+import {
+  Bell,
+  BookMarked,
+  Bug,
+  Crown,
+  EyeOff,
+  Globe,
+  Moon,
+  Mountain,
+  RotateCcw,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Wind,
+} from 'lucide-react';
 import {
   BASIC_LIMITS,
   openManageSubscriptions,
@@ -7,19 +22,42 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
-import { geospatialWeatherCache } from '@/core/network';
+import {
+  phaseToMoonEmoji,
+  requestNativeNotificationPermission,
+} from '@/core/native/moonWalkerNative';
+import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
+import { useMoonLogStore } from '@/core/state/useMoonLogStore';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { formatTemperature } from '@/core/utils/formatters';
+import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
+import { formatLocalTime } from '@/core/utils/timeUtils';
 import { GlassCard, ProBadge } from '@/design_system';
+import type { SavedLocation } from '@/domain/models';
 
-export const SettingsScreen: React.FC = () => {
-  const { lang, t, setLanguage } = useI18n();
+export interface SettingsScreenProps {
+  readonly horizonProfile?: TerrainHorizonProfile | null;
+  readonly forecast?: OperationalNightForecast;
+  readonly location?: SavedLocation;
+}
+
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  horizonProfile = null,
+  forecast,
+}) => {
+  const { lang, t, v12, setLanguage } = useI18n();
   const settings = useMoonWalkerStore((s) => s.settings);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+  const moonLogEntries = useMoonLogStore((s) => s.entries);
+  const removeMoonLogEntry = useMoonLogStore((s) => s.removeEntry);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const planType = useEntitlementsStore((s) => s.planType);
+  const isDebugBuild = useEntitlementsStore((s) => s.isDebugBuild);
+  const debugProOverride = useEntitlementsStore((s) => s.debugProOverride);
+  const setDebugProOverride = useEntitlementsStore((s) => s.setDebugProOverride);
   const nightVisionUsedSeconds = useEntitlementsStore((s) => s.nightVisionUsedSeconds);
   const getNightVisionRemainingSeconds = useEntitlementsStore(
     (s) => s.getNightVisionRemainingSeconds,
@@ -60,6 +98,43 @@ export const SettingsScreen: React.FC = () => {
     }
     updateSettings({ autoNightVisionAtDusk: !settings.autoNightVisionAtDusk });
   };
+
+  const handleSelectTerrainMode = (mode: TerrainMode) => {
+    if (mode === 'auto' && !isPro) {
+      openPaywall('general');
+      return;
+    }
+    updateSettings({ terrainMode: mode });
+  };
+
+  const handleTogglePersistentBar = async () => {
+    if (!isPro) {
+      openPaywall('alerts');
+      return;
+    }
+    const next = !settings.persistentStatusBarEnabled;
+    if (next) {
+      await requestNativeNotificationPermission();
+    }
+    updateSettings({ persistentStatusBarEnabled: next });
+  };
+
+  const liveBarPreview = (() => {
+    const mid = forecast?.evaluations[Math.floor((forecast?.evaluations.length ?? 0) / 2)];
+    const opt = forecast?.optimalWindow;
+    const emoji = mid ? phaseToMoonEmoji(mid.moon.phase) : '🌔';
+    const score = opt?.averageScore ?? 84;
+    const winRange = opt
+      ? `${formatLocalTime(opt.startUtcMs, lang)}–${formatLocalTime(opt.endUtcMs, lang)}`
+      : '22:15–01:45';
+    const riseStr = forecast?.events.moonriseUtcMs
+      ? formatLocalTime(forecast.events.moonriseUtcMs, lang)
+      : '20:40';
+    const setStr = forecast?.events.moonsetUtcMs
+      ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
+      : '06:12';
+    return `${emoji} ${score}/100 · ${winRange} · ↑${riseStr} ↓${setStr}`;
+  })();
 
   const handleToggleNotifications = async () => {
     if (!isPro) {
@@ -227,6 +302,67 @@ export const SettingsScreen: React.FC = () => {
             <span>{isBusy ? t.pro.restoring : t.pro.restoreBtn}</span>
           </button>
         </div>
+
+        {/* Interruptor exclusivo de compilaciones Debug (`app-debug.apk` / `vite dev`) */}
+        {isDebugBuild && (
+          <div
+            style={{
+              marginTop: '12px',
+              paddingTop: '10px',
+              borderTop: '1px dashed var(--mw-border-hero)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                <Bug size={13} />
+                <span>{v12.debugProTitle}</span>
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                {v12.debugProDesc}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={debugProOverride}
+              onClick={() => setDebugProOverride(!debugProOverride)}
+              style={{
+                minWidth: '52px',
+                height: '30px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border-hero)',
+                background: debugProOverride ? 'var(--mw-gold)' : 'var(--mw-surface-subtle)',
+                padding: '3px',
+                display: 'flex',
+                justifyContent: debugProOverride ? 'flex-end' : 'flex-start',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: '9999px',
+                  background: debugProOverride ? '#000000' : 'var(--mw-text-secondary)',
+                }}
+              />
+            </button>
+          </div>
+        )}
       </GlassCard>
 
       {/* Selector de Idioma (ES / EN / FR / DE) */}
@@ -576,6 +712,256 @@ export const SettingsScreen: React.FC = () => {
             aria-label={t.settings.alertsThreshold}
           />
         </div>
+      </GlassCard>
+
+      {/* 2.1 Relieve y Horizonte (Auto DEM 30m real en Pro + presets manuales) */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+          <Mountain size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+            {v12.terrainTitle}
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+          {(
+            [
+              { id: 'auto' as const, label: v12.terrainAuto, proOnly: true },
+              { id: 'flat' as const, label: v12.terrainFlat, proOnly: false },
+              { id: 'valley' as const, label: v12.terrainValley, proOnly: false },
+              { id: 'forest' as const, label: v12.terrainForest, proOnly: false },
+            ]
+          ).map((opt) => {
+            const active = settings.terrainMode === opt.id && (!opt.proOnly || isPro);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelectTerrainMode(opt.id)}
+                style={{
+                  padding: '9px 10px',
+                  borderRadius: '12px',
+                  border: active
+                    ? '1px solid var(--mw-border-hero)'
+                    : '1px solid var(--mw-border)',
+                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '4px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{opt.label}</span>
+                {opt.proOnly && !isPro && <ProBadge compact />}
+              </button>
+            );
+          })}
+        </div>
+
+        {isPro && settings.terrainMode === 'auto' && horizonProfile && (
+          <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
+            {v12.terrainDetected(horizonProfile.maxHorizonDeg, horizonProfile.centerElevationM)}
+          </div>
+        )}
+      </GlassCard>
+
+      {/* 2.3 Eventos Celestes configurables */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+          <Sparkles size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+            {v12.celestialTitle}
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+          {(
+            [
+              { key: 'supermoons' as const, label: v12.supermoons },
+              { key: 'eclipses' as const, label: v12.eclipses },
+              { key: 'meteorShowers' as const, label: v12.meteorShowers },
+              { key: 'goldenBlueHour' as const, label: v12.goldenBlueHour },
+            ]
+          ).map((item) => {
+            const on = settings.celestialEvents[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() =>
+                  updateSettings({
+                    celestialEvents: {
+                      ...settings.celestialEvents,
+                      [item.key]: !on,
+                    },
+                  })
+                }
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '11px',
+                  border: on ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                  background: on ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: on ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                {on ? '✓ ' : ''}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </GlassCard>
+
+      {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets Android */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <Smartphone size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+            {v12.statusBarTitle}
+          </span>
+          {!isPro && <ProBadge compact />}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.statusBarLabel}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+              {v12.statusBarDesc}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isPro && settings.persistentStatusBarEnabled}
+            onClick={() => void handleTogglePersistentBar()}
+            style={{
+              minWidth: '52px',
+              height: '30px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background:
+                isPro && settings.persistentStatusBarEnabled
+                  ? 'var(--mw-gold)'
+                  : 'var(--mw-surface-subtle)',
+              padding: '3px',
+              display: 'flex',
+              justifyContent:
+                isPro && settings.persistentStatusBarEnabled ? 'flex-end' : 'flex-start',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '9999px',
+                background:
+                  isPro && settings.persistentStatusBarEnabled
+                    ? '#000000'
+                    : 'var(--mw-text-secondary)',
+              }}
+            />
+          </button>
+        </div>
+
+        <div
+          className="mw-tabular"
+          style={{
+            marginTop: '10px',
+            padding: '8px 10px',
+            borderRadius: '10px',
+            background: 'var(--mw-bg-deep)',
+            border: '1px solid var(--mw-border)',
+            fontSize: '11.5px',
+            fontWeight: 700,
+            color: 'var(--mw-text-primary)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {liveBarPreview}
+        </div>
+        <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
+          {v12.widgetHint}
+        </div>
+      </GlassCard>
+
+      {/* 2.4 Diario de Caminatas Lunares (Moon Log) */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <BookMarked size={15} color="var(--mw-gold)" />
+            <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+              {v12.moonLogTitle}
+            </span>
+          </div>
+          <span className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
+            {moonLogEntries.length}
+          </span>
+        </div>
+
+        {moonLogEntries.length === 0 ? (
+          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
+            {v12.moonLogEmpty}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+            {moonLogEntries.slice(0, 8).map((entry) => (
+              <div
+                key={entry.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: '11px',
+                  background: 'var(--mw-surface-subtle)',
+                  border: '1px solid var(--mw-border)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--mw-text-primary)' }}>
+                    {entry.dateIso} · {entry.locationName}
+                  </div>
+                  <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                    Score {entry.score}/100 · {t.phases[entry.phaseName]} ({entry.illuminationPercent}%) ·{' '}
+                    {formatTemperature(entry.temperatureC, settings.temperatureUnit)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeMoonLogEntry(entry.id)}
+                  aria-label="Eliminar registro"
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '8px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'transparent',
+                    color: 'var(--mw-text-muted)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </GlassCard>
 
       {/* Privacidad y Caché */}

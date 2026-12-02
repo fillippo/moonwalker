@@ -5,6 +5,7 @@ import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { getCelestialEventsForNight, type CelestialEvent } from '@/core/utils/celestialEvents';
 import { GlassCard } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
@@ -14,7 +15,7 @@ export interface CalendarViewProps {
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherResult }) => {
-  const { lang, localeTag, t } = useI18n();
+  const { lang, localeTag, t, v12 } = useI18n();
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth()); // 0-11
@@ -50,13 +51,46 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
 
     return {
       leadingBlanks: blanks,
-      days: summaries.map((sum, idx) => ({
-        dayNumber: idx + 1,
-        dateIso: sum.bounds.nightDateKey,
-        summary: sum,
-      })),
+      days: summaries.map((sum, idx) => {
+        const midUtcMs = (sum.bounds.startUtcMs + sum.bounds.endUtcMs) / 2;
+        const events = getCelestialEventsForNight({
+          dateIso: sum.bounds.nightDateKey,
+          midNightUtcMs: midUtcMs,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          prefs: settings.celestialEvents,
+          lang,
+        });
+        return {
+          dayNumber: idx + 1,
+          dateIso: sum.bounds.nightDateKey,
+          summary: sum,
+          events,
+        };
+      }),
     };
-  }, [year, month, location.latitude, location.longitude, settings.twilightThresholdDeg, weatherResult]);
+  }, [
+    year,
+    month,
+    location.latitude,
+    location.longitude,
+    settings.twilightThresholdDeg,
+    settings.celestialEvents,
+    lang,
+    weatherResult,
+  ]);
+
+  const monthEvents = useMemo<Array<{ dayNumber: number; dateIso: string; event: CelestialEvent }>>(
+    () =>
+      days.flatMap((d) =>
+        d.events.map((event) => ({
+          dayNumber: d.dayNumber,
+          dateIso: d.dateIso,
+          event,
+        })),
+      ),
+    [days],
+  );
 
   const prevMonth = () => {
     if (month === 0) {
@@ -158,7 +192,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
           <div key={`blank-${i}`} />
         ))}
 
-        {days.map(({ dayNumber, dateIso, summary }) => {
+        {days.map(({ dayNumber, dateIso, summary, events }) => {
           const meta = getScoreVisualMeta(summary.averageWindowScore, nightVision, lang);
           const isSelected = dateIso === selectedDateIso;
 
@@ -167,7 +201,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
               key={dateIso}
               type="button"
               onClick={() => openDateInSimulator(dateIso)}
-              title={`${dayNumber} · Score ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}`}
+              title={`${dayNumber} · Score ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}${events.length > 0 ? ` · ${events.map((e) => e.label).join(', ')}` : ''}`}
               style={{
                 padding: '6px 2px',
                 borderRadius: '11px',
@@ -214,10 +248,76 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
               >
                 {summary.illuminationPercent}%
               </span>
+              {events.length > 0 && (
+                <div style={{ display: 'flex', gap: '2px', marginTop: '1px' }}>
+                  {events.slice(0, 3).map((ev, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: '9999px',
+                        background: nightVision ? 'var(--mw-gold)' : ev.color,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </button>
           );
         })}
       </div>
+
+      {monthEvents.length > 0 && (
+        <div
+          style={{
+            marginTop: '12px',
+            paddingTop: '10px',
+            borderTop: '1px solid var(--mw-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-gold)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            {v12.monthEventsTitle}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {monthEvents.map((item, idx) => (
+              <button
+                key={`${item.dateIso}-${idx}`}
+                type="button"
+                onClick={() => openDateInSimulator(item.dateIso)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${item.event.color}55`}`,
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '9999px',
+                    background: nightVision ? 'var(--mw-gold)' : item.event.color,
+                  }}
+                />
+                <span>
+                  {item.dayNumber} · {item.event.label} ({item.event.detail})
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <p
         style={{

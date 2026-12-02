@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellPlus,
+  BookMarked,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -10,10 +11,12 @@ import {
   FileText,
   MapPin,
   Moon,
+  Mountain,
   Navigation,
   Radio,
   RefreshCw,
   RotateCcw,
+  Share2,
   Sparkles,
   Sun,
   Sunrise,
@@ -22,13 +25,15 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
-import { useEntitlementsStore } from '@/core/entitlements';
+import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
   formatCacheAgeBadge,
+  moonNightRepository,
   type OperationalNightForecast,
   type WeatherSeriesResult,
 } from '@/core/network';
+import { useMoonLogStore } from '@/core/state/useMoonLogStore';
 import {
   isTodayIso,
   useMoonWalkerStore,
@@ -40,14 +45,24 @@ import {
   getMoonPosition,
 } from '@/core/utils/astronomyEngine';
 import {
+  computeGoldenAndBlueHours,
+  getCelestialEventsForNight,
+} from '@/core/utils/celestialEvents';
+import {
   downloadOptimalWindowIcs,
   formatTemperature,
   formatWindSpeed,
   triggerSubtleHaptic,
 } from '@/core/utils/formatters';
+import {
+  applyTerrainCorrection,
+  getHorizonMaskDeg,
+  type TerrainHorizonProfile,
+} from '@/core/utils/horizonProfile';
 import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
 import { calculateMoonWalkingScore } from '@/core/utils/moonScoreCalculator';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import { shareMoonWalkInvite } from '@/core/utils/shareWalkCard';
 import {
   formatAltitudeDeg,
   formatAzimuth,
@@ -78,6 +93,7 @@ export interface HomeScreenProps {
   location: SavedLocation;
   forecast: OperationalNightForecast;
   weatherResult: WeatherSeriesResult;
+  horizonProfile?: TerrainHorizonProfile | null;
   isRefreshing: boolean;
   onRefresh: () => void;
 }
@@ -94,18 +110,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   location,
   forecast,
   weatherResult,
+  horizonProfile = null,
   isRefreshing,
   onRefresh,
 }) => {
-  const { lang, t } = useI18n();
+  const { lang, t, v12 } = useI18n();
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
   const clearJumpToUtcMs = useMoonWalkerStore((s) => s.clearJumpToUtcMs);
+  const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const addMoonLogEntry = useMoonLogStore((s) => s.addEntry);
+  const [shareFeedback, setShareFeedback] = useState(false);
+  const [logFeedback, setLogFeedback] = useState(false);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
@@ -142,7 +163,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
   void compass3dSessionsUsed;
 
-  // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) para scroll fluido en el gráfico
+  // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) + corrección de relieve
+  const effectiveTerrainMode =
+    settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
+
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
     const extStartUtcMs = forecast.bounds.startUtcMs - PAST_BUFFER_STEPS * STEP_MS;
     const extEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
@@ -155,18 +179,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       settings.twilightThresholdDeg,
     );
 
-    return series.map((moon) => {
+    const raw = series.map((moon) => {
       const { weather } = interpolateWeatherAt(weatherResult.hourly, moon.timestampUtcMs);
       return calculateMoonWalkingScore(moon, weather, {
         twilightThresholdDeg: settings.twilightThresholdDeg,
       });
     });
+
+    if (effectiveTerrainMode === 'flat') return raw;
+    return applyTerrainCorrection(raw, effectiveTerrainMode, horizonProfile).evaluations;
   }, [
     forecast.bounds.startUtcMs,
     forecast.bounds.endUtcMs,
     location.latitude,
     location.longitude,
     settings.twilightThresholdDeg,
+    effectiveTerrainMode,
+    horizonProfile,
     lang,
     weatherResult.hourly,
   ]);
@@ -458,11 +487,126 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [current, settings.temperatureUnit, settings.windUnit, lang],
   );
 
+  // 1.1 Mejor noche alternativa de la semana si hoy es floja (< 65)
+  const betterWeekNight = useMemo(() => {
+    const todayScore = activeWindow?.averageScore ?? 0;
+    if (!viewingToday || todayScore >= 65) return null;
+    const week = moonNightRepository.buildMultiDaySummaries({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      daysCount: 7,
+      twilightThresholdDeg: settings.twilightThresholdDeg,
+      weatherResult,
+    });
+    let best = null;
+    for (const day of week) {
+      if (day.dayOffset === 0) continue;
+      if (!best || day.averageWindowScore > best.averageWindowScore) {
+        best = day;
+      }
+    }
+    if (!best || best.averageWindowScore < todayScore + 10) return null;
+    return best;
+  }, [
+    viewingToday,
+    activeWindow?.averageScore,
+    location.latitude,
+    location.longitude,
+    settings.twilightThresholdDeg,
+    weatherResult,
+  ]);
+
+  // 2.3 Eventos celestes y Hora Dorada / Azul para la noche activa
+  const nightCelestialEvents = useMemo(() => {
+    const midUtcMs = (forecast.bounds.startUtcMs + forecast.bounds.endUtcMs) / 2;
+    return getCelestialEventsForNight({
+      dateIso: forecast.bounds.nightDateKey,
+      midNightUtcMs: midUtcMs,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      prefs: settings.celestialEvents,
+      lang,
+    });
+  }, [
+    forecast.bounds.nightDateKey,
+    forecast.bounds.startUtcMs,
+    forecast.bounds.endUtcMs,
+    location.latitude,
+    location.longitude,
+    settings.celestialEvents,
+    lang,
+  ]);
+
+  const goldenBlueHours = useMemo(() => {
+    if (!settings.celestialEvents.goldenBlueHour) return null;
+    return computeGoldenAndBlueHours(
+      forecast.bounds.startUtcMs,
+      forecast.bounds.endUtcMs,
+      location.latitude,
+      location.longitude,
+      lang,
+    );
+  }, [
+    settings.celestialEvents.goldenBlueHour,
+    forecast.bounds.startUtcMs,
+    forecast.bounds.endUtcMs,
+    location.latitude,
+    location.longitude,
+    lang,
+  ]);
+
+  // 2.1 Máscara de relieve local en el azimut actual de la Luna
+  const currentTerrainMaskDeg = getHorizonMaskDeg(
+    current.moon.position.azimuthDeg,
+    effectiveTerrainMode,
+    horizonProfile,
+  );
+  const isMoonBehindTerrain =
+    currentTerrainMaskDeg >= 1 &&
+    current.moon.position.altitudeDeg > 0 &&
+    current.moon.position.altitudeDeg < currentTerrainMaskDeg;
+
   // Línea única fija (sin salto de altura) para el pie de la tarjeta Luna + Score
   const fixedStatusLine =
     current.daytimeVisibility && current.moon.position.altitudeDeg > 0
       ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
-      : vetoMessage ?? momentNarrative.badge;
+      : isMoonBehindTerrain
+        ? v12.terrainBehindRidge(currentTerrainMaskDeg)
+        : vetoMessage ?? momentNarrative.badge;
+
+  const handleShareInvite = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!activeWindow) return;
+    triggerSubtleHaptic();
+    await shareMoonWalkInvite({
+      location,
+      windowData: activeWindow,
+      phase: current.moon.phase,
+      phaseName: t.phases[current.moon.phaseName],
+      temperatureC: current.weather.temperatureC,
+      temperatureUnit: settings.temperatureUnit,
+      lang,
+    });
+    setShareFeedback(true);
+    setTimeout(() => setShareFeedback(false), 2200);
+  };
+
+  const handleLogTonight = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    addMoonLogEntry({
+      dateIso: forecast.bounds.nightDateKey,
+      locationName: location.name,
+      phaseName: current.moon.phaseName,
+      illuminationPercent: current.moon.illuminationPercent,
+      score: activeWindow?.averageScore ?? current.score,
+      cloudsPercent: current.weather.cloudsPercent,
+      temperatureC: current.weather.temperatureC,
+      note: '',
+    });
+    triggerSubtleHaptic();
+    setLogFeedback(true);
+    setTimeout(() => setLogFeedback(false), 2200);
+  };
 
   const capitalizeWord = (s: string) => (s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -924,7 +1068,171 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             {activeWindow.summaryText}
           </p>
+
+          {/* Acciones rápidas: Compartir quedada (1 toque) + Registrar en Diario + Relieve/Eventos */}
+          <div
+            style={{
+              marginTop: '9px',
+              paddingTop: '8px',
+              borderTop: '1px solid var(--mw-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={(e) => void handleShareInvite(e)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Share2 size={11} />
+                <span>{shareFeedback ? v12.sharedOk : v12.shareBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogTonight}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: logFeedback ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <BookMarked size={11} />
+                <span>{logFeedback ? v12.loggedOk : v12.logWalkBtn}</span>
+              </button>
+            </div>
+
+            {effectiveTerrainMode !== 'flat' && (
+              <span
+                className="mw-tabular"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  fontSize: '10.5px',
+                  color: 'var(--mw-text-muted)',
+                }}
+              >
+                <Mountain size={11} color="var(--mw-gold)" />
+                {effectiveTerrainMode === 'auto' && horizonProfile
+                  ? `+${horizonProfile.maxHorizonDeg}°`
+                  : effectiveTerrainMode === 'valley'
+                    ? '+10°'
+                    : '+20°'}
+              </span>
+            )}
+          </div>
         </GlassCard>
+      )}
+
+      {/* 1.1 Píldora clickable "Mejor noche esta semana" cuando hoy es floja -> salta directo al simulador */}
+      {betterWeekNight && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!isPro && betterWeekNight.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
+              openPaywall('forecast_7d');
+              return;
+            }
+            openDateInSimulator(
+              betterWeekNight.bounds.nightDateKey,
+              betterWeekNight.optimalWindow?.startUtcMs ?? null,
+            );
+            triggerSubtleHaptic();
+          }}
+          style={{
+            width: '100%',
+            padding: '8px 12px',
+            borderRadius: '14px',
+            border: '1px solid var(--mw-border-hero)',
+            background: 'var(--mw-gold-soft)',
+            color: 'var(--mw-gold)',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={13} />
+          <span>
+            {v12.bestNightPill(
+              formatLocalShortDate(betterWeekNight.bounds.startUtcMs, lang),
+              betterWeekNight.averageWindowScore,
+            )}
+          </span>
+          {!isPro && betterWeekNight.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS && (
+            <Crown size={11} />
+          )}
+        </button>
+      )}
+
+      {/* 2.3 Eventos celestes activos esta noche y Hora Dorada / Azul (configurables en Ajustes) */}
+      {(nightCelestialEvents.length > 0 ||
+        (goldenBlueHours && (goldenBlueHours.eveningGoldenStart || goldenBlueHours.eveningBlueStart))) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {nightCelestialEvents.map((ev) => (
+            <span
+              key={`${ev.kind}-${ev.label}`}
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: nightVision ? 'var(--mw-gold)' : ev.color,
+                background: 'var(--mw-surface)',
+                border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}55`}`,
+                padding: '3px 9px',
+                borderRadius: '9999px',
+              }}
+            >
+              ★ {ev.label} ({ev.detail})
+            </span>
+          ))}
+          {goldenBlueHours?.eveningGoldenStart && (
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 600,
+                color: 'var(--mw-text-secondary)',
+                background: 'var(--mw-surface-subtle)',
+                border: '1px solid var(--mw-border)',
+                padding: '3px 9px',
+                borderRadius: '9999px',
+              }}
+            >
+              ☀ {v12.goldenHourShort} {goldenBlueHours.eveningGoldenStart}
+              {goldenBlueHours.eveningBlueStart
+                ? ` · ${v12.blueHourShort} ${goldenBlueHours.eveningBlueStart}`
+                : ''}
+            </span>
+          )}
+        </div>
       )}
       </section>
 

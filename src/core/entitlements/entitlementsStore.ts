@@ -107,6 +107,9 @@ function savePersistedDailyUsage(usage: PersistedDailyUsage): void {
 export interface EntitlementsState {
   isPro: boolean;
   planType: ProPlanType;
+  /** true SOLO en compilaciones Debug (`app-debug.apk` / `vite dev`). Nunca true en producción. */
+  isDebugBuild: boolean;
+  debugProOverride: boolean;
   storeBillingAvailable: boolean;
   catalogLoaded: boolean;
   annualOffer: StoreProductOffer;
@@ -141,6 +144,8 @@ export interface EntitlementsState {
   openPaywall: (feature?: ProFeatureKey) => void;
   closePaywall: () => void;
   setPlanType: (planType: ProPlanType) => void;
+  setDebugBuild: (isDebugBuild: boolean) => void;
+  setDebugProOverride: (enabled: boolean) => void;
   setBillingMetadata: (patch: {
     storeBillingAvailable?: boolean;
     catalogLoaded?: boolean;
@@ -158,6 +163,8 @@ const initialUsage = loadPersistedDailyUsage();
 export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
   isPro: initialPlan !== 'free',
   planType: initialPlan,
+  isDebugBuild: false,
+  debugProOverride: false,
   storeBillingAvailable: false,
   catalogLoaded: false,
   annualOffer: {
@@ -291,9 +298,46 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
 
   setPlanType: (planType) => {
     savePersistedEntitlement(planType);
+    const { isDebugBuild, debugProOverride } = get();
     set({
       planType,
-      isPro: planType !== 'free',
+      isPro: planType !== 'free' || (isDebugBuild && debugProOverride),
+    });
+  },
+
+  setDebugBuild: (isDebugBuild) => {
+    if (!isDebugBuild) {
+      set((state) => ({
+        isDebugBuild: false,
+        debugProOverride: false,
+        isPro: state.planType !== 'free',
+      }));
+      return;
+    }
+    let savedOverride = false;
+    try {
+      savedOverride = window.localStorage.getItem('moonwalker_debug_pro_override') === 'true';
+    } catch {
+      savedOverride = false;
+    }
+    set((state) => ({
+      isDebugBuild: true,
+      debugProOverride: savedOverride,
+      isPro: state.planType !== 'free' || savedOverride,
+    }));
+  },
+
+  setDebugProOverride: (enabled) => {
+    const state = get();
+    if (!state.isDebugBuild) return;
+    try {
+      window.localStorage.setItem('moonwalker_debug_pro_override', String(enabled));
+    } catch {
+      // Ignorar
+    }
+    set({
+      debugProOverride: enabled,
+      isPro: state.planType !== 'free' || enabled,
     });
   },
 

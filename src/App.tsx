@@ -3,6 +3,11 @@ import { CalendarDays, Footprints, MapPin, Moon, Settings, type LucideIcon } fro
 import { initializeBilling, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
+  detectDebugBuild,
+  phaseToMoonEmoji,
+  syncNativeWidgetsAndStatusBar,
+} from '@/core/native/moonWalkerNative';
+import {
   moonNightRepository,
   type WeatherSeriesResult,
 } from '@/core/network';
@@ -15,6 +20,14 @@ import {
 } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
+import { formatTemperature } from '@/core/utils/formatters';
+import {
+  applyTerrainCorrection,
+  fetchTerrainHorizonProfile,
+  getCachedHorizonProfile,
+  type TerrainHorizonProfile,
+} from '@/core/utils/horizonProfile';
+import { formatLocalTime } from '@/core/utils/timeUtils';
 import { ProPaywallModal } from '@/design_system';
 import { FavoritesScreen } from '@/features/favorites';
 import { ForecastScreen } from '@/features/forecast';
@@ -62,11 +75,17 @@ export const App: React.FC = () => {
 
   const [weatherResult, setWeatherResult] = useState<WeatherSeriesResult>(INITIAL_WEATHER);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [horizonProfile, setHorizonProfile] = useState<TerrainHorizonProfile | null>(() =>
+    getCachedHorizonProfile(location.latitude, location.longitude),
+  );
 
-  // Inicializar facturación nativa (Google Play Billing / StoreKit 2) y reinicio diario de cuotas
+  // Inicializar facturación nativa, detección de build Debug (solo app-debug.apk / dev) y reinicio diario
   useEffect(() => {
     syncDayRollover();
     void initializeBilling();
+    void detectDebugBuild().then((isDebug) => {
+      useEntitlementsStore.getState().setDebugBuild(isDebug);
+    });
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         useEntitlementsStore.getState().syncDayRollover();
@@ -75,6 +94,22 @@ export const App: React.FC = () => {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [syncDayRollover]);
+
+  // Cargar perfil real de relieve DEM 30m (caché 30 días) cuando el modo Auto está activo en Pro
+  useEffect(() => {
+    const cached = getCachedHorizonProfile(location.latitude, location.longitude);
+    setHorizonProfile(cached);
+    if (!isPro || settings.terrainMode !== 'auto') return;
+    const controller = new AbortController();
+    void fetchTerrainHorizonProfile(location.latitude, location.longitude, controller.signal).then(
+      (prof) => {
+        if (!controller.signal.aborted && prof) {
+          setHorizonProfile(prof);
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [location.latitude, location.longitude, isPro, settings.terrainMode]);
 
   // Cuota de 15 min/día de Modo Visión Nocturna en plan Básico (ilimitado en MoonWalker Pro)
   useEffect(() => {
@@ -145,12 +180,15 @@ export const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [settings.autoNightVisionAtDusk, isPro, location.latitude, location.longitude, setNightVision]);
 
-  // Ensamblado instantáneo (<3ms) de la Noche Operativa activa
+  // Ensamblado instantáneo (<3ms) de la Noche Operativa activa + corrección de relieve
+  const effectiveTerrainMode =
+    settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
+
   const forecast = useMemo(() => {
     const viewingToday = isTodayIso(selectedDateIso);
     const refDate = viewingToday ? new Date() : parseLocalDateIso(selectedDateIso);
 
-    return moonNightRepository.buildOperationalNightForecast({
+    const base = moonNightRepository.buildOperationalNightForecast({
       latitude: location.latitude,
       longitude: location.longitude,
       referenceDate: refDate,
@@ -158,13 +196,66 @@ export const App: React.FC = () => {
       twilightThresholdDeg: settings.twilightThresholdDeg,
       weatherResult,
     });
+
+    if (effectiveTerrainMode === 'flat') return base;
+    const corrected = applyTerrainCorrection(base.evaluations, effectiveTerrainMode, horizonProfile);
+    return {
+      ...base,
+      evaluations: corrected.evaluations,
+      optimalWindow: corrected.optimalWindow,
+    };
   }, [
     selectedDateIso,
     location.latitude,
     location.longitude,
     settings.twilightThresholdDeg,
+    effectiveTerrainMode,
+    horizonProfile,
     lang,
     weatherResult,
+  ]);
+
+  // Sincronización automática de Widgets Android (4x1 y 2x2) y Barra Fija de 1 línea
+  useEffect(() => {
+    if (!onboardingCompleted) return;
+    const opt = forecast.optimalWindow;
+    const mid = forecast.evaluations[Math.floor(forecast.evaluations.length / 2)] ?? forecast.evaluations[0];
+    if (!mid) return;
+
+    const emoji = phaseToMoonEmoji(mid.moon.phase);
+    const score = opt?.averageScore ?? 0;
+    const winRange = opt
+      ? `${formatLocalTime(opt.startUtcMs, lang)}–${formatLocalTime(opt.endUtcMs, lang)}`
+      : t.common.noWindow;
+    const riseStr = forecast.events.moonriseUtcMs
+      ? formatLocalTime(forecast.events.moonriseUtcMs, lang)
+      : '--:--';
+    const setStr = forecast.events.moonsetUtcMs
+      ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
+      : '--:--';
+    const riseSet = `↑${riseStr} ↓${setStr}`;
+    const line1 = `${emoji} ${score}/100 · ${winRange} · ${riseSet}`;
+    const line2 = `${location.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`;
+
+    void syncNativeWidgetsAndStatusBar({
+      line1,
+      line2,
+      locationName: location.name,
+      moonEmoji: emoji,
+      windowRange: winRange,
+      riseSet,
+      score,
+      persistentEnabled: isPro && settings.persistentStatusBarEnabled,
+    });
+  }, [
+    onboardingCompleted,
+    forecast,
+    location.name,
+    lang,
+    t,
+    isPro,
+    settings.persistentStatusBarEnabled,
+    settings.temperatureUnit,
   ]);
 
   if (!onboardingCompleted) {
@@ -179,6 +270,7 @@ export const App: React.FC = () => {
             location={location}
             forecast={forecast}
             weatherResult={weatherResult}
+            horizonProfile={horizonProfile}
             isRefreshing={isRefreshing}
             onRefresh={() => void loadWeather(true)}
           />
@@ -188,7 +280,9 @@ export const App: React.FC = () => {
           <ForecastScreen location={location} weatherResult={weatherResult} />
         )}
         {activeTab === 'favorites' && <FavoritesScreen />}
-        {activeTab === 'settings' && <SettingsScreen />}
+        {activeTab === 'settings' && (
+          <SettingsScreen horizonProfile={horizonProfile} forecast={forecast} location={location} />
+        )}
       </main>
 
       {/* Barra de navegación fija inferior adaptada a móvil y escritorio */}

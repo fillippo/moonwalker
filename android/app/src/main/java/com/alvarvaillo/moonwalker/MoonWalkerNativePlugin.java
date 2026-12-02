@@ -1,0 +1,104 @@
+package com.alvarvaillo.moonwalker;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "MoonWalkerNative")
+public class MoonWalkerNativePlugin extends Plugin {
+
+    private static final int REQ_POST_NOTIFICATIONS = 9042;
+
+    @PluginMethod
+    public void getBuildInfo(PluginCall call) {
+        Context ctx = getContext();
+        boolean isDebuggable =
+            ctx != null &&
+            (ctx.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        JSObject ret = new JSObject();
+        ret.put("isDebuggable", isDebuggable);
+        ret.put("platform", "android");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            JSObject ret = new JSObject();
+            ret.put("granted", false);
+            call.resolve(ret);
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        boolean granted =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED;
+        if (!granted && getActivity() != null) {
+            ActivityCompat.requestPermissions(
+                getActivity(),
+                new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                REQ_POST_NOTIFICATIONS
+            );
+        }
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void syncLiveSurface(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+
+        String line1 = call.getString("line1", "MoonWalker");
+        String line2 = call.getString("line2", "");
+        String locationName = call.getString("locationName", "MoonWalker");
+        String moonEmoji = call.getString("moonEmoji", "\uD83C\uDF15");
+        String windowRange = call.getString("windowRange", "--:--");
+        String riseSet = call.getString("riseSet", "");
+        int score = call.getInt("score", 0);
+        boolean persistentEnabled = Boolean.TRUE.equals(call.getBoolean("persistentEnabled", false));
+
+        SharedPreferences prefs = ctx.getSharedPreferences(
+            MoonWalkerWidgetHelper.PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        prefs
+            .edit()
+            .putString(MoonWalkerWidgetHelper.KEY_LINE1, line1)
+            .putString(MoonWalkerWidgetHelper.KEY_LINE2, line2)
+            .putString(MoonWalkerWidgetHelper.KEY_LOCATION, locationName)
+            .putString(MoonWalkerWidgetHelper.KEY_MOON_EMOJI, moonEmoji)
+            .putString(MoonWalkerWidgetHelper.KEY_WINDOW_RANGE, windowRange)
+            .putString(MoonWalkerWidgetHelper.KEY_RISE_SET, riseSet)
+            .putInt(MoonWalkerWidgetHelper.KEY_SCORE, score)
+            .putBoolean(MoonWalkerWidgetHelper.KEY_PERSISTENT_ENABLED, persistentEnabled)
+            .apply();
+
+        MoonWalkerWidgetHelper.updateAllWidgets(ctx);
+        MoonWalkerWidgetHelper.syncPersistentNotification(ctx, persistentEnabled);
+
+        JSObject ret = new JSObject();
+        ret.put("synced", true);
+        call.resolve(ret);
+    }
+}

@@ -14,6 +14,7 @@ import {
   type AppLanguage,
   type TranslationDict,
 } from '@/core/i18n/translations';
+import { V12_STRINGS, type V12Strings } from '@/core/i18n/v12Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 
 export {
@@ -26,13 +27,15 @@ export {
   setActiveLanguage,
   SUPPORTED_LANGUAGES,
   TRANSLATIONS,
+  V12_STRINGS,
 };
-export type { AppLanguage, TranslationDict };
+export type { AppLanguage, TranslationDict, V12Strings };
 
 export interface UseI18nResult {
   readonly lang: AppLanguage;
   readonly localeTag: string;
   readonly t: TranslationDict;
+  readonly v12: V12Strings;
   readonly setLanguage: (lang: AppLanguage) => void;
 }
 
@@ -54,6 +57,7 @@ export function useI18n(): UseI18nResult {
     lang,
     localeTag: getLocaleTag(lang),
     t: TRANSLATIONS[lang] ?? TRANSLATIONS.es,
+    v12: V12_STRINGS[lang] ?? V12_STRINGS.es,
     setLanguage,
   };
 }

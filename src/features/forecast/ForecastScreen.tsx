@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, ChevronRight, Cloud, Crown, Lock, Sparkles } from 'lucide-react';
+import { CalendarDays, ChevronRight, Cloud, Crown, Lock, Radar, Sparkles } from 'lucide-react';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { findNextMagicNight } from '@/core/utils/magicNightFinder';
 import {
   formatDurationMinutes,
   formatLocalShortDate,
@@ -21,8 +22,9 @@ export interface ForecastScreenProps {
 }
 
 export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weatherResult }) => {
-  const { lang, t } = useI18n();
+  const { lang, t, v12 } = useI18n();
   const [mode, setMode] = useState<'7d' | 'month'>('7d');
+  const [weekendsOnly, setWeekendsOnly] = useState<boolean>(false);
   const settings = useMoonWalkerStore((s) => s.settings);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
@@ -59,6 +61,21 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
     [sevenDaySummaries],
   );
 
+  // 2.2 Radar "Próxima Noche Mágica" (con filtro opcional Solo fines de semana)
+  const magicNight = useMemo(
+    () =>
+      findNextMagicNight({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        twilightThresholdDeg: settings.twilightThresholdDeg,
+        weatherResult,
+        minScore: 75,
+        weekendsOnly,
+        maxDays: 35,
+      }),
+    [location.latitude, location.longitude, settings.twilightThresholdDeg, weatherResult, weekendsOnly],
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <header
@@ -79,6 +96,118 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
         </div>
         <NightVisionToggle compact />
       </header>
+
+      {/* 2.2 RADAR: Próxima Noche Mágica (con filtro Solo fines de semana — Pro) */}
+      {magicNight && (
+        <GlassCard variant="hero" padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
+              marginBottom: '6px',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '11px',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--mw-gold)',
+              }}
+            >
+              <Radar size={13} />
+              {v12.magicRadarTitle}
+              {!isPro && <ProBadge compact />}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPro) {
+                  openPaywall('forecast_7d');
+                  return;
+                }
+                setWeekendsOnly((prev) => !prev);
+              }}
+              style={{
+                padding: '3px 9px',
+                borderRadius: '9999px',
+                border: weekendsOnly
+                  ? '1px solid var(--mw-border-hero)'
+                  : '1px solid var(--mw-border)',
+                background: weekendsOnly ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                color: weekendsOnly ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                fontSize: '10.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {weekendsOnly ? '✓ ' : ''}
+              {v12.weekendsOnly}
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div className="mw-display mw-tabular" style={{ fontSize: '15.5px', fontWeight: 700 }}>
+                {v12.magicFound(
+                  formatLocalShortDate(magicNight.summary.bounds.startUtcMs, lang),
+                  magicNight.summary.averageWindowScore,
+                )}
+              </div>
+              {magicNight.summary.optimalWindow && (
+                <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                  {formatLocalTime(magicNight.summary.optimalWindow.startUtcMs, lang)}–
+                  {formatLocalTime(magicNight.summary.optimalWindow.endUtcMs, lang)} ·{' '}
+                  {magicNight.summary.illuminationPercent}% {t.common.lightShort}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPro && magicNight.summary.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
+                  openPaywall('forecast_7d');
+                  return;
+                }
+                openDateInSimulator(
+                  magicNight.summary.bounds.nightDateKey,
+                  magicNight.summary.optimalWindow?.startUtcMs ?? null,
+                );
+              }}
+              style={{
+                padding: '7px 12px',
+                borderRadius: '10px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: '#081229',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              {v12.magicSimulateBtn}
+            </button>
+          </div>
+        </GlassCard>
+      )}
 
       {/* Selector segmentado 7 Días / Calendario Mensual */}
       <div
