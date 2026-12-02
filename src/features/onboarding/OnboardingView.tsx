@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Compass, LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
+import { Compass, Globe, LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react';
+import { SUPPORTED_LANGUAGES, useI18n, type AppLanguage } from '@/core/i18n';
 import { searchLocationsByName } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { GlassCard, NightVisionToggle, RealisticMoonWidget } from '@/design_system';
@@ -92,40 +92,48 @@ export const OnboardingView: React.FC = () => {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <div
+        <label
           style={{
             display: 'inline-flex',
-            gap: '4px',
-            padding: '3px',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '6px 11px',
+            minHeight: '36px',
             borderRadius: '9999px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
+            color: 'var(--mw-text-primary)',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer',
           }}
         >
-          {SUPPORTED_LANGUAGES.map((opt) => {
-            const active = opt.code === lang;
-            return (
-              <button
+          <Globe size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+          <select
+            aria-label={t.settings.languageTitle}
+            value={lang}
+            onChange={(e) => setLanguage(e.target.value as AppLanguage)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: 'var(--mw-text-primary)',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {SUPPORTED_LANGUAGES.map((opt) => (
+              <option
                 key={opt.code}
-                type="button"
-                onClick={() => setLanguage(opt.code)}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '9999px',
-                  border: 'none',
-                  background: active ? 'var(--mw-gold-soft)' : 'transparent',
-                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  textTransform: 'uppercase',
-                }}
+                value={opt.code}
+                style={{ background: '#0B142A', color: '#F3F5FA' }}
               >
-                {opt.code}
-              </button>
-            );
-          })}
-        </div>
+                {opt.nativeName}
+              </option>
+            ))}
+          </select>
+        </label>
         <NightVisionToggle />
       </div>
 

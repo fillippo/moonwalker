@@ -202,6 +202,6 @@ export interface UserSettings {
   readonly notificationsEnabled: boolean;
   /** Modo Visión Nocturna (filtro rojo OLED anti-deslumbramiento en caminatas) */
   readonly nightVisionMode: boolean;
-  /** Idioma de la interfaz ('es' | 'en' | 'fr' | 'de') */
-  readonly language?: 'es' | 'en' | 'fr' | 'de';
+  /** Idioma de la interfaz ('es' | 'ca' | 'en' | 'fr' | 'de' | 'no' | 'zh' | 'ja') */
+  readonly language?: 'es' | 'ca' | 'en' | 'fr' | 'de' | 'no' | 'zh' | 'ja';
 }

@@ -35,6 +35,33 @@ Este documento contiene todos los textos optimizados (ASO) actualizados con las 
 
 ---
 
+### Català (`ca`)
+- **Títol (màx. 30 caràcters):** `MoonWalker: Caminades Lunars` *(28)*
+- **Descripció breu (màx. 80 caràcters):** `Planifica rutes nocturnes sota la lluna: Moon Score, brúixola 3D i visió roja.` *(78)*
+- **Descripció completa:**
+  > Descobreix en menys de 3 segons si val la pena sortir a caminar sota la lluna aquesta nit.
+  >
+  > **MoonWalker** és el planificador visual dissenyat específicament per a senderisme nocturn, trail running, muntanya i passejades sota la lluna. Combina un motor astronòmic de precisió 100% local amb previsió meteorològica oficial (**MET Norway**) per dir-te **exactament a quina hora sortir**.
+  >
+  > **INCLÒS GRATIS (PLA BÀSIC — SENSE ANUNCIS)**
+  > • **Moon Walking Score (0–100):** puntuació clara que combina il·luminació lunar, nuvolositat, visibilitat horitzontal, altitud, pluja i vent fort.
+  > • **Finestra Òptima Lunar™ d’avui:** detecta automàticament el millor tram continu de la nit per caminar gairebé sense frontal.
+  > • **Simulador Horari 24h estable:** mou el control hora a hora amb simulació realista de fase lunar, núvols, pluja, neu sota zero, boira i crepuscles.
+  > • **Informe textual de condicions i equipament:** explicació instantània en llenguatge natural de cel, temperatura, vent i frontal recomanat.
+  > • **Zoom tàctil accessible:** toca qualsevol targeta (Sortida/Posta de Lluna i Sol, Altitud, Núvols, Temperatura, Condicions o Finestra Òptima) per llegir les dades en lletra gran d’alt contrast.
+  > • **Previsió 48h (avui i demà)**, brúixola d’orientació lunar i **proves diàries gratuïtes** de **Visió Nocturna Vermella OLED (15 min/dia)** i **Brúixola 3D en directe (1 sessió/dia)**.
+  > • **100% Offline a la muntanya i privat:** l’astronomia corre al teu dispositiu sense comptes ni rastreig, amb memòria cau meteorològica de 6h.
+  >
+  > **MOONWALKER PRO (SUBSCRIPCIÓ ANUAL O PAGAMENT ÚNIC VITALICI)**
+  > • **Visió Nocturna Vermella OLED (#000) il·limitada** + activació automàtica al vespre.
+  > • **Brúixola 3D en directe + Inclinòmetre d’elevació il·limitats** amb bloqueig verd exacte.
+  > • **Planificador de Ruta a mida (30 min a 8h)** sincronitzat amb la pantalla principal.
+  > • **Previsió completa de 7 dies i Calendari Mensual interactiu.**
+  > • **Els Meus Llocs il·limitats** amb comparativa de Moon Score en paral·lel.
+  > • **Arc lunar lliscant de 72h**, seguiment **En directe** continu i **recordatoris `.ics` / alertes**.
+
+---
+
 ### 🇬🇧 English (`en-US` / `en-GB`)
 - **Title (max 30 chars):** `MoonWalker: Night Hike Planner` *(30)*
 - **Short description (max 80 chars):** `Plan moonlit hikes in 3 seconds: Moon Score, 3D sky compass & OLED red vision.` *(78)*
