@@ -4,6 +4,8 @@ buildscript {
     
     repositories {
         google()
+        // Mirror oficial de Google para Maven Central: evita errores HTTP 429 en runners compartidos de CI
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
     dependencies {
@@ -20,6 +22,7 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }
