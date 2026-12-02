@@ -2,6 +2,14 @@ export { fetchJsonWithRetry, isNavigatorOffline } from './httpClient';
 export type { FetchJsonOptions } from './httpClient';
 
 export {
+  classifyMetNorwaySymbol,
+  estimateVisibilityMeters,
+  fetchMetNorwayHourlyForecast,
+  parseMetNorwayForecast,
+  resolveWeatherProxyEndpoint,
+} from './metNorwayClient';
+
+export {
   classifyWmoWeatherCode,
   fetchOpenMeteoHourlyForecast,
   searchLocationsByName,

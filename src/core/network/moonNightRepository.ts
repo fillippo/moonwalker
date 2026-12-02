@@ -13,7 +13,7 @@ import {
   GeospatialWeatherCache,
   geospatialWeatherCache,
 } from '@/core/network/geospatialCache';
-import { fetchOpenMeteoHourlyForecast } from '@/core/network/openMeteoClient';
+import { fetchMetNorwayHourlyForecast } from '@/core/network/metNorwayClient';
 import {
   computeOperationalNightAstronomySeries,
   type OperationalNightEvents,
@@ -85,7 +85,7 @@ export class MoonNightRepository {
 
   constructor(deps?: MoonNightRepositoryDeps) {
     this.cache = deps?.cache ?? geospatialWeatherCache;
-    this.fetchHourly = deps?.fetchHourly ?? fetchOpenMeteoHourlyForecast;
+    this.fetchHourly = deps?.fetchHourly ?? fetchMetNorwayHourlyForecast;
   }
 
   /**

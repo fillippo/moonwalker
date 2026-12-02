@@ -588,13 +588,24 @@ export const SettingsScreen: React.FC = () => {
         </div>
         <p
           style={{
-            margin: '0 0 10px',
+            margin: '0 0 8px',
             fontSize: '12px',
             lineHeight: 1.45,
             color: 'var(--mw-text-secondary)',
           }}
         >
           {t.settings.privacyDesc}
+        </p>
+        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
+          Weather data:{' '}
+          <a
+            href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
+          >
+            MET Norway (CC BY 4.0)
+          </a>
         </p>
         <button
           type="button"

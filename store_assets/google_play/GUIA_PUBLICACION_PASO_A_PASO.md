@@ -31,7 +31,7 @@ MoonWalker ya incluye facturación nativa con **`@capgo/native-purchases` (v9)**
 1. **Verificación de identidad y teléfono** aprobadas.
 2. **Perfil de pagos / Comerciante (Merchant Profile):** en *Configuración → Perfil de pagos*, vincula tu cuenta bancaria para recibir cobros.
 3. **Declaración de comerciante (DSA UE):** al activar compras integradas en Europa, Google solicitará confirmar estatus de comerciante en *Detalles de la cuenta*.
-4. **Licencia de API meteorológica al monetizar:** Open-Meteo requiere plan comercial (29 \$/mes) en apps de pago. Alternativa **0 €/mes legal para uso comercial**: migrar el cliente meteo a **MET Norway Locationforecast 2.0 (`api.met.no`, licencia CC BY 4.0 con atribución)** cuando actives cobros.
+4. **API meteorológica 100% apta para uso comercial (0 €/mes):** MoonWalker ya consume **MET Norway Locationforecast 2.0 (`api.met.no`, licencia CC BY 4.0)** a través de tu proxy perimetral con caché en Cloudflare Workers (`/api/weather`), con atribución integrada en la app y coste **0 €/mes** incluso con cobros activos.
 
 ### Crear los 2 productos exactos en Google Play Console
 *(Debes subir primero al menos una versión `.aab` con el permiso de facturación — ya incluido en la build con `@capgo/native-purchases` — a Prueba Interna o Prueba Cerrada para que Play Console habilite la pestaña Monetizar).*
