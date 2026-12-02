@@ -1,0 +1,39 @@
+/**
+ * Gradle Init Script para CI (GitHub Actions):
+ * Redirige Maven Central (repo.maven.apache.org / repo1.maven.org) al mirror oficial de Google
+ * (maven-central.storage-download.googleapis.com) en TODOS los proyectos y subproyectos
+ * (incluyendo :capacitor-android, :capacitor-* y :capgo-native-purchases) para eliminar
+ * por completo los errores HTTP 429 Too Many Requests en runners compartidos de GitHub.
+ */
+
+def MIRROR_URL = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def patchRepositories = { RepositoryHandler repos ->
+    repos.maven {
+        name = 'GoogleMavenCentralMirror'
+        url = uri(MIRROR_URL)
+    }
+    repos.all { ArtifactRepository repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def u = repo.url?.toString() ?: ''
+            if (u.startsWith('https://repo.maven.apache.org/maven2') ||
+                u.startsWith('https://repo1.maven.org/maven2')) {
+                repo.url = uri(MIRROR_URL)
+            }
+        }
+    }
+}
+
+gradle.settingsEvaluated { settings ->
+    patchRepositories(settings.pluginManagement.repositories)
+    if (settings.dependencyResolutionManagement?.repositories != null) {
+        patchRepositories(settings.dependencyResolutionManagement.repositories)
+    }
+}
+
+allprojects {
+    buildscript {
+        patchRepositories(repositories)
+    }
+    patchRepositories(repositories)
+}

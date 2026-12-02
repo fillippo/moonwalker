@@ -78,7 +78,7 @@ jobs:
           MW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease bundleRelease \
+          ./gradlew --init-script ci-maven-mirror.init.gradle assembleDebug assembleRelease bundleRelease \
             -PmwVersionCode=${{ github.event.inputs.version_code }} \
             -PmwVersionName=${{ github.event.inputs.version_name }}
 
