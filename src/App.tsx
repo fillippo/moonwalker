@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Footprints, MapPin, Moon, Settings, type LucideIcon } from 'lucide-react';
+import { initializeBilling, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
   moonNightRepository,
@@ -14,6 +15,7 @@ import {
 } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
+import { ProPaywallModal } from '@/design_system';
 import { FavoritesScreen } from '@/features/favorites';
 import { ForecastScreen } from '@/features/forecast';
 import { HomeScreen } from '@/features/home';
@@ -48,10 +50,58 @@ export const App: React.FC = () => {
   const settings = useMoonWalkerStore((s) => s.settings);
   const location = useMoonWalkerStore(getSelectedLocation);
 
+  const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const syncDayRollover = useEntitlementsStore((s) => s.syncDayRollover);
+  const getNightVisionRemainingSeconds = useEntitlementsStore(
+    (s) => s.getNightVisionRemainingSeconds,
+  );
+  const consumeNightVisionSeconds = useEntitlementsStore((s) => s.consumeNightVisionSeconds);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const [weatherResult, setWeatherResult] = useState<WeatherSeriesResult>(INITIAL_WEATHER);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Inicializar facturación nativa (Google Play Billing / StoreKit 2) y reinicio diario de cuotas
+  useEffect(() => {
+    syncDayRollover();
+    void initializeBilling();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        useEntitlementsStore.getState().syncDayRollover();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [syncDayRollover]);
+
+  // Cuota de 15 min/día de Modo Visión Nocturna en plan Básico (ilimitado en MoonWalker Pro)
+  useEffect(() => {
+    if (!nightVision || isPro) return;
+
+    if (getNightVisionRemainingSeconds() <= 0) {
+      setNightVision(false);
+      return;
+    }
+
+    const timer = setInterval(() => {
+      const limitReached = consumeNightVisionSeconds(1);
+      if (limitReached) {
+        setNightVision(false);
+        openPaywall('night_vision');
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [
+    nightVision,
+    isPro,
+    getNightVisionRemainingSeconds,
+    consumeNightVisionSeconds,
+    setNightVision,
+    openPaywall,
+  ]);
 
   // Carga Offline-First de meteorología (caché geoespacial 6h -> Open-Meteo -> fallback)
   const loadWeather = useCallback(
@@ -81,9 +131,9 @@ export const App: React.FC = () => {
     return () => controller.abort();
   }, [loadWeather]);
 
-  // Activación automática del filtro rojo OLED al anochecer si el usuario lo habilitó en Ajustes
+  // Activación automática del filtro rojo OLED al anochecer (solo MoonWalker Pro)
   useEffect(() => {
-    if (!settings.autoNightVisionAtDusk) return;
+    if (!settings.autoNightVisionAtDusk || !isPro) return;
     const evaluateDusk = () => {
       const sunAlt = getSunAltitudeDeg(Date.now(), location.latitude, location.longitude);
       if (sunAlt <= -6) {
@@ -93,7 +143,7 @@ export const App: React.FC = () => {
     evaluateDusk();
     const interval = setInterval(evaluateDusk, 5 * 60_000);
     return () => clearInterval(interval);
-  }, [settings.autoNightVisionAtDusk, location.latitude, location.longitude, setNightVision]);
+  }, [settings.autoNightVisionAtDusk, isPro, location.latitude, location.longitude, setNightVision]);
 
   // Ensamblado instantáneo (<3ms) de la Noche Operativa activa
   const forecast = useMemo(() => {
@@ -161,6 +211,9 @@ export const App: React.FC = () => {
           })}
         </div>
       </nav>
+
+      {/* Modal global de suscripción / compra única MoonWalker Pro */}
+      <ProPaywallModal />
     </div>
   );
 };

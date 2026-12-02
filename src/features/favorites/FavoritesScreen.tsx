@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   Cloud,
+  Crown,
   LocateFixed,
+  Lock,
   MapPin,
   Plus,
   Search,
   Trash2,
   Trophy,
 } from 'lucide-react';
+import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
   moonNightRepository,
@@ -19,7 +22,7 @@ import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { GlassCard, NightVisionToggle } from '@/design_system';
+import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 interface RankedLocationEntry {
@@ -34,10 +37,13 @@ export const FavoritesScreen: React.FC = () => {
   const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
   const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
   const addLocation = useMoonWalkerStore((s) => s.addLocation);
+  const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
   const removeLocation = useMoonWalkerStore((s) => s.removeLocation);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const settings = useMoonWalkerStore((s) => s.settings);
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const [ranked, setRanked] = useState<RankedLocationEntry[]>([]);
   const [isLoadingScores, setIsLoadingScores] = useState(true);
@@ -108,7 +114,20 @@ export const FavoritesScreen: React.FC = () => {
     };
   }, [query]);
 
-  const handleOpenInHome = (locationId: string) => {
+  const handleAddOrReplaceLocation = (loc: SavedLocation) => {
+    if (isPro) {
+      addLocation(loc, true);
+    } else {
+      replaceActiveLocation(loc);
+    }
+    setActiveTab('home');
+  };
+
+  const handleOpenInHome = (locationId: string, isLocked: boolean) => {
+    if (isLocked) {
+      openPaywall('favorites');
+      return;
+    }
     selectLocation(locationId);
     setActiveTab('home');
   };
@@ -123,18 +142,15 @@ export const FavoritesScreen: React.FC = () => {
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(4));
         const lon = Number(pos.coords.longitude.toFixed(4));
-        addLocation(
-          {
-            id: `gps_${lat.toFixed(2)}_${lon.toFixed(2)}`,
-            name: t.favorites.myGpsLocation,
-            region: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
-            latitude: lat,
-            longitude: lon,
-          },
-          true,
-        );
+        const gpsLoc: SavedLocation = {
+          id: `gps_${lat.toFixed(2)}_${lon.toFixed(2)}`,
+          name: t.favorites.myGpsLocation,
+          region: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+          latitude: lat,
+          longitude: lon,
+        };
         setGpsNoticeKey(null);
-        setActiveTab('home');
+        handleAddOrReplaceLocation(gpsLoc);
       },
       () => {
         setGpsNoticeKey('gpsDenied');
@@ -245,10 +261,9 @@ export const FavoritesScreen: React.FC = () => {
                 key={loc.id}
                 type="button"
                 onClick={() => {
-                  addLocation(loc, true);
                   setQuery('');
                   setSearchResults([]);
-                  setActiveTab('home');
+                  handleAddOrReplaceLocation(loc);
                 }}
                 style={{
                   width: '100%',
@@ -279,6 +294,35 @@ export const FavoritesScreen: React.FC = () => {
         )}
       </GlassCard>
 
+      {/* Aviso plan Básico (1 ubicación activa libre; comparativa multi-lugar en Pro) */}
+      {!isPro && (
+        <GlassCard variant="hero" padding="sm" onClick={() => openPaywall('favorites')}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <div style={{ fontSize: '12px', lineHeight: 1.35, color: 'var(--mw-text-primary)' }}>
+              {t.pro.lockedFavoritesHint}
+            </div>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '5px 10px',
+                borderRadius: '9999px',
+                background: 'var(--mw-gold)',
+                color: '#081229',
+                fontSize: '11px',
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <Crown size={11} />
+              {t.pro.upgradeBtn}
+            </span>
+          </div>
+        </GlassCard>
+      )}
+
       {/* Lista comparativa en tiempo real */}
       {isLoadingScores && ranked.length === 0 ? (
         <GlassCard padding="md">
@@ -292,14 +336,16 @@ export const FavoritesScreen: React.FC = () => {
             const { location, forecast, score } = entry;
             const meta = getScoreVisualMeta(score, nightVision, lang);
             const isSelected = location.id === selectedLocationId;
+            const isLocked = !isPro && !isSelected;
             const opt = forecast?.optimalWindow;
 
             return (
               <GlassCard
                 key={location.id}
-                variant={idx === 0 ? 'hero' : 'default'}
+                variant={isSelected || (isPro && idx === 0) ? 'hero' : 'default'}
                 padding="md"
-                onClick={() => handleOpenInHome(location.id)}
+                onClick={() => handleOpenInHome(location.id, isLocked)}
+                style={isLocked ? { opacity: 0.72 } : undefined}
               >
                 <div
                   style={{
@@ -311,7 +357,7 @@ export const FavoritesScreen: React.FC = () => {
                 >
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {idx === 0 ? (
+                      {isPro && idx === 0 ? (
                         <Trophy size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
                       ) : (
                         <MapPin size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
@@ -345,6 +391,7 @@ export const FavoritesScreen: React.FC = () => {
                           <Check size={10} /> {t.common.active}
                         </span>
                       )}
+                      {isLocked && <ProBadge compact />}
                     </div>
 
                     <div
@@ -357,7 +404,7 @@ export const FavoritesScreen: React.FC = () => {
                       {location.region}
                     </div>
 
-                    {opt && (
+                    {!isLocked && opt && (
                       <div
                         className="mw-tabular"
                         style={{
@@ -381,19 +428,23 @@ export const FavoritesScreen: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div
-                        className="mw-display mw-tabular"
-                        style={{ fontSize: '24px', fontWeight: 700, color: meta.color, lineHeight: 1 }}
-                      >
-                        {score}
+                    {isLocked ? (
+                      <Lock size={17} color="var(--mw-gold)" />
+                    ) : (
+                      <div style={{ textAlign: 'right' }}>
+                        <div
+                          className="mw-display mw-tabular"
+                          style={{ fontSize: '24px', fontWeight: 700, color: meta.color, lineHeight: 1 }}
+                        >
+                          {score}
+                        </div>
+                        <div style={{ fontSize: '10px', fontWeight: 700, color: meta.color }}>
+                          {meta.shortLabel}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: meta.color }}>
-                        {meta.shortLabel}
-                      </div>
-                    </div>
+                    )}
 
-                    {savedLocations.length > 1 && (
+                    {isPro && savedLocations.length > 1 && (
                       <button
                         type="button"
                         aria-label={`Eliminar ${location.name}`}

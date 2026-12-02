@@ -234,6 +234,61 @@ export interface TranslationDict {
     clearCacheBtn: string;
     cacheCleared: string;
   };
+  readonly pro: {
+    badge: string;
+    planCardTitle: string;
+    planFreeLabel: string;
+    planAnnualLabel: string;
+    planLifetimeLabel: string;
+    upgradeBtn: string;
+    manageSubBtn: string;
+    restoreBtn: string;
+    restoring: string;
+    dailyQuotasLabel: string;
+    nightVisionQuota: (remMin: number) => string;
+    compassQuota: (available: boolean, remSec: number) => string;
+    compassTrialBtn: string;
+    compassTrialActive: (remMinSec: string) => string;
+    compassTrialEnded: string;
+    compassUnlockProBtn: string;
+    nightVisionLimitReached: string;
+    paywallTitle: string;
+    paywallSubtitle: string;
+    featureReasons: {
+      night_vision: string;
+      auto_dusk: string;
+      compass_3d: string;
+      planner: string;
+      forecast_7d: string;
+      calendar: string;
+      favorites: string;
+      alerts: string;
+      live_tracking: string;
+      arc_72h: string;
+      general: string;
+    };
+    benefits: readonly [string, string, string, string, string, string];
+    annualTitle: string;
+    annualSub: string;
+    lifetimeTitle: string;
+    lifetimeSub: string;
+    bestValueTag: string;
+    continueBtn: (price: string) => string;
+    processing: string;
+    legalNote: string;
+    feedback: {
+      purchaseSuccess: string;
+      restoredSuccess: string;
+      nothingToRestore: string;
+      storeNotReady: string;
+      webOnlyNotice: string;
+      purchaseError: string;
+    };
+    lockedPlannerHint: string;
+    lockedForecastHint: string;
+    lockedCalendarHint: string;
+    lockedFavoritesHint: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
@@ -475,6 +530,73 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       clearCacheBtn: 'Limpiar caché meteorológica',
       cacheCleared: 'Caché borrada correctamente',
     },
+    pro: {
+      badge: 'PRO',
+      planCardTitle: 'Tu Plan MoonWalker',
+      planFreeLabel: 'Plan Básico (Gratis)',
+      planAnnualLabel: 'MoonWalker Pro · Anual',
+      planLifetimeLabel: 'MoonWalker Pro · Vitalicio',
+      upgradeBtn: 'Desbloquear Pro',
+      manageSubBtn: 'Gestionar suscripción',
+      restoreBtn: 'Restaurar compras',
+      restoring: 'Comprobando compras…',
+      dailyQuotasLabel: 'Pruebas diarias gratuitas (se reinician cada día):',
+      nightVisionQuota: (remMin) => `Visión Nocturna OLED: ${remMin} min restantes hoy`,
+      compassQuota: (available, remSec) =>
+        remSec > 0
+          ? `Brújula 3D en vivo: sesión activa (${Math.ceil(remSec / 60)} min)`
+          : available
+            ? 'Brújula 3D en vivo: 1 prueba disponible hoy'
+            : 'Brújula 3D en vivo: prueba diaria usada hoy',
+      compassTrialBtn: 'Probar Brújula 3D (1/día · 5 min)',
+      compassTrialActive: (rem) => `Prueba Brújula 3D activa · ${rem}`,
+      compassTrialEnded: 'Prueba diaria de Brújula 3D agotada hoy. Ilimitada en MoonWalker Pro.',
+      compassUnlockProBtn: 'Brújula 3D ilimitada (Pro)',
+      nightVisionLimitReached: 'Has usado tus 15 min diarios de Visión Nocturna. Desbloquea Pro para uso ilimitado.',
+      paywallTitle: 'MoonWalker Pro',
+      paywallSubtitle: 'Planifica tus noches bajo la luna sin límites',
+      featureReasons: {
+        night_vision: 'Has alcanzado los 15 min diarios de Visión Nocturna Roja OLED del plan Básico.',
+        auto_dusk: 'La activación automática de Visión Nocturna al anochecer es una función Pro.',
+        compass_3d: 'Has completado tu prueba diaria de Brújula 3D + Inclinómetro. Desbloquéala sin límites.',
+        planner: 'El Planificador de Ruta personalizado (30 min a 8h) forma parte de MoonWalker Pro.',
+        forecast_7d: 'El pronóstico completo de 7 días (más allá de 48h) es una función Pro.',
+        calendar: 'El Calendario Mensual completo con todas las fases lunares es una función Pro.',
+        favorites: 'Guardar varios lugares y compararlos en paralelo forma parte de MoonWalker Pro.',
+        alerts: 'Las alertas y recordatorios (.ics y notificaciones) forman parte de MoonWalker Pro.',
+        live_tracking: 'El seguimiento "En Vivo" continuo forma parte de MoonWalker Pro.',
+        arc_72h: 'Explorar el arco lunar deslizable de 72h forma parte de MoonWalker Pro.',
+        general: 'Accede a todas las herramientas avanzadas de planificación y navegación nocturna.',
+      },
+      benefits: [
+        'Modo Visión Nocturna Rojo OLED ilimitado + automático al anochecer',
+        'Brújula 3D en vivo + inclinómetro de elevación sin límite diario',
+        'Planificador de Ruta personalizado (30 min a 8 horas)',
+        'Pronóstico completo de 7 días y Calendario Mensual interactivo',
+        'Mis Lugares ilimitados con comparativa de Moon Score en tiempo real',
+        'Arco deslizable 72h, modo En Vivo y recordatorios (.ics / alertas)',
+      ],
+      annualTitle: 'Pro Anual',
+      annualSub: 'Renovación anual · Cancela cuando quieras',
+      lifetimeTitle: 'Pro Vitalicio',
+      lifetimeSub: 'Pago único · Tuyo para siempre',
+      bestValueTag: 'Más popular',
+      continueBtn: (price) => `Desbloquear por ${price}`,
+      processing: 'Procesando con la tienda…',
+      legalNote: 'Pago seguro gestionado por Google Play / App Store. Puedes restaurar tu compra en cualquier dispositivo con la misma cuenta.',
+      feedback: {
+        purchaseSuccess: '¡Bienvenido a MoonWalker Pro! Todas las funciones están desbloqueadas.',
+        restoredSuccess: 'Compra restaurada correctamente. MoonWalker Pro activo.',
+        nothingToRestore: 'No se encontraron compras Pro activas en esta cuenta.',
+        storeNotReady: 'Las compras en la tienda aún se están configurando para esta versión.',
+        webOnlyNotice: 'La compra de MoonWalker Pro se realiza desde la app instalada en Google Play o App Store.',
+        purchaseError: 'No se pudo completar la compra. Inténtalo de nuevo más tarde.',
+      },
+      lockedPlannerHint: 'Planifica tu duración exacta (30 min – 8h) y envíala a Inicio con MoonWalker Pro.',
+      lockedForecastHint: 'Noches 3 a 7 disponibles en MoonWalker Pro',
+      lockedCalendarHint: 'Planifica cualquier noche del mes con MoonWalker Pro.',
+      lockedFavoritesHint: 'En plan Básico puedes cambiar tu ubicación activa libremente. Guarda y compara varios lugares con Pro.',
+    },
   },
 
   en: {
@@ -714,6 +836,73 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       privacyDesc: 'GDPR compliant: astronomy runs 100% on-device and Open-Meteo requests only send coordinates rounded to 2 decimals (~1.1 km). No tracking.',
       clearCacheBtn: 'Clear weather cache',
       cacheCleared: 'Weather cache cleared',
+    },
+    pro: {
+      badge: 'PRO',
+      planCardTitle: 'Your MoonWalker Plan',
+      planFreeLabel: 'Basic Plan (Free)',
+      planAnnualLabel: 'MoonWalker Pro · Annual',
+      planLifetimeLabel: 'MoonWalker Pro · Lifetime',
+      upgradeBtn: 'Unlock Pro',
+      manageSubBtn: 'Manage subscription',
+      restoreBtn: 'Restore purchases',
+      restoring: 'Checking purchases…',
+      dailyQuotasLabel: 'Daily free trials (reset every day):',
+      nightVisionQuota: (remMin) => `OLED Night Vision: ${remMin} min left today`,
+      compassQuota: (available, remSec) =>
+        remSec > 0
+          ? `Live 3D Compass: active session (${Math.ceil(remSec / 60)} min)`
+          : available
+            ? 'Live 3D Compass: 1 free trial available today'
+            : 'Live 3D Compass: daily trial used today',
+      compassTrialBtn: 'Try 3D Compass (1/day · 5 min)',
+      compassTrialActive: (rem) => `3D Compass trial active · ${rem}`,
+      compassTrialEnded: 'Daily 3D Compass trial finished for today. Unlimited in MoonWalker Pro.',
+      compassUnlockProBtn: 'Unlimited 3D Compass (Pro)',
+      nightVisionLimitReached: 'You reached your 15 min/day Night Vision limit. Unlock Pro for unlimited use.',
+      paywallTitle: 'MoonWalker Pro',
+      paywallSubtitle: 'Plan your moonlit nights without limits',
+      featureReasons: {
+        night_vision: 'You reached the 15 min/day OLED Red Night Vision limit on the Basic plan.',
+        auto_dusk: 'Automatic Night Vision activation at dusk is a Pro feature.',
+        compass_3d: 'Your daily 3D Compass + Inclinometer trial is complete. Unlock unlimited guidance.',
+        planner: 'The custom Route Planner (30 min to 8h) is part of MoonWalker Pro.',
+        forecast_7d: 'Full 7-day forecast (beyond 48h) is a Pro feature.',
+        calendar: 'The full Monthly Lunar Calendar is a Pro feature.',
+        favorites: 'Saving multiple places and comparing them side by side requires MoonWalker Pro.',
+        alerts: 'Optimal window alerts (.ics & notifications) are part of MoonWalker Pro.',
+        live_tracking: 'Continuous Live tracking mode is part of MoonWalker Pro.',
+        arc_72h: 'Scrolling the 72h lunar trajectory arc is part of MoonWalker Pro.',
+        general: 'Unlock all advanced night hiking planning and 3D navigation tools.',
+      },
+      benefits: [
+        'Unlimited OLED Red Night Vision + auto-enable at dusk',
+        'Unlimited live 3D Compass + elevation inclinometer guidance',
+        'Custom Route Planner (30 min to 8 hours)',
+        'Full 7-day forecast and interactive Monthly Calendar',
+        'Unlimited My Places with real-time Moon Score comparison',
+        '72h scrollable arc, Live mode, and .ics / local alerts',
+      ],
+      annualTitle: 'Pro Annual',
+      annualSub: 'Billed yearly · Cancel anytime',
+      lifetimeTitle: 'Pro Lifetime',
+      lifetimeSub: 'One-time purchase · Yours forever',
+      bestValueTag: 'Best value',
+      continueBtn: (price) => `Unlock for ${price}`,
+      processing: 'Contacting store…',
+      legalNote: 'Secure billing handled by Google Play / App Store. Restore anytime on devices using the same account.',
+      feedback: {
+        purchaseSuccess: 'Welcome to MoonWalker Pro! All features are now unlocked.',
+        restoredSuccess: 'Purchases restored! MoonWalker Pro is active.',
+        nothingToRestore: 'No active Pro purchases found for this account.',
+        storeNotReady: 'Store products are still being finalized for this release.',
+        webOnlyNotice: 'MoonWalker Pro purchases are available inside the Google Play / App Store app.',
+        purchaseError: 'Could not complete the purchase. Please try again later.',
+      },
+      lockedPlannerHint: 'Plan your exact duration (30 min – 8h) and sync it to Home with MoonWalker Pro.',
+      lockedForecastHint: 'Nights 3 to 7 available in MoonWalker Pro',
+      lockedCalendarHint: 'Plan any night of the month with MoonWalker Pro.',
+      lockedFavoritesHint: 'Basic lets you switch your active location freely. Save & compare multiple places with Pro.',
     },
   },
 
@@ -955,6 +1144,73 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       clearCacheBtn: 'Vider le cache météo',
       cacheCleared: 'Cache météo vidé',
     },
+    pro: {
+      badge: 'PRO',
+      planCardTitle: 'Votre offre MoonWalker',
+      planFreeLabel: 'Offre Basique (Gratuit)',
+      planAnnualLabel: 'MoonWalker Pro · Annuel',
+      planLifetimeLabel: 'MoonWalker Pro · À vie',
+      upgradeBtn: 'Débloquer Pro',
+      manageSubBtn: 'Gérer l’abonnement',
+      restoreBtn: 'Restaurer les achats',
+      restoring: 'Vérification des achats…',
+      dailyQuotasLabel: 'Essais quotidiens gratuits (réinitialisés chaque jour) :',
+      nightVisionQuota: (remMin) => `Vision Nocturne OLED : ${remMin} min restantes aujourd’hui`,
+      compassQuota: (available, remSec) =>
+        remSec > 0
+          ? `Boussole 3D en direct : session active (${Math.ceil(remSec / 60)} min)`
+          : available
+            ? 'Boussole 3D en direct : 1 essai disponible aujourd’hui'
+            : 'Boussole 3D en direct : essai quotidien utilisé',
+      compassTrialBtn: 'Essayer Boussole 3D (1/jour · 5 min)',
+      compassTrialActive: (rem) => `Essai Boussole 3D actif · ${rem}`,
+      compassTrialEnded: 'Essai quotidien de la Boussole 3D terminé. Illimité dans MoonWalker Pro.',
+      compassUnlockProBtn: 'Boussole 3D illimitée (Pro)',
+      nightVisionLimitReached: 'Limite de 15 min/jour de Vision Nocturne atteinte. Passez à Pro pour un usage illimité.',
+      paywallTitle: 'MoonWalker Pro',
+      paywallSubtitle: 'Planifiez vos sorties nocturnes sans limites',
+      featureReasons: {
+        night_vision: 'Vous avez atteint les 15 min/jour de Vision Nocturne OLED de l’offre Basique.',
+        auto_dusk: 'L’activation automatique au crépuscule est une fonctionnalité Pro.',
+        compass_3d: 'Votre essai quotidien de la Boussole 3D est terminé. Débloquez l’accès illimité.',
+        planner: 'Le Planificateur de Parcours personnalisé (30 min à 8h) fait partie de Pro.',
+        forecast_7d: 'Les prévisions complètes sur 7 jours (au-delà de 48h) nécessitent Pro.',
+        calendar: 'Le Calendrier Mensuel complet fait partie de MoonWalker Pro.',
+        favorites: 'Enregistrer et comparer plusieurs lieux en temps réel nécessite MoonWalker Pro.',
+        alerts: 'Les alertes et rappels (.ics et notifications) font partie de Pro.',
+        live_tracking: 'Le suivi continu En direct fait partie de MoonWalker Pro.',
+        arc_72h: 'L’exploration de la trajectoire lunaire sur 72h nécessite Pro.',
+        general: 'Débloquez tous les outils avancés de planification et de guidage nocturne.',
+      },
+      benefits: [
+        'Vision Nocturne Rouge OLED illimitée + activation auto au crépuscule',
+        'Boussole 3D en direct + inclinomètre sans limite quotidienne',
+        'Planificateur de Parcours sur mesure (30 min à 8 heures)',
+        'Prévisions complètes 7 jours et Calendrier Mensuel interactif',
+        'Lieux favoris illimités avec comparatif Moon Score en direct',
+        'Arc lunaire 72h, mode En direct et rappels (.ics / alertes)',
+      ],
+      annualTitle: 'Pro Annuel',
+      annualSub: 'Facturé par an · Résiliable à tout moment',
+      lifetimeTitle: 'Pro À vie',
+      lifetimeSub: 'Paiement unique · À vous pour toujours',
+      bestValueTag: 'Le plus choisi',
+      continueBtn: (price) => `Débloquer pour ${price}`,
+      processing: 'Connexion à la boutique…',
+      legalNote: 'Paiement sécurisé par Google Play / App Store. Restauration possible sur tous vos appareils.',
+      feedback: {
+        purchaseSuccess: 'Bienvenue sur MoonWalker Pro ! Toutes les fonctions sont débloquées.',
+        restoredSuccess: 'Achats restaurés ! MoonWalker Pro est actif.',
+        nothingToRestore: 'Aucun achat Pro actif trouvé sur ce compte.',
+        storeNotReady: 'Les offres de la boutique sont en cours de finalisation pour cette version.',
+        webOnlyNotice: 'L’achat de MoonWalker Pro s’effectue depuis l’application Google Play ou App Store.',
+        purchaseError: 'Impossible de finaliser l’achat. Réessayez plus tard.',
+      },
+      lockedPlannerHint: 'Choisissez votre durée exacte (30 min – 8h) avec MoonWalker Pro.',
+      lockedForecastHint: 'Nuits 3 à 7 disponibles avec MoonWalker Pro',
+      lockedCalendarHint: 'Planifiez n’importe quelle nuit du mois avec MoonWalker Pro.',
+      lockedFavoritesHint: 'En Basique, changez votre lieu actif librement. Comparez plusieurs lieux avec Pro.',
+    },
   },
 
   de: {
@@ -1194,6 +1450,73 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       privacyDesc: 'DSGVO-konform: Astronomie läuft 100% lokal; Open-Meteo erhält Koordinaten auf ~1,1 km gerundet. Kein Tracking.',
       clearCacheBtn: 'Wetter-Cache leeren',
       cacheCleared: 'Wetter-Cache geleert',
+    },
+    pro: {
+      badge: 'PRO',
+      planCardTitle: 'Dein MoonWalker-Tarif',
+      planFreeLabel: 'Basis-Tarif (Kostenlos)',
+      planAnnualLabel: 'MoonWalker Pro · Jährlich',
+      planLifetimeLabel: 'MoonWalker Pro · Lebenslang',
+      upgradeBtn: 'Pro freischalten',
+      manageSubBtn: 'Abo verwalten',
+      restoreBtn: 'Käufe wiederherstellen',
+      restoring: 'Käufe werden geprüft…',
+      dailyQuotasLabel: 'Tägliche Gratis-Tests (täglich zurückgesetzt):',
+      nightVisionQuota: (remMin) => `OLED-Nachtsicht: noch ${remMin} Min. heute`,
+      compassQuota: (available, remSec) =>
+        remSec > 0
+          ? `Live-3D-Kompass: aktive Sitzung (${Math.ceil(remSec / 60)} Min.)`
+          : available
+            ? 'Live-3D-Kompass: 1 Gratis-Test heute verfügbar'
+            : 'Live-3D-Kompass: Tagestest heute verbraucht',
+      compassTrialBtn: '3D-Kompass testen (1×/Tag · 5 Min.)',
+      compassTrialActive: (rem) => `3D-Kompass-Test aktiv · ${rem}`,
+      compassTrialEnded: 'Täglicher 3D-Kompass-Test beendet. Unbegrenzt in MoonWalker Pro.',
+      compassUnlockProBtn: 'Unbegrenzter 3D-Kompass (Pro)',
+      nightVisionLimitReached: '15 Min./Tag Nachtsicht-Limit erreicht. Schalte Pro für unbegrenzte Nutzung frei.',
+      paywallTitle: 'MoonWalker Pro',
+      paywallSubtitle: 'Plane deine Mondnächte ohne Grenzen',
+      featureReasons: {
+        night_vision: 'Das tägliche 15-Minuten-Limit für OLED-Rotlicht im Basis-Tarif ist erreicht.',
+        auto_dusk: 'Automatisches Rotlicht bei Dämmerung ist eine Pro-Funktion.',
+        compass_3d: 'Dein täglicher 3D-Kompass-Test ist vorbei. Schalte unbegrenzte Führung frei.',
+        planner: 'Der individuelle Routenplaner (30 Min. bis 8 Std.) ist Teil von Pro.',
+        forecast_7d: 'Die komplette 7-Tage-Vorhersage (über 48 Std. hinaus) erfordert Pro.',
+        calendar: 'Der vollständige Monatskalender ist eine Pro-Funktion.',
+        favorites: 'Mehrere Orte speichern und vergleichen erfordert MoonWalker Pro.',
+        alerts: 'Alarme und Erinnerungen (.ics & Benachrichtigungen) sind Teil von Pro.',
+        live_tracking: 'Kontinuierliches Live-Tracking ist Teil von MoonWalker Pro.',
+        arc_72h: 'Die 72-Stunden-Mondbahn ist Teil von MoonWalker Pro.',
+        general: 'Schalte alle Profi-Werkzeuge für Nachtwanderungen und 3D-Navigation frei.',
+      },
+      benefits: [
+        'Unbegrenztes OLED-Rotlicht + automatisch bei Dämmerung',
+        'Unbegrenzter Live-3D-Kompass + Neigungsmesser',
+        'Individueller Routenplaner (30 Min. bis 8 Stunden)',
+        'Komplette 7-Tage-Vorhersage & interaktiver Monatskalender',
+        'Unbegrenzte Orte mit Live-Vergleich des Moon Scores',
+        '72h-Mondbahn, Live-Modus und Erinnerungen (.ics / Alarme)',
+      ],
+      annualTitle: 'Pro Jährlich',
+      annualSub: 'Jährliche Abrechnung · Jederzeit kündbar',
+      lifetimeTitle: 'Pro Lebenslang',
+      lifetimeSub: 'Einmalzahlung · Für immer deins',
+      bestValueTag: 'Beliebteste Wahl',
+      continueBtn: (price) => `Freischalten für ${price}`,
+      processing: 'Verbindung zum Store…',
+      legalNote: 'Sichere Abrechnung über Google Play / App Store. Käufe jederzeit wiederherstellbar.',
+      feedback: {
+        purchaseSuccess: 'Willkommen bei MoonWalker Pro! Alle Funktionen sind freigeschaltet.',
+        restoredSuccess: 'Käufe wiederhergestellt! MoonWalker Pro ist aktiv.',
+        nothingToRestore: 'Keine aktiven Pro-Käufe für dieses Konto gefunden.',
+        storeNotReady: 'Die Store-Produkte werden für diese Version noch freigeschaltet.',
+        webOnlyNotice: 'MoonWalker Pro kann direkt in der Google Play / App Store App erworben werden.',
+        purchaseError: 'Kauf konnte nicht abgeschlossen werden. Bitte später erneut versuchen.',
+      },
+      lockedPlannerHint: 'Wähle deine exakte Dauer (30 Min. – 8 Std.) mit MoonWalker Pro.',
+      lockedForecastHint: 'Nächte 3 bis 7 verfügbar in MoonWalker Pro',
+      lockedCalendarHint: 'Plane jede Nacht des Monats mit MoonWalker Pro.',
+      lockedFavoritesHint: 'Im Basis-Tarif kannst du deinen aktiven Ort frei wechseln. Vergleiche mehrere Orte mit Pro.',
     },
   },
 };

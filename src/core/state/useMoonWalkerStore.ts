@@ -119,6 +119,7 @@ interface MoonWalkerState extends PersistedSlice {
   completeOnboarding: () => void;
   selectLocation: (locationId: string) => void;
   addLocation: (location: SavedLocation, selectImmediately?: boolean) => void;
+  replaceActiveLocation: (location: SavedLocation) => void;
   removeLocation: (locationId: string) => void;
   openDateInSimulator: (dateIso: string, jumpToUtcMs?: number | null) => void;
   resetToToday: () => void;
@@ -187,6 +188,25 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       set({
         savedLocations: nextList,
         selectedLocationId: selectImmediately ? location.id : get().selectedLocationId,
+        jumpToUtcMs: null,
+      });
+      save();
+    },
+
+    replaceActiveLocation: (location) => {
+      const existing = get().savedLocations;
+      const activeId = get().selectedLocationId;
+      const stamped: SavedLocation = { ...location, createdAtUtcMs: Date.now() };
+      const already = existing.find((l) => l.id === location.id);
+      if (already) {
+        set({ selectedLocationId: already.id, jumpToUtcMs: null });
+        save();
+        return;
+      }
+      const nextList = existing.map((l) => (l.id === activeId ? stamped : l));
+      set({
+        savedLocations: nextList.length > 0 ? nextList : [stamped],
+        selectedLocationId: stamped.id,
         jumpToUtcMs: null,
       });
       save();

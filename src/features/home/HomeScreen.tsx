@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Cloud,
   Compass,
+  Crown,
   FileText,
   MapPin,
   Moon,
@@ -21,6 +22,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
+import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
   formatCacheAgeBadge,
@@ -105,11 +107,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
+  const compass3dSessionsUsed = useEntitlementsStore((s) => s.compass3dSessionsUsed);
+  const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
+  const startCompass3dTrial = useEntitlementsStore((s) => s.startCompass3dTrial);
+  const getCompass3dRemainingSeconds = useEntitlementsStore(
+    (s) => s.getCompass3dRemainingSeconds,
+  );
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const viewingToday = isTodayIso(selectedDateIso);
   const [liveNowUtcMs, setLiveNowUtcMs] = useState<number>(() => Date.now());
   const [isLiveTracking, setIsLiveTracking] = useState<boolean>(false);
   const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
+  const [compassClockMs, setCompassClockMs] = useState<number>(() => Date.now());
+
+  // Contador regresivo en vivo (1s) solo mientras la prueba diaria de 5 min de Brújula 3D esté activa en Básico
+  useEffect(() => {
+    if (isPro || !compass3dActiveUntilUtcMs) return;
+    if (Date.now() >= compass3dActiveUntilUtcMs) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      setCompassClockMs(now);
+      if (now >= compass3dActiveUntilUtcMs) {
+        clearInterval(id);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isPro, compass3dActiveUntilUtcMs]);
+
+  const compass3dRemainingSec = isPro ? Infinity : getCompass3dRemainingSeconds(compassClockMs);
+  const compass3dUnlocked = isPro || compass3dRemainingSec > 0;
+  const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
+  void compass3dSessionsUsed;
 
   // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) para scroll fluido en el gráfico
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
@@ -179,7 +210,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [viewStartIndex, setViewStartIndex] = useState<number>(defaultViewStart);
   const [selectedIndex, setSelectedIndex] = useState<number>(optimalStartIndex);
   const lastHapticIdxRef = useRef<number>(optimalStartIndex);
-  const compass = useDeviceCompass({ autoStart: true });
+  const compass = useDeviceCompass({ autoStart: isPro });
 
   // Referencias a los 3 bloques verticales limpios (sin cortes al hacer scroll):
   // 0 = Cabecera + Ventana Óptima | 1 = Luna + Score + Simulador Horario | 2 = Brújula + Condiciones + Métricas
@@ -303,6 +334,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   // Al hacer scroll horizontal en el gráfico, adaptar el rango del slider y mantener el cursor dentro de la ventana visible
   const handlePanViewStart = (nextStart: number) => {
+    if (!isPro) {
+      if (Math.abs(nextStart - defaultViewStart) >= 4) {
+        openPaywall('arc_72h');
+      }
+      return;
+    }
     const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
     setViewStartIndex(clampedStart);
     setSelectedIndex((prev) => {
@@ -325,6 +362,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const handleToggleLiveNow = () => {
+    if (!isPro) {
+      openPaywall('live_tracking');
+      return;
+    }
     if (nowIndex === null) return;
     const now = Date.now();
     setLiveNowUtcMs(now);
@@ -821,6 +862,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (!isPro) {
+                    openPaywall('alerts');
+                    return;
+                  }
                   downloadOptimalWindowIcs(location, activeWindow, lang);
                 }}
                 title={t.planner.reminderBtn}
@@ -840,6 +885,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <BellPlus size={12} />
                 {t.optimalWindow.alertBtn}
+                {!isPro && <Crown size={10} />}
               </button>
             </div>
           </div>
@@ -1099,6 +1145,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <Radio size={10} />
                 <span>{isLiveTracking ? t.common.live : t.common.now}</span>
+                {!isPro && <Crown size={10} color="var(--mw-gold)" />}
               </button>
             )}
             <button
@@ -1196,26 +1243,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
       >
       <GlassCard padding="md">
-        {/* Brújula de Azimut + Barra de Elevación (aparece al alinear en verde) + Guía */}
+        {/* Brújula de Azimut + Barra de Elevación (1 sesión de 5 min/día en Básico · ilimitada en Pro) */}
         {(() => {
-          const isCompassActive = compass.status === 'active' && compass.headingDeg !== null;
+          const effectiveHeadingDeg = compass3dUnlocked ? compass.headingDeg : null;
+          const effectivePitchDeg = compass3dUnlocked ? compass.pitchDeg : null;
+          const isCompassActive =
+            compass3dUnlocked && compass.status === 'active' && effectiveHeadingDeg !== null;
           const azDelta = isCompassActive
-            ? computeSignedAngleDelta(compass.headingDeg!, current.moon.position.azimuthDeg)
+            ? computeSignedAngleDelta(effectiveHeadingDeg!, current.moon.position.azimuthDeg)
             : null;
           const isAzimuthAligned = azDelta !== null && Math.abs(azDelta) <= 10;
 
           const moonAlt = current.moon.position.altitudeDeg;
           const aboveHorizon = moonAlt > 0;
-          const hasPitch = compass.pitchDeg !== null;
-          const pitchDelta = hasPitch ? Math.max(0, moonAlt) - compass.pitchDeg! : null;
+          const hasPitch = effectivePitchDeg !== null;
+          const pitchDelta = hasPitch ? Math.max(0, moonAlt) - effectivePitchDeg! : null;
           const isElevationLocked =
             isAzimuthAligned &&
             aboveHorizon &&
             pitchDelta !== null &&
             Math.abs(pitchDelta) <= ELEVATION_TOLERANCE_DEG;
 
+          const trialMin = Math.floor(compass3dRemainingSec / 60);
+          const trialSec = Math.max(0, compass3dRemainingSec % 60);
+          const trialCountdownText = `${String(trialMin).padStart(2, '0')}:${String(trialSec).padStart(2, '0')}`;
+
           let guidanceText: string;
-          if (isCompassActive && azDelta !== null) {
+          if (!compass3dUnlocked) {
+            guidanceText = compass3dCanTryToday
+              ? t.home.compassFixedNorth
+              : t.pro.compassTrialEnded;
+          } else if (isCompassActive && azDelta !== null) {
             if (isAzimuthAligned) {
               if (!aboveHorizon) {
                 guidanceText = t.home.compassAlignedBelow(formatAltitudeDeg(moonAlt));
@@ -1245,8 +1303,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             guidanceText = t.home.compassFixedNorth;
           }
 
-          const showActionButton =
-            compass.status === 'needs_permission' || compass.status === 'denied';
+          const showSensorRetryButton =
+            compass3dUnlocked &&
+            (compass.status === 'needs_permission' || compass.status === 'denied');
+
+          const handleStartCompassTrial = () => {
+            const started = startCompass3dTrial();
+            if (started) {
+              setCompassClockMs(Date.now());
+              void compass.start();
+              triggerSubtleHaptic();
+            } else {
+              openPaywall('compass_3d');
+            }
+          };
 
           return (
             <div
@@ -1260,7 +1330,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <AzimuthCompass
                   azimuthDeg={current.moon.position.azimuthDeg}
                   altitudeDeg={moonAlt}
-                  deviceHeadingDeg={compass.headingDeg}
+                  deviceHeadingDeg={effectiveHeadingDeg}
                   moonriseAzimuthDeg={riseAzimuth}
                   moonsetAzimuthDeg={setAzimuth}
                   size={isAzimuthAligned ? 104 : 114}
@@ -1269,7 +1339,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {isAzimuthAligned && (
                   <ElevationInclinometer
                     targetAltitudeDeg={moonAlt}
-                    devicePitchDeg={compass.pitchDeg}
+                    devicePitchDeg={effectivePitchDeg}
                     height={104}
                   />
                 )}
@@ -1287,11 +1357,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       {formatAzimuth(current.moon.position.azimuthDeg, lang)}
                     </strong>
                   </div>
-                  {compass.headingDeg !== null && (
+                  {effectiveHeadingDeg !== null && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
                       <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.phoneHeading}</span>
                       <strong className="mw-tabular" style={{ color: '#38BDF8', whiteSpace: 'nowrap' }}>
-                        {formatAzimuth(compass.headingDeg, lang)}
+                        {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
                   )}
@@ -1357,6 +1427,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     {guidanceText}
                   </div>
+                  {!isPro && compass3dUnlocked && (
+                    <div
+                      className="mw-tabular"
+                      style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--mw-gold)', marginTop: '2px' }}
+                    >
+                      {t.pro.compassTrialActive(trialCountdownText)}
+                    </div>
+                  )}
                   {isCompassActive && !compass.isAbsolute && (
                     <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
                       {t.home.compassRelativeHint}
@@ -1364,7 +1442,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   )}
                 </div>
 
-                {showActionButton && (
+                {!compass3dUnlocked && compass3dCanTryToday && (
+                  <button
+                    type="button"
+                    onClick={handleStartCompassTrial}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: 'var(--mw-gold-soft)',
+                      color: 'var(--mw-gold)',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Navigation size={12} />
+                    <span>{t.pro.compassTrialBtn}</span>
+                  </button>
+                )}
+
+                {!compass3dUnlocked && !compass3dCanTryToday && (
+                  <button
+                    type="button"
+                    onClick={() => openPaywall('compass_3d')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: 'var(--mw-gold)',
+                      color: '#081229',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Crown size={12} />
+                    <span>{t.pro.compassUnlockProBtn}</span>
+                  </button>
+                )}
+
+                {showSensorRetryButton && (
                   <button
                     type="button"
                     onClick={() => compass.start()}

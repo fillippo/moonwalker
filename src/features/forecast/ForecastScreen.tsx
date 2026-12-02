@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, ChevronRight, Cloud, Sparkles } from 'lucide-react';
+import { CalendarDays, ChevronRight, Cloud, Crown, Lock, Sparkles } from 'lucide-react';
+import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -10,7 +11,7 @@ import {
   formatLocalShortDate,
   formatLocalTime,
 } from '@/core/utils/timeUtils';
-import { GlassCard, NightVisionToggle, RealisticMoonWidget } from '@/design_system';
+import { GlassCard, NightVisionToggle, ProBadge, RealisticMoonWidget } from '@/design_system';
 import { CalendarView } from '@/features/calendar';
 import type { SavedLocation } from '@/domain/models';
 
@@ -26,6 +27,16 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
+
+  const handleOpenDay = (dayOffset: number, dateKey: string) => {
+    if (!isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
+      openPaywall('forecast_7d');
+      return;
+    }
+    openDateInSimulator(dateKey);
+  };
 
   const sevenDaySummaries = useMemo(
     () =>
@@ -117,12 +128,13 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
         >
           <CalendarDays size={14} />
           {t.forecast.tabMonth}
+          {!isPro && <ProBadge compact />}
         </button>
       </div>
 
       {mode === '7d' ? (
         <>
-          {/* Carrusel horizontal rápido 7 días */}
+          {/* Carrusel horizontal rápido 7 días (Hoy y mañana gratis; días 3-7 Pro) */}
           <div
             style={{
               display: 'flex',
@@ -134,12 +146,13 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             {sevenDaySummaries.map((day) => {
               const meta = getScoreVisualMeta(day.averageWindowScore, nightVision, lang);
               const isSelected = day.bounds.nightDateKey === selectedDateIso;
+              const isLocked = !isPro && day.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
 
               return (
                 <button
                   key={day.bounds.nightDateKey}
                   type="button"
-                  onClick={() => openDateInSimulator(day.bounds.nightDateKey)}
+                  onClick={() => handleOpenDay(day.dayOffset, day.bounds.nightDateKey)}
                   style={{
                     flex: '0 0 92px',
                     padding: '10px 8px',
@@ -148,6 +161,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                       ? '1px solid var(--mw-gold)'
                       : '1px solid var(--mw-border)',
                     background: isSelected ? 'var(--mw-gold-soft)' : 'var(--mw-surface)',
+                    opacity: isLocked ? 0.68 : 1,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -167,15 +181,33 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     size={34}
                     showGlow={false}
                   />
-                  <span
-                    className="mw-display mw-tabular"
-                    style={{ fontSize: '16px', fontWeight: 700, color: meta.color }}
-                  >
-                    {day.averageWindowScore}
-                  </span>
-                  <span className="mw-tabular" style={{ fontSize: '10px', color: 'var(--mw-text-muted)' }}>
-                    {day.illuminationPercent}% · {day.averageCloudsPercent}%☁
-                  </span>
+                  {isLocked ? (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        color: 'var(--mw-gold)',
+                        marginTop: '2px',
+                      }}
+                    >
+                      <Lock size={11} /> {t.pro.badge}
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        className="mw-display mw-tabular"
+                        style={{ fontSize: '16px', fontWeight: 700, color: meta.color }}
+                      >
+                        {day.averageWindowScore}
+                      </span>
+                      <span className="mw-tabular" style={{ fontSize: '10px', color: 'var(--mw-text-muted)' }}>
+                        {day.illuminationPercent}% · {day.averageCloudsPercent}%☁
+                      </span>
+                    </>
+                  )}
                 </button>
               );
             })}
@@ -186,7 +218,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             <GlassCard
               variant="hero"
               padding="sm"
-              onClick={() => openDateInSimulator(bestNight.bounds.nightDateKey)}
+              onClick={() => handleOpenDay(bestNight.dayOffset, bestNight.bounds.nightDateKey)}
             >
               <div
                 style={{
@@ -211,6 +243,9 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                   >
                     <Sparkles size={12} />
                     {t.forecast.bestNightWeek}
+                    {!isPro && bestNight.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS && (
+                      <ProBadge compact />
+                    )}
                   </div>
                   <div className="mw-display" style={{ fontSize: '15px', fontWeight: 700, marginTop: '2px' }}>
                     {bestNight.dayOffset === 0
@@ -228,12 +263,14 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {sevenDaySummaries.map((day) => {
               const meta = getScoreVisualMeta(day.averageWindowScore, nightVision, lang);
+              const isLocked = !isPro && day.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
 
               return (
                 <GlassCard
                   key={day.bounds.nightDateKey}
                   padding="sm"
-                  onClick={() => openDateInSimulator(day.bounds.nightDateKey)}
+                  onClick={() => handleOpenDay(day.dayOffset, day.bounds.nightDateKey)}
+                  style={isLocked ? { opacity: 0.78 } : undefined}
                 >
                   <div
                     style={{
@@ -252,10 +289,13 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                         showGlow={false}
                       />
                       <div>
-                        <div className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                          {day.dayOffset === 0
-                            ? t.common.today
-                            : formatLocalShortDate(day.bounds.startUtcMs, lang)}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
+                            {day.dayOffset === 0
+                              ? t.common.today
+                              : formatLocalShortDate(day.bounds.startUtcMs, lang)}
+                          </span>
+                          {isLocked && <ProBadge compact />}
                         </div>
                         <div
                           className="mw-tabular"
@@ -265,44 +305,54 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                             marginTop: '2px',
                           }}
                         >
-                          {day.optimalWindow
-                            ? `${formatLocalTime(day.optimalWindow.startUtcMs, lang)}–${formatLocalTime(day.optimalWindow.endUtcMs, lang)} (${formatDurationMinutes(day.optimalWindow.durationMinutes)})`
-                            : t.common.noWindow}
+                          {isLocked
+                            ? t.pro.lockedForecastHint
+                            : day.optimalWindow
+                              ? `${formatLocalTime(day.optimalWindow.startUtcMs, lang)}–${formatLocalTime(day.optimalWindow.endUtcMs, lang)} (${formatDurationMinutes(day.optimalWindow.durationMinutes)})`
+                              : t.common.noWindow}
                         </div>
-                        <div
-                          className="mw-tabular"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '11px',
-                            color: 'var(--mw-text-muted)',
-                            marginTop: '2px',
-                          }}
-                        >
-                          <span>
-                            {t.phases[day.phaseName]} ({day.illuminationPercent}%)
-                          </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Cloud size={11} /> {day.averageCloudsPercent}%
-                          </span>
-                        </div>
+                        {!isLocked && (
+                          <div
+                            className="mw-tabular"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              fontSize: '11px',
+                              color: 'var(--mw-text-muted)',
+                              marginTop: '2px',
+                            }}
+                          >
+                            <span>
+                              {t.phases[day.phaseName]} ({day.illuminationPercent}%)
+                            </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Cloud size={11} /> {day.averageCloudsPercent}%
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ textAlign: 'right' }}>
-                        <div
-                          className="mw-display mw-tabular"
-                          style={{ fontSize: '20px', fontWeight: 700, color: meta.color, lineHeight: 1 }}
-                        >
-                          {day.averageWindowScore}
-                        </div>
-                        <div style={{ fontSize: '10px', fontWeight: 600, color: meta.color }}>
-                          {meta.shortLabel}
-                        </div>
-                      </div>
-                      <ChevronRight size={15} color="var(--mw-text-muted)" />
+                      {isLocked ? (
+                        <Lock size={17} color="var(--mw-gold)" />
+                      ) : (
+                        <>
+                          <div style={{ textAlign: 'right' }}>
+                            <div
+                              className="mw-display mw-tabular"
+                              style={{ fontSize: '20px', fontWeight: 700, color: meta.color, lineHeight: 1 }}
+                            >
+                              {day.averageWindowScore}
+                            </div>
+                            <div style={{ fontSize: '10px', fontWeight: 600, color: meta.color }}>
+                              {meta.shortLabel}
+                            </div>
+                          </div>
+                          <ChevronRight size={15} color="var(--mw-text-muted)" />
+                        </>
+                      )}
                     </div>
                   </div>
                 </GlassCard>
@@ -310,8 +360,64 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             })}
           </div>
         </>
-      ) : (
+      ) : isPro ? (
         <CalendarView location={location} weatherResult={weatherResult} />
+      ) : (
+        <GlassCard variant="hero" padding="lg">
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: '10px',
+              padding: '12px 4px',
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '16px',
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                color: 'var(--mw-gold)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <CalendarDays size={24} />
+            </div>
+            <ProBadge />
+            <div className="mw-display" style={{ fontSize: '18px', fontWeight: 700 }}>
+              {t.forecast.tabMonth}
+            </div>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.45, color: 'var(--mw-text-secondary)' }}>
+              {t.pro.lockedCalendarHint}
+            </p>
+            <button
+              type="button"
+              onClick={() => openPaywall('calendar')}
+              style={{
+                marginTop: '6px',
+                padding: '11px 20px',
+                borderRadius: '12px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: '#081229',
+                fontSize: '13.5px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Crown size={15} />
+              <span>{t.pro.upgradeBtn}</span>
+            </button>
+          </div>
+        </GlassCard>
       )}
     </div>
   );

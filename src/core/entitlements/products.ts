@@ -1,0 +1,47 @@
+/**
+ * Definición de productos comerciales de MoonWalker Pro (Google Play Billing + App Store StoreKit 2)
+ * y cuotas diarias gratuitas del plan Básico.
+ */
+
+export const PRO_PRODUCT_IDS = {
+  /** Suscripción anual auto-renovable (crear en Play Console / App Store Connect con este ID) */
+  ANNUAL: 'moonwalker_pro_annual',
+  /** Pago único vitalicio no consumible (crear en Play Console / App Store Connect con este ID) */
+  LIFETIME: 'moonwalker_pro_lifetime',
+} as const;
+
+/** ID de plan base recomendado en Google Play Console para la suscripción anual */
+export const PLAY_ANNUAL_BASE_PLAN_ID = 'annual-base';
+
+/** Límites diarios / de plan Básico (Gratis) */
+export const BASIC_LIMITS = {
+  /** 15 minutos diarios de Modo Visión Nocturna Roja OLED en plan Básico */
+  NIGHT_VISION_SECONDS_PER_DAY: 15 * 60,
+  /** 1 sesión diaria de 5 minutos de guiado Brújula 3D + Inclinómetro en plan Básico */
+  COMPASS_3D_SESSIONS_PER_DAY: 1,
+  COMPASS_3D_SESSION_SECONDS: 5 * 60,
+  /** Máximo de ubicaciones guardadas simultáneamente en plan Básico */
+  MAX_SAVED_LOCATIONS: 1,
+  /** Noches gratuitas en pronóstico (Hoy + Mañana = 48h) */
+  FORECAST_FREE_DAYS: 2,
+} as const;
+
+export const FALLBACK_PRICING = {
+  annualPriceString: '4,99 €',
+  lifetimePriceString: '9,99 €',
+} as const;
+
+export type ProPlanType = 'free' | 'annual' | 'lifetime';
+
+export type ProFeatureKey =
+  | 'night_vision'
+  | 'auto_dusk'
+  | 'compass_3d'
+  | 'planner'
+  | 'forecast_7d'
+  | 'calendar'
+  | 'favorites'
+  | 'alerts'
+  | 'live_tracking'
+  | 'arc_72h'
+  | 'general';

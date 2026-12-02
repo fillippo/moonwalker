@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { BellPlus, Clock, Footprints, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { BellPlus, Clock, Crown, Footprints, Lock, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import type { OperationalNightForecast } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -19,6 +20,7 @@ import {
   GlassCard,
   MoonArcVisualizer,
   NightVisionToggle,
+  ProBadge,
   ScoreRing,
 } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -37,8 +39,10 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
-  const durationMinutes = plannedDurationMinutes ?? 120;
+  const durationMinutes = isPro ? plannedDurationMinutes ?? 120 : 120;
 
   const plannedWindow = useMemo(
     () => findBestWindowForDuration(forecast.evaluations, durationMinutes),
@@ -68,14 +72,31 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
   }, [forecast.evaluations, plannedWindow]);
 
   const handleChangeDuration = (val: number) => {
+    if (!isPro) {
+      openPaywall('planner');
+      return;
+    }
     setPlannedDurationMinutes(val);
     triggerSubtleHaptic();
   };
 
   const handleSimulateInHome = () => {
+    if (!isPro) {
+      openPaywall('planner');
+      return;
+    }
     if (!plannedWindow) return;
     setPlannedDurationMinutes(durationMinutes);
     openDateInSimulator(selectedDateIso, plannedWindow.startUtcMs);
+  };
+
+  const handleReminderIcs = () => {
+    if (!isPro) {
+      openPaywall('alerts');
+      return;
+    }
+    if (!plannedWindow) return;
+    downloadOptimalWindowIcs(location, plannedWindow, lang);
   };
 
   return (
@@ -89,15 +110,46 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
         }}
       >
         <div>
-          <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
-            {t.planner.title}
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
+              {t.planner.title}
+            </h1>
+            {!isPro && <ProBadge />}
+          </div>
           <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
             {location.name} · {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
           </div>
         </div>
         <NightVisionToggle compact />
       </header>
+
+      {!isPro && (
+        <GlassCard variant="hero" padding="sm" onClick={() => openPaywall('planner')}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <div style={{ fontSize: '12px', lineHeight: 1.35, color: 'var(--mw-text-primary)' }}>
+              {t.pro.lockedPlannerHint}
+            </div>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '5px 10px',
+                borderRadius: '9999px',
+                background: 'var(--mw-gold)',
+                color: '#081229',
+                fontSize: '11px',
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <Crown size={11} />
+              {t.pro.upgradeBtn}
+            </span>
+          </div>
+        </GlassCard>
+      )}
 
       {/* Selector de duración deseada (30 min a 8h) */}
       <GlassCard padding="md">
@@ -299,13 +351,13 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
                 cursor: 'pointer',
               }}
             >
-              <Play size={14} />
+              {isPro ? <Play size={14} /> : <Lock size={13} />}
               {t.planner.simulateBtn}
             </button>
 
             <button
               type="button"
-              onClick={() => downloadOptimalWindowIcs(location, plannedWindow, lang)}
+              onClick={handleReminderIcs}
               style={{
                 flex: '1 1 150px',
                 minHeight: '42px',
@@ -322,7 +374,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
                 cursor: 'pointer',
               }}
             >
-              <BellPlus size={14} />
+              {isPro ? <BellPlus size={14} /> : <Lock size={13} />}
               {t.planner.reminderBtn}
             </button>
           </div>

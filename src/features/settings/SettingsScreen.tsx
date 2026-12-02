@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
-import { Bell, EyeOff, Globe, Moon, ShieldCheck, Trash2, Wind } from 'lucide-react';
+import { Bell, Crown, EyeOff, Globe, Moon, RotateCcw, ShieldCheck, Trash2, Wind } from 'lucide-react';
+import {
+  BASIC_LIMITS,
+  openManageSubscriptions,
+  restoreProPurchases,
+  useEntitlementsStore,
+} from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { geospatialWeatherCache } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import { GlassCard } from '@/design_system';
+import { GlassCard, ProBadge } from '@/design_system';
 
 export const SettingsScreen: React.FC = () => {
   const { lang, t, setLanguage } = useI18n();
@@ -12,19 +18,54 @@ export const SettingsScreen: React.FC = () => {
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const planType = useEntitlementsStore((s) => s.planType);
+  const nightVisionUsedSeconds = useEntitlementsStore((s) => s.nightVisionUsedSeconds);
+  const getNightVisionRemainingSeconds = useEntitlementsStore(
+    (s) => s.getNightVisionRemainingSeconds,
+  );
+  const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
+  const getCompass3dRemainingSeconds = useEntitlementsStore(
+    (s) => s.getCompass3dRemainingSeconds,
+  );
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
+  const isBusy = useEntitlementsStore((s) => s.isBusy);
+  const billingFeedbackKey = useEntitlementsStore((s) => s.billingFeedbackKey);
 
   const [cacheClearedMsg, setCacheClearedMsg] = useState(false);
   const [notifFeedbackKey, setNotifFeedbackKey] = useState<
     'alertsUnsupported' | 'alertsGranted' | 'alertsDenied' | null
   >(null);
 
+  const nvRemainingMin = Math.ceil(
+    Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
+  );
+  const compassRemSec = getCompass3dRemainingSeconds();
+  const compassAvail = canStartCompass3dTrial();
+
   const handleToggleNightVision = () => {
     const next = !nightVision;
+    if (next && !isPro && getNightVisionRemainingSeconds() <= 0) {
+      openPaywall('night_vision');
+      return;
+    }
     setNightVision(next);
     updateSettings({ nightVisionMode: next });
   };
 
+  const handleToggleAutoDusk = () => {
+    if (!isPro) {
+      openPaywall('auto_dusk');
+      return;
+    }
+    updateSettings({ autoNightVisionAtDusk: !settings.autoNightVisionAtDusk });
+  };
+
   const handleToggleNotifications = async () => {
+    if (!isPro) {
+      openPaywall('alerts');
+      return;
+    }
     if (settings.notificationsEnabled) {
       updateSettings({ notificationsEnabled: false });
       setNotifFeedbackKey(null);
@@ -65,6 +106,128 @@ export const SettingsScreen: React.FC = () => {
           {t.settings.subtitle}
         </div>
       </header>
+
+      {/* Plan actual: Básico vs MoonWalker Pro */}
+      <GlassCard variant="hero" padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Crown size={16} color="var(--mw-gold)" />
+            <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+              {t.pro.planCardTitle}
+            </span>
+          </div>
+          {isPro && <ProBadge />}
+        </div>
+
+        <div
+          className="mw-display"
+          style={{ fontSize: '16px', fontWeight: 700, color: 'var(--mw-gold)', marginTop: '6px' }}
+        >
+          {planType === 'lifetime'
+            ? t.pro.planLifetimeLabel
+            : planType === 'annual'
+              ? t.pro.planAnnualLabel
+              : t.pro.planFreeLabel}
+        </div>
+
+        {!isPro && (
+          <div
+            style={{
+              marginTop: '8px',
+              padding: '8px 10px',
+              borderRadius: '11px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              fontSize: '11.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <span style={{ fontWeight: 600, color: 'var(--mw-text-primary)' }}>
+              {t.pro.dailyQuotasLabel}
+            </span>
+            <span className="mw-tabular">• {t.pro.nightVisionQuota(nvRemainingMin)}</span>
+            <span className="mw-tabular">• {t.pro.compassQuota(compassAvail, compassRemSec)}</span>
+          </div>
+        )}
+
+        {billingFeedbackKey && (
+          <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
+            {t.pro.feedback[billingFeedbackKey]}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+          {!isPro ? (
+            <button
+              type="button"
+              onClick={() => openPaywall('general')}
+              style={{
+                flex: '1 1 150px',
+                minHeight: '38px',
+                borderRadius: '11px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: '#081229',
+                fontSize: '13px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Crown size={14} />
+              <span>{t.pro.upgradeBtn}</span>
+            </button>
+          ) : planType === 'annual' ? (
+            <button
+              type="button"
+              onClick={() => void openManageSubscriptions()}
+              style={{
+                flex: '1 1 150px',
+                minHeight: '38px',
+                borderRadius: '11px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {t.pro.manageSubBtn}
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void restoreProPurchases()}
+            style={{
+              flex: '1 1 130px',
+              minHeight: '38px',
+              borderRadius: '11px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-primary)',
+              fontSize: '12px',
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+              cursor: isBusy ? 'wait' : 'pointer',
+            }}
+          >
+            <RotateCcw size={12} />
+            <span>{isBusy ? t.pro.restoring : t.pro.restoreBtn}</span>
+          </button>
+        </div>
+      </GlassCard>
 
       {/* Selector de Idioma (ES / EN / FR / DE) */}
       <GlassCard padding="md">
@@ -171,7 +334,10 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{t.settings.autoDuskLabel}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{t.settings.autoDuskLabel}</span>
+                {!isPro && <ProBadge compact />}
+              </div>
               <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
                 {t.settings.autoDuskDesc}
               </div>
@@ -179,21 +345,20 @@ export const SettingsScreen: React.FC = () => {
             <button
               type="button"
               role="switch"
-              aria-checked={settings.autoNightVisionAtDusk}
-              onClick={() =>
-                updateSettings({ autoNightVisionAtDusk: !settings.autoNightVisionAtDusk })
-              }
+              aria-checked={isPro && settings.autoNightVisionAtDusk}
+              onClick={handleToggleAutoDusk}
               style={{
                 minWidth: '52px',
                 height: '30px',
                 borderRadius: '9999px',
                 border: '1px solid var(--mw-border)',
-                background: settings.autoNightVisionAtDusk
-                  ? 'var(--mw-gold)'
-                  : 'var(--mw-surface-subtle)',
+                background:
+                  isPro && settings.autoNightVisionAtDusk
+                    ? 'var(--mw-gold)'
+                    : 'var(--mw-surface-subtle)',
                 padding: '3px',
                 display: 'flex',
-                justifyContent: settings.autoNightVisionAtDusk ? 'flex-end' : 'flex-start',
+                justifyContent: isPro && settings.autoNightVisionAtDusk ? 'flex-end' : 'flex-start',
                 cursor: 'pointer',
                 flexShrink: 0,
               }}
@@ -203,9 +368,10 @@ export const SettingsScreen: React.FC = () => {
                   width: 22,
                   height: 22,
                   borderRadius: '9999px',
-                  background: settings.autoNightVisionAtDusk
-                    ? '#000000'
-                    : 'var(--mw-text-secondary)',
+                  background:
+                    isPro && settings.autoNightVisionAtDusk
+                      ? '#000000'
+                      : 'var(--mw-text-secondary)',
                 }}
               />
             </button>
@@ -355,6 +521,7 @@ export const SettingsScreen: React.FC = () => {
             <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
               {t.settings.alertsTitle}
             </span>
+            {!isPro && <ProBadge compact />}
           </div>
           <button
             type="button"
