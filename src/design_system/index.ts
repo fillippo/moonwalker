@@ -18,3 +18,6 @@ export type { AzimuthCompassProps } from './AzimuthCompass';
 
 export { ElevationInclinometer, ELEVATION_TOLERANCE_DEG } from './ElevationInclinometer';
 export type { ElevationInclinometerProps } from './ElevationInclinometer';
+
+export { ZoomDetailModal } from './ZoomDetailModal';
+export type { ZoomDetailData, ZoomDetailModalProps, ZoomDetailRow } from './ZoomDetailModal';

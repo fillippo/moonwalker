@@ -55,6 +55,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
       onKeyDown={
         onClick
           ? (e) => {
+              if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 onClick();

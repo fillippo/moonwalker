@@ -62,6 +62,8 @@ export interface TranslationDict {
     snowWord: string;
     rainWord: string;
     fogWord: string;
+    sunWord: string;
+    tapOutsideToClose: string;
   };
   readonly cardinals8: readonly [string, string, string, string, string, string, string, string];
   readonly weekdaysShort: readonly [string, string, string, string, string, string, string];
@@ -265,6 +267,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       snowWord: 'Nieve',
       rainWord: 'Lluvia',
       fogWord: 'Niebla',
+      sunWord: 'Sol',
+      tapOutsideToClose: 'Toca en cualquier zona exterior para cerrar',
     },
     cardinals8: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
     weekdaysShort: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
@@ -503,6 +507,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       snowWord: 'Snow',
       rainWord: 'Rain',
       fogWord: 'Fog',
+      sunWord: 'Sun',
+      tapOutsideToClose: 'Tap anywhere outside to close',
     },
     cardinals8: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
     weekdaysShort: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
@@ -741,6 +747,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       snowWord: 'Neige',
       rainWord: 'Pluie',
       fogWord: 'Brouillard',
+      sunWord: 'Soleil',
+      tapOutsideToClose: 'Touchez à l’extérieur pour fermer',
     },
     cardinals8: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
     weekdaysShort: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
@@ -979,6 +987,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       snowWord: 'Schnee',
       rainWord: 'Regen',
       fogWord: 'Nebel',
+      sunWord: 'Sonne',
+      tapOutsideToClose: 'Zum Schließen außerhalb tippen',
     },
     cardinals8: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'],
     weekdaysShort: ['M', 'D', 'M', 'D', 'F', 'S', 'S'],

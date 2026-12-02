@@ -18,6 +18,7 @@ import {
   Sunrise,
   Thermometer,
   WifiOff,
+  ZoomIn,
 } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { useI18n } from '@/core/i18n';
@@ -66,6 +67,8 @@ import {
   NightVisionToggle,
   RealisticMoonWidget,
   ScoreRing,
+  ZoomDetailModal,
+  type ZoomDetailData,
 } from '@/design_system';
 import type { HourlyMoonEvaluation, SavedLocation } from '@/domain/models';
 
@@ -106,6 +109,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const viewingToday = isTodayIso(selectedDateIso);
   const [liveNowUtcMs, setLiveNowUtcMs] = useState<number>(() => Date.now());
   const [isLiveTracking, setIsLiveTracking] = useState<boolean>(false);
+  const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
 
   // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) para scroll fluido en el gráfico
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
@@ -419,6 +423,178 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
       : vetoMessage ?? momentNarrative.badge;
 
+  const capitalizeWord = (s: string) => (s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+  const openZoom = (detail: ZoomDetailData) => {
+    triggerSubtleHaptic();
+    setZoomDetail(detail);
+  };
+
+  const openOptimalWindowZoom = () => {
+    if (!activeWindow) return;
+    openZoom({
+      title:
+        plannedDurationMinutes !== null
+          ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+          : t.optimalWindow.title,
+      badge: `${t.optimalWindow.avgScore(activeWindow.averageScore)} · ${formatDurationMinutes(activeWindow.durationMinutes)}`,
+      primaryValue: `${formatLocalTime(activeWindow.startUtcMs, lang)} – ${formatLocalTime(activeWindow.endUtcMs, lang)}`,
+      rows: [
+        {
+          label: capitalizeWord(t.common.lightShort),
+          value: `${Math.round(activeWindow.averageIlluminationPercent)}%`,
+          highlight: true,
+        },
+        {
+          label: capitalizeWord(t.common.cloudsShort),
+          value: `${Math.round(activeWindow.averageCloudsPercent)}%`,
+        },
+      ],
+      bodyText: activeWindow.summaryText,
+    });
+  };
+
+  const openStatusLineZoom = () => {
+    if (current.daytimeVisibility && current.moon.position.altitudeDeg > 0) {
+      openZoom({
+        title: current.daytimeVisibility.isTwilight
+          ? t.daytime.twilightPill
+          : t.daytime.daytimePill,
+        badge: `${current.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`,
+        accentColor: '#7DD3FC',
+        primaryValue: current.daytimeVisibility.label,
+        bodyText: current.daytimeVisibility.description,
+      });
+      return;
+    }
+    openZoom({
+      title: momentNarrative.sectionTitle,
+      badge: momentNarrative.badge,
+      bodyText: vetoMessage ? `${vetoMessage}. ${momentNarrative.summary}` : momentNarrative.summary,
+      chips: momentNarrative.gearChips,
+    });
+  };
+
+  const openRiseSetZoom = () => {
+    const moonRiseStr = current.moon.moonriseUtcMs
+      ? formatLocalTime(current.moon.moonriseUtcMs, lang)
+      : '--:--';
+    const moonSetStr = current.moon.moonsetUtcMs
+      ? formatLocalTime(current.moon.moonsetUtcMs, lang)
+      : '--:--';
+    const sunRiseStr = forecast.events.sunriseUtcMs
+      ? formatLocalTime(forecast.events.sunriseUtcMs, lang)
+      : '--:--';
+    const sunSetStr = forecast.events.sunsetUtcMs
+      ? formatLocalTime(forecast.events.sunsetUtcMs, lang)
+      : '--:--';
+    const darknessText =
+      forecast.events.nauticalDuskUtcMs && forecast.events.nauticalDawnUtcMs
+        ? t.home.darknessRange(
+            formatLocalTime(forecast.events.nauticalDuskUtcMs, lang),
+            formatLocalTime(forecast.events.nauticalDawnUtcMs, lang),
+          )
+        : t.home.operationalNight;
+
+    openZoom({
+      title: t.home.riseSet,
+      badge: `${t.common.nightOf} ${formatLocalShortDate(forecast.bounds.startUtcMs, lang)}`,
+      rows: [
+        {
+          label: t.common.moonWord,
+          value: `↑ ${moonRiseStr}  ·  ↓ ${moonSetStr}`,
+          highlight: true,
+        },
+        {
+          label: t.common.sunWord,
+          value: `↑ ${sunRiseStr}  ·  ↓ ${sunSetStr}`,
+        },
+        {
+          value: darknessText,
+        },
+      ],
+    });
+  };
+
+  const openAltAzZoom = () => {
+    const rows = [
+      {
+        label: t.home.moonAltitude,
+        value: `${formatAltitudeDeg(current.moon.position.altitudeDeg)} · ${trendText}`,
+        highlight: true,
+      },
+      {
+        label: t.home.moonAzimuth,
+        value: formatAzimuth(current.moon.position.azimuthDeg, lang),
+      },
+      ...(compass.headingDeg !== null
+        ? [
+            {
+              label: t.home.phoneHeading,
+              value: formatAzimuth(compass.headingDeg, lang),
+            },
+          ]
+        : []),
+    ];
+
+    openZoom({
+      title: t.home.altAz,
+      badge: `${formatLocalTime(current.timestampUtcMs, lang)} · ${trendText}`,
+      primaryValue: `${formatAltitudeDeg(current.moon.position.altitudeDeg)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)}`,
+      rows,
+    });
+  };
+
+  const openCloudsRainZoom = () => {
+    const isSnow = current.weather.severity === 'snow' || current.weather.temperatureC < 0;
+    const precipLabel = isSnow ? t.common.snowWord : t.common.rainWord;
+    const pop = current.weather.precipitationProbabilityPercent;
+    const mm = current.weather.precipitationMm;
+    openZoom({
+      title: t.home.cloudsRain,
+      badge: forecast.hasRealWeatherForNight ? t.home.interpolatedOpenMeteo : t.home.astroEstimate,
+      primaryValue: `${current.weather.cloudsPercent}% · ${pop}%`,
+      rows: [
+        {
+          label: capitalizeWord(t.common.cloudsShort),
+          value: `${current.weather.cloudsPercent}%`,
+          highlight: true,
+        },
+        {
+          label: precipLabel,
+          value: mm >= 0.1 ? `${pop}% · ${mm.toFixed(1)} mm/h` : `${pop}%`,
+        },
+        {
+          label: t.home.visibility,
+          value: `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`,
+        },
+      ],
+    });
+  };
+
+  const openTempWindZoom = () => {
+    openZoom({
+      title: t.home.tempWind,
+      badge: formatLocalTime(current.timestampUtcMs, lang),
+      primaryValue: `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`,
+      rows: [
+        {
+          label: t.settings.temperature,
+          value: formatTemperature(current.weather.temperatureC, settings.temperatureUnit),
+          highlight: true,
+        },
+        {
+          label: t.settings.wind,
+          value: formatWindSpeed(current.weather.windSpeedMs, settings.windUnit),
+        },
+        {
+          label: t.common.sunWord,
+          value: t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg)),
+        },
+      ],
+    });
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* BLOQUE 0: Cabecera + Estado + Ventana Óptima Lunar™ */}
@@ -572,7 +748,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada */}
       {activeWindow && (
-        <GlassCard variant="hero" padding="md">
+        <GlassCard variant="hero" padding="md" onClick={openOptimalWindowZoom}>
           <div
             style={{
               display: 'flex',
@@ -599,12 +775,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {plannedDurationMinutes !== null
                 ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
                 : t.optimalWindow.title}
+              <ZoomIn size={11} style={{ opacity: 0.6 }} />
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               {plannedDurationMinutes !== null && (
                 <button
                   type="button"
-                  onClick={() => setPlannedDurationMinutes(null)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPlannedDurationMinutes(null);
+                  }}
                   title={t.optimalWindow.title}
                   style={{
                     display: 'inline-flex',
@@ -639,7 +819,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => downloadOptimalWindowIcs(location, activeWindow, lang)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  downloadOptimalWindowIcs(location, activeWindow, lang);
+                }}
                 title={t.planner.reminderBtn}
                 style={{
                   display: 'inline-flex',
@@ -824,28 +1007,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* Franja de estado fija de 1 sola línea (siempre presente -> 0px de salto al deslizar el slider) */}
-        <div
+        {/* Franja de estado fija de 1 sola línea (siempre presente -> 0px de salto al deslizar el slider; clic amplía) */}
+        <button
+          type="button"
+          onClick={openStatusLineZoom}
           style={{
             marginTop: '8px',
-            padding: '4px 10px',
+            padding: '0 10px',
+            width: '100%',
             height: '25px',
-            lineHeight: '16px',
             borderRadius: '9999px',
             background: 'var(--mw-surface-subtle)',
             border: '1px solid var(--mw-border)',
             fontSize: '11px',
             fontWeight: 500,
             color: 'var(--mw-text-secondary)',
-            textAlign: 'center',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '5px',
+            cursor: 'pointer',
           }}
           title={fixedStatusLine}
         >
-          {fixedStatusLine}
-        </div>
+          <span
+            style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {fixedStatusLine}
+          </span>
+          <ZoomIn size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
+        </button>
       </GlassCard>
 
       {/* 3. SIMULADOR HORARIO + ARCO CELESTE DESLIZABLE (bloque compacto limpio sin cortes) */}
@@ -1227,8 +1422,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 ? 'rgba(249, 115, 22, 0.34)'
                 : 'var(--mw-border)';
 
+          const openNarrativeZoom = () =>
+            openZoom({
+              title: momentNarrative.sectionTitle,
+              badge: momentNarrative.badge,
+              accentColor: toneAccent,
+              bodyText: momentNarrative.summary,
+              chips: momentNarrative.gearChips,
+            });
+
           return (
             <div
+              role="button"
+              tabIndex={0}
+              onClick={openNarrativeZoom}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openNarrativeZoom();
+                }
+              }}
               style={{
                 marginTop: '10px',
                 padding: '10px 12px',
@@ -1238,6 +1451,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
+                cursor: 'pointer',
               }}
             >
               <div
@@ -1265,6 +1479,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 >
                   <FileText size={12} color={toneAccent} style={{ flexShrink: 0 }} />
                   {momentNarrative.sectionTitle}
+                  <ZoomIn size={11} style={{ opacity: 0.5, flexShrink: 0 }} />
                 </span>
                 <span
                   style={{
@@ -1319,7 +1534,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })()}
       </GlassCard>
 
-      {/* 4. GRID DE 4 MÉTRICAS */}
+      {/* 4. GRID DE 4 MÉTRICAS (cada tarjeta abre ventana emergente ampliada para lectura cómoda) */}
       <div
         style={{
           display: 'grid',
@@ -1327,18 +1542,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           gap: '10px',
         }}
       >
-        <GlassCard padding="sm">
+        <GlassCard padding="sm" onClick={openRiseSetZoom}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'space-between',
+              gap: '4px',
               fontSize: '11.5px',
               color: 'var(--mw-text-secondary)',
             }}
           >
-            <Sunrise size={13} color="var(--mw-gold)" />
-            <span>{t.home.riseSet}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <Sunrise size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {t.home.riseSet}
+              </span>
+            </span>
+            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
           </div>
           <div
             className="mw-display mw-tabular"
@@ -1395,18 +1616,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </GlassCard>
 
-        <GlassCard padding="sm">
+        <GlassCard padding="sm" onClick={openAltAzZoom}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'space-between',
+              gap: '4px',
               fontSize: '11.5px',
               color: 'var(--mw-text-secondary)',
             }}
           >
-            <Compass size={13} color="var(--mw-silver)" />
-            <span>{t.home.altAz}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <Compass size={13} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {t.home.altAz}
+              </span>
+            </span>
+            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
           </div>
           <div
             className="mw-display mw-tabular"
@@ -1420,18 +1647,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </GlassCard>
 
-        <GlassCard padding="sm">
+        <GlassCard padding="sm" onClick={openCloudsRainZoom}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'space-between',
+              gap: '4px',
               fontSize: '11.5px',
               color: 'var(--mw-text-secondary)',
             }}
           >
-            <Cloud size={13} color="var(--mw-silver)" />
-            <span>{t.home.cloudsRain}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <Cloud size={13} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {t.home.cloudsRain}
+              </span>
+            </span>
+            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
           </div>
           <div
             className="mw-display mw-tabular"
@@ -1444,18 +1677,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </GlassCard>
 
-        <GlassCard padding="sm">
+        <GlassCard padding="sm" onClick={openTempWindZoom}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'space-between',
+              gap: '4px',
               fontSize: '11.5px',
               color: 'var(--mw-text-secondary)',
             }}
           >
-            <Thermometer size={13} color="var(--mw-gold)" />
-            <span>{t.home.tempWind}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <Thermometer size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {t.home.tempWind}
+              </span>
+            </span>
+            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
           </div>
           <div
             className="mw-display mw-tabular"
@@ -1556,6 +1795,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <ChevronDown size={16} />
         </button>
       </div>
+
+      {/* Ventana emergente de lectura ampliada (accesibilidad / baja visión) */}
+      <ZoomDetailModal
+        detail={zoomDetail}
+        closeHint={t.common.tapOutsideToClose}
+        onClose={() => setZoomDetail(null)}
+      />
     </div>
   );
 };
