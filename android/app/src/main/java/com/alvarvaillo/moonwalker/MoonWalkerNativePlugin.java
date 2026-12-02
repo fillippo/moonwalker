@@ -1,6 +1,8 @@
 package com.alvarvaillo.moonwalker;
 
 import android.Manifest;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
@@ -99,6 +101,37 @@ public class MoonWalkerNativePlugin extends Plugin {
 
         JSObject ret = new JSObject();
         ret.put("synced", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            ret.put("supported", false);
+            ret.put("requested", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String widgetType = call.getString("type", "compact");
+        Class<?> providerClass = "card".equals(widgetType)
+            ? MoonWalkerCardWidgetProvider.class
+            : MoonWalkerCompactWidgetProvider.class;
+
+        AppWidgetManager manager = ctx.getSystemService(AppWidgetManager.class);
+        if (manager == null || !manager.isRequestPinAppWidgetSupported()) {
+            ret.put("supported", false);
+            ret.put("requested", false);
+            call.resolve(ret);
+            return;
+        }
+
+        ComponentName provider = new ComponentName(ctx, providerClass);
+        boolean requested = manager.requestPinAppWidget(provider, null, null);
+        ret.put("supported", true);
+        ret.put("requested", requested);
         call.resolve(ret);
     }
 }

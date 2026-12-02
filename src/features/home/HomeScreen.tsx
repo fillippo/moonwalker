@@ -47,6 +47,7 @@ import {
 import {
   computeGoldenAndBlueHours,
   getCelestialEventsForNight,
+  getLunarEclipseStateAt,
 } from '@/core/utils/celestialEvents';
 import {
   downloadOptimalWindowIcs,
@@ -81,6 +82,7 @@ import {
   ElevationInclinometer,
   GlassCard,
   MoonArcVisualizer,
+  MoonHeroZoomModal,
   NightVisionToggle,
   RealisticMoonWidget,
   ScoreRing,
@@ -142,6 +144,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [liveNowUtcMs, setLiveNowUtcMs] = useState<number>(() => Date.now());
   const [isLiveTracking, setIsLiveTracking] = useState<boolean>(false);
   const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
+  const [moonHeroZoomOpen, setMoonHeroZoomOpen] = useState<boolean>(false);
   const [compassClockMs, setCompassClockMs] = useState<number>(() => Date.now());
 
   // Contador regresivo en vivo (1s) solo mientras la prueba diaria de 5 min de Brújula 3D esté activa en Básico
@@ -566,13 +569,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     current.moon.position.altitudeDeg > 0 &&
     current.moon.position.altitudeDeg < currentTerrainMaskDeg;
 
+  // Simulación de eclipse lunar en tiempo real para el instante actual del simulador
+  const currentEclipseState = useMemo(
+    () => getLunarEclipseStateAt(current.timestampUtcMs),
+    [current.timestampUtcMs],
+  );
+
   // Línea única fija (sin salto de altura) para el pie de la tarjeta Luna + Score
   const fixedStatusLine =
-    current.daytimeVisibility && current.moon.position.altitudeDeg > 0
-      ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
-      : isMoonBehindTerrain
-        ? v12.terrainBehindRidge(currentTerrainMaskDeg)
-        : vetoMessage ?? momentNarrative.badge;
+    currentEclipseState.stage === 'total'
+      ? `🌑 ${v12.eclipseBloodMoon}`
+      : currentEclipseState.stage === 'partial'
+        ? `🌑 ${v12.eclipsePartial(Math.round(currentEclipseState.umbraCoverage * 100))}`
+        : currentEclipseState.stage === 'penumbral'
+          ? `🌑 ${v12.eclipsePenumbral}`
+          : current.daytimeVisibility && current.moon.position.altitudeDeg > 0
+            ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
+            : isMoonBehindTerrain
+              ? v12.terrainBehindRidge(currentTerrainMaskDeg)
+              : vetoMessage ?? momentNarrative.badge;
 
   const handleShareInvite = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1273,12 +1288,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             gap: '8px',
           }}
         >
-          <div
+          <button
+            type="button"
+            onClick={() => {
+              triggerSubtleHaptic();
+              setMoonHeroZoomOpen(true);
+            }}
+            title={v12.moonZoomTapHint}
+            aria-label={`${t.phases[current.moon.phaseName]} — ${v12.moonZoomTapHint}`}
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               minWidth: 0,
+              padding: 0,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              color: 'inherit',
             }}
           >
             <div style={{ marginTop: '-10px', marginBottom: '-10px' }}>
@@ -1293,22 +1320,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 temperatureC={current.weather.temperatureC}
                 visibilityMeters={current.weather.visibilityMeters}
                 weatherSeverity={current.weather.severity}
+                eclipseState={currentEclipseState}
                 size={106}
               />
             </div>
             <span
               className="mw-tabular"
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
                 fontSize: '12px',
                 fontWeight: 600,
                 color: 'var(--mw-text-primary)',
                 maxWidth: '100%',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
               }}
             >
-              {t.phases[current.moon.phaseName]}
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t.phases[current.moon.phaseName]}
+              </span>
+              <ZoomIn size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
             </span>
             <span
               className="mw-tabular"
@@ -1340,7 +1377,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ? ` · ${t.common.fogWord}`
                     : ''}
             </span>
-          </div>
+          </button>
 
           <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
             {current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
@@ -1559,7 +1596,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.35), rgba(249, 115, 22, 0.75))'
                   : 'linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(247, 210, 106, 0.70))';
 
+            // Cálculo exacto de separación de días locales (00:00) dentro de la ventana visible del slider
+            const day1Color = nightVision ? 'rgba(128, 30, 32, 0.55)' : 'rgba(100, 116, 139, 0.52)';
+            const day2Color = nightVision ? 'rgba(218, 72, 66, 0.72)' : 'rgba(167, 139, 250, 0.68)';
+            const startDayNum = new Date(extendedEvaluations[safeViewStart].timestampUtcMs).getDate();
+            let daySplitIdx: number | null = null;
+            for (let i = safeViewStart + 1; i <= viewEndIndex; i += 1) {
+              if (new Date(extendedEvaluations[i].timestampUtcMs).getDate() !== startDayNum) {
+                daySplitIdx = i;
+                break;
+              }
+            }
+            const daySplitPct =
+              daySplitIdx !== null
+                ? Math.max(0, Math.min(100, ((daySplitIdx - safeViewStart) / span) * 100))
+                : null;
+
             return (
+              <div>
+                {/* Barra superior discreta de separación de día (Día 1 vs Día 2 en 00:00) */}
+                {daySplitPct !== null && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      height: '4px',
+                      borderRadius: '9999px',
+                      marginTop: '3px',
+                      marginBottom: '-2px',
+                      display: 'flex',
+                      overflow: 'visible',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${daySplitPct}%`,
+                        height: '100%',
+                        background: day1Color,
+                        borderTopLeftRadius: '9999px',
+                        borderBottomLeftRadius: '9999px',
+                      }}
+                    />
+                    <div
+                      style={{
+                        width: `${100 - daySplitPct}%`,
+                        height: '100%',
+                        background: day2Color,
+                        borderTopRightRadius: '9999px',
+                        borderBottomRightRadius: '9999px',
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: `${daySplitPct}%`,
+                        top: '-2px',
+                        transform: 'translateX(-50%)',
+                        width: '2px',
+                        height: '8px',
+                        borderRadius: '9999px',
+                        background: nightVision ? '#FF6B61' : '#DDD6FE',
+                      }}
+                    />
+                  </div>
+                )}
+
               <div
                 style={{
                   position: 'relative',
@@ -1643,27 +1745,63 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   }}
                 />
               </div>
+
+              <div
+                className="mw-tabular"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: '10.5px',
+                  color: 'var(--mw-text-muted)',
+                  marginTop: '-6px',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {daySplitPct !== null && (
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '9999px',
+                        background: day1Color,
+                        display: 'inline-block',
+                      }}
+                    />
+                  )}
+                  {formatLocalShortDate(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}{' '}
+                  {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
+                </span>
+                {daySplitPct !== null && daySplitPct > 18 && daySplitPct < 82 && (
+                  <span
+                    style={{
+                      fontSize: '9.5px',
+                      fontWeight: 600,
+                      color: nightVision ? 'rgba(224, 72, 62, 0.8)' : 'rgba(196, 181, 253, 0.82)',
+                    }}
+                  >
+                    00:00
+                  </span>
+                )}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {formatLocalShortDate(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}{' '}
+                  {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
+                  {daySplitPct !== null && (
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '9999px',
+                        background: day2Color,
+                        display: 'inline-block',
+                      }}
+                    />
+                  )}
+                </span>
+              </div>
+              </div>
             );
           })()}
-          <div
-            className="mw-tabular"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '10.5px',
-              color: 'var(--mw-text-muted)',
-              marginTop: '-6px',
-            }}
-          >
-            <span>
-              {formatLocalShortDate(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}{' '}
-              {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
-            </span>
-            <span>
-              {formatLocalShortDate(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}{' '}
-              {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
-            </span>
-          </div>
         </div>
       </GlassCard>
       </section>
@@ -1749,12 +1887,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             }
           };
 
+          const isCompactActivateOnly =
+            compass3dUnlocked && compass.status === 'needs_permission' && isPro;
+
           return (
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '10px',
+                gap: '8px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1816,6 +1957,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               </div>
 
+              {isCompactActivateOnly ? (
+                <button
+                  type="button"
+                  onClick={() => compass.start()}
+                  style={{
+                    width: '100%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '8px 12px',
+                    borderRadius: '12px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
+                    color: 'var(--mw-gold)',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Navigation size={13} />
+                  <span>{t.home.compassActivateBtn}</span>
+                </button>
+              ) : (
               <div
                 style={{
                   display: 'flex',
@@ -1841,6 +2006,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       : '1px solid var(--mw-border)',
                 }}
               >
+                {!(compass3dUnlocked && compass.status === 'needs_permission') && (
                 <div style={{ flex: 1, minWidth: '160px' }}>
                   <div
                     className="mw-tabular"
@@ -1872,6 +2038,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     </div>
                   )}
                 </div>
+                )}
+
+                {!isPro && compass3dUnlocked && compass.status === 'needs_permission' && (
+                  <div
+                    className="mw-tabular"
+                    style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-gold)' }}
+                  >
+                    {t.pro.compassTrialActive(trialCountdownText)}
+                  </div>
+                )}
 
                 {!compass3dUnlocked && compass3dCanTryToday && (
                   <button
@@ -1947,6 +2123,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </button>
                 )}
               </div>
+              )}
             </div>
           );
         })()}
@@ -2358,6 +2535,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         detail={zoomDetail}
         closeHint={t.common.tapOutsideToClose}
         onClose={() => setZoomDetail(null)}
+      />
+
+      {/* Zoom protagonista de la Luna (tocar el astro en la tarjeta principal) */}
+      <MoonHeroZoomModal
+        open={moonHeroZoomOpen}
+        evaluation={current}
+        eclipseState={currentEclipseState}
+        locationName={location.name}
+        temperatureUnit={settings.temperatureUnit}
+        windUnit={settings.windUnit}
+        isLiveTracking={isLiveTracking}
+        onClose={() => setMoonHeroZoomOpen(false)}
       />
     </div>
   );

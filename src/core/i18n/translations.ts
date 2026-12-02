@@ -428,7 +428,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Condiciones limitadas entre ${range} (${clouds}% nubes, ${illum}% luz). Imprescindible linterna frontal y ruta conocida.`,
     },
     home: {
-      simulatorTitle: 'Simulador Horario & Arco Celeste',
+      simulatorTitle: 'Simulador',
       windowStartBtn: 'Inicio Ventana',
       centerWindowBtn: 'Centrar Ventana',
       scrubLiveHint: 'En vivo · Arrastra gráfico para explorar',
@@ -735,7 +735,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Condicions limitades entre ${range} (${clouds}% núvols, ${illum}% llum). Frontal imprescindible i ruta coneguda.`,
     },
     home: {
-      simulatorTitle: 'Simulador Horari & Arc Celest',
+      simulatorTitle: 'Simulador',
       windowStartBtn: 'Inici Finestra',
       centerWindowBtn: 'Centrar Finestra',
       scrubLiveHint: 'En directe · Arrossega el gràfic per explorar',
@@ -1042,7 +1042,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Limited conditions between ${range} (${clouds}% clouds, ${illum}% light). Headlamp and familiar trail required.`,
     },
     home: {
-      simulatorTitle: 'Time Scrubber & Lunar Arc',
+      simulatorTitle: 'Simulator',
       windowStartBtn: 'Window Start',
       centerWindowBtn: 'Center Window',
       scrubLiveHint: 'Live · Drag chart to explore hours',
@@ -1349,7 +1349,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Conditions limitées entre ${range} (${clouds}% nuages, ${illum}% lumière). Frontale indispensable.`,
     },
     home: {
-      simulatorTitle: 'Simulateur Horaire & Arc Lunaire',
+      simulatorTitle: 'Simulateur',
       windowStartBtn: 'Début Créneau',
       centerWindowBtn: 'Centrer',
       scrubLiveHint: 'En direct · Glissez pour explorer',
@@ -1656,7 +1656,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Eingeschränkte Sicht (${range}, ${clouds}% Wolken, ${illum}% Licht). Stirnlampe nötig.`,
     },
     home: {
-      simulatorTitle: 'Zeitsimulator & Mondbahn',
+      simulatorTitle: 'Simulator',
       windowStartBtn: 'Fensterstart',
       centerWindowBtn: 'Zentrieren',
       scrubLiveHint: 'Live · Grafik zum Erkunden ziehen',
@@ -1963,7 +1963,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `Begrensede forhold (${range}, ${clouds}% skyer, ${illum}% lys). Hodelykt nødvendig.`,
     },
     home: {
-      simulatorTitle: 'Tidssimulator & Månebue',
+      simulatorTitle: 'Simulator',
       windowStartBtn: 'Start Vindu',
       centerWindowBtn: 'Sentrer',
       scrubLiveHint: 'Direkte · Dra grafen for å utforske',
@@ -2270,7 +2270,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `${range} 条件受限（云量 ${clouds}%，亮度 ${illum}%），需强光头灯并走熟悉步道。`,
     },
     home: {
-      simulatorTitle: '时间模拟器与月球轨迹',
+      simulatorTitle: '模拟器',
       windowStartBtn: '最佳起点',
       centerWindowBtn: '居中窗口',
       scrubLiveHint: '实时 · 拖动图表探索时段',
@@ -2577,7 +2577,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         `${range}は条件が限定的（雲量${clouds}%・明るさ${illum}%）。ライト必携。`,
     },
     home: {
-      simulatorTitle: '時刻シミュレーター＆月の軌道',
+      simulatorTitle: 'シミュレーター',
       windowStartBtn: '最適開始へ',
       centerWindowBtn: '中央へ戻す',
       scrubLiveHint: 'ライブ · グラフをドラッグして探索',

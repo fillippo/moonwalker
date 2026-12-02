@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { LunarEclipseVisualState } from '@/core/utils/celestialEvents';
 import type { WeatherSeverity } from '@/domain/models';
 
 export interface RealisticMoonWidgetProps {
@@ -39,6 +40,8 @@ export interface RealisticMoonWidgetProps {
   earthshineOpacity?: number;
   /** Muestra un sutil halo atmosférico proporcional a la iluminación */
   showGlow?: boolean;
+  /** Estado instantáneo de eclipse lunar (umbra terrestre + Luna de Sangre en tiempo real) */
+  eclipseState?: LunarEclipseVisualState | null;
   /** Etiqueta accesible opcional */
   ariaLabel?: string;
 }
@@ -380,6 +383,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   textureUrl = '/images/moon_full_hd.png',
   earthshineOpacity = 0.075,
   showGlow = true,
+  eclipseState = null,
   ariaLabel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -600,6 +604,11 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         if (nightVision) {
           grad.addColorStop(0, `rgba(180, 38, 34, ${glowStrength})`);
           grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else if (eclipseState && (eclipseState.stage === 'total' || eclipseState.umbraCoverage >= 0.45)) {
+          const bloodAlpha = glowStrength * (0.72 + eclipseState.umbraCoverage * 0.42);
+          grad.addColorStop(0, `rgba(218, 72, 28, ${bloodAlpha})`);
+          grad.addColorStop(0.55, `rgba(162, 36, 18, ${bloodAlpha * 0.55})`);
+          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
         } else if (isBelowHorizon) {
           grad.addColorStop(0, `rgba(164, 176, 192, ${glowStrength})`);
           grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
@@ -630,11 +639,98 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
       }
 
+      // 2B. Simulación física en tiempo real de Eclipse Lunar (Penumbra + Umbra curva + Luna de Sangre)
+      if (eclipseState && eclipseState.stage !== 'none') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, radius - 0.3, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Oscurecimiento penumbral suave (coloración té/cobriza)
+        if (eclipseState.penumbraIntensity > 0.02) {
+          const penAlpha = eclipseState.penumbraIntensity * (eclipseState.stage === 'penumbral' ? 0.34 : 0.24);
+          ctx.fillStyle = nightVision
+            ? `rgba(48, 6, 6, ${penAlpha})`
+            : `rgba(116, 46, 22, ${penAlpha})`;
+          ctx.fillRect(-radius, -radius, size, size);
+        }
+
+        // Cono de umbra terrestre real (radio ~2.65× radio lunar) cruzando el disco en tiempo real
+        if (eclipseState.umbraCoverage > 0.005) {
+          const umbraR = radius * 2.65;
+          const entryDist = umbraR + radius;
+          const mag = Math.max(0.08, eclipseState.maxUmbraMagnitude || 1.15);
+          const minDist = Math.max(0, entryDist - mag * 2 * radius);
+          const halfChord = Math.sqrt(Math.max(0, entryDist * entryDist - minDist * minDist));
+          const ux = -eclipseState.sweepProgress * halfChord;
+          const uy = -minDist;
+
+          // Capa de atenuación oscura + tono rojo cobrizo (refracción atmosférica terrestre)
+          const umbraGrad = ctx.createRadialGradient(
+            ux,
+            uy,
+            umbraR * 0.12,
+            ux,
+            uy,
+            umbraR * 1.06,
+          );
+          if (nightVision) {
+            umbraGrad.addColorStop(0, 'rgba(26, 2, 3, 0.90)');
+            umbraGrad.addColorStop(0.75, 'rgba(64, 8, 10, 0.84)');
+            umbraGrad.addColorStop(0.95, 'rgba(110, 18, 16, 0.45)');
+            umbraGrad.addColorStop(1, 'rgba(110, 18, 16, 0)');
+          } else {
+            umbraGrad.addColorStop(0, 'rgba(84, 16, 10, 0.88)');
+            umbraGrad.addColorStop(0.58, 'rgba(134, 28, 14, 0.84)');
+            umbraGrad.addColorStop(0.86, 'rgba(196, 62, 20, 0.72)');
+            umbraGrad.addColorStop(0.97, 'rgba(222, 104, 34, 0.28)');
+            umbraGrad.addColorStop(1, 'rgba(196, 62, 20, 0)');
+          }
+
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.fillStyle = umbraGrad;
+          ctx.beginPath();
+          ctx.arc(ux, uy, umbraR * 1.06, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Resplandor cobrizo atmosférico (escala de Danjon) visible durante parcial profundo y totalidad
+          const bloodGlowGrad = ctx.createRadialGradient(
+            ux,
+            uy,
+            umbraR * 0.1,
+            ux,
+            uy,
+            umbraR * 1.02,
+          );
+          const glowBoost = eclipseState.stage === 'total' ? 0.34 : 0.28;
+          if (nightVision) {
+            bloodGlowGrad.addColorStop(0, `rgba(115, 16, 16, ${glowBoost * 0.45})`);
+            bloodGlowGrad.addColorStop(0.85, `rgba(160, 26, 22, ${glowBoost * 0.35})`);
+            bloodGlowGrad.addColorStop(1, 'rgba(160, 26, 22, 0)');
+          } else {
+            bloodGlowGrad.addColorStop(0, `rgba(148, 28, 14, ${glowBoost * 0.72})`);
+            bloodGlowGrad.addColorStop(0.76, `rgba(218, 66, 22, ${glowBoost})`);
+            bloodGlowGrad.addColorStop(0.95, `rgba(244, 118, 42, ${glowBoost * 0.55})`);
+            bloodGlowGrad.addColorStop(1, 'rgba(244, 118, 42, 0)');
+          }
+
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = bloodGlowGrad;
+          ctx.beginPath();
+          ctx.arc(ux, uy, umbraR * 1.02, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
       ctx.strokeStyle = nightVision
         ? 'rgba(153, 52, 52, 0.28)'
-        : isBelowHorizon
-          ? 'rgba(164, 176, 192, 0.22)'
-          : 'rgba(221, 229, 242, 0.14)';
+        : eclipseState && eclipseState.stage !== 'none'
+          ? 'rgba(232, 98, 44, 0.36)'
+          : isBelowHorizon
+            ? 'rgba(164, 176, 192, 0.22)'
+            : 'rgba(221, 229, 242, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(0, 0, radius - 0.5, 0, Math.PI * 2);
@@ -822,6 +918,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     size,
     earthshineOpacity,
     showGlow,
+    eclipseState,
     photoAlbedo,
     nightVision,
   ]);

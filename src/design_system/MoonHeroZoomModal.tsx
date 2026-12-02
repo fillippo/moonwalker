@@ -1,0 +1,457 @@
+import React, { useEffect } from 'react';
+import {
+  Cloud,
+  Compass,
+  Droplets,
+  Eye,
+  Sparkles,
+  SunMedium,
+  Thermometer,
+  Wind,
+  X,
+} from 'lucide-react';
+import { useI18n } from '@/core/i18n';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { LunarEclipseVisualState } from '@/core/utils/celestialEvents';
+import { formatTemperature, formatWindSpeed } from '@/core/utils/formatters';
+import {
+  formatAltitudeDeg,
+  formatAzimuth,
+  formatLocalShortDate,
+  formatLocalTime,
+} from '@/core/utils/timeUtils';
+import type { HourlyMoonEvaluation, UserSettings } from '@/domain/models';
+import { RealisticMoonWidget } from './RealisticMoonWidget';
+
+export interface MoonHeroZoomModalProps {
+  readonly open: boolean;
+  readonly evaluation: HourlyMoonEvaluation;
+  readonly eclipseState: LunarEclipseVisualState;
+  readonly locationName: string;
+  readonly temperatureUnit: UserSettings['temperatureUnit'];
+  readonly windUnit: UserSettings['windUnit'];
+  readonly isLiveTracking?: boolean;
+  readonly onClose: () => void;
+}
+
+/**
+ * Vista ampliada protagonista de la Luna (Zoom al tocar el astro en Inicio).
+ * Muestra la Luna en gran formato con nubes, lluvia/nieve y eclipses en tiempo real,
+ * acompañada de una ficha limpia y estructurada de luz, fase, clima y efemérides.
+ */
+export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
+  open,
+  evaluation,
+  eclipseState,
+  locationName,
+  temperatureUnit,
+  windUnit,
+  isLiveTracking = false,
+  onClose,
+}) => {
+  const { lang, t, v12 } = useI18n();
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const { moon, weather } = evaluation;
+  const isSnow = weather.severity === 'snow' || weather.temperatureC < 0;
+  const precipWord = isSnow ? t.common.snowWord : t.common.rainWord;
+  const isSupermoon = moon.illuminationPercent >= 97 && moon.position.distanceKm <= 363_500;
+  const waxingWaningLabel = moon.isWaxing ? v12.moonZoomWaxing : v12.moonZoomWaning;
+  const trendLabel = t.trends[moon.position.trend];
+  const moonriseStr = moon.moonriseUtcMs ? formatLocalTime(moon.moonriseUtcMs, lang) : '--:--';
+  const moonsetStr = moon.moonsetUtcMs ? formatLocalTime(moon.moonsetUtcMs, lang) : '--:--';
+
+  const hasEclipse = eclipseState.stage !== 'none';
+  const eclipseBadgeText =
+    eclipseState.stage === 'total'
+      ? v12.eclipseBloodMoon
+      : eclipseState.stage === 'partial'
+        ? v12.eclipsePartial(Math.round(eclipseState.umbraCoverage * 100))
+        : eclipseState.stage === 'penumbral'
+          ? v12.eclipsePenumbral
+          : null;
+
+  const eclipsePeakStr = eclipseState.peakUtcMs
+    ? v12.eclipsePeakAt(formatLocalTime(eclipseState.peakUtcMs, lang))
+    : null;
+
+  const capitalizeWord = (s: string) => (s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+  const cellStyle: React.CSSProperties = {
+    padding: '10px 12px',
+    borderRadius: '15px',
+    background: nightVision ? 'rgba(18, 2, 4, 0.92)' : 'rgba(255, 255, 255, 0.04)',
+    border: '1px solid var(--mw-border)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
+    minWidth: 0,
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.phases[moon.phaseName]}
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 85,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '14px 12px',
+        background: nightVision ? 'rgba(0, 0, 0, 0.92)' : 'rgba(3, 8, 22, 0.84)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        cursor: 'pointer',
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '420px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          borderRadius: '26px',
+          padding: '16px 16px 14px',
+          background: nightVision
+            ? '#070102'
+            : 'linear-gradient(165deg, rgba(16, 28, 56, 0.98) 0%, rgba(8, 16, 36, 0.99) 100%)',
+          border: `1.5px solid ${
+            nightVision
+              ? 'var(--mw-border-hero)'
+              : hasEclipse
+                ? 'rgba(234, 88, 12, 0.55)'
+                : 'rgba(247, 210, 106, 0.34)'
+          }`,
+          boxShadow: nightVision
+            ? '0 0 0 1px rgba(224, 72, 62, 0.25)'
+            : '0 26px 68px rgba(0, 0, 0, 0.78)',
+          cursor: 'default',
+          animation: 'mwZoomIn 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        {/* Cabecera limpia: lugar + hora simulada + botón cerrar */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: '12px',
+                fontWeight: 700,
+                color: 'var(--mw-text-secondary)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {locationName}
+            </div>
+            <div className="mw-tabular" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--mw-gold)' }}>
+              {isLiveTracking
+                ? `${t.common.live} · ${formatLocalTime(evaluation.timestampUtcMs, lang)}`
+                : `${formatLocalShortDate(evaluation.timestampUtcMs, lang)} · ${formatLocalTime(evaluation.timestampUtcMs, lang)}`}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.common.tapOutsideToClose}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-secondary)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        {/* Escenario central protagonista: Luna en gran formato */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            marginTop: '2px',
+            marginBottom: '12px',
+          }}
+        >
+          <div
+            style={{
+              marginTop: '-12px',
+              marginBottom: '-14px',
+              display: 'flex',
+              justifyContent: 'center',
+            }}
+          >
+            <RealisticMoonWidget
+              phase={moon.phase}
+              visualTiltRad={moon.position.visualTiltRad}
+              altitudeDeg={moon.position.altitudeDeg}
+              cloudsPercent={weather.cloudsPercent}
+              precipitationProbabilityPercent={weather.precipitationProbabilityPercent}
+              precipitationMm={weather.precipitationMm}
+              windSpeedMs={weather.windSpeedMs}
+              temperatureC={weather.temperatureC}
+              visibilityMeters={weather.visibilityMeters}
+              weatherSeverity={weather.severity}
+              eclipseState={eclipseState}
+              size={186}
+            />
+          </div>
+
+          <h2
+            className="mw-display"
+            style={{
+              margin: '4px 0 0',
+              fontSize: '21px',
+              fontWeight: 800,
+              color: 'var(--mw-text-primary)',
+              textAlign: 'center',
+              lineHeight: 1.2,
+            }}
+          >
+            {t.phases[moon.phaseName]}
+          </h2>
+
+          {/* Píldoras de fase (Creciente/Menguante, Edad lunar, Superluna, Eclipse en vivo) */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: '6px',
+              marginTop: '7px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '11.5px',
+                fontWeight: 700,
+                color: 'var(--mw-gold)',
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+              }}
+            >
+              {moon.isWaxing ? '↗ ' : '↘ '}
+              {waxingWaningLabel}
+            </span>
+
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: '11.5px',
+                fontWeight: 600,
+                color: 'var(--mw-text-secondary)',
+                background: 'var(--mw-surface-subtle)',
+                border: '1px solid var(--mw-border)',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+              }}
+            >
+              {v12.moonZoomAge(moon.ageDays)}
+            </span>
+
+            {isSupermoon && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  color: 'var(--mw-gold)',
+                  background: 'var(--mw-gold-soft)',
+                  border: '1px solid var(--mw-border-hero)',
+                  padding: '3px 9px',
+                  borderRadius: '9999px',
+                }}
+              >
+                <Sparkles size={11} />
+                {v12.moonZoomSupermoon}
+              </span>
+            )}
+          </div>
+
+          {hasEclipse && eclipseBadgeText && (
+            <div
+              className="mw-tabular"
+              style={{
+                marginTop: '7px',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: nightVision ? '#FF6B61' : '#FDBA74',
+                background: nightVision ? 'rgba(90, 12, 12, 0.55)' : 'rgba(194, 65, 12, 0.24)',
+                border: nightVision
+                  ? '1px solid rgba(224, 72, 62, 0.55)'
+                  : '1px solid rgba(249, 115, 22, 0.55)',
+                padding: '4px 11px',
+                borderRadius: '9999px',
+                textAlign: 'center',
+              }}
+            >
+              🌑 {eclipseBadgeText}
+              {eclipsePeakStr ? ` · ${eclipsePeakStr}` : ''}
+            </div>
+          )}
+        </div>
+
+        {/* Matriz 2x2 de información principal del momento lunar */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          {/* 1. Luz lunar & Score */}
+          <div style={cellStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              <SunMedium size={13} color="var(--mw-gold)" />
+              <span>{capitalizeWord(t.common.lightShort)}</span>
+            </div>
+            <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-gold)', lineHeight: 1.15 }}>
+              {moon.illuminationPercent}%
+            </div>
+            <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              {evaluation.daytimeVisibility && moon.position.altitudeDeg > 0
+                ? `${evaluation.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`
+                : `Score ${evaluation.score}/100`}
+            </div>
+          </div>
+
+          {/* 2. Nubes & Lluvia / Nieve */}
+          <div style={cellStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              <Cloud size={13} color="var(--mw-silver)" />
+              <span>{t.home.cloudsRain}</span>
+            </div>
+            <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
+              {weather.cloudsPercent}%
+            </div>
+            <div
+              className="mw-tabular"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              <Droplets size={11} color={nightVision ? 'var(--mw-gold)' : '#7DD3FC'} />
+              <span>
+                {precipWord} {weather.precipitationProbabilityPercent}%
+                {weather.precipitationMm >= 0.1 ? ` (${weather.precipitationMm.toFixed(1)}mm)` : ''}
+              </span>
+            </div>
+          </div>
+
+          {/* 3. Temperatura & Viento */}
+          <div style={cellStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              <Thermometer size={13} color="var(--mw-gold)" />
+              <span>{t.home.tempWind}</span>
+            </div>
+            <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
+              {formatTemperature(weather.temperatureC, temperatureUnit)}
+            </div>
+            <div
+              className="mw-tabular"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              <Wind size={11} />
+              <span>{formatWindSpeed(weather.windSpeedMs, windUnit)}</span>
+            </div>
+          </div>
+
+          {/* 4. Posición Celeste & Distancia Tierra-Luna */}
+          <div style={cellStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              <Compass size={13} color="var(--mw-gold)" />
+              <span>{t.home.altAz}</span>
+            </div>
+            <div className="mw-display mw-tabular" style={{ fontSize: '18px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.2 }}>
+              {formatAltitudeDeg(moon.position.altitudeDeg)} · {formatAzimuth(moon.position.azimuthDeg, lang)}
+            </div>
+            <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+              {trendLabel} · {Math.round(moon.position.distanceKm).toLocaleString()} km
+            </div>
+          </div>
+        </div>
+
+        {/* Franja inferior compacta: Salida, Puesta y Visibilidad horizontal */}
+        <div
+          className="mw-tabular"
+          style={{
+            marginTop: '9px',
+            padding: '8px 12px',
+            borderRadius: '13px',
+            background: 'var(--mw-surface-subtle)',
+            border: '1px solid var(--mw-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            fontSize: '12px',
+            color: 'var(--mw-text-secondary)',
+          }}
+        >
+          <span>
+            <strong style={{ color: 'var(--mw-text-primary)' }}>↑ {moonriseStr}</strong>
+            {' · '}
+            <strong style={{ color: 'var(--mw-text-primary)' }}>↓ {moonsetStr}</strong>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <Eye size={12} />
+            <strong style={{ color: 'var(--mw-text-primary)' }}>
+              {(weather.visibilityMeters / 1000).toFixed(1)} km
+            </strong>
+          </span>
+        </div>
+
+        <div
+          style={{
+            marginTop: '10px',
+            fontSize: '11.5px',
+            color: 'var(--mw-text-muted)',
+            textAlign: 'center',
+          }}
+        >
+          {t.common.tapOutsideToClose}
+        </div>
+      </div>
+    </div>
+  );
+};

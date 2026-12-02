@@ -15,6 +15,7 @@ interface MoonWalkerNativePluginAPI {
   getBuildInfo(): Promise<{ isDebuggable: boolean; platform: string }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
+  pinWidget(options: { type: 'compact' | 'card' }): Promise<{ supported: boolean; requested: boolean }>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -66,6 +67,18 @@ export async function syncNativeWidgetsAndStatusBar(
     await MoonWalkerNative.syncLiveSurface(payload);
   } catch {
     // Silencioso en plataformas sin soporte nativo de widget/notificación persistente
+  }
+}
+
+export async function requestPinAndroidWidget(
+  type: 'compact' | 'card',
+): Promise<'requested' | 'unsupported' | 'web'> {
+  if (!Capacitor.isNativePlatform()) return 'web';
+  try {
+    const res = await MoonWalkerNative.pinWidget({ type });
+    return res?.requested ? 'requested' : 'unsupported';
+  } catch {
+    return 'unsupported';
   }
 }
 

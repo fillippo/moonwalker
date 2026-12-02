@@ -25,6 +25,7 @@ import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import {
   phaseToMoonEmoji,
   requestNativeNotificationPermission,
+  requestPinAndroidWidget,
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
 import { useMoonLogStore } from '@/core/state/useMoonLogStore';
@@ -74,6 +75,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [notifFeedbackKey, setNotifFeedbackKey] = useState<
     'alertsUnsupported' | 'alertsGranted' | 'alertsDenied' | null
   >(null);
+  const [widgetPinFeedback, setWidgetPinFeedback] = useState<
+    'requested' | 'unsupported' | 'web' | null
+  >(null);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -117,6 +121,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       await requestNativeNotificationPermission();
     }
     updateSettings({ persistentStatusBarEnabled: next });
+  };
+
+  const handlePinWidget = async (type: 'compact' | 'card') => {
+    if (!isPro) {
+      openPaywall('general');
+      return;
+    }
+    const result = await requestPinAndroidWidget(type);
+    setWidgetPinFeedback(result);
+    setTimeout(() => setWidgetPinFeedback(null), 5000);
   };
 
   const liveBarPreview = (() => {
@@ -894,6 +908,53 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
           {v12.widgetHint}
         </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
+          <button
+            type="button"
+            onClick={() => void handlePinWidget('compact')}
+            style={{
+              padding: '8px 10px',
+              borderRadius: '11px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-gold-soft)',
+              color: 'var(--mw-gold)',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              textAlign: 'center',
+            }}
+          >
+            {v12.pinWidgetCompactBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePinWidget('card')}
+            style={{
+              padding: '8px 10px',
+              borderRadius: '11px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-gold-soft)',
+              color: 'var(--mw-gold)',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              textAlign: 'center',
+            }}
+          >
+            {v12.pinWidgetCardBtn}
+          </button>
+        </div>
+
+        {widgetPinFeedback && (
+          <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '7px', lineHeight: 1.35 }}>
+            {widgetPinFeedback === 'requested'
+              ? v12.pinWidgetRequested
+              : widgetPinFeedback === 'web'
+                ? v12.pinWidgetWebOnly
+                : v12.pinWidgetUnsupported}
+          </div>
+        )}
       </GlassCard>
 
       {/* 2.4 Diario de Caminatas Lunares (Moon Log) */}

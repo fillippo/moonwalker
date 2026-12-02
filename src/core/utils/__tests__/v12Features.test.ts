@@ -4,6 +4,7 @@ import {
   computeGoldenAndBlueHours,
   DEFAULT_CELESTIAL_PREFS,
   getCelestialEventsForNight,
+  getLunarEclipseStateAt,
 } from '@/core/utils/celestialEvents';
 import { getHorizonMaskDeg, type TerrainHorizonProfile } from '@/core/utils/horizonProfile';
 import { findNextMagicNight } from '@/core/utils/magicNightFinder';
@@ -89,5 +90,31 @@ describe('MoonWalker v1.2 Pro & Outdoor Features', () => {
     store.setDebugProOverride(false);
     expect(useEntitlementsStore.getState().isPro).toBe(false);
     store.setDebugBuild(false);
+  });
+
+  it('simula en tiempo real las fases de eclipses lunares (totalidad Luna de Sangre, parcial y normal)', () => {
+    // Máximo del eclipse lunar total del 3 de marzo de 2026 (11:33 UTC) -> Totalidad (Luna de Sangre)
+    const totality = getLunarEclipseStateAt(Date.parse('2026-03-03T11:33:46Z'));
+    expect(totality.stage).toBe('total');
+    expect(totality.isBloodMoon).toBe(true);
+    expect(totality.umbraCoverage).toBe(1);
+
+    // 60 min antes del máximo -> Fase parcial entrando
+    const partialEntry = getLunarEclipseStateAt(Date.parse('2026-03-03T10:33:46Z'));
+    expect(partialEntry.stage).toBe('partial');
+    expect(partialEntry.isBloodMoon).toBe(false);
+    expect(partialEntry.umbraCoverage).toBeGreaterThan(0.2);
+    expect(partialEntry.umbraCoverage).toBeLessThan(0.99);
+    expect(partialEntry.sweepProgress).toBeLessThan(0);
+
+    // Eclipse parcial profundo del 28 de agosto de 2026 (04:12 UTC, ~93% umbra)
+    const augPartial = getLunarEclipseStateAt(Date.parse('2026-08-28T04:12:50Z'));
+    expect(augPartial.stage).toBe('partial');
+    expect(augPartial.umbraCoverage).toBeGreaterThan(0.85);
+
+    // Noche normal sin eclipse
+    const normal = getLunarEclipseStateAt(Date.parse('2026-05-15T22:00:00Z'));
+    expect(normal.stage).toBe('none');
+    expect(normal.umbraCoverage).toBe(0);
   });
 });

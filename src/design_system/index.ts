@@ -22,6 +22,9 @@ export type { ElevationInclinometerProps } from './ElevationInclinometer';
 export { ZoomDetailModal } from './ZoomDetailModal';
 export type { ZoomDetailData, ZoomDetailModalProps, ZoomDetailRow } from './ZoomDetailModal';
 
+export { MoonHeroZoomModal } from './MoonHeroZoomModal';
+export type { MoonHeroZoomModalProps } from './MoonHeroZoomModal';
+
 export { ProBadge } from './ProBadge';
 export type { ProBadgeProps } from './ProBadge';
 
