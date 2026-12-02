@@ -1512,16 +1512,139 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {formatLocalTime(current.timestampUtcMs, lang)}
             </strong>
           </div>
-          <input
-            type="range"
-            className="mw-scrubber"
-            min={safeViewStart}
-            max={viewEndIndex}
-            step={1}
-            value={safeIdx}
-            onChange={(e) => handleManualScrub(Number(e.target.value))}
-            aria-label={t.home.simulatorTitle}
-          />
+          {(() => {
+            const span = Math.max(1, viewEndIndex - safeViewStart);
+            const pct = Math.max(0, Math.min(100, ((safeIdx - safeViewStart) / span) * 100));
+            const sunAlt = current.moon.sunAltitudeDeg;
+            const isDay = sunAlt > 0;
+            const isTwilight = !isDay && sunAlt > settings.twilightThresholdDeg;
+
+            const thumbBg = nightVision
+              ? '#240406'
+              : isDay
+                ? 'linear-gradient(135deg, #FEF08A 0%, #F59E0B 100%)'
+                : isTwilight
+                  ? 'linear-gradient(135deg, #FDBA74 0%, #EA580C 100%)'
+                  : 'linear-gradient(135deg, #FFFBEB 0%, #CBD5E1 100%)';
+
+            const thumbHalo = nightVision
+              ? 'rgba(224, 72, 62, 0.28)'
+              : isDay
+                ? 'rgba(251, 191, 36, 0.34)'
+                : isTwilight
+                  ? 'rgba(249, 115, 22, 0.32)'
+                  : 'rgba(226, 232, 240, 0.28)';
+
+            const thumbBorder = nightVision
+              ? '#E0483E'
+              : isDay
+                ? '#FEF9C3'
+                : isTwilight
+                  ? '#FFEDD5'
+                  : '#081229';
+
+            const iconColor = nightVision
+              ? '#FF6B61'
+              : isDay
+                ? '#78350F'
+                : isTwilight
+                  ? '#FFF7ED'
+                  : '#0F172A';
+
+            const fillBg = nightVision
+              ? 'rgba(224, 72, 62, 0.55)'
+              : isDay
+                ? 'linear-gradient(90deg, rgba(251, 191, 36, 0.25), rgba(245, 158, 11, 0.78))'
+                : isTwilight
+                  ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.35), rgba(249, 115, 22, 0.75))'
+                  : 'linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(247, 210, 106, 0.70))';
+
+            return (
+              <div
+                style={{
+                  position: 'relative',
+                  height: '36px',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                {/* Pista visual del deslizador */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '6px',
+                    borderRadius: '9999px',
+                    background: 'var(--mw-scrubber-track)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    overflow: 'hidden',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${pct}%`,
+                      height: '100%',
+                      borderRadius: '9999px',
+                      background: fillBg,
+                    }}
+                  />
+                </div>
+
+                {/* Tirador celeste dinámico (Sol de día · Crepúsculo · Luna de noche) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: `calc(${pct}% + ${14 - pct * 0.28}px)`,
+                    transform: 'translate(-50%, -50%)',
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '9999px',
+                    background: thumbBg,
+                    border: `2px solid ${thumbBorder}`,
+                    boxShadow: `0 0 0 4px ${thumbHalo}, 0 4px 14px rgba(0, 0, 0, 0.55)`,
+                    display: 'grid',
+                    placeItems: 'center',
+                    pointerEvents: 'none',
+                    transition: 'background 180ms ease, box-shadow 180ms ease, border-color 180ms ease',
+                  }}
+                >
+                  {isDay ? (
+                    <Sun size={15} strokeWidth={2.5} color={iconColor} />
+                  ) : isTwilight ? (
+                    <Sunrise size={14} strokeWidth={2.4} color={iconColor} />
+                  ) : (
+                    <Moon size={14} strokeWidth={2.4} color={iconColor} />
+                  )}
+                </div>
+
+                {/* Input nativo transparente encima para arrastre táctil y accesibilidad 100% fluida */}
+                <input
+                  type="range"
+                  min={safeViewStart}
+                  max={viewEndIndex}
+                  step={1}
+                  value={safeIdx}
+                  onChange={(e) => handleManualScrub(Number(e.target.value))}
+                  aria-label={t.home.simulatorTitle}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    margin: 0,
+                    opacity: 0,
+                    cursor: 'pointer',
+                    touchAction: 'pan-y',
+                    zIndex: 2,
+                  }}
+                />
+              </div>
+            );
+          })()}
           <div
             className="mw-tabular"
             style={{
