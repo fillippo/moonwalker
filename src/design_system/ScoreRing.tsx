@@ -66,8 +66,9 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
         display: 'inline-flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: compact ? '4px' : '8px',
+        gap: compact ? '4px' : '7px',
         userSelect: 'none',
+        maxWidth: '100%',
       }}
     >
       <div style={{ position: 'relative', width: size, height: size }}>
@@ -161,15 +162,19 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
         <span
           className="mw-display"
           style={{
-            fontSize: compact ? '10px' : '10.5px',
+            fontSize: compact ? '9.5px' : '10px',
             fontWeight: 700,
-            letterSpacing: '0.08em',
+            letterSpacing: '0.06em',
             color,
             background: glowColor,
             border: `1px solid ${color}44`,
-            padding: compact ? '3px 8px' : '4px 10px',
+            padding: compact ? '3px 8px' : '4px 9px',
             borderRadius: '9999px',
             whiteSpace: 'nowrap',
+            maxWidth: '100%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            display: 'inline-block',
           }}
         >
           {pillLabel}
