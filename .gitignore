@@ -13,3 +13,5 @@ android/local.properties
 ios/App/Pods/
 ios/App/build/
 icons/
+store_assets/google_play/release/
+store_assets/google_play/SUBIR_A_PLAY_CONSOLE/
