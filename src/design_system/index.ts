@@ -25,6 +25,9 @@ export type { ZoomDetailData, ZoomDetailModalProps, ZoomDetailRow } from './Zoom
 export { MoonHeroZoomModal } from './MoonHeroZoomModal';
 export type { MoonHeroZoomModalProps } from './MoonHeroZoomModal';
 
+export { ShareWalkModal } from './ShareWalkModal';
+export type { ShareWalkModalProps } from './ShareWalkModal';
+
 export { ProBadge } from './ProBadge';
 export type { ProBadgeProps } from './ProBadge';
 

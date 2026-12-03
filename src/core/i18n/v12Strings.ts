@@ -57,6 +57,16 @@ export interface V12Strings {
   readonly scoreZoomWeatherClarity: string;
   readonly scoreZoomDayPhysicsNote: string;
   readonly scoreZoomNightPhysicsNote: string;
+  readonly shareModalTitle: string;
+  readonly shareModeOptimal: string;
+  readonly shareModeCustom: string;
+  readonly shareDurationLabel: string;
+  readonly shareMessageLabel: string;
+  readonly shareSendBtn: string;
+  readonly shareCardProposalTitle: string;
+  readonly shareDefaultOptimalMsg: (loc: string, date: string, range: string, dur: string, score: number) => string;
+  readonly shareDefaultCustomMsg: (loc: string, date: string, range: string, dur: string, score: number) => string;
+  readonly arcTrialBadge: (sec: number) => string;
   readonly moonLogTitle: string;
   readonly logWalkBtn: string;
   readonly loggedOk: string;
@@ -122,6 +132,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Claridad cielo y bruma',
     scoreZoomDayPhysicsNote: 'De día la luz solar dispersada por la atmósfera (Rayleigh) reduce el contraste frente a la noche; además, cerca del horizonte la luz atraviesa más atmósfera.',
     scoreZoomNightPhysicsNote: 'De noche el cielo oscuro maximiza el contraste; el Score pondera luz lunar (45%), nubes (30%), atmósfera (15%) y altitud (10%).',
+    shareModalTitle: 'Compartir salida lunar',
+    shareModeOptimal: 'Ventana Óptima',
+    shareModeCustom: 'Mi selección',
+    shareDurationLabel: 'Duración desde hora elegida',
+    shareMessageLabel: 'Mensaje de invitación',
+    shareSendBtn: 'Compartir tarjeta',
+    shareCardProposalTitle: 'PROPUESTA DE SALIDA',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 ¡Noche lunar ideal en ${loc} (${date})! Ventana Óptima: ${range} (${dur}) · Score medio ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 Propongo esta ventana para nuestra salida en ${loc} (${date}): ${range} (${dur}) · Score medio ${score}/100.`,
+    arcTrialBadge: (s) => `Prueba 72h · ${s}s`,
     moonLogTitle: 'Diario de Caminatas Lunares',
     logWalkBtn: 'Registrar noche',
     loggedOk: '¡Guardada en tu Diario!',
@@ -185,6 +207,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Claredat cel i boira',
     scoreZoomDayPhysicsNote: 'De dia la llum solar dispersada per l’atmosfera (Rayleigh) redueix el contrast respecte a la nit; a prop de l’horitzó la llum travessa més atmosfera.',
     scoreZoomNightPhysicsNote: 'De nit el cel fosc maximitza el contrast; el Score pondera llum lunar (45%), núvols (30%), atmosfera (15%) i altitud (10%).',
+    shareModalTitle: 'Compartir sortida lunar',
+    shareModeOptimal: 'Finestra Òptima',
+    shareModeCustom: 'La meva selecció',
+    shareDurationLabel: 'Durada des de l’hora triada',
+    shareMessageLabel: 'Missatge d’invitació',
+    shareSendBtn: 'Compartir targeta',
+    shareCardProposalTitle: 'PROPOSTA DE SORTIDA',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 Nit lunar ideal a ${loc} (${date})! Finestra Òptima: ${range} (${dur}) · Score mitjà ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 Proposo aquesta finestra per a la nostra sortida a ${loc} (${date}): ${range} (${dur}) · Score mitjà ${score}/100.`,
+    arcTrialBadge: (s) => `Prova 72h · ${s}s`,
     moonLogTitle: 'Diari de Caminades Lunars',
     logWalkBtn: 'Registrar nit',
     loggedOk: 'Desada al teu Diari!',
@@ -248,6 +282,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Sky & Haze Clarity',
     scoreZoomDayPhysicsNote: 'During daytime, Rayleigh-scattered sunlight brightens the atmosphere and reduces lunar contrast compared to night; near the horizon thicker airmass dims the Moon further.',
     scoreZoomNightPhysicsNote: 'At night dark skies maximize contrast; the Score weights moonlight (45%), clear sky (30%), atmosphere (15%) and altitude (10%).',
+    shareModalTitle: 'Share Moonlit Walk',
+    shareModeOptimal: 'Optimal Window',
+    shareModeCustom: 'My Selection',
+    shareDurationLabel: 'Duration from selected time',
+    shareMessageLabel: 'Invitation message',
+    shareSendBtn: 'Share Card',
+    shareCardProposalTitle: 'PROPOSED WALK WINDOW',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 Ideal moonlit night at ${loc} (${date})! Optimal Window: ${range} (${dur}) · Avg Score ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 I propose this window for our walk at ${loc} (${date}): ${range} (${dur}) · Avg Score ${score}/100.`,
+    arcTrialBadge: (s) => `72h preview · ${s}s`,
     moonLogTitle: 'Moonlit Walk Log',
     logWalkBtn: 'Log walk',
     loggedOk: 'Saved to your Log!',
@@ -311,6 +357,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Clarté du ciel et brume',
     scoreZoomDayPhysicsNote: 'De jour, la diffusion solaire (Rayleigh) illumine l’atmosphère et réduit le contraste par rapport à la nuit ; près de l’horizon l’épaisseur atmosphérique atténue la Lune.',
     scoreZoomNightPhysicsNote: 'De nuit le contraste est maximal ; le Score pondère lumière lunaire (45%), nuages (30%), atmosphère (15%) et altitude (10%).',
+    shareModalTitle: 'Partager la sortie lunaire',
+    shareModeOptimal: 'Créneau Optimal',
+    shareModeCustom: 'Ma sélection',
+    shareDurationLabel: 'Durée depuis l’heure choisie',
+    shareMessageLabel: 'Message d’invitation',
+    shareSendBtn: 'Partager la carte',
+    shareCardProposalTitle: 'PROPOSITION DE SORTIE',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 Nuit lunaire idéale à ${loc} (${date}) ! Créneau optimal : ${range} (${dur}) · Score moyen ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 Je propose ce créneau pour notre sortie à ${loc} (${date}) : ${range} (${dur}) · Score moyen ${score}/100.`,
+    arcTrialBadge: (s) => `Essai 72h · ${s}s`,
     moonLogTitle: 'Journal de Randonnées Lunaires',
     logWalkBtn: 'Enregistrer',
     loggedOk: 'Ajoutée au Journal !',
@@ -374,6 +432,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Himmelsklarheit & Dunst',
     scoreZoomDayPhysicsNote: 'Tagsüber hellt gestreutes Sonnenlicht (Rayleigh) die Atmosphäre auf und senkt den Kontrast im Vergleich zur Nacht; in Horizontnähe dämpft dickere Luftmasse zusätzlich.',
     scoreZoomNightPhysicsNote: 'Nachts ist der Kontrast maximal; der Score gewichtet Mondlicht (45%), Wolken (30%), Atmosphäre (15%) und Höhe (10%).',
+    shareModalTitle: 'Mondwanderung teilen',
+    shareModeOptimal: 'Optimales Fenster',
+    shareModeCustom: 'Meine Auswahl',
+    shareDurationLabel: 'Dauer ab gewählter Uhrzeit',
+    shareMessageLabel: 'Einladungstext',
+    shareSendBtn: 'Karte teilen',
+    shareCardProposalTitle: 'TOURENVORSCHLAG',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 Ideale Mondnacht in ${loc} (${date})! Optimales Fenster: ${range} (${dur}) · Ø Score ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 Ich schlage dieses Zeitfenster für unsere Tour in ${loc} (${date}) vor: ${range} (${dur}) · Ø Score ${score}/100.`,
+    arcTrialBadge: (s) => `72h-Test · ${s}s`,
     moonLogTitle: 'Mondwander-Tagebuch',
     logWalkBtn: 'Tour loggen',
     loggedOk: 'Im Tagebuch gespeichert!',
@@ -437,6 +507,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: 'Himmelklarhet og dis',
     scoreZoomDayPhysicsNote: 'På dagtid lyser spredt sollys (Rayleigh) opp atmosfæren og reduserer kontrasten mot natt; nær horisonten demper tykkere luftmasse ytterligere.',
     scoreZoomNightPhysicsNote: 'Om natten er kontrasten maksimal; Score vekter månelys (45%), skyer (30%), atmosfære (15%) og høyde (10%).',
+    shareModalTitle: 'Del månetur',
+    shareModeOptimal: 'Optimalt vindu',
+    shareModeCustom: 'Mitt valg',
+    shareDurationLabel: 'Varighet fra valgt tidspunkt',
+    shareMessageLabel: 'Invitasjonstekst',
+    shareSendBtn: 'Del kort',
+    shareCardProposalTitle: 'FORSLAG TIL TUR',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 Ideell månenatt ved ${loc} (${date})! Optimalt vindu: ${range} (${dur}) · Snitt-Score ${score}/100.`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 Jeg foreslår dette vinduet for turen vår ved ${loc} (${date}): ${range} (${dur}) · Snitt-Score ${score}/100.`,
+    arcTrialBadge: (s) => `72t-prøve · ${s}s`,
     moonLogTitle: 'Månetur-logg',
     logWalkBtn: 'Logg tur',
     loggedOk: 'Lagret i loggen!',
@@ -500,6 +582,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: '云量与空气通透度',
     scoreZoomDayPhysicsNote: '白天太阳光经大气瑞利散射照亮天空，大幅降低与夜晚相比的对比度；靠近地平线时更厚的大气质量也会削弱月光。',
     scoreZoomNightPhysicsNote: '夜间黑暗天空对比度最高；评分按月光(45%)、晴空(30%)、大气能见度(15%)和高度角(10%)加权。',
+    shareModalTitle: '分享月夜出行',
+    shareModeOptimal: '最佳时段',
+    shareModeCustom: '我的自选时段',
+    shareDurationLabel: '从当前选定时间开始的时长',
+    shareMessageLabel: '邀约文案',
+    shareSendBtn: '分享卡片',
+    shareCardProposalTitle: '出行时段提议',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 ${loc}（${date}）绝佳月夜！最佳时段：${range}（${dur}）· 平均评分 ${score}/100。`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 我提议我们在 ${loc}（${date}）选择这个时段出行：${range}（${dur}）· 平均评分 ${score}/100。`,
+    arcTrialBadge: (s) => `72小时体验 · ${s}秒`,
     moonLogTitle: '月夜徒步日记',
     logWalkBtn: '记录今晚',
     loggedOk: '已保存到日记！',
@@ -563,6 +657,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     scoreZoomWeatherClarity: '雲量と大気の透明度',
     scoreZoomDayPhysicsNote: '日中は太陽光のレイリー散乱で空が明るくなり夜よりコントラストが大きく低下します。また地平線付近は厚い大気層により減光します。',
     scoreZoomNightPhysicsNote: '夜間は暗い空でコントラストが最大となり、月明かり(45%)・晴天(30%)・大気(15%)・高度(10%)で評価します。',
+    shareModalTitle: '月見ハイクを共有',
+    shareModeOptimal: '最適ウィンドウ',
+    shareModeCustom: '自分の選択範囲',
+    shareDurationLabel: '選択時刻からの所要時間',
+    shareMessageLabel: '招待メッセージ',
+    shareSendBtn: 'カードを共有',
+    shareCardProposalTitle: 'ハイク時間帯の提案',
+    shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
+      `🌕 ${loc}（${date}）は絶好の月夜！最適時間帯：${range}（${dur}）・平均スコア ${score}/100。`,
+    shareDefaultCustomMsg: (loc, date, range, dur, score) =>
+      `🌕 ${loc}（${date}）のハイクにこの時間帯を提案します：${range}（${dur}）・平均スコア ${score}/100。`,
+    arcTrialBadge: (s) => `72時間お試し · ${s}秒`,
     moonLogTitle: '月見ハイク日記',
     logWalkBtn: '記録する',
     loggedOk: '日記に保存しました！',

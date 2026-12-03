@@ -22,6 +22,10 @@ export interface ShareWalkCardParams {
   readonly temperatureC: number;
   readonly temperatureUnit: UserSettings['temperatureUnit'];
   readonly lang: AppLanguage;
+  /** Título personalizado en la tarjeta (ej. "PROPUESTA DE SALIDA" vs "VENTANA ÓPTIMA LUNAR") */
+  readonly cardHeading?: string;
+  /** Texto personalizado que acompaña a la tarjeta al compartir */
+  readonly customMessage?: string;
 }
 
 function drawMoonDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, phase: number): void {
@@ -153,7 +157,7 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
 
   ctx.fillStyle = '#F7D26A';
   ctx.font = '800 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText(t.optimalWindow.title.toUpperCase(), W / 2, 662);
+  ctx.fillText((params.cardHeading ?? t.optimalWindow.title).toUpperCase(), W / 2, 662);
 
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)} – ${formatLocalTime(windowData.endUtcMs, lang)}`;
   ctx.fillStyle = '#FFFFFF';
@@ -219,7 +223,8 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
   const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
   const shareTitle = `MoonWalker · ${location.name}`;
-  const shareText = `🌕 MoonWalker · ${location.name} (${dateStr})\n✨ ${t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
+  const defaultText = `🌕 MoonWalker · ${location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
+  const shareText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
 
   const blob = await renderShareWalkCardBlob(params);
 

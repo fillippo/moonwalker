@@ -63,7 +63,6 @@ import {
 import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
 import { calculateMoonWalkingScore } from '@/core/utils/moonScoreCalculator';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
-import { shareMoonWalkInvite } from '@/core/utils/shareWalkCard';
 import {
   formatAltitudeDeg,
   formatAzimuth,
@@ -86,6 +85,7 @@ import {
   NightVisionToggle,
   RealisticMoonWidget,
   ScoreRing,
+  ShareWalkModal,
   ZoomDetailModal,
   type ZoomDetailData,
 } from '@/design_system';
@@ -107,6 +107,9 @@ const VISIBLE_COUNT = VISIBLE_STEPS + 1;
 const PAST_BUFFER_STEPS = 48;
 const FUTURE_BUFFER_STEPS = 144;
 const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
+/** Prueba gratuita de 30 segundos del arco 72h por cada arranque de la app (plan Básico) */
+const ARC_72H_TRIAL_MS = 30_000;
+let arc72hSessionTrialStartedAtMs: number | null = null;
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   location,
@@ -128,7 +131,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const settings = useMoonWalkerStore((s) => s.settings);
   const addMoonLogEntry = useMoonLogStore((s) => s.addEntry);
   const [shareFeedback, setShareFeedback] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [logFeedback, setLogFeedback] = useState(false);
+  const [arcTrialRemainingSec, setArcTrialRemainingSec] = useState<number>(() => {
+    if (arc72hSessionTrialStartedAtMs === null) return 0;
+    return Math.max(0, Math.ceil((arc72hSessionTrialStartedAtMs + ARC_72H_TRIAL_MS - Date.now()) / 1000));
+  });
+  const lastArcPaywallPromptRef = useRef<number>(0);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
@@ -368,13 +377,44 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     defaultViewStart,
   ]);
 
+  // Contador de 1s mientras dure la prueba gratuita de 30s del arco 72h en plan Básico
+  useEffect(() => {
+    if (isPro || arcTrialRemainingSec <= 0) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      if (arc72hSessionTrialStartedAtMs === null) {
+        setArcTrialRemainingSec(0);
+        return;
+      }
+      const rem = Math.max(
+        0,
+        Math.ceil((arc72hSessionTrialStartedAtMs + ARC_72H_TRIAL_MS - Date.now()) / 1000),
+      );
+      setArcTrialRemainingSec(rem);
+    }, 500);
+    return () => clearInterval(id);
+  }, [isPro, arcTrialRemainingSec]);
+
   // Al hacer scroll horizontal en el gráfico, adaptar el rango del slider y mantener el cursor dentro de la ventana visible
   const handlePanViewStart = (nextStart: number) => {
     if (!isPro) {
-      if (Math.abs(nextStart - defaultViewStart) >= 4) {
-        openPaywall('arc_72h');
+      if (Math.abs(nextStart - defaultViewStart) >= 2) {
+        const now = Date.now();
+        if (arc72hSessionTrialStartedAtMs === null) {
+          arc72hSessionTrialStartedAtMs = now;
+          setArcTrialRemainingSec(Math.ceil(ARC_72H_TRIAL_MS / 1000));
+        }
+        const elapsed = now - arc72hSessionTrialStartedAtMs;
+        if (elapsed >= ARC_72H_TRIAL_MS) {
+          setArcTrialRemainingSec(0);
+          if (now - lastArcPaywallPromptRef.current > 700) {
+            lastArcPaywallPromptRef.current = now;
+            openPaywall('arc_72h');
+          }
+          return;
+        }
+        setArcTrialRemainingSec(Math.max(1, Math.ceil((ARC_72H_TRIAL_MS - elapsed) / 1000)));
       }
-      return;
     }
     const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
     setViewStartIndex(clampedStart);
@@ -593,21 +633,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ? v12.terrainBehindRidge(currentTerrainMaskDeg)
               : vetoMessage ?? momentNarrative.badge;
 
-  const handleShareInvite = async (e: React.MouseEvent) => {
+  const handleShareInvite = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!activeWindow) return;
     triggerSubtleHaptic();
-    await shareMoonWalkInvite({
-      location,
-      windowData: activeWindow,
-      phase: current.moon.phase,
-      phaseName: t.phases[current.moon.phaseName],
-      temperatureC: current.weather.temperatureC,
-      temperatureUnit: settings.temperatureUnit,
-      lang,
-    });
-    setShareFeedback(true);
-    setTimeout(() => setShareFeedback(false), 2200);
+    setShareModalOpen(true);
   };
 
   const handleLogTonight = (e: React.MouseEvent) => {
@@ -1579,6 +1608,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {t.home.simulatorTitle}
             </span>
+            {!isPro && arcTrialRemainingSec > 0 && (
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  color: 'var(--mw-gold)',
+                  background: 'var(--mw-gold-soft)',
+                  border: '1px solid var(--mw-border-hero)',
+                  padding: '2px 6px',
+                  borderRadius: '9999px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {v12.arcTrialBadge(arcTrialRemainingSec)}
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'inline-flex', gap: '5px', flexShrink: 0 }}>
@@ -1715,9 +1761,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.35), rgba(249, 115, 22, 0.75))'
                   : 'linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(247, 210, 106, 0.70))';
 
-            // Cálculo exacto de separación de días locales (00:00) dentro de la ventana visible del slider
-            const day1Color = nightVision ? 'rgba(128, 30, 32, 0.55)' : 'rgba(100, 116, 139, 0.52)';
-            const day2Color = nightVision ? 'rgba(218, 72, 66, 0.72)' : 'rgba(167, 139, 250, 0.68)';
+            // Punto exacto de cambio de día local (00:00) para una única rayita discreta en el propio slider
             const startDayNum = new Date(extendedEvaluations[safeViewStart].timestampUtcMs).getDate();
             let daySplitIdx: number | null = null;
             for (let i = safeViewStart + 1; i <= viewEndIndex; i += 1) {
@@ -1733,54 +1777,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             return (
               <div>
-                {/* Barra superior discreta de separación de día (Día 1 vs Día 2 en 00:00) */}
-                {daySplitPct !== null && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      position: 'relative',
-                      width: '100%',
-                      height: '4px',
-                      borderRadius: '9999px',
-                      marginTop: '3px',
-                      marginBottom: '-2px',
-                      display: 'flex',
-                      overflow: 'visible',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: `${daySplitPct}%`,
-                        height: '100%',
-                        background: day1Color,
-                        borderTopLeftRadius: '9999px',
-                        borderBottomLeftRadius: '9999px',
-                      }}
-                    />
-                    <div
-                      style={{
-                        width: `${100 - daySplitPct}%`,
-                        height: '100%',
-                        background: day2Color,
-                        borderTopRightRadius: '9999px',
-                        borderBottomRightRadius: '9999px',
-                      }}
-                    />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: `${daySplitPct}%`,
-                        top: '-2px',
-                        transform: 'translateX(-50%)',
-                        width: '2px',
-                        height: '8px',
-                        borderRadius: '9999px',
-                        background: nightVision ? '#FF6B61' : '#DDD6FE',
-                      }}
-                    />
-                  </div>
-                )}
-
               <div
                 style={{
                   position: 'relative',
@@ -1789,7 +1785,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   alignItems: 'center',
                 }}
               >
-                {/* Pista visual del deslizador */}
+                {/* Pista visual del deslizador con rayita discreta en el cambio de día (00:00) */}
                 <div
                   aria-hidden="true"
                   style={{
@@ -1799,7 +1795,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     borderRadius: '9999px',
                     background: 'var(--mw-scrubber-track)',
                     border: '1px solid rgba(255, 255, 255, 0.06)',
-                    overflow: 'hidden',
+                    overflow: 'visible',
                     pointerEvents: 'none',
                   }}
                 >
@@ -1811,6 +1807,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       background: fillBg,
                     }}
                   />
+                  {daySplitPct !== null && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: `${daySplitPct}%`,
+                        top: '-3px',
+                        transform: 'translateX(-50%)',
+                        width: '2px',
+                        height: '10px',
+                        borderRadius: '9999px',
+                        background: nightVision ? 'rgba(224, 72, 62, 0.78)' : 'rgba(255, 255, 255, 0.62)',
+                      }}
+                    />
+                  )}
                 </div>
 
                 {/* Tirador celeste dinámico (Sol de día · Crepúsculo · Luna de noche) */}
@@ -1877,46 +1887,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   marginTop: '2px',
                 }}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  {daySplitPct !== null && (
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '9999px',
-                        background: day1Color,
-                        display: 'inline-block',
-                      }}
-                    />
-                  )}
+                <span>
                   {formatLocalShortDate(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}{' '}
                   {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
                 </span>
-                {daySplitPct !== null && daySplitPct > 18 && daySplitPct < 82 && (
-                  <span
-                    style={{
-                      fontSize: '9.5px',
-                      fontWeight: 600,
-                      color: nightVision ? 'rgba(224, 72, 62, 0.8)' : 'rgba(196, 181, 253, 0.82)',
-                    }}
-                  >
-                    00:00
-                  </span>
-                )}
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span>
                   {formatLocalShortDate(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}{' '}
                   {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
-                  {daySplitPct !== null && (
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '9999px',
-                        background: day2Color,
-                        display: 'inline-block',
-                      }}
-                    />
-                  )}
                 </span>
               </div>
               </div>
@@ -2680,6 +2657,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         windUnit={settings.windUnit}
         isLiveTracking={isLiveTracking}
         onClose={() => setMoonHeroZoomOpen(false)}
+      />
+
+      {/* Vista previa interactiva de Compartir (Ventana Óptima vs Mi selección 1h–4h) */}
+      <ShareWalkModal
+        open={shareModalOpen}
+        location={location}
+        optimalWindow={activeWindow}
+        evaluations={extendedEvaluations}
+        selectedIndex={safeIdx}
+        temperatureUnit={settings.temperatureUnit}
+        onClose={() => setShareModalOpen(false)}
+        onShared={() => {
+          setShareFeedback(true);
+          setTimeout(() => setShareFeedback(false), 2200);
+        }}
       />
     </div>
   );

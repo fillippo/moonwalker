@@ -110,9 +110,14 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
 
   const isDraggingRef = useRef(false);
   const didPanRef = useRef(false);
+  const dragAxisRef = useRef<'undecided' | 'horizontal' | 'vertical'>('undecided');
   const dragStartClientXRef = useRef(0);
+  const dragStartClientYRef = useRef(0);
   const dragStartViewIdxRef = useRef(0);
+  const lastPanViewIdxRef = useRef(viewStartIndex);
+  const panIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isGrabbing, setIsGrabbing] = useState(false);
+  const [panDirection, setPanDirection] = useState<'left' | 'right' | null>(null);
 
   const [width, setWidth] = useState(340);
   const [nowUtcMs, setNowUtcMs] = useState(() => Date.now());
@@ -127,10 +132,28 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   const safeViewStart = Math.max(0, Math.min(maxStart, viewStartIndex));
   const canPan = Boolean(onPanViewStart && maxStart > 0);
 
-  // Actualizar la franja vertical de hora actual cada 60 segundos
+  // Actualizar la franja vertical de hora actual cada 60 segundos (solo en primer plano)
   useEffect(() => {
-    const timer = setInterval(() => setNowUtcMs(Date.now()), 60_000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      setNowUtcMs(Date.now());
+    }, 60_000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (panIdleTimerRef.current) clearTimeout(panIdleTimerRef.current);
+    };
+  }, []);
+
+  const flashPanDirection = useCallback((dir: 'left' | 'right') => {
+    setPanDirection(dir);
+    if (panIdleTimerRef.current) clearTimeout(panIdleTimerRef.current);
+    panIdleTimerRef.current = setTimeout(() => {
+      setPanDirection(null);
+      panIdleTimerRef.current = null;
+    }, 240);
   }, []);
 
   // Observar ancho responsivo del contenedor
@@ -167,13 +190,23 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     if (!canPan && !onSelectIndex) return;
     isDraggingRef.current = true;
     didPanRef.current = false;
+    dragAxisRef.current = e.pointerType === 'mouse' ? 'horizontal' : 'undecided';
     dragStartClientXRef.current = e.clientX;
+    dragStartClientYRef.current = e.clientY;
     dragStartViewIdxRef.current = safeViewStart;
-    if (canPan) setIsGrabbing(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    lastPanViewIdxRef.current = safeViewStart;
+
+    if (e.pointerType === 'mouse') {
+      if (canPan) setIsGrabbing(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
 
     // Si no tiene modo pan (ej. PlannerScreen), seleccionar directamente
-    if (!canPan && onSelectIndex) {
+    if (!canPan && onSelectIndex && e.pointerType === 'mouse') {
       onSelectIndex(globalIndexFromClientX(e.clientX));
     }
   };
@@ -181,10 +214,36 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDraggingRef.current) return;
 
+    const dx = e.clientX - dragStartClientXRef.current;
+    const dy = e.clientY - dragStartClientYRef.current;
+
+    // En táctil, decidir el eje del gesto: si es vertical, soltar para permitir scroll fluido de toda la pantalla
+    if (dragAxisRef.current === 'undecided') {
+      if (Math.abs(dy) >= 6 && Math.abs(dy) > Math.abs(dx) * 1.05) {
+        dragAxisRef.current = 'vertical';
+        isDraggingRef.current = false;
+        setIsGrabbing(false);
+        setPanDirection(null);
+        return;
+      }
+      if (Math.abs(dx) >= 6 && Math.abs(dx) >= Math.abs(dy)) {
+        dragAxisRef.current = 'horizontal';
+        if (canPan) setIsGrabbing(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (dragAxisRef.current === 'vertical') return;
+
     if (canPan && onPanViewStart) {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const dx = e.clientX - dragStartClientXRef.current;
       if (Math.abs(dx) >= 5) {
         didPanRef.current = true;
       }
@@ -194,6 +253,13 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         // Arrastrar hacia la izquierda (dx < 0) avanza hacia horas posteriores (deltaSteps > 0)
         const deltaSteps = Math.round(-dx / pxPerStep);
         const nextStart = Math.max(0, Math.min(maxStart, dragStartViewIdxRef.current + deltaSteps));
+        if (nextStart !== lastPanViewIdxRef.current) {
+          flashPanDirection(nextStart < lastPanViewIdxRef.current ? 'left' : 'right');
+          lastPanViewIdxRef.current = nextStart;
+        } else if (Math.abs(dx) >= 12) {
+          // Mostrar dirección roja incluso si se intenta desplazar en el sentido elegido
+          flashPanDirection(dx > 0 ? 'left' : 'right');
+        }
         onPanViewStart(nextStart);
       }
       return;
@@ -204,17 +270,36 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDraggingRef.current) return;
+  const resetPointerDrag = (e: React.PointerEvent<HTMLCanvasElement>, isCancel: boolean) => {
+    const wasDragging = isDraggingRef.current;
+    const wasDidPan = didPanRef.current;
+    const wasVertical = dragAxisRef.current === 'vertical';
     isDraggingRef.current = false;
+    dragAxisRef.current = 'undecided';
     setIsGrabbing(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    setPanDirection(null);
+    if (panIdleTimerRef.current) {
+      clearTimeout(panIdleTimerRef.current);
+      panIdleTimerRef.current = null;
     }
-    // Un toque limpio sin arrastre en modo pan salta el cursor a la hora tocada
-    if (canPan && !didPanRef.current && onSelectIndex) {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+    if (!isCancel && wasDragging && !wasVertical && !wasDidPan && onSelectIndex) {
       onSelectIndex(globalIndexFromClientX(e.clientX));
     }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    resetPointerDrag(e, false);
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    resetPointerDrag(e, true);
   };
 
   // Soporte de scroll horizontal con rueda/trackpad en escritorio
@@ -224,6 +309,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     if (dominantDelta === 0) return;
     e.preventDefault();
     const stepDelta = dominantDelta > 0 ? 2 : -2;
+    flashPanDirection(stepDelta < 0 ? 'left' : 'right');
     onPanViewStart(Math.max(0, Math.min(maxStart, safeViewStart + stepDelta)));
   };
 
@@ -554,19 +640,31 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       }
     }
 
-    // Indicadores muy discretos en los bordes si se puede hacer scroll horizontal
+    // Indicadores en los bordes al hacer scroll horizontal: rojo vivo en el sentido activo
     if (canPan) {
-      ctx.font = '700 12px Inter, sans-serif';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.42)';
-      if (safeViewStart > 0) {
+      const normalArrowColor = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.45)';
+      const activeRedColor = '#FF2A2A';
+
+      if (safeViewStart > 0 || panDirection === 'left') {
+        const isLeftActive = panDirection === 'left';
+        ctx.font = isLeftActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
+        ctx.fillStyle = isLeftActive ? activeRedColor : normalArrowColor;
+        ctx.shadowColor = isLeftActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
+        ctx.shadowBlur = isLeftActive ? 8 : 0;
         ctx.textAlign = 'left';
         ctx.fillText('‹', plotLeft + 5, plotTop + 14);
       }
-      if (safeViewStart < maxStart) {
+      if (safeViewStart < maxStart || panDirection === 'right') {
+        const isRightActive = panDirection === 'right';
+        ctx.font = isRightActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
+        ctx.fillStyle = isRightActive ? activeRedColor : normalArrowColor;
+        ctx.shadowColor = isRightActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
+        ctx.shadowBlur = isRightActive ? 8 : 0;
         ctx.textAlign = 'right';
         ctx.fillText('›', plotRight - 5, plotTop + 14);
       }
+      ctx.shadowBlur = 0;
     }
 
     ctx.strokeStyle = nightVision
@@ -704,6 +802,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     height,
     nightVision,
     nowUtcMs,
+    panDirection,
     lang,
     t.home.nowBadge,
   ]);
@@ -722,7 +821,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onWheel={handleWheel}
         style={{
           width: '100%',
@@ -736,7 +835,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
             : onSelectIndex
               ? 'ew-resize'
               : 'default',
-          touchAction: 'none',
+          touchAction: 'pan-y',
         }}
         aria-label="Gráfico interactivo deslizable de trayectoria lunar, luminosidad solar, hora actual y Ventana Óptima Lunar"
       />
