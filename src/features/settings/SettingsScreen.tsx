@@ -5,6 +5,7 @@ import {
   Bug,
   Crown,
   EyeOff,
+  Flashlight,
   Globe,
   Moon,
   Mountain,
@@ -26,6 +27,7 @@ import {
   phaseToMoonEmoji,
   requestNativeNotificationPermission,
   requestPinAndroidWidget,
+  toggleNativeTorch,
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
 import { useMoonLogStore } from '@/core/state/useMoonLogStore';
@@ -78,6 +80,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [widgetPinFeedback, setWidgetPinFeedback] = useState<
     'requested' | 'unsupported' | 'web' | null
   >(null);
+  const [torchWebFeedback, setTorchWebFeedback] = useState(false);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -131,6 +134,30 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const result = await requestPinAndroidWidget(type);
     setWidgetPinFeedback(result);
     setTimeout(() => setWidgetPinFeedback(null), 5000);
+  };
+
+  const handleToggleWristTorch = async () => {
+    if (!isPro) {
+      openPaywall('general');
+      return;
+    }
+    const next = !settings.wristTorchGestureEnabled;
+    if (next) {
+      await requestNativeNotificationPermission();
+    }
+    updateSettings({ wristTorchGestureEnabled: next });
+  };
+
+  const handleTestTorch = async () => {
+    if (!isPro) {
+      openPaywall('general');
+      return;
+    }
+    const res = await toggleNativeTorch();
+    if (res === null) {
+      setTorchWebFeedback(true);
+      setTimeout(() => setTorchWebFeedback(false), 3500);
+    }
   };
 
   const liveBarPreview = (() => {
@@ -831,6 +858,88 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </button>
             );
           })}
+        </div>
+      </GlassCard>
+
+      {/* Linterna rápida por doble giro de muñeca (Android · Pro) */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <Flashlight size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+            {v12.torchGestureTitle}
+          </span>
+          {!isPro && <ProBadge compact />}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.torchGestureLabel}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
+              {v12.torchGestureDesc}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isPro && settings.wristTorchGestureEnabled}
+            onClick={() => void handleToggleWristTorch()}
+            style={{
+              minWidth: '52px',
+              height: '30px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background:
+                isPro && settings.wristTorchGestureEnabled
+                  ? 'var(--mw-gold)'
+                  : 'var(--mw-surface-subtle)',
+              padding: '3px',
+              display: 'flex',
+              justifyContent:
+                isPro && settings.wristTorchGestureEnabled ? 'flex-end' : 'flex-start',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '9999px',
+                background:
+                  isPro && settings.wristTorchGestureEnabled
+                    ? '#000000'
+                    : 'var(--mw-text-secondary)',
+              }}
+            />
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => void handleTestTorch()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '10px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-gold-soft)',
+              color: 'var(--mw-gold)',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <Flashlight size={13} />
+            <span>{v12.torchTestBtn}</span>
+          </button>
+          {torchWebFeedback && (
+            <span style={{ fontSize: '11px', color: 'var(--mw-gold)' }}>
+              {v12.torchWebHint}
+            </span>
+          )}
         </div>
       </GlassCard>
 

@@ -1,18 +1,27 @@
 /**
  * Generador local (HTML5 Canvas) de Tarjeta Visual "Compartir quedada" (1080x1350 PNG)
- * para WhatsApp, Telegram o Instagram Stories — 0 servidores, < 100 ms.
+ * con Luna fotográfica HD real (fase, inclinación, nubes, lluvia/nieve, niebla y eclipse)
+ * + Mini Arco Lunar que destaca exactamente la franja elegida (Óptima o Propuesta).
  */
 
 import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
+import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
 import { formatTemperature } from '@/core/utils/formatters';
 import {
+  formatAltitudeDeg,
   formatDurationMinutes,
   formatLocalShortDate,
   formatLocalTime,
 } from '@/core/utils/timeUtils';
-import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
+import type {
+  HourlyMoonEvaluation,
+  OptimalWindow,
+  SavedLocation,
+  UserSettings,
+  WeatherSeverity,
+} from '@/domain/models';
 
 export interface ShareWalkCardParams {
   readonly location: SavedLocation;
@@ -26,57 +35,408 @@ export interface ShareWalkCardParams {
   readonly cardHeading?: string;
   /** Texto personalizado que acompaña a la tarjeta al compartir */
   readonly customMessage?: string;
+  /** Es propuesta personalizada del usuario (cambia acento visual del tramo en el mini arco) */
+  readonly isCustomProposal?: boolean;
+  /** Evaluación representativa del tramo elegido (inclinación, altitud, clima, eclipse) */
+  readonly representativeEval?: HourlyMoonEvaluation | null;
+  /** Serie de evaluaciones (~24h) para dibujar el Mini Arco Lunar destacando la franja elegida */
+  readonly arcEvaluations?: readonly HourlyMoonEvaluation[];
 }
 
-function drawMoonDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, phase: number): void {
-  // Halo dorado sutil
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r * 1.75);
-  halo.addColorStop(0, 'rgba(247, 210, 106, 0.28)');
-  halo.addColorStop(1, 'rgba(247, 210, 106, 0)');
+const MOON_TEX_RES = 256;
+let cachedMoonImgPromise: Promise<Uint8ClampedArray | null> | null = null;
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+function loadMoonAlbedoCached(): Promise<Uint8ClampedArray | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve(null);
+  }
+  if (cachedMoonImgPromise) return cachedMoonImgPromise;
+
+  cachedMoonImgPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const off = document.createElement('canvas');
+        off.width = MOON_TEX_RES;
+        off.height = MOON_TEX_RES;
+        const octx = off.getContext('2d');
+        if (!octx) {
+          resolve(null);
+          return;
+        }
+        octx.drawImage(img, 0, 0, MOON_TEX_RES, MOON_TEX_RES);
+        resolve(octx.getImageData(0, 0, MOON_TEX_RES, MOON_TEX_RES).data);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = '/images/moon_full_hd.png';
+  });
+
+  return cachedMoonImgPromise;
+}
+
+function drawRealisticMoonForCard(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  options: {
+    phase: number;
+    visualTiltRad: number;
+    altitudeDeg: number;
+    cloudsPercent: number;
+    precipitationProbabilityPercent: number;
+    precipitationMm: number;
+    temperatureC: number;
+    visibilityMeters: number;
+    severity: WeatherSeverity;
+    midUtcMs: number;
+    photoAlbedo: Uint8ClampedArray | null;
+  },
+): void {
+  const {
+    phase,
+    visualTiltRad,
+    altitudeDeg,
+    cloudsPercent,
+    precipitationProbabilityPercent,
+    precipitationMm,
+    temperatureC,
+    visibilityMeters,
+    severity,
+    midUtcMs,
+    photoAlbedo,
+  } = options;
+
+  const normPhase = ((phase % 1) + 1) % 1;
+  const illum = 0.5 * (1 - Math.cos(normPhase * Math.PI * 2));
+  const cov = Math.max(0, Math.min(1, cloudsPercent / 100));
+  const isBelowHorizon = altitudeDeg <= 0;
+  const eclipse = getLunarEclipseStateAt(midUtcMs);
+  const isBloodHalo = eclipse.stage === 'total' || eclipse.umbraCoverage >= 0.45;
+
+  // 1. Halo atmosférico fiel a la iluminación, nubes y eclipse
+  const haloR = r * (1.58 + illum * 0.25);
+  const haloAlpha = Math.max(0.08, (0.14 + illum * 0.30) * (isBelowHorizon ? 0.35 : 1) * (1 - cov * 0.55));
+  const halo = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, haloR);
+  if (isBloodHalo) {
+    halo.addColorStop(0, `rgba(218, 72, 28, ${haloAlpha * 1.15})`);
+    halo.addColorStop(0.55, `rgba(160, 36, 18, ${haloAlpha * 0.5})`);
+    halo.addColorStop(1, 'rgba(8, 18, 41, 0)');
+  } else if (isBelowHorizon) {
+    halo.addColorStop(0, `rgba(148, 163, 184, ${haloAlpha})`);
+    halo.addColorStop(1, 'rgba(8, 18, 41, 0)');
+  } else {
+    halo.addColorStop(0, `rgba(247, 210, 106, ${haloAlpha})`);
+    halo.addColorStop(0.6, `rgba(221, 229, 242, ${haloAlpha * 0.42})`);
+    halo.addColorStop(1, 'rgba(8, 18, 41, 0)');
+  }
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.75, 0, Math.PI * 2);
+  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Disco oscuro base
+  // 2. Esfera lunar 3D sombreada con textura HD real (o procedimental si no cargó)
+  const sphereCanvas = document.createElement('canvas');
+  sphereCanvas.width = MOON_TEX_RES;
+  sphereCanvas.height = MOON_TEX_RES;
+  const sCtx = sphereCanvas.getContext('2d');
+  if (sCtx) {
+    const outImg = sCtx.createImageData(MOON_TEX_RES, MOON_TEX_RES);
+    const out = outImg.data;
+    const half = MOON_TEX_RES / 2;
+    const phi = 2 * Math.PI * normPhase;
+    const sx = Math.sin(phi);
+    const sz = -Math.cos(phi);
+
+    for (let py = 0; py < MOON_TEX_RES; py += 1) {
+      for (let px = 0; px < MOON_TEX_RES; px += 1) {
+        const idx = (py * MOON_TEX_RES + px) * 4;
+        const nx = (px + 0.5 - half) / (half - 1.5);
+        const ny = (py + 0.5 - half) / (half - 1.5);
+        const r2 = nx * nx + ny * ny;
+        if (r2 >= 1.0) {
+          out[idx + 3] = 0;
+          continue;
+        }
+        const rad = Math.sqrt(r2);
+        const nz = Math.sqrt(Math.max(0, 1 - r2));
+        const edgeAlpha = 1 - smoothstep(0.975, 1.0, rad);
+        const srcAlpha = photoAlbedo ? photoAlbedo[idx + 3] / 255 : 1;
+        const dot = nx * sx + nz * sz;
+        const penumbra = smoothstep(-0.075, 0.11, dot);
+        const diffuse = dot > 0 ? Math.pow(dot, 0.42) : 0;
+        const litFactor = penumbra * (0.28 + 0.72 * diffuse);
+        const darkFactor = (1 - litFactor) * 0.085;
+
+        const baseR = photoAlbedo ? photoAlbedo[idx] : 226;
+        const baseG = photoAlbedo ? photoAlbedo[idx + 1] : 220;
+        const baseB = photoAlbedo ? photoAlbedo[idx + 2] : 206;
+
+        out[idx] = Math.min(255, Math.round(baseR * (litFactor * 1.04 + darkFactor * 0.8)));
+        out[idx + 1] = Math.min(255, Math.round(baseG * (litFactor * 1.01 + darkFactor * 0.9)));
+        out[idx + 2] = Math.min(255, Math.round(baseB * (litFactor * 0.94 + darkFactor * 1.25)));
+        out[idx + 3] = Math.round(edgeAlpha * srcAlpha * 255);
+      }
+    }
+    sCtx.putImageData(outImg, 0, 0);
+  }
+
   ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(visualTiltRad);
+  const cloudDim = cov > 0.65 ? 1 - (cov - 0.65) * 0.85 : 1;
+  ctx.globalAlpha = (isBelowHorizon ? 0.45 : 1) * Math.max(0.42, cloudDim);
+  ctx.drawImage(sphereCanvas, -r, -r, r * 2, r * 2);
+
+  // 2B. Eclipse lunar en el momento de la franja (si coincide)
+  if (eclipse.stage !== 'none') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+    ctx.clip();
+    if (eclipse.penumbraIntensity > 0.02) {
+      ctx.fillStyle = `rgba(116, 46, 22, ${eclipse.penumbraIntensity * 0.28})`;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+    }
+    if (eclipse.umbraCoverage > 0.005) {
+      const umbraR = r * 2.65;
+      const entryDist = umbraR + r;
+      const mag = Math.max(0.08, eclipse.maxUmbraMagnitude || 1.15);
+      const minDist = Math.max(0, entryDist - mag * 2 * r);
+      const halfChord = Math.sqrt(Math.max(0, entryDist * entryDist - minDist * minDist));
+      const ux = -eclipse.sweepProgress * halfChord;
+      const uy = -minDist;
+      const uGrad = ctx.createRadialGradient(ux, uy, umbraR * 0.12, ux, uy, umbraR * 1.05);
+      uGrad.addColorStop(0, 'rgba(84, 16, 10, 0.88)');
+      uGrad.addColorStop(0.6, 'rgba(136, 28, 14, 0.82)');
+      uGrad.addColorStop(0.88, 'rgba(202, 66, 22, 0.68)');
+      uGrad.addColorStop(1, 'rgba(202, 66, 22, 0)');
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = uGrad;
+      ctx.beginPath();
+      ctx.arc(ux, uy, umbraR * 1.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = isBloodHalo
+    ? 'rgba(232, 98, 44, 0.45)'
+    : isBelowHorizon
+      ? 'rgba(148, 163, 184, 0.30)'
+      : 'rgba(247, 210, 106, 0.30)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
-  ctx.fillStyle = '#151E34';
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  // 3. Capa atmosférica real de la franja (Nubes, Niebla, Lluvia o Nieve)
+  const hasClouds = cloudsPercent >= 12;
+  const isSnow = severity === 'snow' || (temperatureC < 0 && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45));
+  const hasRain = !isSnow && (severity === 'rain' || severity === 'storm' || precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45);
+  const isFog = severity === 'fog' || visibilityMeters < 4_500;
 
-  // Parte iluminada aproximada según fase (0=nueva, 0.5=llena)
-  const illum = 0.5 * (1 - Math.cos(phase * Math.PI * 2));
-  const isWaxing = phase <= 0.5;
-  const litGrad = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.1, cx, cy, r);
-  litGrad.addColorStop(0, '#FFF8E2');
-  litGrad.addColorStop(0.65, '#E4DBBE');
-  litGrad.addColorStop(1, '#B6AB8F');
-
-  ctx.fillStyle = litGrad;
-  if (illum > 0.02) {
-    // Semicírculo iluminado
+  if (hasClouds || hasRain || isSnow || isFog) {
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, r, isWaxing ? -Math.PI / 2 : Math.PI / 2, isWaxing ? Math.PI / 2 : (3 * Math.PI) / 2);
-    ctx.fill();
+    ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
+    ctx.clip();
 
-    // Elipse del terminador
-    const rx = Math.abs(Math.cos(phase * Math.PI * 2)) * r;
-    ctx.fillStyle = illum >= 0.5 ? litGrad : '#151E34';
+    // Nubes suaves superpuestas proporcionales a cloudsPercent
+    if (hasClouds) {
+      const puffs = Math.max(3, Math.round(cov * 11));
+      for (let i = 0; i < puffs; i += 1) {
+        const px = cx + (((i * 97) % 240) - 120) * (r / 120);
+        const py = cy + (((i * 67) % 190) - 85) * (r / 120);
+        const prx = r * (0.48 + ((i * 29) % 35) / 100);
+        const pry = prx * 0.44;
+        const cGrad = ctx.createRadialGradient(px, py - pry * 0.2, prx * 0.12, px, py, prx);
+        const op = Math.min(0.84, 0.20 + cov * 0.58);
+        cGrad.addColorStop(0, `rgba(48, 66, 102, ${op})`);
+        cGrad.addColorStop(0.6, `rgba(22, 34, 64, ${op * 0.85})`);
+        cGrad.addColorStop(1, 'rgba(11, 21, 44, 0)');
+        ctx.fillStyle = cGrad;
+        ctx.beginPath();
+        ctx.ellipse(px, py, prx, pry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Niebla/bruma baja
+    if (isFog) {
+      const fGrad = ctx.createLinearGradient(cx, cy - r * 0.4, cx, cy + r * 1.25);
+      fGrad.addColorStop(0, 'rgba(176, 198, 224, 0.05)');
+      fGrad.addColorStop(0.6, 'rgba(154, 178, 210, 0.34)');
+      fGrad.addColorStop(1, 'rgba(122, 150, 188, 0.54)');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(cx - r * 1.5, cy - r * 1.5, r * 3, r * 3);
+    }
+
+    // Lluvia o nieve
+    if (hasRain) {
+      ctx.strokeStyle = 'rgba(186, 220, 255, 0.58)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 24; i += 1) {
+        const rx = cx + (((i * 83) % 280) - 140) * (r / 115);
+        const ry = cy + (((i * 59) % 260) - 130) * (r / 115);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 8, ry + 26);
+        ctx.stroke();
+      }
+    } else if (isSnow) {
+      ctx.fillStyle = 'rgba(236, 244, 255, 0.78)';
+      for (let i = 0; i < 28; i += 1) {
+        const sx = cx + (((i * 71) % 280) - 140) * (r / 115);
+        const sy = cy + (((i * 47) % 260) - 130) * (r / 115);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawMiniArcStrip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  arcEvaluations: readonly HourlyMoonEvaluation[],
+  windowData: OptimalWindow,
+  isCustomProposal: boolean,
+  lang: AppLanguage,
+): void {
+  if (arcEvaluations.length < 2) return;
+
+  const padX = 20;
+  const padTop = 18;
+  const padBottom = 30;
+  const plotX = x + padX;
+  const plotW = w - padX * 2;
+  const plotY = y + padTop;
+  const plotH = h - padTop - padBottom;
+
+  // Fondo del mini arco
+  drawRoundedRect(ctx, x, y, w, h, 22);
+  ctx.fillStyle = 'rgba(6, 13, 30, 0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(221, 229, 242, 0.12)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let maxAlt = 55;
+  let minAlt = -28;
+  for (const ev of arcEvaluations) {
+    if (ev.moon.position.altitudeDeg + 8 > maxAlt) maxAlt = Math.min(90, ev.moon.position.altitudeDeg + 8);
+    if (ev.moon.position.altitudeDeg - 8 < minAlt) minAlt = Math.max(-70, ev.moon.position.altitudeDeg - 8);
+  }
+
+  const xOf = (idx: number) => plotX + (idx / (arcEvaluations.length - 1)) * plotW;
+  const yOf = (alt: number) => plotY + ((maxAlt - alt) / Math.max(1, maxAlt - minAlt)) * plotH;
+  const horizonY = yOf(0);
+
+  // Franja vertical destacada del intervalo elegido
+  const firstIdx = arcEvaluations.findIndex((e) => e.timestampUtcMs >= windowData.startUtcMs);
+  let lastIdx = arcEvaluations.length - 1;
+  for (let i = arcEvaluations.length - 1; i >= 0; i -= 1) {
+    if (arcEvaluations[i].timestampUtcMs <= windowData.endUtcMs) {
+      lastIdx = i;
+      break;
+    }
+  }
+
+  const accentStroke = isCustomProposal ? '#38BDF8' : '#F7D26A';
+  const accentFillTop = isCustomProposal ? 'rgba(56, 189, 248, 0.36)' : 'rgba(247, 210, 106, 0.36)';
+  const accentFillBottom = isCustomProposal ? 'rgba(56, 189, 248, 0.06)' : 'rgba(247, 210, 106, 0.06)';
+
+  if (firstIdx >= 0 && lastIdx >= firstIdx) {
+    const x1 = xOf(firstIdx);
+    const x2 = Math.max(x1 + 8, xOf(lastIdx));
+    const selGrad = ctx.createLinearGradient(0, plotY, 0, plotY + plotH);
+    selGrad.addColorStop(0, accentFillTop);
+    selGrad.addColorStop(1, accentFillBottom);
+    ctx.fillStyle = selGrad;
+    ctx.fillRect(x1, plotY, x2 - x1, plotH);
+
+    // Bordes laterales de inicio/fin de franja
+    ctx.strokeStyle = accentStroke;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, r, 0, 0, Math.PI * 2);
+    ctx.moveTo(x1, plotY);
+    ctx.lineTo(x1, plotY + plotH);
+    ctx.moveTo(x2, plotY);
+    ctx.lineTo(x2, plotY + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Línea del horizonte 0°
+  ctx.strokeStyle = 'rgba(221, 229, 242, 0.28)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(plotX, horizonY);
+  ctx.lineTo(plotX + plotW, horizonY);
+  ctx.stroke();
+
+  // Curva completa de altitud lunar
+  ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  arcEvaluations.forEach((ev, idx) => {
+    const px = xOf(idx);
+    const py = yOf(ev.moon.position.altitudeDeg);
+    if (idx === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+
+  // Tramo de la curva perteneciente exactamente a la franja seleccionada
+  if (firstIdx >= 0 && lastIdx >= firstIdx) {
+    ctx.strokeStyle = accentStroke;
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    for (let i = firstIdx; i <= lastIdx; i += 1) {
+      const px = xOf(i);
+      const py = yOf(arcEvaluations[i].moon.position.altitudeDeg);
+      if (i === firstIdx) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Punto central de la franja
+    const midIdx = Math.floor((firstIdx + lastIdx) / 2);
+    ctx.fillStyle = accentStroke;
+    ctx.beginPath();
+    ctx.arc(xOf(midIdx), yOf(arcEvaluations[midIdx].moon.position.altitudeDeg), 7, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.restore();
-
-  ctx.strokeStyle = 'rgba(247, 210, 106, 0.35)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
+  // Horas del eje inferior (inicio, centro y fin de la noche)
+  ctx.fillStyle = '#B4C2D8';
+  ctx.font = '600 20px system-ui, -apple-system, sans-serif';
+  ctx.textBaseline = 'bottom';
+  const marks = [0, Math.floor(arcEvaluations.length / 2), arcEvaluations.length - 1];
+  marks.forEach((idx, pos) => {
+    ctx.textAlign = pos === 0 ? 'left' : pos === 2 ? 'right' : 'center';
+    ctx.fillText(formatLocalTime(arcEvaluations[idx].timestampUtcMs, lang), xOf(idx), y + h - 7);
+  });
 }
 
 function drawRoundedRect(
@@ -98,8 +458,20 @@ function drawRoundedRect(
 
 export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
-  const { location, windowData, phase, phaseName, temperatureC, temperatureUnit, lang } = params;
+  const {
+    location,
+    windowData,
+    phase,
+    phaseName,
+    temperatureC,
+    temperatureUnit,
+    lang,
+    isCustomProposal = false,
+    representativeEval = null,
+    arcEvaluations,
+  } = params;
   const t = getTranslations(lang);
+  const photoAlbedo = await loadMoonAlbedoCached();
 
   const W = 1080;
   const H = 1350;
@@ -109,19 +481,31 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // Fondo nocturno degradado
+  // Fondo nocturno degradado (adaptado si la franja elegida es diurna/crepuscular)
+  const sunAlt = representativeEval?.moon.sunAltitudeDeg ?? -20;
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#0D1C3D');
-  bg.addColorStop(0.5, '#081229');
-  bg.addColorStop(1, '#040915');
+  if (sunAlt > 0) {
+    bg.addColorStop(0, '#1B3A6B');
+    bg.addColorStop(0.5, '#0F2246');
+    bg.addColorStop(1, '#071126');
+  } else if (sunAlt > -12) {
+    bg.addColorStop(0, '#1C2854');
+    bg.addColorStop(0.5, '#0D1938');
+    bg.addColorStop(1, '#050A18');
+  } else {
+    bg.addColorStop(0, '#0D1C3D');
+    bg.addColorStop(0.5, '#081229');
+    bg.addColorStop(1, '#040915');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Estrellas discretas
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  // Estrellas discretas (más tenues de día)
+  const starAlpha = sunAlt > 0 ? 0.12 : 0.46;
+  ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha})`;
   for (let i = 0; i < 48; i += 1) {
     const sx = ((i * 217) % (W - 80)) + 40;
-    const sy = ((i * 173) % 580) + 40;
+    const sy = ((i * 173) % 520) + 40;
     const sr = i % 4 === 0 ? 2.4 : 1.4;
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
@@ -132,57 +516,92 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.fillStyle = '#F7D26A';
   ctx.font = '700 26px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MOONWALKER', W / 2, 86);
+  ctx.fillText('MOONWALKER', W / 2, 74);
 
-  // Luna realista
-  drawMoonDisc(ctx, W / 2, 295, 136, phase);
+  // Luna realista HD con inclinación, nubes, lluvia/nieve, niebla y eclipse de la franja elegida
+  const midUtcMs = (windowData.startUtcMs + windowData.endUtcMs) / 2;
+  drawRealisticMoonForCard(ctx, W / 2, 268, 128, {
+    phase: representativeEval?.moon.phase ?? phase,
+    visualTiltRad: representativeEval?.moon.position.visualTiltRad ?? 0,
+    altitudeDeg: representativeEval?.moon.position.altitudeDeg ?? 30,
+    cloudsPercent: windowData.averageCloudsPercent,
+    precipitationProbabilityPercent: representativeEval?.weather.precipitationProbabilityPercent ?? 0,
+    precipitationMm: representativeEval?.weather.precipitationMm ?? 0,
+    temperatureC,
+    visibilityMeters: representativeEval?.weather.visibilityMeters ?? 14_000,
+    severity: representativeEval?.weather.severity ?? 'clear',
+    midUtcMs,
+    photoAlbedo,
+  });
 
-  // Fase y fecha
+  // Fase, altitud representativa y lugar/fecha
+  const altTag = representativeEval
+    ? ` · ${formatAltitudeDeg(representativeEval.moon.position.altitudeDeg)}`
+    : '';
   ctx.fillStyle = '#F6F8FC';
-  ctx.font = '700 34px system-ui, -apple-system, sans-serif';
-  ctx.fillText(phaseName, W / 2, 488);
+  ctx.font = '700 33px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${phaseName}${altTag}`, W / 2, 452);
 
-  const dateStr = `${t.common.nightOf} ${formatLocalShortDate(windowData.startUtcMs, lang)}`;
+  const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   ctx.fillStyle = '#A8B5C8';
-  ctx.font = '500 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${location.name} · ${dateStr}`, W / 2, 536);
+  ctx.font = '500 27px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${location.name} · ${dateStr}`, W / 2, 496);
 
-  // Tarjeta principal de Ventana Óptima
-  drawRoundedRect(ctx, 84, 596, W - 168, 430, 36);
-  ctx.fillStyle = 'rgba(19, 31, 58, 0.92)';
+  // Tarjeta principal de la franja seleccionada (Ventana Óptima o Propuesta del usuario)
+  const accentColor = isCustomProposal ? '#7DD3FC' : '#F7D26A';
+  const borderAccent = isCustomProposal ? 'rgba(56, 189, 248, 0.50)' : 'rgba(247, 210, 106, 0.45)';
+  const badgeBg = isCustomProposal ? 'rgba(56, 189, 248, 0.16)' : 'rgba(247, 210, 106, 0.16)';
+
+  drawRoundedRect(ctx, 76, 540, W - 152, 650, 36);
+  ctx.fillStyle = 'rgba(16, 28, 54, 0.92)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(247, 210, 106, 0.45)';
+  ctx.strokeStyle = borderAccent;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#F7D26A';
-  ctx.font = '800 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText((params.cardHeading ?? t.optimalWindow.title).toUpperCase(), W / 2, 662);
+  ctx.fillStyle = accentColor;
+  ctx.font = '800 25px system-ui, -apple-system, sans-serif';
+  ctx.fillText((params.cardHeading ?? t.optimalWindow.title).toUpperCase(), W / 2, 598);
 
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)} – ${formatLocalTime(windowData.endUtcMs, lang)}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 84px system-ui, -apple-system, sans-serif';
-  ctx.fillText(rangeText, W / 2, 772);
+  ctx.font = '800 80px system-ui, -apple-system, sans-serif';
+  ctx.fillText(rangeText, W / 2, 698);
 
-  // Píldora de Score y duración
+  // Píldora de Score medio real y duración
   const scoreBadge = `★ ${windowData.averageScore}/100  ·  ${formatDurationMinutes(windowData.durationMinutes)}`;
-  drawRoundedRect(ctx, W / 2 - 240, 816, 480, 68, 34);
-  ctx.fillStyle = 'rgba(247, 210, 106, 0.16)';
+  drawRoundedRect(ctx, W / 2 - 245, 736, 490, 64, 32);
+  ctx.fillStyle = badgeBg;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(247, 210, 106, 0.5)';
+  ctx.strokeStyle = borderAccent;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#F7D26A';
-  ctx.font = '700 32px system-ui, -apple-system, sans-serif';
-  ctx.fillText(scoreBadge, W / 2, 862);
+  ctx.fillStyle = accentColor;
+  ctx.font = '700 31px system-ui, -apple-system, sans-serif';
+  ctx.fillText(scoreBadge, W / 2, 779);
 
-  // Fila de 3 métricas
+  // Fila de 3 métricas medias de la franja
   const tempStr = formatTemperature(temperatureC, temperatureUnit);
   const metricsLine = `${windowData.averageIlluminationPercent}% ${t.common.lightShort}   ·   ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}   ·   ${tempStr}`;
   ctx.fillStyle = '#DCE5F5';
-  ctx.font = '600 29px system-ui, -apple-system, sans-serif';
-  ctx.fillText(metricsLine, W / 2, 964);
+  ctx.font = '600 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText(metricsLine, W / 2, 864);
+
+  // Mini Arco Lunar destacando exactamente la franja elegida dentro de la noche
+  if (arcEvaluations && arcEvaluations.length >= 2) {
+    drawMiniArcStrip(
+      ctx,
+      118,
+      904,
+      W - 236,
+      244,
+      arcEvaluations,
+      windowData,
+      isCustomProposal,
+      lang,
+    );
+  }
 
   // Pie de marca elegante (sin enlaces de desarrollo ni repositorios)
   const CARD_SIGNATURE: Record<AppLanguage, string> = {
@@ -197,7 +616,9 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   };
   ctx.fillStyle = '#9BA9C2';
   ctx.font = '600 25px system-ui, -apple-system, sans-serif';
-  ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1255);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1272);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');

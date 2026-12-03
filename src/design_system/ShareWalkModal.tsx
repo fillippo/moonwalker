@@ -137,11 +137,33 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
   );
 
   const activeSelection = useMemo(() => {
+    // Extraer ventana de ~24h (97 puntos) centrada en la franja elegida para el Mini Arco Lunar
+    const sliceAround = (centerUtcMs: number): HourlyMoonEvaluation[] => {
+      if (evaluations.length <= 97) return [...evaluations];
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < evaluations.length; i += 1) {
+        const d = Math.abs(evaluations[i].timestampUtcMs - centerUtcMs);
+        if (d < bestDiff) {
+          bestDiff = d;
+          bestIdx = i;
+        }
+      }
+      const start = Math.max(0, Math.min(evaluations.length - 97, bestIdx - 48));
+      return evaluations.slice(start, start + 97);
+    };
+
     if (effectiveMode === 'optimal' && optimalWindow) {
-      const repEval =
-        evaluations.find((e) => e.timestampUtcMs >= optimalWindow.peakUtcMs) ??
-        evaluations[selectedIndex] ??
-        evaluations[0];
+      const midUtcMs = (optimalWindow.startUtcMs + optimalWindow.endUtcMs) / 2;
+      let repEval = evaluations[selectedIndex] ?? evaluations[0];
+      let bestDiff = Infinity;
+      for (const ev of evaluations) {
+        const d = Math.abs(ev.timestampUtcMs - midUtcMs);
+        if (d < bestDiff) {
+          bestDiff = d;
+          repEval = ev;
+        }
+      }
       if (!repEval) return null;
       return {
         windowData: optimalWindow,
@@ -149,16 +171,23 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         phase: repEval.moon.phase,
         phaseName: t.phases[repEval.moon.phaseName],
         cardHeading: t.optimalWindow.title,
+        isCustomProposal: false,
+        representativeEval: repEval,
+        arcEvaluations: sliceAround(midUtcMs),
       };
     }
 
     if (!customData) return null;
+    const midUtcMs = (customData.windowData.startUtcMs + customData.windowData.endUtcMs) / 2;
     return {
       windowData: customData.windowData,
       tempC: customData.avgTempC,
       phase: customData.repEval.moon.phase,
       phaseName: t.phases[customData.repEval.moon.phaseName],
       cardHeading: v12.shareCardProposalTitle,
+      isCustomProposal: true,
+      representativeEval: customData.repEval,
+      arcEvaluations: sliceAround(midUtcMs),
     };
   }, [
     effectiveMode,
@@ -200,6 +229,9 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       temperatureUnit,
       lang,
       cardHeading: activeSelection.cardHeading,
+      isCustomProposal: activeSelection.isCustomProposal,
+      representativeEval: activeSelection.representativeEval,
+      arcEvaluations: activeSelection.arcEvaluations,
     };
 
     void renderShareWalkCardBlob(params).then((blob) => {
@@ -229,6 +261,9 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         lang,
         cardHeading: activeSelection.cardHeading,
         customMessage: message,
+        isCustomProposal: activeSelection.isCustomProposal,
+        representativeEval: activeSelection.representativeEval,
+        arcEvaluations: activeSelection.arcEvaluations,
       });
       onShared?.();
       onClose();

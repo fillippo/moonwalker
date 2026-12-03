@@ -30,6 +30,8 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly celestialEvents: CelestialEventPrefs;
   /** Notificación silenciosa fija de 1 línea en la barra de estado (Android · Pro) */
   readonly persistentStatusBarEnabled: boolean;
+  /** Encender/apagar linterna con doble giro de muñeca izq.↔der. incluso en segundo plano (Android · Pro) */
+  readonly wristTorchGestureEnabled: boolean;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -59,6 +61,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   terrainMode: 'flat',
   celestialEvents: DEFAULT_CELESTIAL_PREFS,
   persistentStatusBarEnabled: false,
+  wristTorchGestureEnabled: false,
 };
 
 function getTodayIsoLocal(): string {

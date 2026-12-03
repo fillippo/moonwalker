@@ -215,4 +215,42 @@ public class MoonWalkerNativePlugin extends Plugin {
         }
         call.resolve(ret);
     }
+
+    @PluginMethod
+    public void setTorchGestureEnabled(PluginCall call) {
+        Context ctx = getContext();
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("active", false);
+            call.resolve(ret);
+            return;
+        }
+        Intent serviceIntent = new Intent(ctx, MoonWalkerTorchGestureService.class);
+        try {
+            if (enabled) {
+                ContextCompat.startForegroundService(ctx, serviceIntent);
+            } else {
+                ctx.stopService(serviceIntent);
+            }
+            ret.put("active", enabled);
+        } catch (Exception e) {
+            ret.put("active", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void toggleTorch(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("on", false);
+            call.resolve(ret);
+            return;
+        }
+        boolean isOn = MoonWalkerTorchGestureService.toggleTorchOnce(ctx);
+        ret.put("on", isOn);
+        call.resolve(ret);
+    }
 }

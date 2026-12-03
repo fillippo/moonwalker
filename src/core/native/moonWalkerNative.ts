@@ -19,6 +19,8 @@ interface MoonWalkerNativePluginAPI {
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
   loadAppConfig(): Promise<{ json: string }>;
   shareCard(options: { title: string; text: string; imageBase64?: string }): Promise<{ shared: boolean }>;
+  setTorchGestureEnabled(options: { enabled: boolean }): Promise<{ active: boolean }>;
+  toggleTorch(): Promise<{ on: boolean }>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -115,6 +117,26 @@ export async function shareNativeWalkCard(options: {
     return Boolean(res?.shared);
   } catch {
     return false;
+  }
+}
+
+export async function syncNativeTorchGesture(enabled: boolean): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.setTorchGestureEnabled({ enabled });
+    return Boolean(res?.active);
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleNativeTorch(): Promise<boolean | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await MoonWalkerNative.toggleTorch();
+    return Boolean(res?.on);
+  } catch {
+    return null;
   }
 }
 

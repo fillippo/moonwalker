@@ -5,6 +5,7 @@ import { useI18n } from '@/core/i18n';
 import {
   detectDebugBuild,
   phaseToMoonEmoji,
+  syncNativeTorchGesture,
   syncNativeWidgetsAndStatusBar,
 } from '@/core/native/moonWalkerNative';
 import {
@@ -183,6 +184,12 @@ export const App: React.FC = () => {
     const interval = setInterval(evaluateDusk, 5 * 60_000);
     return () => clearInterval(interval);
   }, [settings.autoNightVisionAtDusk, isPro, location.latitude, location.longitude, setNightVision]);
+
+  // Servicio nativo Android de linterna por doble giro de muñeca (solo MoonWalker Pro)
+  useEffect(() => {
+    if (!onboardingCompleted) return;
+    void syncNativeTorchGesture(isPro && settings.wristTorchGestureEnabled);
+  }, [onboardingCompleted, isPro, settings.wristTorchGestureEnabled]);
 
   // Ensamblado instantáneo (<3ms) de la Noche Operativa activa + corrección de relieve
   const effectiveTerrainMode =
