@@ -5,6 +5,7 @@
 
 import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
+import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { formatTemperature } from '@/core/utils/formatters';
 import {
   formatDurationMinutes,
@@ -179,31 +180,72 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.font = '600 29px system-ui, -apple-system, sans-serif';
   ctx.fillText(metricsLine, W / 2, 964);
 
-  // Pie de invitación
+  // Pie de marca elegante (sin enlaces de desarrollo ni repositorios)
+  const CARD_SIGNATURE: Record<AppLanguage, string> = {
+    es: 'MoonWalker · Caminatas bajo la Luna',
+    ca: 'MoonWalker · Caminades sota la Lluna',
+    en: 'MoonWalker · Moonlit Walks & Astronomy',
+    fr: 'MoonWalker · Randonnées sous la Lune',
+    de: 'MoonWalker · Mondwanderungen',
+    no: 'MoonWalker · Måneskinnsturer',
+    zh: 'MoonWalker · 月光徒步指南',
+    ja: 'MoonWalker · 月見ハイクガイド',
+  };
   ctx.fillStyle = '#9BA9C2';
-  ctx.font = '500 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText('moonwalker.alvarvaillo.workers.dev', W / 2, 1255);
+  ctx.font = '600 25px system-ui, -apple-system, sans-serif';
+  ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1255);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
   });
 }
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('base64_error'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<'shared' | 'downloaded'> {
   const { location, windowData, lang } = params;
   const t = getTranslations(lang);
+  const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
-  const shareText = `🌕 MoonWalker · ${location.name}\n${t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\nScore ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
+  const shareTitle = `MoonWalker · ${location.name}`;
+  const shareText = `🌕 MoonWalker · ${location.name} (${dateStr})\n✨ ${t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
 
   const blob = await renderShareWalkCardBlob(params);
 
+  // 1. Ruta nativa Android/iOS (Capacitor): abre el menú Compartir del sistema con la tarjeta PNG adjunta
+  if (blob) {
+    try {
+      const imageBase64 = await blobToBase64(blob);
+      const sharedNative = await shareNativeWalkCard({
+        title: shareTitle,
+        text: shareText,
+        imageBase64,
+      });
+      if (sharedNative) return 'shared';
+    } catch {
+      // Continuar a Web Share API
+    }
+  }
+
+  // 2. Navegador móvil moderno (Web Share API con archivo PNG)
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     if (blob) {
       const file = new File([blob], `moonwalker-${location.id}.png`, { type: 'image/png' });
       try {
         if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: `MoonWalker · ${location.name}`,
+            title: shareTitle,
             text: shareText,
             files: [file],
           });
@@ -216,7 +258,7 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
 
     try {
       await navigator.share({
-        title: `MoonWalker · ${location.name}`,
+        title: shareTitle,
         text: shareText,
       });
       return 'shared';
@@ -225,7 +267,10 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
     }
   }
 
-  // Fallback escritorio: descargar tarjeta PNG + copiar texto al portapapeles
+  // 3. Fallback escritorio: descargar tarjeta PNG + copiar texto al portapapeles
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(shareText).catch(() => {});
+  }
   if (blob) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

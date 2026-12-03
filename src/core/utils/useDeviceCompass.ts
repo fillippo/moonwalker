@@ -140,6 +140,8 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
   const receivedReadingRef = useRef(false);
   const hasAbsoluteStreamRef = useRef(false);
   const activeRef = useRef(false);
+  const pausedForBgRef = useRef(false);
+  const lastUiCommitMsRef = useRef(0);
   const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleOrientation = useCallback((rawEvent: Event) => {
@@ -190,9 +192,16 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
         smoothPitchRef.current =
           smoothPitchRef.current + (rawElev - smoothPitchRef.current) * 0.28;
       }
-      setPitchDeg(Number(smoothPitchRef.current.toFixed(1)));
     }
 
+    // Limitar repintados React a ~16 Hz (ahorro notable de CPU y batería sin perder fluidez visual)
+    const now = performance.now();
+    if (now - lastUiCommitMsRef.current < 60) return;
+    lastUiCommitMsRef.current = now;
+
+    if (smoothPitchRef.current !== null) {
+      setPitchDeg(Number(smoothPitchRef.current.toFixed(1)));
+    }
     setIsAbsolute(absoluteFlag);
     setHeadingDeg(Number(smoothHeadingRef.current.toFixed(1)));
     setErrorDetail(null);
@@ -313,9 +322,42 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
     };
   }, [autoStart, isSupported, needsUserGesture, beginListening, detachListeners]);
 
+  // Ahorro de batería: desconectar magnetómetro/giroscopio al pasar a segundo plano o apagar pantalla
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const pauseSensors = () => {
+      if (activeRef.current) {
+        pausedForBgRef.current = true;
+        detachListeners();
+      }
+    };
+    const resumeSensors = () => {
+      if (document.visibilityState === 'visible' && pausedForBgRef.current && activeRef.current) {
+        pausedForBgRef.current = false;
+        attachListeners();
+      }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') {
+        pauseSensors();
+      } else {
+        resumeSensors();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    window.addEventListener('pagehide', pauseSensors);
+    window.addEventListener('pageshow', resumeSensors);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      window.removeEventListener('pagehide', pauseSensors);
+      window.removeEventListener('pageshow', resumeSensors);
+    };
+  }, [attachListeners, detachListeners]);
+
   useEffect(() => {
     return () => {
       activeRef.current = false;
+      pausedForBgRef.current = false;
       detachListeners();
       if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
     };

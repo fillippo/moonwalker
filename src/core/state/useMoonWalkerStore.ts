@@ -10,6 +10,10 @@ import {
   DEFAULT_CELESTIAL_PREFS,
   type CelestialEventPrefs,
 } from '@/core/utils/celestialEvents';
+import {
+  loadNativeAppConfigBackup,
+  saveNativeAppConfigBackup,
+} from '@/core/native/moonWalkerNative';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import type { SavedLocation, UserSettings } from '@/domain/models';
 
@@ -65,53 +69,60 @@ function getTodayIsoLocal(): string {
   return `${y}-${m}-${d}`;
 }
 
-function loadPersisted(): PersistedSlice {
-  const defaults: PersistedSlice = {
+function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSlice {
+  const parsed = JSON.parse(raw) as Partial<PersistedSlice>;
+  const savedLocations =
+    Array.isArray(parsed.savedLocations) && parsed.savedLocations.length > 0
+      ? parsed.savedLocations
+      : defaults.savedLocations;
+  const selectedLocationId = savedLocations.some((l) => l.id === parsed.selectedLocationId)
+    ? (parsed.selectedLocationId as string)
+    : savedLocations[0].id;
+  const plannedDurationMinutes =
+    typeof parsed.plannedDurationMinutes === 'number' &&
+    parsed.plannedDurationMinutes >= 30 &&
+    parsed.plannedDurationMinutes <= 480
+      ? parsed.plannedDurationMinutes
+      : null;
+
+  const mergedLanguage = isSupportedLanguage(parsed.settings?.language)
+    ? parsed.settings.language
+    : defaults.settings.language;
+
+  return {
+    onboardingCompleted: Boolean(parsed.onboardingCompleted),
+    savedLocations,
+    selectedLocationId,
+    plannedDurationMinutes,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...(parsed.settings ?? {}),
+      celestialEvents: {
+        ...DEFAULT_CELESTIAL_PREFS,
+        ...(parsed.settings?.celestialEvents ?? {}),
+      },
+      language: mergedLanguage,
+    },
+  };
+}
+
+function getDefaultPersistedSlice(): PersistedSlice {
+  return {
     onboardingCompleted: false,
     savedLocations: DefaultPresetLocations.map((l) => ({ ...l })),
     selectedLocationId: DefaultPresetLocations[0].id,
     plannedDurationMinutes: null,
     settings: { ...DEFAULT_SETTINGS },
   };
+}
 
+function loadPersisted(): PersistedSlice {
+  const defaults = getDefaultPersistedSlice();
   if (typeof window === 'undefined') return defaults;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<PersistedSlice>;
-    const savedLocations =
-      Array.isArray(parsed.savedLocations) && parsed.savedLocations.length > 0
-        ? parsed.savedLocations
-        : defaults.savedLocations;
-    const selectedLocationId = savedLocations.some((l) => l.id === parsed.selectedLocationId)
-      ? (parsed.selectedLocationId as string)
-      : savedLocations[0].id;
-    const plannedDurationMinutes =
-      typeof parsed.plannedDurationMinutes === 'number' &&
-      parsed.plannedDurationMinutes >= 30 &&
-      parsed.plannedDurationMinutes <= 480
-        ? parsed.plannedDurationMinutes
-        : null;
-
-    const mergedLanguage = isSupportedLanguage(parsed.settings?.language)
-      ? parsed.settings.language
-      : defaults.settings.language;
-
-    return {
-      onboardingCompleted: Boolean(parsed.onboardingCompleted),
-      savedLocations,
-      selectedLocationId,
-      plannedDurationMinutes,
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...(parsed.settings ?? {}),
-        celestialEvents: {
-          ...DEFAULT_CELESTIAL_PREFS,
-          ...(parsed.settings?.celestialEvents ?? {}),
-        },
-        language: mergedLanguage,
-      },
-    };
+    return parsePersistedJson(raw, defaults);
   } catch {
     return defaults;
   }
@@ -120,7 +131,9 @@ function loadPersisted(): PersistedSlice {
 function persistState(slice: PersistedSlice): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slice));
+    const json = JSON.stringify(slice);
+    window.localStorage.setItem(STORAGE_KEY, json);
+    void saveNativeAppConfigBackup(json);
   } catch {
     // Ignorar si localStorage está restringido
   }
@@ -287,4 +300,37 @@ export function parseLocalDateIso(dateIso: string): Date {
 
 export function isTodayIso(dateIso: string): boolean {
   return dateIso === getTodayIsoLocal();
+}
+
+/**
+ * Restaura ubicación y configuración básica desde Android SharedPreferences si localStorage
+ * fue limpiado al actualizar la APK o WebView.
+ */
+export async function hydrateStateFromNativeBackup(): Promise<void> {
+  const current = useMoonWalkerStore.getState();
+  if (current.onboardingCompleted) return;
+  const raw = await loadNativeAppConfigBackup();
+  if (!raw) return;
+  try {
+    const restored = parsePersistedJson(raw, getDefaultPersistedSlice());
+    if (!restored.onboardingCompleted) return;
+    setActiveLanguage(restored.settings.language);
+    applyLanguageToDocument(restored.settings.language);
+    useMoonWalkerStore.setState({
+      onboardingCompleted: restored.onboardingCompleted,
+      savedLocations: restored.savedLocations,
+      selectedLocationId: restored.selectedLocationId,
+      plannedDurationMinutes: restored.plannedDurationMinutes,
+      settings: restored.settings,
+    });
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+      } catch {
+        // ignore
+      }
+    }
+  } catch {
+    // JSON inválido -> ignorar
+  }
 }

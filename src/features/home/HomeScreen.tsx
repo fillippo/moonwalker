@@ -152,6 +152,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (isPro || !compass3dActiveUntilUtcMs) return;
     if (Date.now() >= compass3dActiveUntilUtcMs) return;
     const id = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       const now = Date.now();
       setCompassClockMs(now);
       if (now >= compass3dActiveUntilUtcMs) {
@@ -304,12 +305,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Reloj en tiempo real: actualiza cada 15s y al desbloquear la pantalla en plena caminata
+  // Reloj en tiempo real: actualiza cada 15s (solo en primer plano) y al desbloquear la pantalla
   useEffect(() => {
-    const syncNow = () => setLiveNowUtcMs(Date.now());
+    const syncNow = () => {
+      if (document.visibilityState === 'hidden') return;
+      setLiveNowUtcMs(Date.now());
+    };
     const interval = setInterval(syncNow, 15_000);
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') syncNow();
+      if (document.visibilityState === 'visible') setLiveNowUtcMs(Date.now());
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
@@ -792,6 +796,86 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           value: t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg)),
         },
       ],
+    });
+  };
+
+  const openScoreExplanationZoom = () => {
+    const isDayVis = Boolean(current.daytimeVisibility && current.moon.position.altitudeDeg > 0);
+    if (isDayVis && current.daytimeVisibility) {
+      const dv = current.daytimeVisibility;
+      const f = dv.factors;
+      openZoom({
+        title: v12.scoreZoomDayTitle,
+        badge: `${dv.isTwilight ? t.daytime.twilightPill : t.daytime.daytimePill} · ${dv.label}`,
+        accentColor: '#38BDF8',
+        primaryValue: `${dv.visibilityPercent}% ${t.daytime.visibleUnit}`,
+        rows: [
+          {
+            label: v12.scoreZoomDaySkyContrast,
+            value: f
+              ? `${f.skyContrastPercent}% (${t.common.sunWord} ${formatAltitudeDeg(current.moon.sunAltitudeDeg)})`
+              : t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg)),
+            highlight: true,
+          },
+          {
+            label: capitalizeWord(t.common.lightShort),
+            value: `${current.moon.illuminationPercent}%${f ? ` · ${v12.scoreZoomSolarElong}: ${f.solarElongationDeg}°` : ''}`,
+          },
+          ...(f
+            ? [
+                {
+                  label: v12.scoreZoomAirmass,
+                  value: `${f.atmosphericTransmissionPercent}% (${formatAltitudeDeg(current.moon.position.altitudeDeg)})`,
+                },
+                {
+                  label: v12.scoreZoomWeatherClarity,
+                  value: `${f.weatherClarityPercent}% (${current.weather.cloudsPercent}% ${t.common.cloudsShort} · ${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
+                },
+              ]
+            : []),
+        ],
+        bodyText: `${dv.description} ${v12.scoreZoomDayPhysicsNote}`,
+      });
+      return;
+    }
+
+    const bd = current.breakdown;
+    const rows = [
+      {
+        label: v12.scoreZoomLight,
+        value: `+${Math.round(bd.illuminationComponent)} / 45 (${current.moon.illuminationPercent}%)`,
+        highlight: true,
+      },
+      {
+        label: v12.scoreZoomClearSky,
+        value: `+${Math.round(bd.clearSkyComponent)} / 30 (${current.weather.cloudsPercent}% ${t.common.cloudsShort})`,
+      },
+      {
+        label: v12.scoreZoomAtmosphere,
+        value: `+${Math.round(bd.visibilityComponent)} / 15 (${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
+      },
+      {
+        label: v12.scoreZoomAltitude,
+        value: `+${Math.round(bd.altitudeComponent)} / 10 (${formatAltitudeDeg(current.moon.position.altitudeDeg)})`,
+      },
+      ...(bd.weatherPenalty > 0
+        ? [
+            {
+              label: v12.scoreZoomPenalty,
+              value: `-${Math.round(bd.weatherPenalty)} pts`,
+            },
+          ]
+        : []),
+    ];
+
+    openZoom({
+      title: v12.scoreZoomNightTitle,
+      badge: vetoMessage ?? momentNarrative.badge,
+      primaryValue: `${current.score} / 100`,
+      rows,
+      bodyText: vetoMessage
+        ? `${vetoMessage}. ${v12.scoreZoomNightPhysicsNote}`
+        : v12.scoreZoomNightPhysicsNote,
     });
   };
 
@@ -1379,7 +1463,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </span>
           </button>
 
-          <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
+          <button
+            type="button"
+            onClick={openScoreExplanationZoom}
+            aria-label={
+              current.daytimeVisibility && current.moon.position.altitudeDeg > 0
+                ? v12.scoreZoomDayTitle
+                : v12.scoreZoomNightTitle
+            }
+            title={
+              current.daytimeVisibility && current.moon.position.altitudeDeg > 0
+                ? v12.scoreZoomDayTitle
+                : v12.scoreZoomNightTitle
+            }
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              position: 'relative',
+              minWidth: 0,
+              padding: 0,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              color: 'inherit',
+            }}
+          >
             {current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
               <ScoreRing
                 score={current.daytimeVisibility.visibilityPercent}
@@ -1395,7 +1504,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ) : (
               <ScoreRing score={current.score} size={112} strokeWidth={9} />
             )}
-          </div>
+            <ZoomIn
+              size={11}
+              style={{
+                position: 'absolute',
+                top: '2px',
+                right: '4px',
+                opacity: 0.5,
+                pointerEvents: 'none',
+              }}
+            />
+          </button>
         </div>
 
         {/* Franja de estado fija de 1 sola línea (siempre presente -> 0px de salto al deslizar el slider; clic amplía) */}
@@ -1752,9 +1871,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  fontSize: '10.5px',
-                  color: 'var(--mw-text-muted)',
-                  marginTop: '-6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: nightVision ? 'var(--mw-text-primary)' : '#FFFFFF',
+                  marginTop: '2px',
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -1898,25 +2018,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 gap: '8px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AzimuthCompass
                   azimuthDeg={current.moon.position.azimuthDeg}
                   altitudeDeg={moonAlt}
                   deviceHeadingDeg={effectiveHeadingDeg}
                   moonriseAzimuthDeg={riseAzimuth}
                   moonsetAzimuthDeg={setAzimuth}
-                  size={isAzimuthAligned ? 104 : 114}
+                  size={isAzimuthAligned ? 94 : 102}
                 />
 
                 {isAzimuthAligned && (
                   <ElevationInclinometer
                     targetAltitudeDeg={moonAlt}
                     devicePitchDeg={effectivePitchDeg}
-                    height={104}
+                    height={94}
                   />
                 )}
 
-                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    paddingRight: '34px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
                     <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAltitude}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
@@ -2449,8 +2578,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         aria-label="Navegar entre bloques"
         style={{
           position: 'fixed',
-          right: '10px',
-          bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))',
+          right: '8px',
+          bottom: 'calc(148px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px))',
           zIndex: 35,
           display: 'flex',
           flexDirection: 'column',
@@ -2458,11 +2587,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           gap: '4px',
           padding: '4px',
           borderRadius: '9999px',
-          background: nightVision ? 'rgba(12, 2, 3, 0.92)' : 'rgba(13, 22, 46, 0.82)',
-          border: '1px solid var(--mw-border-active)',
+          background: nightVision ? 'rgba(12, 2, 3, 0.94)' : 'rgba(13, 22, 46, 0.86)',
+          border: nightVision
+            ? '1px solid rgba(224, 72, 62, 0.72)'
+            : '1px solid rgba(239, 68, 68, 0.56)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          boxShadow: nightVision ? 'none' : '0 8px 22px rgba(2, 6, 18, 0.45)',
+          boxShadow: nightVision
+            ? '0 0 0 1px rgba(224, 72, 62, 0.25)'
+            : '0 0 0 2px rgba(239, 68, 68, 0.14), 0 8px 22px rgba(2, 6, 18, 0.48)',
         }}
       >
         <button

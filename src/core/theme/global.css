@@ -21,6 +21,8 @@
 
   --mw-font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --mw-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Espacio reservado opcional para futuro banner compacto (320x50) en versión gratuita; 0px inactivo y siempre 0px en Pro */
+  --mw-ad-banner-height: 0px;
 }
 
 /*
@@ -221,14 +223,14 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(92px + env(safe-area-inset-bottom, 0px));
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(92px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px));
 }
 
 .mw-bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--mw-ad-banner-height, 0px);
   z-index: 40;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, transparent 0%, var(--mw-bg) 32%);

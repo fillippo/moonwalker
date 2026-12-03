@@ -4,22 +4,30 @@ import android.Manifest;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
 
 @CapacitorPlugin(name = "MoonWalkerNative")
 public class MoonWalkerNativePlugin extends Plugin {
 
     private static final int REQ_POST_NOTIFICATIONS = 9042;
+    private static final String CONFIG_PREFS_NAME = "moonwalker_config_backup";
+    private static final String KEY_APP_STATE_JSON = "app_state_v1";
 
     @PluginMethod
     public void getBuildInfo(PluginCall call) {
@@ -132,6 +140,79 @@ public class MoonWalkerNativePlugin extends Plugin {
         boolean requested = manager.requestPinAppWidget(provider, null, null);
         ret.put("supported", true);
         ret.put("requested", requested);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void saveAppConfig(PluginCall call) {
+        Context ctx = getContext();
+        String json = call.getString("json", "");
+        if (ctx != null && json != null && !json.isEmpty()) {
+            SharedPreferences prefs = ctx.getSharedPreferences(CONFIG_PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_APP_STATE_JSON, json).apply();
+        }
+        JSObject ret = new JSObject();
+        ret.put("saved", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void loadAppConfig(PluginCall call) {
+        Context ctx = getContext();
+        String json = "";
+        if (ctx != null) {
+            SharedPreferences prefs = ctx.getSharedPreferences(CONFIG_PREFS_NAME, Context.MODE_PRIVATE);
+            json = prefs.getString(KEY_APP_STATE_JSON, "");
+        }
+        JSObject ret = new JSObject();
+        ret.put("json", json != null ? json : "");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void shareCard(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("shared", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String title = call.getString("title", "MoonWalker");
+        String text = call.getString("text", "");
+        String imageBase64 = call.getString("imageBase64", "");
+
+        try {
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            if (imageBase64 != null && !imageBase64.isEmpty()) {
+                byte[] bytes = Base64.decode(imageBase64, Base64.DEFAULT);
+                File outFile = new File(ctx.getCacheDir(), "moonwalker-invite.png");
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+                Uri contentUri = FileProvider.getUriForFile(
+                    ctx,
+                    ctx.getPackageName() + ".fileprovider",
+                    outFile
+                );
+                shareIntent.setType("image/png");
+                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                shareIntent.setType("text/plain");
+            }
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+            shareIntent.putExtra(Intent.EXTRA_TEXT, text);
+
+            Intent chooser = Intent.createChooser(shareIntent, title);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(chooser);
+
+            ret.put("shared", true);
+        } catch (Exception e) {
+            ret.put("shared", false);
+        }
         call.resolve(ret);
     }
 }

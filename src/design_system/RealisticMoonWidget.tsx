@@ -894,6 +894,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     let rafId = 0;
     let lastTs = performance.now();
     const tick = (now: number) => {
+      if (document.visibilityState === 'hidden') {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
       animTimeRef.current += dt;
@@ -901,8 +905,30 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (rafId === 0 && document.visibilityState !== 'hidden') {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    startLoop();
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+    };
   }, [
     phase,
     visualTiltRad,

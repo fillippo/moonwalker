@@ -13,6 +13,7 @@ import {
 } from '@/core/network';
 import {
   getSelectedLocation,
+  hydrateStateFromNativeBackup,
   isTodayIso,
   parseLocalDateIso,
   useMoonWalkerStore,
@@ -79,8 +80,9 @@ export const App: React.FC = () => {
     getCachedHorizonProfile(location.latitude, location.longitude),
   );
 
-  // Inicializar facturación nativa, detección de build Debug (solo app-debug.apk / dev) y reinicio diario
+  // Inicializar respaldo nativo, facturación, detección de build Debug y reinicio diario
   useEffect(() => {
+    void hydrateStateFromNativeBackup();
     syncDayRollover();
     void initializeBilling();
     void detectDebugBuild().then((isDebug) => {
@@ -121,6 +123,7 @@ export const App: React.FC = () => {
     }
 
     const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       const limitReached = consumeNightVisionSeconds(1);
       if (limitReached) {
         setNightVision(false);
@@ -170,6 +173,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!settings.autoNightVisionAtDusk || !isPro) return;
     const evaluateDusk = () => {
+      if (document.visibilityState === 'hidden') return;
       const sunAlt = getSunAltitudeDeg(Date.now(), location.latitude, location.longitude);
       if (sunAlt <= -6) {
         setNightVision(true);

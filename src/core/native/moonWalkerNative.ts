@@ -16,6 +16,9 @@ interface MoonWalkerNativePluginAPI {
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
   pinWidget(options: { type: 'compact' | 'card' }): Promise<{ supported: boolean; requested: boolean }>;
+  saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
+  loadAppConfig(): Promise<{ json: string }>;
+  shareCard(options: { title: string; text: string; imageBase64?: string }): Promise<{ shared: boolean }>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -79,6 +82,39 @@ export async function requestPinAndroidWidget(
     return res?.requested ? 'requested' : 'unsupported';
   } catch {
     return 'unsupported';
+  }
+}
+
+export async function saveNativeAppConfigBackup(json: string): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.saveAppConfig({ json });
+  } catch {
+    // Silencioso en plataformas sin soporte
+  }
+}
+
+export async function loadNativeAppConfigBackup(): Promise<string | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await MoonWalkerNative.loadAppConfig();
+    return res?.json && res.json.length > 2 ? res.json : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function shareNativeWalkCard(options: {
+  title: string;
+  text: string;
+  imageBase64?: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.shareCard(options);
+    return Boolean(res?.shared);
+  } catch {
+    return false;
   }
 }
 

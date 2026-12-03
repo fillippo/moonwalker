@@ -100,17 +100,27 @@ export function calculateDaytimeMoonVisibility(
     altitudeAirmassFactor *
     weatherFactor;
 
+  let cappedReason: 'severe_weather' | 'overcast' | null = null;
   // Lluvia intensa o cielo prácticamente cubierto impiden verla de día
   if (
     weather.isSevereWeather ||
     weather.precipitationProbabilityPercent > AstronomyConstants.SEVERE_POP_THRESHOLD_PERCENT
   ) {
     raw = Math.min(raw, 15);
+    cappedReason = 'severe_weather';
   } else if (weather.cloudsPercent >= 88) {
     raw = Math.min(raw, 12);
+    cappedReason = 'overcast';
   }
 
   const visibilityPercent = Math.round(clamp(raw, 0, 100));
+  const factors = {
+    skyContrastPercent: Math.round(skyContrastFactor * 100),
+    solarElongationDeg: Math.round(elongationDeg),
+    atmosphericTransmissionPercent: Math.round(altitudeAirmassFactor * 100),
+    weatherClarityPercent: Math.round(weatherFactor * 100),
+    cappedReason,
+  };
 
   if (visibilityPercent >= 70) {
     return {
@@ -118,6 +128,7 @@ export function calculateDaytimeMoonVisibility(
       isTwilight,
       label: isTwilight ? dt.highTwilightLabel : dt.highDayLabel,
       description: isTwilight ? dt.highTwilightDesc : dt.highDayDesc,
+      factors,
     };
   }
   if (visibilityPercent >= 40) {
@@ -126,6 +137,7 @@ export function calculateDaytimeMoonVisibility(
       isTwilight,
       label: isTwilight ? dt.modTwilightLabel : dt.modDayLabel,
       description: isTwilight ? dt.modTwilightDesc : dt.modDayDesc,
+      factors,
     };
   }
   if (visibilityPercent >= 15) {
@@ -134,6 +146,7 @@ export function calculateDaytimeMoonVisibility(
       isTwilight,
       label: isTwilight ? dt.lowTwilightLabel : dt.lowDayLabel,
       description: dt.lowDesc,
+      factors,
     };
   }
   return {
@@ -141,6 +154,7 @@ export function calculateDaytimeMoonVisibility(
     isTwilight,
     label: isTwilight ? dt.veryLowTwilightLabel : dt.veryLowDayLabel,
     description: dt.veryLowDesc,
+    factors,
   };
 }
 

@@ -129,6 +129,19 @@ export interface ScoreBreakdown {
     | 'severe_precipitation_or_weather';
 }
 
+export interface DaytimeVisibilityFactors {
+  /** Contraste frente al brillo del cielo solar (100% crepúsculo/noche, ~62% mediodía por dispersión Rayleigh) */
+  readonly skyContrastPercent: number;
+  /** Separación angular Sol–Luna en grados (por debajo de 22° se pierde en el resplandor solar) */
+  readonly solarElongationDeg: number;
+  /** Factor de transmisión atmosférica según altitud/masa de aire (0–100%, < 18° sufre extinción cerca del horizonte) */
+  readonly atmosphericTransmissionPercent: number;
+  /** Factor combinado de cielo despejado y visibilidad horizontal (0–100%) */
+  readonly weatherClarityPercent: number;
+  /** Tope activo por nubes densas o lluvia/tormenta (null si no aplica) */
+  readonly cappedReason: 'severe_weather' | 'overcast' | null;
+}
+
 /**
  * Estimación de visibilidad visual de la Luna durante el día o el crepúsculo
  * (contraste del disco lunar frente al brillo del cielo diurno/crepuscular).
@@ -142,6 +155,8 @@ export interface DaytimeVisibilityInfo {
   readonly label: string;
   /** Explicación clara en español para mostrar debajo del porcentaje */
   readonly description: string;
+  /** Factores físicos que justifican el porcentaje calculado */
+  readonly factors?: DaytimeVisibilityFactors;
 }
 
 /**
