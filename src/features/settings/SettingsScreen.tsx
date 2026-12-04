@@ -27,6 +27,7 @@ import {
   phaseToMoonEmoji,
   requestNativeNotificationPermission,
   requestPinAndroidWidget,
+  setNativeTorchBrightness,
   toggleNativeTorch,
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
@@ -35,6 +36,7 @@ import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatTemperature } from '@/core/utils/formatters';
 import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
+import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { GlassCard, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -51,6 +53,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const { lang, t, v12, setLanguage } = useI18n();
   const settings = useMoonWalkerStore((s) => s.settings);
+  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const moonLogEntries = useMoonLogStore((s) => s.entries);
   const removeMoonLogEntry = useMoonLogStore((s) => s.removeEntry);
@@ -153,28 +156,43 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       openPaywall('general');
       return;
     }
-    const res = await toggleNativeTorch();
+    const res = await toggleNativeTorch(settings.wristTorchBrightnessPercent ?? 100);
     if (res === null) {
       setTorchWebFeedback(true);
       setTimeout(() => setTorchWebFeedback(false), 3500);
     }
   };
 
+  const handleTorchBrightnessChange = (percent: number) => {
+    updateSettings({ wristTorchBrightnessPercent: percent });
+    void setNativeTorchBrightness(percent);
+  };
+
   const liveBarPreview = (() => {
-    const mid = forecast?.evaluations[Math.floor((forecast?.evaluations.length ?? 0) / 2)];
-    const opt = forecast?.optimalWindow;
+    const opt =
+      forecast && plannedDurationMinutes !== null
+        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
+        : forecast?.optimalWindow ?? null;
+    const mid =
+      (opt && forecast
+        ? forecast.evaluations.find((e) => e.timestampUtcMs >= (opt.startUtcMs + opt.endUtcMs) / 2)
+        : null) ??
+      forecast?.evaluations[Math.floor((forecast?.evaluations.length ?? 0) / 2)];
     const emoji = mid ? phaseToMoonEmoji(mid.moon.phase) : '🌔';
     const score = opt?.averageScore ?? 84;
     const winRange = opt
       ? `${formatLocalTime(opt.startUtcMs, lang)}–${formatLocalTime(opt.endUtcMs, lang)}`
-      : '22:15–01:45';
+      : '22:15–00:15';
     const riseStr = forecast?.events.moonriseUtcMs
       ? formatLocalTime(forecast.events.moonriseUtcMs, lang)
       : '20:40';
     const setStr = forecast?.events.moonsetUtcMs
       ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
       : '06:12';
-    return `${emoji} ${score}/100 · ${winRange} · ↑${riseStr} ↓${setStr}`;
+    const meta = mid
+      ? `${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`
+      : `84% ${t.common.lightShort} · 10% ${t.common.cloudsShort}`;
+    return { emoji, score, winRange, riseStr, setStr, meta };
   })();
 
   const handleToggleNotifications = async () => {
@@ -914,6 +932,45 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </div>
 
+        {/* Slider de intensidad de linterna (visible al activar la opción en Pro) */}
+        {isPro && settings.wristTorchGestureEnabled && (
+          <div
+            style={{
+              marginTop: '11px',
+              paddingTop: '10px',
+              borderTop: '1px solid var(--mw-border)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '12.5px',
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              <span>{v12.torchBrightnessLabel}</span>
+              <strong className="mw-tabular" style={{ color: 'var(--mw-gold)' }}>
+                {settings.wristTorchBrightnessPercent ?? 100}%
+              </strong>
+            </div>
+            <input
+              type="range"
+              className="mw-scrubber"
+              min={10}
+              max={100}
+              step={10}
+              value={settings.wristTorchBrightnessPercent ?? 100}
+              onChange={(e) => handleTorchBrightnessChange(Number(e.target.value))}
+              aria-label={v12.torchBrightnessLabel}
+            />
+            <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '-4px' }}>
+              {v12.torchBrightnessHint}
+            </div>
+          </div>
+        )}
+
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
@@ -996,23 +1053,41 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </div>
 
+        {/* Vista previa gráfica fiel de la nueva barra superior Android */}
         <div
           className="mw-tabular"
           style={{
             marginTop: '10px',
-            padding: '8px 10px',
-            borderRadius: '10px',
-            background: 'var(--mw-bg-deep)',
-            border: '1px solid var(--mw-border)',
-            fontSize: '11.5px',
-            fontWeight: 700,
-            color: 'var(--mw-text-primary)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            padding: '9px 11px',
+            borderRadius: '12px',
+            background: nightVision
+              ? '#090102'
+              : 'linear-gradient(90deg, #071127 0%, #0E1D3F 50%, #071127 100%)',
+            border: '1px solid var(--mw-border-hero)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
           }}
         >
-          {liveBarPreview}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+            <span style={{ fontSize: '19px', lineHeight: 1 }}>{liveBarPreview.emoji}</span>
+            <span style={{ fontSize: '10.5px', fontWeight: 800, color: 'var(--mw-gold)', marginTop: '2px' }}>
+              {liveBarPreview.score}/100
+            </span>
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {liveBarPreview.winRange}
+            </div>
+            <div style={{ fontSize: '10.5px', color: 'var(--mw-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {liveBarPreview.meta}
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, fontSize: '10.5px', fontWeight: 700 }}>
+            <span style={{ color: 'var(--mw-gold)' }}>↑ {liveBarPreview.riseStr}</span>
+            <span style={{ color: 'var(--mw-text-secondary)' }}>↓ {liveBarPreview.setStr}</span>
+          </div>
         </div>
         <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
           {v12.widgetHint}

@@ -51,6 +51,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private CameraManager cameraManager;
     private String rearFlashCameraId;
     private static volatile boolean torchEnabledState = false;
+    private static volatile int torchBrightnessPercent = 100;
 
     private final CameraManager.TorchCallback torchCallback = new CameraManager.TorchCallback() {
         @Override
@@ -114,7 +115,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     public void onTaskRemoved(Intent rootIntent) {
         // Al cerrar la app completamente desde recientes, apagar linterna y liberar sensores
         if (torchEnabledState) {
-            setTorchSafe(cameraManager, rearFlashCameraId, false);
+            setTorchSafe(cameraManager, rearFlashCameraId, false, torchBrightnessPercent);
         }
         stopSelf();
         super.onTaskRemoved(rootIntent);
@@ -185,7 +186,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 reversalCount = 0;
                 cooldownUntilMs = now + TOGGLE_COOLDOWN_MS;
                 boolean nextState = !torchEnabledState;
-                if (setTorchSafe(cameraManager, rearFlashCameraId, nextState)) {
+                if (setTorchSafe(cameraManager, rearFlashCameraId, nextState, torchBrightnessPercent)) {
                     torchEnabledState = nextState;
                     vibrateConfirmation(this, nextState);
                 }
@@ -198,16 +199,40 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         // No requerido
     }
 
-    public static boolean toggleTorchOnce(Context context) {
+    public static boolean toggleTorchOnce(Context context, int brightnessPercent) {
+        torchBrightnessPercent = Math.max(10, Math.min(100, brightnessPercent));
         CameraManager cm = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
         String camId = findRearFlashCameraId(cm);
         boolean next = !torchEnabledState;
-        if (setTorchSafe(cm, camId, next)) {
+        if (setTorchSafe(cm, camId, next, torchBrightnessPercent)) {
             torchEnabledState = next;
             vibrateConfirmation(context, next);
             return next;
         }
         return torchEnabledState;
+    }
+
+    public static void setTorchBrightness(Context context, int brightnessPercent) {
+        torchBrightnessPercent = Math.max(10, Math.min(100, brightnessPercent));
+        if (torchEnabledState) {
+            CameraManager cm = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+            String camId = findRearFlashCameraId(cm);
+            setTorchSafe(cm, camId, true, torchBrightnessPercent);
+        }
+    }
+
+    public static int getTorchMaxStrengthLevel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return 1;
+        CameraManager cm = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+        String camId = findRearFlashCameraId(cm);
+        if (cm == null || camId == null) return 1;
+        try {
+            CameraCharacteristics chars = cm.getCameraCharacteristics(camId);
+            Integer maxLevel = chars.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+            return maxLevel != null ? maxLevel : 1;
+        } catch (Exception e) {
+            return 1;
+        }
     }
 
     @Nullable
@@ -234,12 +259,23 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static boolean setTorchSafe(
         @Nullable CameraManager cm,
         @Nullable String cameraId,
-        boolean enabled
+        boolean enabled,
+        int brightnessPercent
     ) {
         if (cm == null || cameraId == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             return false;
         }
         try {
+            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                CameraCharacteristics chars = cm.getCameraCharacteristics(cameraId);
+                Integer maxLevel = chars.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                if (maxLevel != null && maxLevel > 1) {
+                    int clampedPct = Math.max(10, Math.min(100, brightnessPercent));
+                    int level = Math.max(1, Math.min(maxLevel, Math.round((clampedPct / 100f) * maxLevel)));
+                    cm.turnOnTorchWithStrengthLevel(cameraId, level);
+                    return true;
+                }
+            }
             cm.setTorchMode(cameraId, enabled);
             return true;
         } catch (Exception e) {
@@ -295,7 +331,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         PendingIntent pi = PendingIntent.getActivity(this, 1, launchIntent, pendingFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_moonwalker)
             .setContentTitle("MoonWalker · Linterna por giro activa")
             .setContentText("Gira la muñeca dos veces (izq. ↔ der.) para encender o apagar")
             .setOngoing(true)

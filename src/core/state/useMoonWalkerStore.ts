@@ -32,6 +32,10 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly persistentStatusBarEnabled: boolean;
   /** Encender/apagar linterna con doble giro de muñeca izq.↔der. incluso en segundo plano (Android · Pro) */
   readonly wristTorchGestureEnabled: boolean;
+  /** Intensidad de linterna LED (10 a 100%, compatible con Android 13+) */
+  readonly wristTorchBrightnessPercent: number;
+  /** Última vista recordada en la pestaña Pronóstico ('7d' o 'month') */
+  readonly forecastViewMode: '7d' | 'month';
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -62,6 +66,8 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   celestialEvents: DEFAULT_CELESTIAL_PREFS,
   persistentStatusBarEnabled: false,
   wristTorchGestureEnabled: false,
+  wristTorchBrightnessPercent: 100,
+  forecastViewMode: '7d',
 };
 
 function getTodayIsoLocal(): string {

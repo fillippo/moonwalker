@@ -1639,12 +1639,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   alignItems: 'center',
                   gap: '4px',
                   background: isLiveTracking
-                    ? 'rgba(56, 189, 248, 0.18)'
+                    ? nightVision
+                      ? 'var(--mw-gold-soft)'
+                      : 'rgba(56, 189, 248, 0.18)'
                     : 'var(--mw-surface-subtle)',
                   border: isLiveTracking
-                    ? '1px solid rgba(56, 189, 248, 0.65)'
+                    ? nightVision
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid rgba(56, 189, 248, 0.65)'
                     : '1px solid var(--mw-border)',
-                  color: isLiveTracking ? '#7DD3FC' : 'var(--mw-text-primary)',
+                  color: isLiveTracking
+                    ? nightVision
+                      ? 'var(--mw-gold)'
+                      : '#7DD3FC'
+                    : 'var(--mw-text-primary)',
                   fontSize: '10.5px',
                   fontWeight: 700,
                   padding: '3px 8px',
@@ -2038,7 +2046,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   {effectiveHeadingDeg !== null && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
                       <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.phoneHeading}</span>
-                      <strong className="mw-tabular" style={{ color: '#38BDF8', whiteSpace: 'nowrap' }}>
+                      <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap' }}>
                         {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>

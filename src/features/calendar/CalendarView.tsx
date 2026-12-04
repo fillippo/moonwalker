@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -19,6 +19,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth()); // 0-11
+  const [eventsZoomOpen, setEventsZoomOpen] = useState(false);
+
+  useEffect(() => {
+    if (!eventsZoomOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEventsZoomOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [eventsZoomOpen]);
 
   const settings = useMoonWalkerStore((s) => s.settings);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
@@ -270,24 +280,57 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
 
       {monthEvents.length > 0 && (
         <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setEventsZoomOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setEventsZoomOpen(true);
+            }
+          }}
           style={{
             marginTop: '12px',
-            paddingTop: '10px',
-            borderTop: '1px solid var(--mw-border)',
+            padding: '10px',
+            borderRadius: '14px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface-subtle)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px',
+            gap: '7px',
+            cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-gold)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            {v12.monthEventsTitle}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: 'var(--mw-gold)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+              }}
+            >
+              {v12.monthEventsTitle}
+            </span>
+            <ZoomIn size={13} style={{ color: 'var(--mw-gold)', opacity: 0.72, flexShrink: 0 }} />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {monthEvents.map((item, idx) => (
               <button
                 key={`${item.dateIso}-${idx}`}
                 type="button"
-                onClick={() => openDateInSimulator(item.dateIso)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDateInSimulator(item.dateIso);
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -295,7 +338,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
                   padding: '4px 9px',
                   borderRadius: '9999px',
                   border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${item.event.color}55`}`,
-                  background: 'var(--mw-surface-subtle)',
+                  background: 'var(--mw-surface)',
                   color: 'var(--mw-text-primary)',
                   fontSize: '11px',
                   fontWeight: 600,
@@ -315,6 +358,146 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
                 </span>
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Zoom interactivo de eventos destacados del mes: permite seleccionar cualquier evento desde el zoom */}
+      {eventsZoomOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={v12.monthEventsTitle}
+          onClick={() => setEventsZoomOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 86,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '18px 14px',
+            background: nightVision ? 'rgba(0, 0, 0, 0.92)' : 'rgba(3, 8, 22, 0.82)',
+            backdropFilter: 'blur(9px)',
+            WebkitBackdropFilter: 'blur(9px)',
+            cursor: 'pointer',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '82vh',
+              overflowY: 'auto',
+              borderRadius: '24px',
+              padding: '18px 16px 14px',
+              background: nightVision
+                ? '#080102'
+                : 'linear-gradient(155deg, rgba(22, 34, 64, 0.98) 0%, rgba(11, 20, 42, 0.98) 100%)',
+              border: `1.5px solid ${nightVision ? 'var(--mw-border-hero)' : 'rgba(247, 210, 106, 0.36)'}`,
+              boxShadow: nightVision ? 'none' : '0 24px 64px rgba(0, 0, 0, 0.72)',
+              cursor: 'default',
+              animation: 'mwZoomIn 170ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                marginBottom: '12px',
+              }}
+            >
+              <div>
+                <div className="mw-display" style={{ fontSize: '18px', fontWeight: 700, color: 'var(--mw-gold)' }}>
+                  {v12.monthEventsTitle}
+                </div>
+                <div style={{ fontSize: '12.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                  {monthTitle}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEventsZoomOpen(false)}
+                aria-label={t.common.tapOutsideToClose}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+              {monthEvents.map((item, idx) => (
+                <button
+                  key={`zoom-${item.dateIso}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setEventsZoomOpen(false);
+                    openDateInSimulator(item.dateIso);
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '12px 13px',
+                    borderRadius: '15px',
+                    border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${item.event.color}55`}`,
+                    background: 'var(--mw-surface-subtle)',
+                    color: 'var(--mw-text-primary)',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: '9999px',
+                        background: nightVision ? 'var(--mw-gold)' : item.event.color,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="mw-display" style={{ fontSize: '16px', fontWeight: 700, lineHeight: 1.25 }}>
+                        {item.event.label}
+                      </div>
+                      <div className="mw-tabular" style={{ fontSize: '13px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                        {item.dayNumber} {monthTitle} · {item.event.detail}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={17} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                </button>
+              ))}
+            </div>
+
+            <div
+              style={{
+                marginTop: '14px',
+                paddingTop: '9px',
+                borderTop: '1px solid var(--mw-border)',
+                fontSize: '11.5px',
+                color: 'var(--mw-text-muted)',
+                textAlign: 'center',
+              }}
+            >
+              {t.common.tapOutsideToClose}
+            </div>
           </div>
         </div>
       )}

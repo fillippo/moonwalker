@@ -23,9 +23,11 @@ export interface ForecastScreenProps {
 
 export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weatherResult }) => {
   const { lang, t, v12 } = useI18n();
-  const [mode, setMode] = useState<'7d' | 'month'>('7d');
   const [weekendsOnly, setWeekendsOnly] = useState<boolean>(false);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+  const mode = settings.forecastViewMode ?? '7d';
+  const setMode = (next: '7d' | 'month') => updateSettings({ forecastViewMode: next });
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const nightVision = useVisionModeStore((s) => s.nightVision);

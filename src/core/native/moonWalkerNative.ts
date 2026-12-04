@@ -19,8 +19,9 @@ interface MoonWalkerNativePluginAPI {
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
   loadAppConfig(): Promise<{ json: string }>;
   shareCard(options: { title: string; text: string; imageBase64?: string }): Promise<{ shared: boolean }>;
-  setTorchGestureEnabled(options: { enabled: boolean }): Promise<{ active: boolean }>;
-  toggleTorch(): Promise<{ on: boolean }>;
+  setTorchGestureEnabled(options: { enabled: boolean; brightnessPercent?: number }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
+  setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
+  toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -120,20 +121,32 @@ export async function shareNativeWalkCard(options: {
   }
 }
 
-export async function syncNativeTorchGesture(enabled: boolean): Promise<boolean> {
+export async function syncNativeTorchGesture(
+  enabled: boolean,
+  brightnessPercent = 100,
+): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
   try {
-    const res = await MoonWalkerNative.setTorchGestureEnabled({ enabled });
+    const res = await MoonWalkerNative.setTorchGestureEnabled({ enabled, brightnessPercent });
     return Boolean(res?.active);
   } catch {
     return false;
   }
 }
 
-export async function toggleNativeTorch(): Promise<boolean | null> {
+export async function setNativeTorchBrightness(brightnessPercent: number): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.setTorchBrightness({ brightnessPercent });
+  } catch {
+    // ignore
+  }
+}
+
+export async function toggleNativeTorch(brightnessPercent = 100): Promise<boolean | null> {
   if (!Capacitor.isNativePlatform()) return null;
   try {
-    const res = await MoonWalkerNative.toggleTorch();
+    const res = await MoonWalkerNative.toggleTorch({ brightnessPercent });
     return Boolean(res?.on);
   } catch {
     return null;

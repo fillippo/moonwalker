@@ -37,21 +37,33 @@ export function applyVisionModeToDocument(nightVision: boolean): void {
 
 interface VisionModeState {
   nightVision: boolean;
-  setNightVision: (enabled: boolean) => void;
+  /** Marca cuando el usuario apaga manualmente el filtro rojo para que auto-anochecer no lo reactive a la fuerza */
+  manualOffOverride: boolean;
+  setNightVision: (enabled: boolean, options?: { isAuto?: boolean }) => void;
+  clearManualOffOverride: () => void;
   toggleNightVision: () => void;
 }
 
 export const useVisionModeStore = create<VisionModeState>((set, get) => ({
   nightVision: readInitialNightVision(),
-  setNightVision: (enabled) => {
+  manualOffOverride: false,
+  setNightVision: (enabled, options) => {
+    const isAuto = Boolean(options?.isAuto);
+    if (isAuto && enabled && get().manualOffOverride) {
+      return;
+    }
     applyVisionModeToDocument(enabled);
     try {
       window.localStorage.setItem(STORAGE_KEY, String(enabled));
     } catch {
       // Ignorar si el navegador bloquea almacenamiento local
     }
-    set({ nightVision: enabled });
+    set({
+      nightVision: enabled,
+      manualOffOverride: isAuto ? get().manualOffOverride : !enabled,
+    });
   },
+  clearManualOffOverride: () => set({ manualOffOverride: false }),
   toggleNightVision: () => {
     const next = !get().nightVision;
     get().setNightVision(next);

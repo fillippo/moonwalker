@@ -220,12 +220,15 @@ public class MoonWalkerNativePlugin extends Plugin {
     public void setTorchGestureEnabled(PluginCall call) {
         Context ctx = getContext();
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        int brightness = call.getInt("brightnessPercent", 100);
         JSObject ret = new JSObject();
         if (ctx == null) {
             ret.put("active", false);
+            ret.put("maxStrengthLevel", 1);
             call.resolve(ret);
             return;
         }
+        MoonWalkerTorchGestureService.setTorchBrightness(ctx, brightness);
         Intent serviceIntent = new Intent(ctx, MoonWalkerTorchGestureService.class);
         try {
             if (enabled) {
@@ -234,8 +237,24 @@ public class MoonWalkerNativePlugin extends Plugin {
                 ctx.stopService(serviceIntent);
             }
             ret.put("active", enabled);
+            ret.put("maxStrengthLevel", MoonWalkerTorchGestureService.getTorchMaxStrengthLevel(ctx));
         } catch (Exception e) {
             ret.put("active", false);
+            ret.put("maxStrengthLevel", 1);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setTorchBrightness(PluginCall call) {
+        Context ctx = getContext();
+        int brightness = call.getInt("brightnessPercent", 100);
+        JSObject ret = new JSObject();
+        if (ctx != null) {
+            MoonWalkerTorchGestureService.setTorchBrightness(ctx, brightness);
+            ret.put("maxStrengthLevel", MoonWalkerTorchGestureService.getTorchMaxStrengthLevel(ctx));
+        } else {
+            ret.put("maxStrengthLevel", 1);
         }
         call.resolve(ret);
     }
@@ -243,14 +262,16 @@ public class MoonWalkerNativePlugin extends Plugin {
     @PluginMethod
     public void toggleTorch(PluginCall call) {
         Context ctx = getContext();
+        int brightness = call.getInt("brightnessPercent", 100);
         JSObject ret = new JSObject();
         if (ctx == null) {
             ret.put("on", false);
             call.resolve(ret);
             return;
         }
-        boolean isOn = MoonWalkerTorchGestureService.toggleTorchOnce(ctx);
+        boolean isOn = MoonWalkerTorchGestureService.toggleTorchOnce(ctx, brightness);
         ret.put("on", isOn);
+        ret.put("maxStrengthLevel", MoonWalkerTorchGestureService.getTorchMaxStrengthLevel(ctx));
         call.resolve(ret);
     }
 }

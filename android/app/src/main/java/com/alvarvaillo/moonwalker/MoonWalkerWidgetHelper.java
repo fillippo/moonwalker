@@ -118,21 +118,45 @@ public final class MoonWalkerWidgetHelper {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String line1 = prefs.getString(KEY_LINE1, "MoonWalker");
         String line2 = prefs.getString(KEY_LINE2, "");
+        String emoji = prefs.getString(KEY_MOON_EMOJI, "\uD83C\uDF15");
+        String windowRange = prefs.getString(KEY_WINDOW_RANGE, "--:--");
+        String riseSet = prefs.getString(KEY_RISE_SET, "");
+        int score = prefs.getInt(KEY_SCORE, 0);
+
+        String riseText = "\u2191 --:--";
+        String setText = "\u2193 --:--";
+        if (riseSet != null && riseSet.contains("\u2193")) {
+            int idx = riseSet.indexOf("\u2193");
+            riseText = riseSet.substring(0, idx).trim();
+            setText = riseSet.substring(idx).trim();
+        } else if (riseSet != null && !riseSet.isEmpty()) {
+            riseText = riseSet;
+        }
+
+        RemoteViews customBar = new RemoteViews(
+            context.getPackageName(),
+            R.layout.notification_moonwalker_bar
+        );
+        customBar.setTextViewText(R.id.mw_notif_emoji, emoji);
+        customBar.setTextViewText(R.id.mw_notif_score, score + "/100");
+        customBar.setTextViewText(R.id.mw_notif_window, windowRange);
+        customBar.setTextViewText(R.id.mw_notif_meta, line2.isEmpty() ? line1 : line2);
+        customBar.setTextViewText(R.id.mw_notif_rise, riseText);
+        customBar.setTextViewText(R.id.mw_notif_set, setText);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_moonwalker)
             .setContentTitle(line1)
+            .setContentText(line2)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(customBar)
+            .setCustomBigContentView(customBar)
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(buildLaunchPendingIntent(context));
-
-        if (!line2.isEmpty()) {
-            builder.setContentText(line2);
-            builder.setStyle(new NotificationCompat.BigTextStyle().bigText(line2));
-        }
 
         try {
             nm.notify(NOTIFICATION_ID, builder.build());

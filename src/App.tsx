@@ -23,6 +23,7 @@ import {
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { formatTemperature } from '@/core/utils/formatters';
+import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
   applyTerrainCorrection,
   fetchTerrainHorizonProfile,
@@ -62,11 +63,13 @@ export const App: React.FC = () => {
   const activeTab = useMoonWalkerStore((s) => s.activeTab);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
+  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
   const location = useMoonWalkerStore(getSelectedLocation);
 
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
+  const clearManualOffOverride = useVisionModeStore((s) => s.clearManualOffOverride);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const syncDayRollover = useEntitlementsStore((s) => s.syncDayRollover);
   const getNightVisionRemainingSeconds = useEntitlementsStore(
@@ -171,25 +174,43 @@ export const App: React.FC = () => {
   }, [loadWeather]);
 
   // Activación automática del filtro rojo OLED al anochecer (solo MoonWalker Pro)
+  // Respeta siempre si el usuario apagó el filtro manualmente durante esta noche (evita bloqueos)
   useEffect(() => {
     if (!settings.autoNightVisionAtDusk || !isPro) return;
     const evaluateDusk = () => {
       if (document.visibilityState === 'hidden') return;
       const sunAlt = getSunAltitudeDeg(Date.now(), location.latitude, location.longitude);
-      if (sunAlt <= -6) {
-        setNightVision(true);
+      if (sunAlt > -2) {
+        clearManualOffOverride();
+      } else if (sunAlt <= -6) {
+        setNightVision(true, { isAuto: true });
       }
     };
     evaluateDusk();
     const interval = setInterval(evaluateDusk, 5 * 60_000);
     return () => clearInterval(interval);
-  }, [settings.autoNightVisionAtDusk, isPro, location.latitude, location.longitude, setNightVision]);
+  }, [
+    settings.autoNightVisionAtDusk,
+    isPro,
+    location.latitude,
+    location.longitude,
+    setNightVision,
+    clearManualOffOverride,
+  ]);
 
-  // Servicio nativo Android de linterna por doble giro de muñeca (solo MoonWalker Pro)
+  // Servicio nativo Android de linterna por doble giro de muñeca + intensidad (solo MoonWalker Pro)
   useEffect(() => {
     if (!onboardingCompleted) return;
-    void syncNativeTorchGesture(isPro && settings.wristTorchGestureEnabled);
-  }, [onboardingCompleted, isPro, settings.wristTorchGestureEnabled]);
+    void syncNativeTorchGesture(
+      isPro && settings.wristTorchGestureEnabled,
+      settings.wristTorchBrightnessPercent ?? 100,
+    );
+  }, [
+    onboardingCompleted,
+    isPro,
+    settings.wristTorchGestureEnabled,
+    settings.wristTorchBrightnessPercent,
+  ]);
 
   // Ensamblado instantáneo (<3ms) de la Noche Operativa activa + corrección de relieve
   const effectiveTerrainMode =
@@ -226,11 +247,20 @@ export const App: React.FC = () => {
     weatherResult,
   ]);
 
-  // Sincronización automática de Widgets Android (4x1 y 2x2) y Barra Fija de 1 línea
+  // Sincronización automática de Widgets Android (4x1 y 2x2) y Barra Fija Gráfica
+  // Respeta exactamente la duración de ruta elegida (ej. 2h) al igual que la pantalla principal
   useEffect(() => {
     if (!onboardingCompleted) return;
-    const opt = forecast.optimalWindow;
-    const mid = forecast.evaluations[Math.floor(forecast.evaluations.length / 2)] ?? forecast.evaluations[0];
+    const opt =
+      plannedDurationMinutes !== null
+        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
+        : forecast.optimalWindow;
+    const mid =
+      (opt
+        ? forecast.evaluations.find((e) => e.timestampUtcMs >= (opt.startUtcMs + opt.endUtcMs) / 2)
+        : null) ??
+      forecast.evaluations[Math.floor(forecast.evaluations.length / 2)] ??
+      forecast.evaluations[0];
     if (!mid) return;
 
     const emoji = phaseToMoonEmoji(mid.moon.phase);
@@ -244,7 +274,7 @@ export const App: React.FC = () => {
     const setStr = forecast.events.moonsetUtcMs
       ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
       : '--:--';
-    const riseSet = `↑${riseStr} ↓${setStr}`;
+    const riseSet = `↑ ${riseStr} ↓ ${setStr}`;
     const line1 = `${emoji} ${score}/100 · ${winRange} · ${riseSet}`;
     const line2 = `${location.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`;
 
@@ -261,6 +291,7 @@ export const App: React.FC = () => {
   }, [
     onboardingCompleted,
     forecast,
+    plannedDurationMinutes,
     location.name,
     lang,
     t,

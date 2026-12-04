@@ -72,6 +72,8 @@ export interface V12Strings {
   readonly torchGestureDesc: string;
   readonly torchTestBtn: string;
   readonly torchWebHint: string;
+  readonly torchBrightnessLabel: string;
+  readonly torchBrightnessHint: string;
   readonly moonLogTitle: string;
   readonly logWalkBtn: string;
   readonly loggedOk: string;
@@ -154,6 +156,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Agita dos veces rotando la muñeca para encender o apagar la linterna aunque la app esté en segundo plano (Android).',
     torchTestBtn: 'Probar linterna',
     torchWebHint: 'Disponible en la app Android instalada (.apk o Google Play).',
+    torchBrightnessLabel: 'Intensidad de linterna',
+    torchBrightnessHint: 'Regulación gradual en móviles Android 13+ compatibles.',
     moonLogTitle: 'Diario de Caminatas Lunares',
     logWalkBtn: 'Registrar noche',
     loggedOk: '¡Guardada en tu Diario!',
@@ -234,6 +238,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Sacseja dues vegades girant el canell per encendre o apagar la llanterna encara que l’app estigui en segon pla (Android).',
     torchTestBtn: 'Provar llanterna',
     torchWebHint: 'Disponible a l’app Android instal·lada (.apk o Google Play).',
+    torchBrightnessLabel: 'Intensitat de la llanterna',
+    torchBrightnessHint: 'Regulació gradual en mòbils Android 13+ compatibles.',
     moonLogTitle: 'Diari de Caminades Lunars',
     logWalkBtn: 'Registrar nit',
     loggedOk: 'Desada al teu Diari!',
@@ -314,6 +320,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Twist your wrist twice to toggle the LED flashlight even while MoonWalker is open in the background (Android).',
     torchTestBtn: 'Test flashlight',
     torchWebHint: 'Available in the installed Android app (.apk or Google Play).',
+    torchBrightnessLabel: 'Flashlight intensity',
+    torchBrightnessHint: 'Gradual dimming supported on Android 13+ devices.',
     moonLogTitle: 'Moonlit Walk Log',
     logWalkBtn: 'Log walk',
     loggedOk: 'Saved to your Log!',
@@ -394,6 +402,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Tournez deux fois le poignet pour allumer ou éteindre la lampe même en arrière-plan (Android).',
     torchTestBtn: 'Tester la lampe',
     torchWebHint: 'Disponible dans l’application Android installée (.apk ou Google Play).',
+    torchBrightnessLabel: 'Intensité de la lampe',
+    torchBrightnessHint: 'Réglage progressif compatible Android 13+.',
     moonLogTitle: 'Journal de Randonnées Lunaires',
     logWalkBtn: 'Enregistrer',
     loggedOk: 'Ajoutée au Journal !',
@@ -474,6 +484,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Drehe das Handgelenk zweimal, um die Taschenlampe auch im Hintergrund ein-/auszuschalten (Android).',
     torchTestBtn: 'Taschenlampe testen',
     torchWebHint: 'Verfügbar in der installierten Android-App (.apk / Google Play).',
+    torchBrightnessLabel: 'Leuchtstärke',
+    torchBrightnessHint: 'Stufenlose Helligkeit ab Android 13 (geräteabhängig).',
     moonLogTitle: 'Mondwander-Tagebuch',
     logWalkBtn: 'Tour loggen',
     loggedOk: 'Im Tagebuch gespeichert!',
@@ -554,6 +566,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'Vri håndleddet to ganger for å slå lommelykten av/på selv når appen er i bakgrunnen (Android).',
     torchTestBtn: 'Test lommelykt',
     torchWebHint: 'Tilgjengelig i Android-appen (.apk / Google Play).',
+    torchBrightnessLabel: 'Lysstyrke',
+    torchBrightnessHint: 'Trinnløs dimming på Android 13+ enheter.',
     moonLogTitle: 'Månetur-logg',
     logWalkBtn: 'Logg tur',
     loggedOk: 'Lagret i loggen!',
@@ -634,6 +648,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: '即使应用在后台运行，左右轻转手腕两次即可开关手电筒（Android）。',
     torchTestBtn: '测试手电筒',
     torchWebHint: '仅在安装的 Android 客户端（.apk / Google Play）中可用。',
+    torchBrightnessLabel: '手电筒亮度',
+    torchBrightnessHint: '支持 Android 13+ 设备逐级调节亮度。',
     moonLogTitle: '月夜徒步日记',
     logWalkBtn: '记录今晚',
     loggedOk: '已保存到日记！',
@@ -714,6 +730,8 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     torchGestureDesc: 'アプリがバックグラウンドにあっても、手首を2回ひねってLEDライトをオン／オフできます（Android）。',
     torchTestBtn: 'ライトをテスト',
     torchWebHint: 'インストール済みのAndroidアプリ（.apk / Google Play）で利用できます。',
+    torchBrightnessLabel: 'ライトの明るさ',
+    torchBrightnessHint: 'Android 13以降の対応端末で段階調光できます。',
     moonLogTitle: '月見ハイク日記',
     logWalkBtn: '記録する',
     loggedOk: '日記に保存しました！',
