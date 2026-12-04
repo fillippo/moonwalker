@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Footprints, MapPin, Moon, Settings, type LucideIcon } from 'lucide-react';
-import { initializeBilling, useEntitlementsStore } from '@/core/entitlements';
+import {
+  initializeBilling,
+  syncExistingPurchases,
+  useEntitlementsStore,
+} from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import {
   detectDebugBuild,
@@ -95,6 +99,7 @@ export const App: React.FC = () => {
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         useEntitlementsStore.getState().syncDayRollover();
+        void syncExistingPurchases();
       }
     };
     document.addEventListener('visibilitychange', onVis);

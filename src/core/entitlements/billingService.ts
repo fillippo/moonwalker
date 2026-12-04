@@ -119,34 +119,106 @@ export async function initializeBilling(): Promise<void> {
   }
 }
 
+let inFlightSync: Promise<ProPlanType> | null = null;
+
+function isOurProProduct(productIdentifier: string | undefined): boolean {
+  return (
+    productIdentifier === PRO_PRODUCT_IDS.LIFETIME ||
+    productIdentifier === PRO_PRODUCT_IDS.ANNUAL
+  );
+}
+
 /**
- * Consulta las compras activas del usuario en Google Play / App Store y actualiza el estado Pro.
+ * Confirma (acknowledge) ante Google Play cualquier compra o código promocional activo
+ * que haya sido canjeado fuera de la app (p. ej. enlace `play.google.com/redeem?code=...`),
+ * evitando la revocación automática de Google Play a las 72 horas.
+ */
+async function acknowledgeUnacknowledgedPurchases(
+  transactions: readonly Transaction[],
+): Promise<void> {
+  for (const tx of transactions) {
+    if (!isTransactionActive(tx)) continue;
+    if (!isOurProProduct(tx.productIdentifier)) continue;
+    if (tx.isAcknowledged !== false) continue;
+
+    const token = tx.purchaseToken || tx.transactionId;
+    if (!token) continue;
+
+    try {
+      await NativePurchases.acknowledgePurchase({ purchaseToken: token });
+    } catch {
+      // Se reintentará automáticamente en el siguiente arranque o regreso a primer plano
+    }
+  }
+}
+
+/**
+ * Consulta las compras activas del usuario en Google Play / App Store, confirma códigos
+ * promocionales canjeados externamente y actualiza el estado Pro sin degradar ante fallos offline.
  */
 export async function syncExistingPurchases(): Promise<ProPlanType> {
   if (!Capacitor.isNativePlatform()) {
     return useEntitlementsStore.getState().planType;
   }
 
-  try {
-    const allTx: Transaction[] = [];
-    const inapp = await NativePurchases.getPurchases({
-      productType: PURCHASE_TYPE.INAPP,
-      onlyCurrentEntitlements: true,
-    }).catch(() => ({ purchases: [] as Transaction[] }));
-    allTx.push(...(inapp.purchases ?? []));
-
-    const subs = await NativePurchases.getPurchases({
-      productType: PURCHASE_TYPE.SUBS,
-      onlyCurrentEntitlements: true,
-    }).catch(() => ({ purchases: [] as Transaction[] }));
-    allTx.push(...(subs.purchases ?? []));
-
-    const resolved = resolvePlanFromTransactions(allTx);
-    useEntitlementsStore.getState().setPlanType(resolved);
-    return resolved;
-  } catch {
-    return useEntitlementsStore.getState().planType;
+  if (inFlightSync) {
+    return inFlightSync;
   }
+
+  inFlightSync = (async () => {
+    try {
+      const allTx: Transaction[] = [];
+      let inappSucceeded = false;
+      let subsSucceeded = false;
+
+      // Consultas secuenciales sobre BillingClient para evitar race conditions
+      try {
+        const inapp = await NativePurchases.getPurchases({
+          productType: PURCHASE_TYPE.INAPP,
+          onlyCurrentEntitlements: true,
+        });
+        allTx.push(...(inapp.purchases ?? []));
+        inappSucceeded = true;
+      } catch {
+        // Error transitorio o sin conexión: no asumir "sin compras"
+      }
+
+      try {
+        const subs = await NativePurchases.getPurchases({
+          productType: PURCHASE_TYPE.SUBS,
+          onlyCurrentEntitlements: true,
+        });
+        allTx.push(...(subs.purchases ?? []));
+        subsSucceeded = true;
+      } catch {
+        // Error transitorio o sin conexión: no asumir "sin compras"
+      }
+
+      await acknowledgeUnacknowledgedPurchases(allTx);
+
+      const resolved = resolvePlanFromTransactions(allTx);
+      const currentPlan = useEntitlementsStore.getState().planType;
+
+      if (resolved !== 'free') {
+        useEntitlementsStore.getState().setPlanType(resolved);
+        return resolved;
+      }
+
+      // Solo revocar a 'free' si AMBAS consultas a la tienda tuvieron éxito
+      if (inappSucceeded && subsSucceeded) {
+        useEntitlementsStore.getState().setPlanType('free');
+        return 'free';
+      }
+
+      return currentPlan;
+    } catch {
+      return useEntitlementsStore.getState().planType;
+    } finally {
+      inFlightSync = null;
+    }
+  })();
+
+  return inFlightSync;
 }
 
 /**
@@ -180,6 +252,7 @@ export async function purchaseProPlan(plan: 'annual' | 'lifetime'): Promise<bool
     });
 
     if (isTransactionActive(tx)) {
+      await acknowledgeUnacknowledgedPurchases([tx]);
       useEntitlementsStore.getState().setPlanType(plan);
       useEntitlementsStore.getState().setBillingMetadata({
         isBusy: false,
