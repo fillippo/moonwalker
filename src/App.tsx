@@ -35,7 +35,7 @@ import {
   type TerrainHorizonProfile,
 } from '@/core/utils/horizonProfile';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { ProPaywallModal } from '@/design_system';
+import { ProPaywallModal, WelcomeTourOverlay } from '@/design_system';
 import { FavoritesScreen } from '@/features/favorites';
 import { ForecastScreen } from '@/features/forecast';
 import { HomeScreen } from '@/features/home';
@@ -66,6 +66,8 @@ export const App: React.FC = () => {
   const onboardingCompleted = useMoonWalkerStore((s) => s.onboardingCompleted);
   const activeTab = useMoonWalkerStore((s) => s.activeTab);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
+  const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -105,6 +107,19 @@ export const App: React.FC = () => {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [syncDayRollover]);
+
+  // Autoarranque del tour interactivo multiidioma la primera vez que se accede a Inicio
+  useEffect(() => {
+    if (!onboardingCompleted || settings.welcomeTourCompleted || welcomeTourOpen) return;
+    if (activeTab !== 'home') return;
+    const timer = setTimeout(() => {
+      const st = useMoonWalkerStore.getState();
+      if (st.onboardingCompleted && !st.settings.welcomeTourCompleted && !st.welcomeTourOpen) {
+        st.startWelcomeTour();
+      }
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [onboardingCompleted, settings.welcomeTourCompleted, welcomeTourOpen, activeTab, startWelcomeTour]);
 
   // Cargar perfil real de relieve DEM 30m (caché 30 días) cuando el modo Auto está activo en Pro
   useEffect(() => {
@@ -173,10 +188,11 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
+    if (!onboardingCompleted) return;
     const controller = new AbortController();
     void loadWeather(false, controller.signal);
     return () => controller.abort();
-  }, [loadWeather]);
+  }, [loadWeather, onboardingCompleted]);
 
   // Activación automática del filtro rojo OLED al anochecer (solo MoonWalker Pro)
   // Respeta siempre si el usuario apagó el filtro manualmente durante esta noche (evita bloqueos)
@@ -341,6 +357,7 @@ export const App: React.FC = () => {
               <button
                 key={id}
                 type="button"
+                data-tour={`nav-${id}`}
                 onClick={() => setActiveTab(id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`mw-nav-item ${isActive ? 'is-active' : ''}`}
@@ -355,6 +372,9 @@ export const App: React.FC = () => {
 
       {/* Modal global de suscripción / compra única MoonWalker Pro */}
       <ProPaywallModal />
+
+      {/* Tour interactivo multiidioma de bienvenida */}
+      <WelcomeTourOverlay />
     </div>
   );
 };

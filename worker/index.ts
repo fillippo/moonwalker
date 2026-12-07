@@ -311,6 +311,58 @@ async function handleHorizonProxy(
   }
 }
 
+interface CloudflareGeoProperties {
+  latitude?: string | number;
+  longitude?: string | number;
+  city?: string;
+  region?: string;
+  country?: string;
+}
+
+/**
+ * Devuelve la ubicación aproximada (ciudad / país / coordenadas redondeadas a 2 decimales)
+ * usando los metadatos perimetrales de Cloudflare sin almacenar ni registrar ninguna IP.
+ * Sirve para inicializar automáticamente la ubicación real del usuario en cualquier país del mundo.
+ */
+function handleGeoLookup(request: Request): Response {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const cf = (request as Request & { cf?: CloudflareGeoProperties }).cf;
+  const lat = cf?.latitude !== undefined ? Number(cf.latitude) : NaN;
+  const lon = cf?.longitude !== undefined ? Number(cf.longitude) : NaN;
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) {
+    return jsonError(404, 'Approximate geolocation unavailable');
+  }
+
+  const city = typeof cf?.city === 'string' ? cf.city.trim() : '';
+  const region = typeof cf?.region === 'string' ? cf.region.trim() : '';
+  const country = typeof cf?.country === 'string' ? cf.country.trim() : '';
+
+  const payload = {
+    latitude: Number(lat.toFixed(2)),
+    longitude: Number(lon.toFixed(2)),
+    city: city || region || country || 'My location',
+    region: [region && region !== city ? region : '', country].filter(Boolean).join(', '),
+    country,
+    source: 'cloudflare-edge-approx',
+  };
+
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'private, no-store',
+      ...CORS_HEADERS,
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -320,6 +372,9 @@ export default {
     }
     if (url.pathname === '/api/horizon') {
       return handleHorizonProxy(request, url, ctx);
+    }
+    if (url.pathname === '/api/geo') {
+      return handleGeoLookup(request);
     }
 
     return env.ASSETS.fetch(request);

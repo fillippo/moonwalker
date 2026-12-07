@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { SUPPORTED_LANGUAGES, TOUR_STRINGS } from '../index';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+
+describe('Welcome Tour i18n & state', () => {
+  it('provides all 12 welcome tour steps and controls in all 8 supported languages', () => {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const dict = TOUR_STRINGS[lang.code];
+      expect(dict, `Missing tour dictionary for ${lang.code}`).toBeDefined();
+      expect(dict.steps).toHaveLength(12);
+      expect(dict.pillToOptimal.length).toBeGreaterThan(0);
+      expect(dict.pillToNow.length).toBeGreaterThan(0);
+      expect(dict.replayBtn.length).toBeGreaterThan(0);
+
+      for (const step of dict.steps) {
+        expect(step.title.trim().length).toBeGreaterThan(3);
+        expect(step.body.trim().length).toBeGreaterThan(15);
+      }
+    }
+  });
+
+  it('starts and finishes welcome tour cleanly and replaces default presets on first location setup', () => {
+    const store = useMoonWalkerStore.getState();
+    store.completeOnboardingWithLocation({
+      id: 'geo_51.51_-0.13',
+      name: 'London',
+      region: 'England, GB',
+      latitude: 51.51,
+      longitude: -0.13,
+      isPrimary: true,
+    });
+
+    const afterLoc = useMoonWalkerStore.getState();
+    expect(afterLoc.onboardingCompleted).toBe(true);
+    expect(afterLoc.savedLocations).toHaveLength(1);
+    expect(afterLoc.savedLocations[0].name).toBe('London');
+    expect(afterLoc.selectedLocationId).toBe('geo_51.51_-0.13');
+
+    afterLoc.startWelcomeTour();
+    expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(true);
+    expect(useMoonWalkerStore.getState().activeTab).toBe('home');
+
+    useMoonWalkerStore.getState().finishWelcomeTour();
+    expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(false);
+    expect(useMoonWalkerStore.getState().settings.welcomeTourCompleted).toBe(true);
+  });
+});

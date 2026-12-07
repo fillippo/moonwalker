@@ -32,3 +32,4 @@ export { ProBadge } from './ProBadge';
 export type { ProBadgeProps } from './ProBadge';
 
 export { ProPaywallModal } from './ProPaywallModal';
+export { WelcomeTourOverlay } from './WelcomeTourOverlay';

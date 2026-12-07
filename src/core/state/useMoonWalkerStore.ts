@@ -36,6 +36,8 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly wristTorchBrightnessPercent: number;
   /** Última vista recordada en la pestaña Pronóstico ('7d' o 'month') */
   readonly forecastViewMode: '7d' | 'month';
+  /** Si el usuario ya completó o saltó el tour interactivo de bienvenida */
+  readonly welcomeTourCompleted: boolean;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -68,6 +70,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   wristTorchGestureEnabled: false,
   wristTorchBrightnessPercent: 100,
   forecastViewMode: '7d',
+  welcomeTourCompleted: false,
 };
 
 function getTodayIsoLocal(): string {
@@ -154,9 +157,14 @@ interface MoonWalkerState extends PersistedSlice {
   selectedDateIso: string;
   /** Hora opcional a la que saltar al abrir Home (ej. desde el Planificador) */
   jumpToUtcMs: number | null;
+  /** Estado abierto/cerrado del Tour Interactivo de Bienvenida */
+  welcomeTourOpen: boolean;
 
   setActiveTab: (tab: AppTab) => void;
+  startWelcomeTour: () => void;
+  finishWelcomeTour: () => void;
   completeOnboarding: () => void;
+  completeOnboardingWithLocation: (location: SavedLocation) => void;
   selectLocation: (locationId: string) => void;
   addLocation: (location: SavedLocation, selectImmediately?: boolean) => void;
   replaceActiveLocation: (location: SavedLocation) => void;
@@ -189,11 +197,39 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     activeTab: 'home',
     selectedDateIso: getTodayIsoLocal(),
     jumpToUtcMs: null,
+    welcomeTourOpen: false,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
 
+    startWelcomeTour: () => {
+      set({ activeTab: 'home', welcomeTourOpen: true });
+    },
+
+    finishWelcomeTour: () => {
+      set((state) => ({
+        welcomeTourOpen: false,
+        settings: { ...state.settings, welcomeTourCompleted: true },
+      }));
+      save();
+    },
+
     completeOnboarding: () => {
       set({ onboardingCompleted: true });
+      save();
+    },
+
+    completeOnboardingWithLocation: (location) => {
+      const stamped: SavedLocation = {
+        ...location,
+        isPrimary: true,
+        createdAtUtcMs: Date.now(),
+      };
+      set({
+        onboardingCompleted: true,
+        savedLocations: [stamped],
+        selectedLocationId: stamped.id,
+        jumpToUtcMs: null,
+      });
       save();
     },
 

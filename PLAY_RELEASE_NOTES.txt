@@ -1,0 +1,30 @@
+<es-ES>
+- Nuevo tour interactivo de bienvenida en 8 idiomas con autoarranque, pulsaciones guiadas, explicación de cada pestaña y opción de repetirlo.
+- El simulador arranca ahora en la hora actual con botón rápido Óptima ↔ Ahora y fecha/hora ampliadas en negrita.
+- Detección automática de tu ciudad en cualquier país del mundo al iniciar por primera vez (GPS nativo Android + respaldo mundial).
+</es-ES>
+<ca>
+- Nou tour interactiu de benvinguda en 8 idiomes amb autoarrencada, pulsacions guiades, explicació de cada pestanya i opció de repetir-lo.
+- El simulador arrenca ara a l'hora actual amb botó ràpid Òptima ↔ Ara i data/hora ampliades en negreta.
+- Detecció automàtica de la teva ciutat a qualsevol país del món en iniciar per primer cop (GPS natiu Android + suport mundial).
+</ca>
+<de-DE>
+- Neue interaktive Willkommens-Tour in 8 Sprachen mit Autostart, animierten Tipps, Erklärung aller Tabs und Wiederholungsoption.
+- Der Simulator startet jetzt bei der aktuellen Uhrzeit mit Schnellwechsel Optimal ↔ Jetzt und vergrößerter Datums-/Uhrzeitanzeige.
+- Automatische weltweite Standorterkennung beim ersten Start (natives Android-GPS + weltweites Fallback).
+</de-DE>
+<en-GB>
+- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
+- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
+- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+</en-GB>
+<en-US>
+- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
+- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
+- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+</en-US>
+<fr-FR>
+- Nouvelle visite guidée interactive en 8 langues avec démarrage automatique, touches animées, présentation de chaque onglet et relecture.
+- Le simulateur démarre désormais sur l'heure actuelle avec bascule Optimale ↔ Maintenant et date/heure agrandies en gras.
+- Détection automatique de votre ville partout dans le monde au premier lancement (GPS natif Android + secours mondial).
+</fr-FR>

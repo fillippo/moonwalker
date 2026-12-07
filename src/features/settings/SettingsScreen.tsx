@@ -7,6 +7,7 @@ import {
   EyeOff,
   Flashlight,
   Globe,
+  HelpCircle,
   Moon,
   Mountain,
   RotateCcw,
@@ -51,8 +52,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   horizonProfile = null,
   forecast,
 }) => {
-  const { lang, t, v12, setLanguage } = useI18n();
+  const { lang, t, v12, tour, setLanguage } = useI18n();
   const settings = useMoonWalkerStore((s) => s.settings);
+  const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const moonLogEntries = useMoonLogStore((s) => s.entries);
@@ -1207,6 +1209,46 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ))}
           </div>
         )}
+      </GlassCard>
+
+      {/* Repetir Tour Interactivo de Bienvenida */}
+      <GlassCard variant="subtle" padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+          <HelpCircle size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '14px', fontWeight: 700 }}>
+            {tour.replayTitle}
+          </span>
+        </div>
+        <p
+          style={{
+            margin: '0 0 10px',
+            fontSize: '12px',
+            lineHeight: 1.45,
+            color: 'var(--mw-text-secondary)',
+          }}
+        >
+          {tour.replayDesc}
+        </p>
+        <button
+          type="button"
+          onClick={startWelcomeTour}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 13px',
+            borderRadius: '11px',
+            border: '1px solid var(--mw-border-hero)',
+            background: 'var(--mw-gold-soft)',
+            color: 'var(--mw-gold)',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={13} />
+          <span>{tour.replayBtn}</span>
+        </button>
       </GlassCard>
 
       {/* Privacidad y Caché */}

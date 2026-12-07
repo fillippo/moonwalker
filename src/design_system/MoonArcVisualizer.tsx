@@ -30,7 +30,7 @@ export interface MoonArcVisualizerProps {
 }
 
 const PADDING = {
-  top: 40,
+  top: 44,
   right: 14,
   bottom: 30,
   left: 40,
@@ -753,40 +753,85 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
           : current.moon.position.trend === 'setting'
             ? '↘'
             : '★';
-      const hudText = `${formatLocalTime(current.timestampUtcMs, lang)} · ${formatAltitudeDeg(curAlt)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)} ${trendArrow}`;
 
-      // Píldora HUD ampliada y de alta legibilidad para lectura rápida en móvil de noche
+      const timeStr = formatLocalTime(current.timestampUtcMs, lang);
+      const dateStr = formatLocalShortDate(current.timestampUtcMs, lang);
+      const telemetryStr = ` · ${formatAltitudeDeg(curAlt)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)} ${trendArrow}`;
+
+      // Píldora HUD ampliada: hora en negrita extra grande + fecha clara + telemetría
       const isNarrow = width < 360;
-      const hudFontSize = isNarrow ? 13.5 : 15;
-      ctx.font = `700 ${hudFontSize}px Inter, sans-serif`;
-      const textW = ctx.measureText(hudText).width;
-      const pillW = Math.min(width - 8, textW + 24);
-      const pillH = 32;
+      const timeFont = `800 ${isNarrow ? 16.5 : 18}px Inter, sans-serif`;
+      const dateFont = `700 ${isNarrow ? 11.5 : 12.5}px Inter, sans-serif`;
+      const metaFont = `600 ${isNarrow ? 11 : 12}px Inter, sans-serif`;
+
+      ctx.font = timeFont;
+      const timeW = ctx.measureText(timeStr).width;
+      const gapAfterTime = 7;
+      ctx.font = dateFont;
+      const dateW = ctx.measureText(dateStr).width;
+      ctx.font = metaFont;
+      const metaW = ctx.measureText(telemetryStr).width;
+
+      const showDateInPill = timeW + gapAfterTime + dateW + metaW + 28 <= width - 8;
+      const contentW = showDateInPill
+        ? timeW + gapAfterTime + dateW + metaW
+        : timeW + metaW;
+
+      const pillW = Math.min(width - 8, contentW + 24);
+      const pillH = 36;
       const pillX = Math.max(4, Math.min(width - pillW - 4, curX - pillW / 2));
-      const pillY = 3;
+      const pillY = 2;
 
       ctx.fillStyle = nightVision
         ? 'rgba(18, 3, 6, 0.98)'
         : aboveHorizon
-          ? 'rgba(19, 28, 51, 0.96)'
-          : 'rgba(19, 28, 51, 0.88)';
+          ? 'rgba(16, 25, 48, 0.97)'
+          : 'rgba(16, 25, 48, 0.90)';
       ctx.strokeStyle = aboveHorizon
         ? nightVision
-          ? 'rgba(216, 74, 74, 0.6)'
-          : 'rgba(247, 210, 106, 0.62)'
+          ? 'rgba(224, 72, 62, 0.72)'
+          : 'rgba(247, 210, 106, 0.72)'
         : nightVision
-          ? 'rgba(104, 33, 33, 0.5)'
-          : 'rgba(164, 176, 192, 0.42)';
-      ctx.lineWidth = 1.25;
+          ? 'rgba(130, 38, 38, 0.58)'
+          : 'rgba(164, 176, 192, 0.50)';
+      ctx.lineWidth = 1.35;
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 999);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = aboveHorizon ? palette.starlight : palette.cloudGray;
-      ctx.textAlign = 'center';
+      const centerY = pillY + pillH / 2 + 0.5;
+      let cursorX = pillX + (pillW - contentW) / 2;
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(hudText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+
+      // 1) Hora destacada en negrita grande
+      ctx.font = timeFont;
+      ctx.fillStyle = nightVision
+        ? palette.accentGold
+        : aboveHorizon
+          ? '#FFFFFF'
+          : palette.starlight;
+      ctx.fillText(timeStr, cursorX, centerY);
+      cursorX += timeW;
+
+      // 2) Fecha corta en acento dorado / rojo OLED
+      if (showDateInPill) {
+        cursorX += gapAfterTime;
+        ctx.font = dateFont;
+        ctx.fillStyle = nightVision
+          ? palette.starlight
+          : aboveHorizon
+            ? palette.accentGold
+            : palette.moonSilver;
+        ctx.fillText(dateStr, cursorX, centerY + 0.5);
+        cursorX += dateW;
+      }
+
+      // 3) Altitud + Azimut + Tendencia
+      ctx.font = metaFont;
+      ctx.fillStyle = nightVision ? palette.cloudGray : palette.cloudGray;
+      ctx.fillText(telemetryStr, cursorX, centerY + 0.5);
     }
 
     ctx.restore();

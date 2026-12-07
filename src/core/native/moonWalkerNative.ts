@@ -11,6 +11,15 @@ export interface MoonWalkerLiveSurfacePayload {
   readonly persistentEnabled: boolean;
 }
 
+export interface NativeLocationResult {
+  readonly ok: boolean;
+  readonly latitude?: number;
+  readonly longitude?: number;
+  readonly city?: string;
+  readonly region?: string;
+  readonly reason?: string;
+}
+
 interface MoonWalkerNativePluginAPI {
   getBuildInfo(): Promise<{ isDebuggable: boolean; platform: string }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -22,6 +31,7 @@ interface MoonWalkerNativePluginAPI {
   setTorchGestureEnabled(options: { enabled: boolean; brightnessPercent?: number }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
   setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
   toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
+  getCurrentLocation(): Promise<NativeLocationResult>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -151,6 +161,149 @@ export async function toggleNativeTorch(brightnessPercent = 100): Promise<boolea
   } catch {
     return null;
   }
+}
+
+export async function getNativeCurrentLocation(): Promise<NativeLocationResult | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    return await MoonWalkerNative.getCurrentLocation();
+  } catch {
+    return null;
+  }
+}
+
+export interface ApproximateGeoLocation {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly city: string;
+  readonly region: string;
+  readonly country?: string;
+}
+
+function resolveGeoEndpoint(): string {
+  if (typeof window !== 'undefined' && window.location) {
+    const { protocol, hostname } = window.location;
+    if (
+      (protocol === 'https:' || protocol === 'http:') &&
+      hostname.endsWith('.workers.dev')
+    ) {
+      return '/api/geo';
+    }
+  }
+  return 'https://moonwalker.alvarvaillo.workers.dev/api/geo';
+}
+
+/**
+ * Detecta la ciudad y coordenadas aproximadas (~1,1 km) del usuario en cualquier país del mundo
+ * mediante el borde de Cloudflare (`/api/geo`), sin requerir permisos ni almacenar IP.
+ */
+export async function detectApproximateGeoLocation(): Promise<ApproximateGeoLocation | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const res = await fetch(resolveGeoEndpoint(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<ApproximateGeoLocation>;
+    if (
+      typeof data.latitude === 'number' &&
+      Number.isFinite(data.latitude) &&
+      typeof data.longitude === 'number' &&
+      Number.isFinite(data.longitude)
+    ) {
+      return {
+        latitude: Number(data.latitude.toFixed(4)),
+        longitude: Number(data.longitude.toFixed(4)),
+        city: typeof data.city === 'string' && data.city.trim() ? data.city.trim() : '',
+        region: typeof data.region === 'string' ? data.region.trim() : '',
+        country: typeof data.country === 'string' ? data.country.trim() : undefined,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Obtiene la ubicación actual del dispositivo de forma fiable en Android nativo, iOS y Web:
+ * 1) En Android nativo pide permisos reales del sistema y usa LocationManager + Geocoder (ciudad real).
+ * 2) En Web/iOS usa `navigator.geolocation` enriquecido con el nombre de ciudad cercano si coincide.
+ */
+export async function getDeviceCurrentLocation(fallbackName: string): Promise<{
+  ok: true;
+  latitude: number;
+  longitude: number;
+  name: string;
+  region: string;
+} | {
+  ok: false;
+  reason: 'denied' | 'unavailable';
+}> {
+  if (Capacitor.isNativePlatform()) {
+    const nativeRes = await getNativeCurrentLocation();
+    if (
+      nativeRes?.ok &&
+      typeof nativeRes.latitude === 'number' &&
+      typeof nativeRes.longitude === 'number'
+    ) {
+      const lat = Number(nativeRes.latitude.toFixed(4));
+      const lon = Number(nativeRes.longitude.toFixed(4));
+      const approx =
+        !nativeRes.city
+          ? await detectApproximateGeoLocation()
+          : null;
+      const approxMatches =
+        approx !== null &&
+        Math.abs(approx.latitude - lat) < 0.7 &&
+        Math.abs(approx.longitude - lon) < 0.7;
+      const name = nativeRes.city || (approxMatches && approx.city ? approx.city : fallbackName);
+      const region =
+        nativeRes.region ||
+        (approxMatches && approx.region ? approx.region : `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`);
+      return { ok: true, latitude: lat, longitude: lon, name, region };
+    }
+    if (nativeRes && nativeRes.reason === 'denied') {
+      return { ok: false, reason: 'denied' };
+    }
+  }
+
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(4));
+        const lon = Number(pos.coords.longitude.toFixed(4));
+        const approx = await detectApproximateGeoLocation();
+        const approxMatches =
+          approx !== null &&
+          Math.abs(approx.latitude - lat) < 0.7 &&
+          Math.abs(approx.longitude - lon) < 0.7;
+        resolve({
+          ok: true,
+          latitude: lat,
+          longitude: lon,
+          name: approxMatches && approx.city ? approx.city : fallbackName,
+          region:
+            approxMatches && approx.region
+              ? approx.region
+              : `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+        });
+      },
+      (err) => {
+        resolve({ ok: false, reason: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable' });
+      },
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 600_000 },
+    );
+  });
 }
 
 /** Devuelve el emoji lunar más fiel a la fase sinódica (0..1) */

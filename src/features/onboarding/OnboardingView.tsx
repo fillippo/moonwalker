@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Compass, Globe, LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, useI18n, type AppLanguage } from '@/core/i18n';
+import {
+  detectApproximateGeoLocation,
+  getDeviceCurrentLocation,
+} from '@/core/native/moonWalkerNative';
 import { searchLocationsByName } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { GlassCard, NightVisionToggle, RealisticMoonWidget } from '@/design_system';
@@ -8,64 +12,77 @@ import type { SavedLocation } from '@/domain/models';
 
 export const OnboardingView: React.FC = () => {
   const { lang, t, setLanguage } = useI18n();
-  const addLocation = useMoonWalkerStore((s) => s.addLocation);
-  const completeOnboarding = useMoonWalkerStore((s) => s.completeOnboarding);
-  const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
+  const completeOnboardingWithLocation = useMoonWalkerStore(
+    (s) => s.completeOnboardingWithLocation,
+  );
 
   const [showManualSearch, setShowManualSearch] = useState(false);
   const [gpsStatusKey, setGpsStatusKey] = useState<'gpsUnavailable' | 'gpsSkipped' | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [detectedGeoLoc, setDetectedGeoLoc] = useState<SavedLocation | null>(null);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SavedLocation[]>(savedLocations);
+  const [results, setResults] = useState<SavedLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  const handleUseGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsStatusKey('gpsUnavailable');
-      setShowManualSearch(true);
-      return;
-    }
+  // Detectar silenciosamente la ciudad/país real del usuario al arrancar por primera vez (0 permisos, mundial)
+  useEffect(() => {
+    let cancelled = false;
+    void detectApproximateGeoLocation().then((approx) => {
+      if (cancelled || !approx) return;
+      const loc: SavedLocation = {
+        id: `geo_${approx.latitude.toFixed(2)}_${approx.longitude.toFixed(2)}`,
+        name: approx.city || t.onboarding.myLocationName,
+        region: approx.region || `${approx.latitude.toFixed(2)}°, ${approx.longitude.toFixed(2)}°`,
+        latitude: approx.latitude,
+        longitude: approx.longitude,
+        isPrimary: true,
+      };
+      setDetectedGeoLoc(loc);
+      setResults((prev) => (prev.length === 0 ? [loc] : prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [t.onboarding.myLocationName]);
 
+  const handleUseGps = async () => {
     setIsLocating(true);
     setGpsStatusKey(null);
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lon = Number(pos.coords.longitude.toFixed(4));
-        addLocation(
-          {
-            id: `gps_${lat.toFixed(2)}_${lon.toFixed(2)}`,
-            name: t.onboarding.myLocationName,
-            region: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
-            latitude: lat,
-            longitude: lon,
-            isPrimary: true,
-          },
-          true,
-        );
-        setIsLocating(false);
-        completeOnboarding();
-      },
-      () => {
-        // Nunca bloquear la app si se rechaza GPS: abrir inmediatamente buscador manual
-        setIsLocating(false);
-        setGpsStatusKey('gpsSkipped');
-        setShowManualSearch(true);
-      },
-      {
-        enableHighAccuracy: false, // bajo consumo de batería
-        timeout: 7_000,
-        maximumAge: 600_000,
-      },
-    );
+    const res = await getDeviceCurrentLocation(t.onboarding.myLocationName);
+    setIsLocating(false);
+
+    if (res.ok) {
+      completeOnboardingWithLocation({
+        id: `gps_${res.latitude.toFixed(2)}_${res.longitude.toFixed(2)}`,
+        name: res.name,
+        region: res.region,
+        latitude: res.latitude,
+        longitude: res.longitude,
+        isPrimary: true,
+      });
+      return;
+    }
+
+    // Si GPS falla o se deniega, ofrecer inmediatamente la ciudad aproximada detectada (o búsqueda mundial)
+    if (detectedGeoLoc) {
+      setResults([detectedGeoLoc]);
+    }
+    setGpsStatusKey(res.reason === 'denied' ? 'gpsSkipped' : 'gpsUnavailable');
+    setShowManualSearch(true);
   };
 
   const handleSearch = async (text: string) => {
     setQuery(text);
+    const trimmed = text.trim();
+    if (trimmed.length < 2) {
+      setResults(detectedGeoLoc ? [detectedGeoLoc] : []);
+      setIsSearching(false);
+      return;
+    }
     setIsSearching(true);
     try {
-      const found = await searchLocationsByName(text);
+      const found = await searchLocationsByName(trimmed);
       setResults(found);
     } finally {
       setIsSearching(false);
@@ -73,8 +90,7 @@ export const OnboardingView: React.FC = () => {
   };
 
   const handlePickLocation = (loc: SavedLocation) => {
-    addLocation(loc, true);
-    completeOnboarding();
+    completeOnboardingWithLocation(loc);
   };
 
   return (
@@ -169,7 +185,7 @@ export const OnboardingView: React.FC = () => {
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
             <button
               type="button"
-              onClick={handleUseGps}
+              onClick={() => void handleUseGps()}
               disabled={isLocating}
               style={{
                 width: '100%',
@@ -190,6 +206,41 @@ export const OnboardingView: React.FC = () => {
               <LocateFixed size={18} />
               <span>{isLocating ? t.onboarding.locating : t.onboarding.useGps}</span>
             </button>
+
+            {detectedGeoLoc && (
+              <button
+                type="button"
+                onClick={() => handlePickLocation(detectedGeoLoc)}
+                style={{
+                  width: '100%',
+                  minHeight: '48px',
+                  borderRadius: '16px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface)',
+                  color: 'var(--mw-text-primary)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  padding: '0 14px',
+                }}
+              >
+                <MapPin size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <span
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {detectedGeoLoc.name}
+                  {detectedGeoLoc.region ? ` · ${detectedGeoLoc.region}` : ''}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

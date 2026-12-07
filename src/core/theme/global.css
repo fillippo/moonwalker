@@ -212,6 +212,30 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   }
 }
 
+@keyframes mwTourRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.55);
+    opacity: 0.95;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.75);
+    opacity: 0.15;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.05);
+    opacity: 0;
+  }
+}
+
+@keyframes mwTourDotPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.16);
+  }
+}
+
 /* App Shell responsivo (móvil + escritorio) */
 .mw-app-shell {
   min-height: 100vh;

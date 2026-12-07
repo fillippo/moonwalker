@@ -5,10 +5,12 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronUp,
+  Clock,
   Cloud,
   Compass,
   Crown,
   FileText,
+  HelpCircle,
   MapPin,
   Moon,
   Mountain,
@@ -119,13 +121,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   isRefreshing,
   onRefresh,
 }) => {
-  const { lang, t, v12 } = useI18n();
+  const { lang, t, v12, tour } = useI18n();
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
   const clearJumpToUtcMs = useMoonWalkerStore((s) => s.clearJumpToUtcMs);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -249,9 +252,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return bestIdx;
   }, [extendedEvaluations, liveNowUtcMs]);
 
-  const [viewStartIndex, setViewStartIndex] = useState<number>(defaultViewStart);
-  const [selectedIndex, setSelectedIndex] = useState<number>(optimalStartIndex);
-  const lastHapticIdxRef = useRef<number>(optimalStartIndex);
+  const computeNowViewStart = (targetNowIdx: number): number => {
+    if (
+      targetNowIdx < defaultViewStart + 4 ||
+      targetNowIdx > defaultViewStart + VISIBLE_STEPS - 12
+    ) {
+      return Math.max(0, Math.min(maxViewStart, targetNowIdx - Math.floor(VISIBLE_STEPS * 0.45)));
+    }
+    return defaultViewStart;
+  };
+
+  const initialAnchorIndex =
+    viewingToday && nowIndex !== null ? nowIndex : optimalStartIndex;
+  const initialViewStart =
+    viewingToday && nowIndex !== null ? computeNowViewStart(nowIndex) : defaultViewStart;
+
+  const [viewStartIndex, setViewStartIndex] = useState<number>(initialViewStart);
+  const [selectedIndex, setSelectedIndex] = useState<number>(initialAnchorIndex);
+  const lastHapticIdxRef = useRef<number>(initialAnchorIndex);
+  const optimalStartIndexRef = useRef<number>(optimalStartIndex);
+  optimalStartIndexRef.current = optimalStartIndex;
+  const nowIndexRef = useRef<number | null>(nowIndex);
+  nowIndexRef.current = nowIndex;
   const compass = useDeviceCompass({ autoStart: isPro });
 
   // Referencias a los 3 bloques verticales limpios (sin cortes al hacer scroll):
@@ -346,7 +368,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [isLiveTracking, nowIndex, maxViewStart]);
 
-  // Al cambiar de fecha, ubicación o recibir salto desde el Planificador, centrar en la Noche Operativa
+  // Al iniciar, cambiar de fecha/ubicación o saltar desde Planificador/Calendario:
+  // - Si hay salto explícito (jumpToUtcMs), ir a esa hora exacta.
+  // - Si es Hoy y "Ahora" está dentro del rango, orientar por defecto en la hora actual ("Ahora").
+  // - Para fechas futuras, abrir en el inicio de la Ventana Óptima de esa noche.
   useEffect(() => {
     if (jumpToUtcMs !== null) {
       let closest = defaultViewStart;
@@ -364,17 +389,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       clearJumpToUtcMs();
       return;
     }
+
     setIsLiveTracking(false);
-    setViewStartIndex(defaultViewStart);
-    setSelectedIndex(optimalStartIndex);
+    const currentNowIdx = nowIndexRef.current;
+    if (viewingToday && currentNowIdx !== null) {
+      const nextViewStart =
+        currentNowIdx < defaultViewStart + 4 ||
+        currentNowIdx > defaultViewStart + VISIBLE_STEPS - 12
+          ? Math.max(0, Math.min(maxViewStart, currentNowIdx - Math.floor(VISIBLE_STEPS * 0.45)))
+          : defaultViewStart;
+      setViewStartIndex(nextViewStart);
+      setSelectedIndex(currentNowIdx);
+    } else {
+      setViewStartIndex(defaultViewStart);
+      setSelectedIndex(optimalStartIndexRef.current);
+    }
   }, [
     selectedDateIso,
     location.id,
-    optimalStartIndex,
+    viewingToday,
     jumpToUtcMs,
     clearJumpToUtcMs,
-    extendedEvaluations,
     defaultViewStart,
+    maxViewStart,
   ]);
 
   // Contador de 1s mientras dure la prueba gratuita de 30s del arco 72h en plan Básico
@@ -457,6 +494,69 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     triggerSubtleHaptic();
   };
 
+  // Sincronización con el Tour Interactivo de Bienvenida (scroll limpio entre bloques + demo reversible del slider)
+  const tourSavedIdxRef = useRef<number | null>(null);
+  const selectedIndexRef = useRef<number>(selectedIndex);
+  selectedIndexRef.current = selectedIndex;
+
+  useEffect(() => {
+    let demoInterval: ReturnType<typeof setInterval> | null = null;
+
+    const onTourScrollBlock = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ block?: 0 | 1 | 2 }>).detail;
+      if (detail?.block === 0 || detail?.block === 1 || detail?.block === 2) {
+        scrollToBlock(detail.block, 'smooth');
+      }
+    };
+
+    const onTourDemoScrub = (evt: Event) => {
+      const active = Boolean((evt as CustomEvent<{ active?: boolean }>).detail?.active);
+      if (demoInterval) {
+        clearInterval(demoInterval);
+        demoInterval = null;
+      }
+      if (active) {
+        if (tourSavedIdxRef.current === null) {
+          tourSavedIdxRef.current = selectedIndexRef.current;
+        }
+        const baseIdx = tourSavedIdxRef.current;
+        const maxAllowed = Math.min(
+          extendedEvaluations.length - 1,
+          defaultViewStart + VISIBLE_STEPS,
+        );
+        const minAllowed = defaultViewStart;
+        const spanForward = maxAllowed - baseIdx >= 20;
+        const dir = spanForward ? 1 : -1;
+        let step = 0;
+        const maxSteps = 20;
+        demoInterval = setInterval(() => {
+          step += 1;
+          const phase = step <= maxSteps ? step : Math.max(0, maxSteps * 2 - step);
+          const next = Math.max(minAllowed, Math.min(maxAllowed, baseIdx + dir * phase));
+          setSelectedIndex(next);
+          if (step >= maxSteps * 2) {
+            step = 0;
+          }
+        }, 120);
+      } else if (tourSavedIdxRef.current !== null) {
+        setSelectedIndex(tourSavedIdxRef.current);
+        tourSavedIdxRef.current = null;
+      }
+    };
+
+    window.addEventListener('mw-tour-scroll-block', onTourScrollBlock);
+    window.addEventListener('mw-tour-demo-scrub', onTourDemoScrub);
+    return () => {
+      if (demoInterval) clearInterval(demoInterval);
+      window.removeEventListener('mw-tour-scroll-block', onTourScrollBlock);
+      window.removeEventListener('mw-tour-demo-scrub', onTourDemoScrub);
+      if (tourSavedIdxRef.current !== null) {
+        setSelectedIndex(tourSavedIdxRef.current);
+        tourSavedIdxRef.current = null;
+      }
+    };
+  }, [defaultViewStart, extendedEvaluations.length]);
+
   const handleJumpToOptimalStart = () => {
     setIsLiveTracking(false);
     setViewStartIndex(defaultViewStart);
@@ -464,10 +564,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     triggerSubtleHaptic();
   };
 
+  const handleJumpToNowFree = () => {
+    if (nowIndex === null) return;
+    setIsLiveTracking(false);
+    setViewStartIndex(computeNowViewStart(nowIndex));
+    setSelectedIndex(nowIndex);
+    triggerSubtleHaptic();
+  };
+
   const safeViewStart = Math.max(0, Math.min(maxViewStart, viewStartIndex));
   const viewEndIndex = Math.min(extendedEvaluations.length - 1, safeViewStart + VISIBLE_STEPS);
   const safeIdx = Math.max(safeViewStart, Math.min(viewEndIndex, selectedIndex));
   const isPannedAway = safeViewStart !== defaultViewStart;
+  const isAtOptimalStart =
+    Boolean(activeWindow) && Math.abs(safeIdx - optimalStartIndex) <= 1 && !isLiveTracking;
+
+  const handleToggleOptimalVsNow = (scrollToSim = false) => {
+    if (isAtOptimalStart && nowIndex !== null) {
+      handleJumpToNowFree();
+    } else {
+      handleJumpToOptimalStart();
+    }
+    if (scrollToSim) {
+      scrollToBlock(1, 'smooth');
+    }
+  };
 
   // En modo "En Vivo", calcular posición lunar y meteo para el minuto exacto actual (liveNowUtcMs)
   const current: HourlyMoonEvaluation = useMemo(() => {
@@ -915,8 +1036,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ref={blockTopRef}
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
       >
-      {/* Header: Selector de ubicación + Actualizar + Toggle Visión Nocturna */}
+      {/* Header: Selector de ubicación + Tour (?) + Actualizar + Toggle Visión Nocturna */}
       <header
+        data-tour="header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -973,6 +1095,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={startWelcomeTour}
+            aria-label={tour.helpBtnAria}
+            title={tour.helpBtnAria}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface)',
+              color: 'var(--mw-gold)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <HelpCircle size={15} />
+          </button>
           <button
             type="button"
             onClick={onRefresh}
@@ -1061,6 +1202,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada */}
       {activeWindow && (
+        <div data-tour="optimal-window">
         <GlassCard variant="hero" padding="md" onClick={openOptimalWindowZoom}>
           <div
             style={{
@@ -1213,6 +1355,39 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <button
                 type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleOptimalVsNow(true);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: isAtOptimalStart ? 'var(--mw-surface-subtle)' : 'var(--mw-gold-soft)',
+                  color: isAtOptimalStart ? 'var(--mw-text-primary)' : 'var(--mw-gold)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {isAtOptimalStart && nowIndex !== null ? (
+                  <>
+                    <Clock size={11} />
+                    <span>{tour.cardToNow}</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={11} />
+                    <span>{tour.cardToOptimal}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={(e) => void handleShareInvite(e)}
                 style={{
                   display: 'inline-flex',
@@ -1275,6 +1450,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
         </GlassCard>
+        </div>
       )}
 
       {/* 1.1 Píldora clickable "Mejor noche esta semana" cuando hoy es floja -> salta directo al simulador */}
@@ -1370,24 +1546,64 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
       >
       {/* 2. MARCO DE LA LUNA + SCORE RING (geometría bloqueada para 0 saltos al mover el slider) */}
+      <div data-tour="moon-score">
       <GlassCard padding="sm">
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '4px',
-            fontSize: '11.5px',
+            gap: '8px',
+            marginBottom: '6px',
             color: 'var(--mw-text-secondary)',
           }}
         >
-          <span className="mw-tabular" style={{ fontWeight: 600, color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
-            {isLiveTracking
-              ? `${t.common.live} · `
-              : `${formatLocalShortDate(current.timestampUtcMs, lang)} · `}
-            {formatLocalTime(current.timestampUtcMs, lang)}
+          <span
+            className="mw-tabular"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'baseline',
+              gap: '6px',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+            }}
+          >
+            <span
+              style={{
+                fontSize: '13.5px',
+                fontWeight: 700,
+                color: 'var(--mw-text-primary)',
+              }}
+            >
+              {isLiveTracking
+                ? t.common.live
+                : formatLocalShortDate(current.timestampUtcMs, lang)}
+            </span>
+            <strong
+              className="mw-display"
+              style={{
+                fontSize: '16px',
+                fontWeight: 800,
+                color: 'var(--mw-gold)',
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                padding: '1px 8px',
+                borderRadius: '9999px',
+                lineHeight: 1.25,
+              }}
+            >
+              {formatLocalTime(current.timestampUtcMs, lang)}
+            </strong>
           </span>
-          <span className="mw-tabular" style={{ whiteSpace: 'nowrap' }}>
+          <span
+            className="mw-tabular"
+            style={{
+              fontSize: '12px',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
             {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
             {formatAzimuth(current.moon.position.azimuthDeg, lang)}
           </span>
@@ -1546,43 +1762,96 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
         </div>
 
-        {/* Franja de estado fija de 1 sola línea (siempre presente -> 0px de salto al deslizar el slider; clic amplía) */}
-        <button
-          type="button"
-          onClick={openStatusLineZoom}
+        {/* Franja de estado fija de 1 sola línea + botón conmutador rápido Óptima ↔ Ahora (0px de salto) */}
+        <div
           style={{
             marginTop: '8px',
-            padding: '0 10px',
-            width: '100%',
-            height: '25px',
-            borderRadius: '9999px',
-            background: 'var(--mw-surface-subtle)',
-            border: '1px solid var(--mw-border)',
-            fontSize: '11px',
-            fontWeight: 500,
-            color: 'var(--mw-text-secondary)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: '5px',
-            cursor: 'pointer',
+            gap: '6px',
+            height: '27px',
           }}
-          title={fixedStatusLine}
         >
-          <span
+          <button
+            type="button"
+            onClick={openStatusLineZoom}
             style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              flex: 1,
+              minWidth: 0,
+              padding: '0 10px',
+              height: '27px',
+              borderRadius: '9999px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+              fontSize: '11px',
+              fontWeight: 500,
+              color: 'var(--mw-text-secondary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+              cursor: 'pointer',
             }}
+            title={fixedStatusLine}
           >
-            {fixedStatusLine}
-          </span>
-          <ZoomIn size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
-        </button>
+            <span
+              style={{
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {fixedStatusLine}
+            </span>
+            <ZoomIn size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
+          </button>
+
+          {activeWindow && (
+            <button
+              type="button"
+              onClick={() => handleToggleOptimalVsNow(false)}
+              style={{
+                flexShrink: 0,
+                height: '27px',
+                padding: '0 10px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border-hero)',
+                background:
+                  isAtOptimalStart && nowIndex !== null
+                    ? 'var(--mw-surface-subtle)'
+                    : 'var(--mw-gold-soft)',
+                color:
+                  isAtOptimalStart && nowIndex !== null
+                    ? 'var(--mw-text-primary)'
+                    : 'var(--mw-gold)',
+                fontSize: '11px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {isAtOptimalStart && nowIndex !== null ? (
+                <>
+                  <Clock size={11} />
+                  <span>{tour.pillToNow}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={11} />
+                  <span>{tour.pillToOptimal}</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </GlassCard>
+      </div>
 
       {/* 3. SIMULADOR HORARIO + ARCO CELESTE DESLIZABLE (bloque compacto limpio sin cortes) */}
+      <div data-tour="simulator">
       <GlassCard padding="sm">
         <div
           style={{
@@ -1718,7 +1987,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {isLiveTracking ? t.home.scrubLiveHint : t.home.scrubExploreHint}
             </span>
-            <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
+            <strong
+              className="mw-tabular"
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                color: 'var(--mw-gold)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formatLocalShortDate(current.timestampUtcMs, lang)} ·{' '}
               {formatLocalTime(current.timestampUtcMs, lang)}
             </strong>
           </div>
@@ -1909,11 +2187,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           })()}
         </div>
       </GlassCard>
+      </div>
       </section>
 
       {/* BLOQUE 2: Brújula 3D + Condiciones Textuales (debajo de la brújula) + Grid de 4 Métricas */}
       <section
         ref={blockCompassRef}
+        data-tour="compass-block"
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
       >
       <GlassCard padding="md">

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getDeviceCurrentLocation } from '@/core/native/moonWalkerNative';
 import {
   moonNightRepository,
   searchLocationsByName,
@@ -132,31 +133,22 @@ export const FavoritesScreen: React.FC = () => {
     setActiveTab('home');
   };
 
-  const handleAddGpsLocation = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsNoticeKey('gpsUnavailable');
-      return;
-    }
+  const handleAddGpsLocation = async () => {
     setGpsNoticeKey('gpsLoading');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lon = Number(pos.coords.longitude.toFixed(4));
-        const gpsLoc: SavedLocation = {
-          id: `gps_${lat.toFixed(2)}_${lon.toFixed(2)}`,
-          name: t.favorites.myGpsLocation,
-          region: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
-          latitude: lat,
-          longitude: lon,
-        };
-        setGpsNoticeKey(null);
-        handleAddOrReplaceLocation(gpsLoc);
-      },
-      () => {
-        setGpsNoticeKey('gpsDenied');
-      },
-      { enableHighAccuracy: false, timeout: 7_000, maximumAge: 600_000 },
-    );
+    const res = await getDeviceCurrentLocation(t.favorites.myGpsLocation);
+    if (res.ok) {
+      const gpsLoc: SavedLocation = {
+        id: `gps_${res.latitude.toFixed(2)}_${res.longitude.toFixed(2)}`,
+        name: res.name,
+        region: res.region,
+        latitude: res.latitude,
+        longitude: res.longitude,
+      };
+      setGpsNoticeKey(null);
+      handleAddOrReplaceLocation(gpsLoc);
+    } else {
+      setGpsNoticeKey(res.reason === 'denied' ? 'gpsDenied' : 'gpsUnavailable');
+    }
   };
 
   return (

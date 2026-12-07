@@ -1,6 +1,7 @@
 package com.alvarvaillo.moonwalker;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -8,21 +9,48 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-@CapacitorPlugin(name = "MoonWalkerNative")
+@CapacitorPlugin(
+    name = "MoonWalkerNative",
+    permissions = {
+        @Permission(
+            alias = "location",
+            strings = {
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            }
+        ),
+    }
+)
 public class MoonWalkerNativePlugin extends Plugin {
 
     private static final int REQ_POST_NOTIFICATIONS = 9042;
@@ -272,6 +300,252 @@ public class MoonWalkerNativePlugin extends Plugin {
         boolean isOn = MoonWalkerTorchGestureService.toggleTorchOnce(ctx, brightness);
         ret.put("on", isOn);
         ret.put("maxStrengthLevel", MoonWalkerTorchGestureService.getTorchMaxStrengthLevel(ctx));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getCurrentLocation(PluginCall call) {
+        if (getContext() == null) {
+            resolveLocationError(call, "unavailable");
+            return;
+        }
+        if (hasAnyLocationPermission()) {
+            fetchNativeLocation(call);
+            return;
+        }
+        requestPermissionForAlias("location", call, "locationPermsCallback");
+    }
+
+    @PermissionCallback
+    private void locationPermsCallback(PluginCall call) {
+        if (hasAnyLocationPermission()) {
+            fetchNativeLocation(call);
+        } else {
+            resolveLocationError(call, "denied");
+        }
+    }
+
+    private boolean hasAnyLocationPermission() {
+        Context ctx = getContext();
+        if (ctx == null) return false;
+        boolean coarse =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED;
+        boolean fine =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED;
+        return coarse || fine || getPermissionState("location") == PermissionState.GRANTED;
+    }
+
+    @SuppressLint("MissingPermission")
+    private void fetchNativeLocation(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            resolveLocationError(call, "unavailable");
+            return;
+        }
+        LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            resolveLocationError(call, "unavailable");
+            return;
+        }
+
+        List<String> providers = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            providers.add(LocationManager.FUSED_PROVIDER);
+        }
+        providers.add(LocationManager.NETWORK_PROVIDER);
+        providers.add(LocationManager.GPS_PROVIDER);
+
+        Location bestLast = null;
+        long nowMs = System.currentTimeMillis();
+        for (String provider : providers) {
+            try {
+                if (!lm.isProviderEnabled(provider)) continue;
+                Location loc = lm.getLastKnownLocation(provider);
+                if (loc != null) {
+                    if (bestLast == null || loc.getTime() > bestLast.getTime()) {
+                        bestLast = loc;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Provider unavailable on device
+            }
+        }
+
+        // Si existe una ubicación reciente (< 20 min), responder al instante con ciudad real
+        if (bestLast != null && (nowMs - bestLast.getTime()) < 20 * 60 * 1000L) {
+            resolveLocationWithGeocode(ctx, call, bestLast);
+            return;
+        }
+
+        String activeProvider = null;
+        for (String provider : providers) {
+            try {
+                if (lm.isProviderEnabled(provider)) {
+                    activeProvider = provider;
+                    break;
+                }
+            } catch (Exception ignored) {
+                // ignore
+            }
+        }
+
+        if (activeProvider == null) {
+            if (bestLast != null) {
+                resolveLocationWithGeocode(ctx, call, bestLast);
+            } else {
+                resolveLocationError(call, "unavailable");
+            }
+            return;
+        }
+
+        final AtomicBoolean completed = new AtomicBoolean(false);
+        final Location fallbackLast = bestLast;
+        final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final CancellationSignal cancelSignal = new CancellationSignal();
+            mainHandler.postDelayed(() -> {
+                if (completed.compareAndSet(false, true)) {
+                    cancelSignal.cancel();
+                    if (fallbackLast != null) {
+                        resolveLocationWithGeocode(ctx, call, fallbackLast);
+                    } else {
+                        resolveLocationError(call, "timeout");
+                    }
+                }
+            }, 5500L);
+
+            try {
+                lm.getCurrentLocation(
+                    activeProvider,
+                    cancelSignal,
+                    ContextCompat.getMainExecutor(ctx),
+                    location -> {
+                        if (completed.compareAndSet(false, true)) {
+                            if (location != null) {
+                                resolveLocationWithGeocode(ctx, call, location);
+                            } else if (fallbackLast != null) {
+                                resolveLocationWithGeocode(ctx, call, fallbackLast);
+                            } else {
+                                resolveLocationError(call, "unavailable");
+                            }
+                        }
+                    }
+                );
+            } catch (Exception e) {
+                if (completed.compareAndSet(false, true)) {
+                    if (fallbackLast != null) {
+                        resolveLocationWithGeocode(ctx, call, fallbackLast);
+                    } else {
+                        resolveLocationError(call, "unavailable");
+                    }
+                }
+            }
+            return;
+        }
+
+        final LocationListener listener = new LocationListener() {
+            @Override
+            public void onLocationChanged(Location location) {
+                if (completed.compareAndSet(false, true)) {
+                    try {
+                        lm.removeUpdates(this);
+                    } catch (Exception ignored) {}
+                    resolveLocationWithGeocode(ctx, call, location);
+                }
+            }
+
+            @Override
+            public void onStatusChanged(String provider, int status, Bundle extras) {}
+
+            @Override
+            public void onProviderEnabled(String provider) {}
+
+            @Override
+            public void onProviderDisabled(String provider) {}
+        };
+
+        mainHandler.postDelayed(() -> {
+            if (completed.compareAndSet(false, true)) {
+                try {
+                    lm.removeUpdates(listener);
+                } catch (Exception ignored) {}
+                if (fallbackLast != null) {
+                    resolveLocationWithGeocode(ctx, call, fallbackLast);
+                } else {
+                    resolveLocationError(call, "timeout");
+                }
+            }
+        }, 5500L);
+
+        try {
+            lm.requestSingleUpdate(activeProvider, listener, Looper.getMainLooper());
+        } catch (Exception e) {
+            if (completed.compareAndSet(false, true)) {
+                if (fallbackLast != null) {
+                    resolveLocationWithGeocode(ctx, call, fallbackLast);
+                } else {
+                    resolveLocationError(call, "unavailable");
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void resolveLocationWithGeocode(Context ctx, PluginCall call, Location location) {
+        final double lat = location.getLatitude();
+        final double lon = location.getLongitude();
+        new Thread(() -> {
+            String city = "";
+            String region = "";
+            try {
+                if (Geocoder.isPresent()) {
+                    Geocoder geocoder = new Geocoder(ctx, Locale.getDefault());
+                    List<Address> list = geocoder.getFromLocation(lat, lon, 1);
+                    if (list != null && !list.isEmpty()) {
+                        Address addr = list.get(0);
+                        String locality = addr.getLocality();
+                        if (locality == null || locality.isEmpty()) {
+                            locality = addr.getSubAdminArea();
+                        }
+                        if (locality == null || locality.isEmpty()) {
+                            locality = addr.getAdminArea();
+                        }
+                        if (locality != null) city = locality.trim();
+
+                        String admin = addr.getAdminArea();
+                        String cc = addr.getCountryCode();
+                        StringBuilder reg = new StringBuilder();
+                        if (admin != null && !admin.isEmpty() && !admin.equalsIgnoreCase(city)) {
+                            reg.append(admin.trim());
+                        }
+                        if (cc != null && !cc.isEmpty()) {
+                            if (reg.length() > 0) reg.append(", ");
+                            reg.append(cc.trim().toUpperCase(Locale.US));
+                        }
+                        region = reg.toString();
+                    }
+                }
+            } catch (Exception ignored) {
+                // Geocoder opcional: devolver siempre las coordenadas válidas
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("latitude", lat);
+            ret.put("longitude", lon);
+            if (!city.isEmpty()) ret.put("city", city);
+            if (!region.isEmpty()) ret.put("region", region);
+            call.resolve(ret);
+        }).start();
+    }
+
+    private void resolveLocationError(PluginCall call, String reason) {
+        JSObject ret = new JSObject();
+        ret.put("ok", false);
+        ret.put("reason", reason);
         call.resolve(ret);
     }
 }

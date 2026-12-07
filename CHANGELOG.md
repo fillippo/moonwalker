@@ -8,6 +8,49 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.0.3] — 2026-12-07 (Build 4)
+### Novedades y mejoras
+- **Tour interactivo multiidioma de bienvenida (8 idiomas · 12 pasos):** se autoarranca en el primer acceso con spotlight transparente, pulsaciones simuladas, demo reversible del slider, 1 paso dedicado por cada pestaña inferior (`Ruta`, `7d/Mes`, `Lugares`, `Ajustes`), insignias discretas `👑 Pro` y repetición desde **`?`** o **`Ajustes`**.
+- **Simulador orientado en *Ahora* por defecto + botón rápido *Óptima ↔ Ahora*:** al iniciar en el día actual, el simulador se posiciona en la hora real y ofrece un conmutador gratuito de 1 toque para saltar a la Ventana Óptima y volver a Ahora.
+- **Fecha y hora destacadas en el simulador:** mayor cuerpo de fecha y hora en extra-negrita tanto en la tarjeta principal como en la burbuja superior del arco lunar y sobre el deslizador.
+- **Ubicación mundial automática al instalar por primera vez:** nuevo endpoint perimetral `/api/geo` + GPS nativo Android con permisos reales y `Geocoder` de ciudad para que cualquier usuario del mundo vea su ubicación real desde el primer segundo (sin valores por defecto de España).
+
+### Notas de la versión para Google Play Console (copiar y pegar · también en `PLAY_RELEASE_NOTES.txt`)
+```xml
+<es-ES>
+- Nuevo tour interactivo de bienvenida en 8 idiomas con autoarranque, pulsaciones guiadas, explicación de cada pestaña y opción de repetirlo.
+- El simulador arranca ahora en la hora actual con botón rápido Óptima ↔ Ahora y fecha/hora ampliadas en negrita.
+- Detección automática de tu ciudad en cualquier país del mundo al iniciar por primera vez (GPS nativo Android + respaldo mundial).
+</es-ES>
+<ca>
+- Nou tour interactiu de benvinguda en 8 idiomes amb autoarrencada, pulsacions guiades, explicació de cada pestanya i opció de repetir-lo.
+- El simulador arrenca ara a l'hora actual amb botó ràpid Òptima ↔ Ara i data/hora ampliades en negreta.
+- Detecció automàtica de la teva ciutat a qualsevol país del món en iniciar per primer cop (GPS natiu Android + suport mundial).
+</ca>
+<de-DE>
+- Neue interaktive Willkommens-Tour in 8 Sprachen mit Autostart, animierten Tipps, Erklärung aller Tabs und Wiederholungsoption.
+- Der Simulator startet jetzt bei der aktuellen Uhrzeit mit Schnellwechsel Optimal ↔ Jetzt und vergrößerter Datums-/Uhrzeitanzeige.
+- Automatische weltweite Standorterkennung beim ersten Start (natives Android-GPS + weltweites Fallback).
+</de-DE>
+<en-GB>
+- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
+- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
+- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+</en-GB>
+<en-US>
+- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
+- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
+- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+</en-US>
+<fr-FR>
+- Nouvelle visite guidée interactive en 8 langues avec démarrage automatique, touches animées, présentation de chaque onglet et relecture.
+- Le simulateur démarre désormais sur l'heure actuelle avec bascule Optimale ↔ Maintenant et date/heure agrandies en gras.
+- Détection automatique de votre ville partout dans le monde au premier lancement (GPS natif Android + secours mondial).
+</fr-FR>
+```
+
+---
+
 ## [1.0.2] — 2026-12-04 (Build 3)
 ### Novedades y mejoras
 - **Confirmación automática (`acknowledge`) de códigos promocionales externos:** cualquier código de MoonWalker Pro canjeado desde un enlace externo (`play.google.com/redeem`) o desde Google Play Store se confirma automáticamente al abrir la app para garantizar la licencia vitalicia permanente.
