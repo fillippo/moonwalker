@@ -49,6 +49,9 @@ const INITIAL_WEATHER: WeatherSeriesResult = {
   updatedAtUtcMs: null,
 };
 
+/** Evita reabrir el tour al cambiar de pestaña dentro de la misma sesión si el usuario aún no marcó "no mostrar al inicio" */
+let tourAutoPromptedThisSession = false;
+
 const NAV_ITEMS: ReadonlyArray<{
   id: AppTab;
   key: 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
@@ -108,13 +111,20 @@ export const App: React.FC = () => {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [syncDayRollover]);
 
-  // Autoarranque del tour interactivo multiidioma la primera vez que se accede a Inicio
+  // Autoarranque del tour interactivo al abrir la app (una vez por sesión) mientras el usuario no marque "No volver a mostrar al inicio"
   useEffect(() => {
+    if (tourAutoPromptedThisSession) return;
     if (!onboardingCompleted || settings.welcomeTourCompleted || welcomeTourOpen) return;
     if (activeTab !== 'home') return;
     const timer = setTimeout(() => {
       const st = useMoonWalkerStore.getState();
-      if (st.onboardingCompleted && !st.settings.welcomeTourCompleted && !st.welcomeTourOpen) {
+      if (
+        !tourAutoPromptedThisSession &&
+        st.onboardingCompleted &&
+        !st.settings.welcomeTourCompleted &&
+        !st.welcomeTourOpen
+      ) {
+        tourAutoPromptedThisSession = true;
         st.startWelcomeTour();
       }
     }, 650);

@@ -162,7 +162,7 @@ interface MoonWalkerState extends PersistedSlice {
 
   setActiveTab: (tab: AppTab) => void;
   startWelcomeTour: () => void;
-  finishWelcomeTour: () => void;
+  finishWelcomeTour: (dontShowOnStartup?: boolean) => void;
   completeOnboarding: () => void;
   completeOnboardingWithLocation: (location: SavedLocation) => void;
   selectLocation: (locationId: string) => void;
@@ -205,10 +205,13 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       set({ activeTab: 'home', welcomeTourOpen: true });
     },
 
-    finishWelcomeTour: () => {
+    finishWelcomeTour: (dontShowOnStartup = false) => {
       set((state) => ({
         welcomeTourOpen: false,
-        settings: { ...state.settings, welcomeTourCompleted: true },
+        settings: {
+          ...state.settings,
+          welcomeTourCompleted: Boolean(dontShowOnStartup),
+        },
       }));
       save();
     },

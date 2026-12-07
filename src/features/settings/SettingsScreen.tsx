@@ -1229,6 +1229,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         >
           {tour.replayDesc}
         </p>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '8px 10px',
+            marginBottom: '10px',
+            borderRadius: '11px',
+            background: 'var(--mw-surface)',
+            border: '1px solid var(--mw-border)',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            color: 'var(--mw-text-primary)',
+            cursor: 'pointer',
+          }}
+        >
+          <span>{tour.showOnStartupLabel}</span>
+          <input
+            type="checkbox"
+            checked={!settings.welcomeTourCompleted}
+            onChange={(e) => updateSettings({ welcomeTourCompleted: !e.target.checked })}
+            style={{
+              width: '16px',
+              height: '16px',
+              margin: 0,
+              accentColor: nightVision ? '#E0483E' : '#F7D26A',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          />
+        </label>
         <button
           type="button"
           onClick={startWelcomeTour}

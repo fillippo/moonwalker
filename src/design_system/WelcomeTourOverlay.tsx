@@ -87,20 +87,23 @@ export const WelcomeTourOverlay: React.FC = () => {
   const { tour } = useI18n();
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const open = useMoonWalkerStore((s) => s.welcomeTourOpen);
+  const welcomeTourCompleted = useMoonWalkerStore((s) => s.settings.welcomeTourCompleted);
   const finishWelcomeTour = useMoonWalkerStore((s) => s.finishWelcomeTour);
 
   const [stepIdx, setStepIdx] = useState(0);
+  const [dontShowAgain, setDontShowAgain] = useState<boolean>(welcomeTourCompleted);
   const [targetRect, setTargetRect] = useState<RectBox | null>(null);
   const [viewportH, setViewportH] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight : 760,
   );
 
-  // Reiniciar al paso 0 cada vez que se abre el tour
+  // Reiniciar al paso 0 y sincronizar el checkbox cada vez que se abre el tour
   useEffect(() => {
     if (open) {
       setStepIdx(0);
+      setDontShowAgain(welcomeTourCompleted);
     }
-  }, [open]);
+  }, [open, welcomeTourCompleted]);
 
   const meta = TOUR_STEPS_META[stepIdx] ?? TOUR_STEPS_META[0];
   const copy = tour.steps[stepIdx] ?? tour.steps[0];
@@ -182,9 +185,9 @@ export const WelcomeTourOverlay: React.FC = () => {
   const handleClose = useCallback(() => {
     window.dispatchEvent(new CustomEvent('mw-tour-demo-scrub', { detail: { active: false } }));
     window.dispatchEvent(new CustomEvent('mw-tour-scroll-block', { detail: { block: 1 } }));
-    finishWelcomeTour();
+    finishWelcomeTour(dontShowAgain);
     triggerSubtleHaptic();
-  }, [finishWelcomeTour]);
+  }, [finishWelcomeTour, dontShowAgain]);
 
   const handleNext = useCallback(() => {
     triggerSubtleHaptic();
@@ -481,6 +484,36 @@ export const WelcomeTourOverlay: React.FC = () => {
             <span>{copy.proHint}</span>
           </div>
         )}
+
+        {/* Checkbox para no volver a mostrar el tour al arrancar (recordar preferencia) */}
+        <label
+          style={{
+            marginTop: '11px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '12px',
+            fontWeight: 500,
+            color: 'var(--mw-text-secondary)',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={dontShowAgain}
+            onChange={(e) => setDontShowAgain(e.target.checked)}
+            style={{
+              width: '15px',
+              height: '15px',
+              margin: 0,
+              accentColor: nightVision ? '#E0483E' : '#F7D26A',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          />
+          <span>{tour.dontShowOnStartup}</span>
+        </label>
 
         {/* Controles Anterior / Siguiente */}
         <div

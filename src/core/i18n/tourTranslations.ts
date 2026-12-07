@@ -17,6 +17,8 @@ export interface TourStrings {
   readonly replayTitle: string;
   readonly replayDesc: string;
   readonly replayBtn: string;
+  readonly dontShowOnStartup: string;
+  readonly showOnStartupLabel: string;
   readonly helpBtnAria: string;
   /** Botón dinámico compacto en tarjeta Luna + Score (Bloque 1) */
   readonly pillToOptimal: string;
@@ -53,6 +55,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Guía de bienvenida',
     replayDesc: 'Repasa en 1 minuto la pantalla principal, el zoom de tarjetas y cada pestaña.',
     replayBtn: 'Repetir tour de bienvenida',
+    dontShowOnStartup: 'No volver a mostrar al iniciar (recordar)',
+    showOnStartupLabel: 'Mostrar tour al iniciar la app',
     helpBtnAria: 'Ver tour de bienvenida',
     pillToOptimal: 'Óptima',
     pillToNow: 'Ahora',
@@ -129,6 +133,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Guia de benvinguda',
     replayDesc: 'Repassa en 1 minut la pantalla principal, el zoom de targetes i cada pestanya.',
     replayBtn: 'Repetir tour de benvinguda',
+    dontShowOnStartup: "No tornar a mostrar en iniciar (recordar)",
+    showOnStartupLabel: "Mostrar tour en iniciar l'app",
     helpBtnAria: 'Veure tour de benvinguda',
     pillToOptimal: 'Òptima',
     pillToNow: 'Ara',
@@ -205,6 +211,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Welcome guide',
     replayDesc: 'Review the Home screen, card zoom, and every tab in 1 minute.',
     replayBtn: 'Replay welcome tour',
+    dontShowOnStartup: "Don't show on startup (remember)",
+    showOnStartupLabel: 'Show tour on app startup',
     helpBtnAria: 'Open welcome tour',
     pillToOptimal: 'Optimal',
     pillToNow: 'Now',
@@ -281,6 +289,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Visite guidée',
     replayDesc: "Revoyez en 1 minute l'écran principal, le zoom des cartes et chaque onglet.",
     replayBtn: 'Revoir le tour de bienvenue',
+    dontShowOnStartup: 'Ne plus afficher au démarrage (mémoriser)',
+    showOnStartupLabel: 'Afficher le tour au démarrage',
     helpBtnAria: 'Ouvrir le tour de bienvenue',
     pillToOptimal: 'Optimale',
     pillToNow: 'Maintenant',
@@ -357,6 +367,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Willkommens-Tour',
     replayDesc: 'Entdecke Startseite, Karten-Zoom und alle Tabs in 1 Minute erneut.',
     replayBtn: 'Willkommens-Tour wiederholen',
+    dontShowOnStartup: 'Beim Start nicht mehr anzeigen (merken)',
+    showOnStartupLabel: 'Tour beim App-Start anzeigen',
     helpBtnAria: 'Willkommens-Tour starten',
     pillToOptimal: 'Optimal',
     pillToNow: 'Jetzt',
@@ -433,6 +445,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'Velkomstguide',
     replayDesc: 'Gå gjennom hovedskjermen, kortzoom og hver fane på 1 minutt.',
     replayBtn: 'Gjenta velkomsttur',
+    dontShowOnStartup: 'Ikke vis ved oppstart (husk valg)',
+    showOnStartupLabel: 'Vis velkomsttur ved oppstart',
     helpBtnAria: 'Åpne velkomsttur',
     pillToOptimal: 'Optimal',
     pillToNow: 'Nå',
@@ -509,6 +523,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: '欢迎引导',
     replayDesc: '1 分钟回顾主界面、卡片放大和所有底部标签。',
     replayBtn: '重播欢迎引导',
+    dontShowOnStartup: '启动时不再显示（记住此选项）',
+    showOnStartupLabel: '启动应用时自动显示引导',
     helpBtnAria: '查看欢迎引导',
     pillToOptimal: '最佳时段',
     pillToNow: '当前',
@@ -585,6 +601,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     replayTitle: 'ウェルカムガイド',
     replayDesc: 'ホーム画面・カード拡大・各タブの使い方を1分で復習できます。',
     replayBtn: 'ウェルカムツアーを再生',
+    dontShowOnStartup: '起動時に表示しない（記憶する）',
+    showOnStartupLabel: '起動時にツアーを自動表示',
     helpBtnAria: 'ウェルカムツアーを表示',
     pillToOptimal: '最適時間',
     pillToNow: '現在',

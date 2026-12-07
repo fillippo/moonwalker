@@ -40,7 +40,14 @@ describe('Welcome Tour i18n & state', () => {
     expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(true);
     expect(useMoonWalkerStore.getState().activeTab).toBe('home');
 
-    useMoonWalkerStore.getState().finishWelcomeTour();
+    // Cerrar sin marcar "no mostrar al inicio" mantiene el autoarranque para el próximo inicio
+    useMoonWalkerStore.getState().finishWelcomeTour(false);
+    expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(false);
+    expect(useMoonWalkerStore.getState().settings.welcomeTourCompleted).toBe(false);
+
+    // Cerrar marcando "no mostrar al inicio" recuerda la preferencia
+    useMoonWalkerStore.getState().startWelcomeTour();
+    useMoonWalkerStore.getState().finishWelcomeTour(true);
     expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(false);
     expect(useMoonWalkerStore.getState().settings.welcomeTourCompleted).toBe(true);
   });
