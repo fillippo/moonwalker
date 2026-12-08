@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ChevronLeft, ChevronRight, Crown, Sparkles, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -9,8 +10,9 @@ interface TourStepMeta {
   readonly target: string | null;
   readonly act: 'home' | 'tabs';
   readonly scrollMode: 'none' | 'top' | 'block1' | 'block2' | 'center';
-  readonly tapVisual: 'none' | 'center' | 'right' | 'dual-zoom' | 'slider';
+  readonly tapVisual: 'none' | 'center' | 'right' | 'dual-zoom' | 'slider' | 'graph-pan';
   readonly demoScrub?: boolean;
+  readonly demoPan?: boolean;
 }
 
 const TOUR_STEPS_META: readonly TourStepMeta[] = [
@@ -20,12 +22,12 @@ const TOUR_STEPS_META: readonly TourStepMeta[] = [
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'none' },
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'dual-zoom' },
   { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'slider', demoScrub: true },
+  { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'graph-pan', demoPan: true },
   { target: 'compass-block', act: 'home', scrollMode: 'block2', tapVisual: 'none' },
   { target: 'nav-planner', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-forecast', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-favorites', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-settings', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
-  { target: null, act: 'home', scrollMode: 'block1', tapVisual: 'none' },
 ];
 
 interface RectBox {
@@ -81,7 +83,8 @@ const TapRipple: React.FC<{
 
 /**
  * Tour interactivo multiidioma de 12 pasos con spotlight real transparente,
- * pulsaciones simuladas, demo reversible del simulador y soporte total Rojo OLED.
+ * pulsaciones simuladas, demo reversible de slider (00:00) y arrastre del gráfico (5 días),
+ * auto-posicionamiento inteligente anti-solapamiento y distinción nativa Android / Apple iOS.
  */
 export const WelcomeTourOverlay: React.FC = () => {
   const { tour } = useI18n();
@@ -90,9 +93,13 @@ export const WelcomeTourOverlay: React.FC = () => {
   const welcomeTourCompleted = useMoonWalkerStore((s) => s.settings.welcomeTourCompleted);
   const finishWelcomeTour = useMoonWalkerStore((s) => s.finishWelcomeTour);
 
+  const isIosPlatform = Capacitor.getPlatform() === 'ios';
+
   const [stepIdx, setStepIdx] = useState(0);
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(welcomeTourCompleted);
   const [targetRect, setTargetRect] = useState<RectBox | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [cardHeight, setCardHeight] = useState<number>(220);
   const [viewportH, setViewportH] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight : 760,
   );
@@ -106,10 +113,24 @@ export const WelcomeTourOverlay: React.FC = () => {
   }, [open, welcomeTourCompleted]);
 
   const meta = TOUR_STEPS_META[stepIdx] ?? TOUR_STEPS_META[0];
-  const copy = tour.steps[stepIdx] ?? tour.steps[0];
+  const rawCopy = tour.steps[stepIdx] ?? tour.steps[0];
+  const copy = {
+    title: rawCopy.title,
+    body: isIosPlatform && rawCopy.iosBody ? rawCopy.iosBody : rawCopy.body,
+    proHint: isIosPlatform && rawCopy.iosProHint ? rawCopy.iosProHint : rawCopy.proHint,
+  };
   const totalSteps = TOUR_STEPS_META.length;
   const isFirst = stepIdx === 0;
   const isLast = stepIdx === totalSteps - 1;
+
+  // Medir altura real de la tarjeta del tour para calcular la posición óptima sin tapar el spotlight
+  useLayoutEffect(() => {
+    if (!open || !cardRef.current) return;
+    const h = Math.round(cardRef.current.getBoundingClientRect().height);
+    if (h > 40 && Math.abs(h - cardHeight) > 4) {
+      setCardHeight(h);
+    }
+  }, [open, stepIdx, cardHeight]);
 
   const measureTarget = useCallback(() => {
     if (!open || !meta.target) {
@@ -147,7 +168,6 @@ export const WelcomeTourOverlay: React.FC = () => {
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    // Medir de inmediato y tras finalizar el smooth scroll
     measureTarget();
     const t1 = setTimeout(measureTarget, 160);
     const t2 = setTimeout(measureTarget, 420);
@@ -166,24 +186,32 @@ export const WelcomeTourOverlay: React.FC = () => {
     };
   }, [open, stepIdx, meta.scrollMode, meta.target, measureTarget]);
 
-  // Demo reversible del simulador en el paso del Slider Sol/Luna
+  // Demos reversibles del simulador: paso 6A (slider) y paso 6B (arrastre horizontal del arco)
   useEffect(() => {
     if (!open) {
       window.dispatchEvent(new CustomEvent('mw-tour-demo-scrub', { detail: { active: false } }));
+      window.dispatchEvent(new CustomEvent('mw-tour-demo-pan', { detail: { active: false } }));
       return;
     }
     window.dispatchEvent(
       new CustomEvent('mw-tour-demo-scrub', { detail: { active: Boolean(meta.demoScrub) } }),
     );
+    window.dispatchEvent(
+      new CustomEvent('mw-tour-demo-pan', { detail: { active: Boolean(meta.demoPan) } }),
+    );
     return () => {
       if (meta.demoScrub) {
         window.dispatchEvent(new CustomEvent('mw-tour-demo-scrub', { detail: { active: false } }));
       }
+      if (meta.demoPan) {
+        window.dispatchEvent(new CustomEvent('mw-tour-demo-pan', { detail: { active: false } }));
+      }
     };
-  }, [open, meta.demoScrub]);
+  }, [open, meta.demoScrub, meta.demoPan]);
 
   const handleClose = useCallback(() => {
     window.dispatchEvent(new CustomEvent('mw-tour-demo-scrub', { detail: { active: false } }));
+    window.dispatchEvent(new CustomEvent('mw-tour-demo-pan', { detail: { active: false } }));
     window.dispatchEvent(new CustomEvent('mw-tour-scroll-block', { detail: { block: 1 } }));
     finishWelcomeTour(dontShowAgain);
     triggerSubtleHaptic();
@@ -203,7 +231,6 @@ export const WelcomeTourOverlay: React.FC = () => {
     setStepIdx((prev) => Math.max(0, prev - 1));
   }, []);
 
-  // Soporte de teclado en escritorio
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -221,36 +248,48 @@ export const WelcomeTourOverlay: React.FC = () => {
   const scrimColor = nightVision ? 'rgba(0, 0, 0, 0.84)' : 'rgba(3, 8, 22, 0.76)';
   const pad = meta.act === 'tabs' ? 5 : 6;
 
-  // Decidir si la tarjeta explicativa va arriba, abajo o centrada para NO tapar nunca el spotlight
-  const spotCenterY = targetRect ? targetRect.top + targetRect.height / 2 : viewportH / 2;
-  const placeCardTop = Boolean(targetRect && spotCenterY > viewportH * 0.48);
+  // Auto-posicionamiento inteligente anti-solapamiento:
+  // Calcula espacio libre real arriba y abajo del elemento destacado y desliza la tarjeta a la zona más limpia.
+  let computedCardStyle: React.CSSProperties;
+  if (!targetRect) {
+    computedCardStyle = {
+      position: 'fixed',
+      left: '50%',
+      top: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 'min(calc(100vw - 28px), 420px)',
+      zIndex: 105,
+    };
+  } else {
+    const safeTopMargin = 14;
+    const safeBottomMargin = 16;
+    const gap = 14;
+    const spotTop = Math.max(2, targetRect.top - pad);
+    const spotBottom = Math.min(viewportH - 2, targetRect.top + targetRect.height + pad);
+    const spaceAbove = spotTop - safeTopMargin - gap;
+    const spaceBelow = viewportH - spotBottom - safeBottomMargin - gap;
 
-  const cardStyle: React.CSSProperties = !targetRect
-    ? {
-        position: 'fixed',
-        left: '50%',
-        top: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: 'min(calc(100vw - 28px), 420px)',
-        zIndex: 105,
-      }
-    : placeCardTop
-      ? {
-          position: 'fixed',
-          left: '50%',
-          top: 'calc(16px + env(safe-area-inset-top, 0px))',
-          transform: 'translateX(-50%)',
-          width: 'min(calc(100vw - 24px), 430px)',
-          zIndex: 105,
-        }
-      : {
-          position: 'fixed',
-          left: '50%',
-          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-          transform: 'translateX(-50%)',
-          width: 'min(calc(100vw - 24px), 430px)',
-          zIndex: 105,
-        };
+    let chosenTop: number;
+    if (spaceBelow >= cardHeight) {
+      chosenTop = spotBottom + gap;
+    } else if (spaceAbove >= cardHeight) {
+      chosenTop = Math.max(safeTopMargin, spotTop - gap - cardHeight);
+    } else if (spaceAbove >= spaceBelow) {
+      chosenTop = safeTopMargin;
+    } else {
+      chosenTop = Math.max(safeTopMargin, viewportH - safeBottomMargin - cardHeight);
+    }
+
+    computedCardStyle = {
+      position: 'fixed',
+      left: '50%',
+      top: `${Math.round(chosenTop)}px`,
+      transform: 'translateX(-50%)',
+      width: 'min(calc(100vw - 24px), 430px)',
+      zIndex: 105,
+      transition: 'top 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+    };
+  }
 
   // Coordenadas de las pulsaciones simuladas sobre el elemento enfocado
   const ripples: Array<{ x: number; y: number; delayMs?: number }> = [];
@@ -281,8 +320,21 @@ export const WelcomeTourOverlay: React.FC = () => {
     } else if (meta.tapVisual === 'slider') {
       ripples.push({
         x: targetRect.left + targetRect.width * 0.56,
-        y: targetRect.top + targetRect.height - 34,
+        y: targetRect.top + targetRect.height - 36,
       });
+    } else if (meta.tapVisual === 'graph-pan') {
+      ripples.push(
+        {
+          x: targetRect.left + targetRect.width * 0.35,
+          y: targetRect.top + targetRect.height * 0.44,
+          delayMs: 0,
+        },
+        {
+          x: targetRect.left + targetRect.width * 0.65,
+          y: targetRect.top + targetRect.height * 0.44,
+          delayMs: 620,
+        },
+      );
     }
   }
 
@@ -300,7 +352,6 @@ export const WelcomeTourOverlay: React.FC = () => {
         pointerEvents: 'auto',
       }}
     >
-      {/* Fondo oscurecido cuando no hay recorte spotlight (Intro / Cierre) */}
       {!targetRect && (
         <div
           aria-hidden="true"
@@ -314,7 +365,6 @@ export const WelcomeTourOverlay: React.FC = () => {
         />
       )}
 
-      {/* Ventana Spotlight transparente sobre el elemento real de la pantalla */}
       {targetRect && (
         <div
           aria-hidden="true"
@@ -334,17 +384,17 @@ export const WelcomeTourOverlay: React.FC = () => {
         />
       )}
 
-      {/* Pulsaciones simuladas animadas */}
       {ripples.map((rp, i) => (
         <TapRipple key={`${stepIdx}-${i}`} x={rp.x} y={rp.y} color={accentColor} delayMs={rp.delayMs} />
       ))}
 
-      {/* Tarjeta explicativa compacta (nunca tapa el spotlight) */}
+      {/* Tarjeta explicativa compacta auto-posicionada para máxima estética sin tapar contenido */}
       <div
+        ref={cardRef}
         style={{
-          ...cardStyle,
+          ...computedCardStyle,
           borderRadius: '20px',
-          padding: '15px 16px 14px',
+          padding: '14px 16px 13px',
           background: nightVision
             ? 'rgba(14, 2, 4, 0.98)'
             : 'linear-gradient(155deg, rgba(20, 32, 64, 0.97) 0%, rgba(10, 18, 40, 0.98) 100%)',
@@ -355,7 +405,6 @@ export const WelcomeTourOverlay: React.FC = () => {
           animation: 'mwZoomIn 180ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        {/* Cabecera de acto + progreso + Saltar */}
         <div
           style={{
             display: 'flex',
@@ -415,7 +464,6 @@ export const WelcomeTourOverlay: React.FC = () => {
           </button>
         </div>
 
-        {/* Barra fina de progreso */}
         <div
           aria-hidden="true"
           style={{
@@ -442,7 +490,7 @@ export const WelcomeTourOverlay: React.FC = () => {
           className="mw-display"
           style={{
             margin: '0 0 6px',
-            fontSize: '17px',
+            fontSize: '16.5px',
             fontWeight: 800,
             color: 'var(--mw-text-primary)',
             lineHeight: 1.2,
@@ -454,19 +502,18 @@ export const WelcomeTourOverlay: React.FC = () => {
         <p
           style={{
             margin: 0,
-            fontSize: '13px',
-            lineHeight: 1.48,
+            fontSize: '12.5px',
+            lineHeight: 1.46,
             color: 'var(--mw-text-secondary)',
           }}
         >
           {copy.body}
         </p>
 
-        {/* Etiqueta discreta Pro cuando el paso incluye funciones Pro */}
         {copy.proHint && (
           <div
             style={{
-              marginTop: '9px',
+              marginTop: '8px',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -485,14 +532,13 @@ export const WelcomeTourOverlay: React.FC = () => {
           </div>
         )}
 
-        {/* Checkbox para no volver a mostrar el tour al arrancar (recordar preferencia) */}
         <label
           style={{
-            marginTop: '11px',
+            marginTop: '10px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            fontSize: '12px',
+            fontSize: '11.5px',
             fontWeight: 500,
             color: 'var(--mw-text-secondary)',
             cursor: 'pointer',
@@ -515,10 +561,9 @@ export const WelcomeTourOverlay: React.FC = () => {
           <span>{tour.dontShowOnStartup}</span>
         </label>
 
-        {/* Controles Anterior / Siguiente */}
         <div
           style={{
-            marginTop: '13px',
+            marginTop: '12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',

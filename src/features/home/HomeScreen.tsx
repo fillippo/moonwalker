@@ -10,6 +10,7 @@ import {
   Compass,
   Crown,
   FileText,
+  GripHorizontal,
   HelpCircle,
   MapPin,
   Moon,
@@ -71,6 +72,7 @@ import {
   formatDurationMinutes,
   formatLocalShortDate,
   formatLocalTime,
+  formatShortDateWithOffset,
 } from '@/core/utils/timeUtils';
 import {
   computeSignedAngleDelta,
@@ -105,13 +107,14 @@ export interface HomeScreenProps {
 /** Ventana visible simultánea en el gráfico: 24h = 96 intervalos = 97 puntos */
 const VISIBLE_STEPS = 96;
 const VISIBLE_COUNT = VISIBLE_STEPS + 1;
-/** Margen scrollable hacia el pasado (12h = 48 pasos) y futuro (36h = 144 pasos) -> 72h continuas */
+/** Margen scrollable hacia el pasado (12h = 48 pasos) y futuro (84h = 336 pasos) -> 5 días continuos (120h) */
 const PAST_BUFFER_STEPS = 48;
-const FUTURE_BUFFER_STEPS = 144;
+const FUTURE_BUFFER_STEPS = 336;
 const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
-/** Prueba gratuita de 30 segundos del arco 72h por cada arranque de la app (plan Básico) */
+/** Prueba gratuita de 30 segundos del arco 5 días por cada arranque de la app (plan Básico) */
 const ARC_72H_TRIAL_MS = 30_000;
 let arc72hSessionTrialStartedAtMs: number | null = null;
+const SCROLL_RAIL_STORAGE_KEY = 'mw_scroll_rail_bottom_v1';
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   location,
@@ -282,6 +285,141 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const blockSimRef = useRef<HTMLElement | null>(null);
   const blockCompassRef = useRef<HTMLElement | null>(null);
   const [activeBlock, setActiveBlock] = useState<0 | 1 | 2>(1);
+
+  // Posición vertical deslizable + auto-esquive de texto para la barra lateral ↑/↓
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const railUserPinnedRef = useRef<boolean>(false);
+  const railDragStartYRef = useRef<number>(0);
+  const railDragStartBottomRef = useRef<number>(148);
+  const railDraggedRef = useRef<boolean>(false);
+  const [isDraggingRail, setIsDraggingRail] = useState<boolean>(false);
+  const [railBottomPx, setRailBottomPx] = useState<number>(() => {
+    if (typeof window === 'undefined') return 148;
+    try {
+      const saved = Number(window.localStorage.getItem(SCROLL_RAIL_STORAGE_KEY));
+      if (Number.isFinite(saved) && saved >= 84 && saved <= window.innerHeight - 170) {
+        railUserPinnedRef.current = true;
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 148;
+  });
+
+  // Auto-esquive: al detenerse el scroll, comprueba si la barra lateral tapa texto a la derecha y se desliza a la zona más libre
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const evaluateAutoDodge = () => {
+      if (railUserPinnedRef.current || isDraggingRail) return;
+      const railEl = railRef.current;
+      if (!railEl) return;
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const railH = Math.max(96, railEl.getBoundingClientRect().height);
+      const railLeft = vw - 52;
+      const railRight = vw - 4;
+
+      const textEls = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.mw-app-main strong, .mw-app-main p, .mw-app-main span, .mw-app-main button',
+        ),
+      );
+      const rightEdgeRects: DOMRect[] = [];
+      for (const el of textEls) {
+        if (railEl.contains(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8 || r.bottom < 40 || r.top > vh - 70) continue;
+        if (r.right >= railLeft && r.left <= railRight && r.width < vw * 0.75) {
+          rightEdgeRects.push(r);
+        }
+      }
+
+      const candidates = [148, 250, 355, 102, Math.max(148, Math.min(vh - railH - 90, 440))].filter(
+        (b) => b >= 88 && b <= vh - railH - 72,
+      );
+
+      let bestBottom = railBottomPx;
+      let minOverlap = Infinity;
+      for (const candBottom of candidates) {
+        const candTop = vh - candBottom - railH;
+        const candBot = vh - candBottom;
+        let overlap = 0;
+        for (const r of rightEdgeRects) {
+          const yOverlap = Math.max(0, Math.min(candBot, r.bottom) - Math.max(candTop, r.top));
+          if (yOverlap > 0) overlap += yOverlap;
+        }
+        if (overlap < minOverlap) {
+          minOverlap = overlap;
+          bestBottom = candBottom;
+        }
+      }
+      if (Math.abs(bestBottom - railBottomPx) >= 12) {
+        setRailBottomPx(bestBottom);
+      }
+    };
+
+    const scheduleEval = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(evaluateAutoDodge, 220);
+    };
+
+    scheduleEval();
+    window.addEventListener('scroll', scheduleEval, { passive: true });
+    window.addEventListener('resize', scheduleEval);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('scroll', scheduleEval);
+      window.removeEventListener('resize', scheduleEval);
+    };
+  }, [activeBlock, isDraggingRail, railBottomPx]);
+
+  const handleRailPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    railDragStartYRef.current = e.clientY;
+    railDragStartBottomRef.current = railBottomPx;
+    railDraggedRef.current = false;
+    setIsDraggingRail(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRailPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRail) return;
+    const dy = e.clientY - railDragStartYRef.current;
+    if (Math.abs(dy) >= 6) {
+      railDraggedRef.current = true;
+    }
+    if (railDraggedRef.current) {
+      const vh = window.innerHeight;
+      const railH = railRef.current?.getBoundingClientRect().height ?? 108;
+      const next = Math.max(86, Math.min(vh - railH - 68, railDragStartBottomRef.current - dy));
+      setRailBottomPx(Math.round(next));
+    }
+  };
+
+  const handleRailPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRail) return;
+    setIsDraggingRail(false);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    if (railDraggedRef.current) {
+      railUserPinnedRef.current = true;
+      try {
+        window.localStorage.setItem(SCROLL_RAIL_STORAGE_KEY, String(railBottomPx));
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const scrollToBlock = (blockIndex: 0 | 1 | 2, behavior: ScrollBehavior = 'smooth') => {
     const refs = [blockTopRef, blockSimRef, blockCompassRef];
@@ -494,13 +632,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     triggerSubtleHaptic();
   };
 
-  // Sincronización con el Tour Interactivo de Bienvenida (scroll limpio entre bloques + demo reversible del slider)
+  // Sincronización con el Tour Interactivo de Bienvenida (scroll limpio + demo reversible de slider y pan del arco)
   const tourSavedIdxRef = useRef<number | null>(null);
+  const tourSavedViewStartRef = useRef<number | null>(null);
   const selectedIndexRef = useRef<number>(selectedIndex);
   selectedIndexRef.current = selectedIndex;
+  const viewStartIndexRef = useRef<number>(viewStartIndex);
+  viewStartIndexRef.current = viewStartIndex;
 
   useEffect(() => {
     let demoInterval: ReturnType<typeof setInterval> | null = null;
+    let panInterval: ReturnType<typeof setInterval> | null = null;
 
     const onTourScrollBlock = (evt: Event) => {
       const detail = (evt as CustomEvent<{ block?: 0 | 1 | 2 }>).detail;
@@ -544,18 +686,64 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       }
     };
 
+    const onTourDemoPan = (evt: Event) => {
+      const active = Boolean((evt as CustomEvent<{ active?: boolean }>).detail?.active);
+      if (panInterval) {
+        clearInterval(panInterval);
+        panInterval = null;
+      }
+      if (active) {
+        if (tourSavedViewStartRef.current === null) {
+          tourSavedViewStartRef.current = viewStartIndexRef.current;
+        }
+        if (tourSavedIdxRef.current === null) {
+          tourSavedIdxRef.current = selectedIndexRef.current;
+        }
+        const baseStart = tourSavedViewStartRef.current;
+        const baseSel = tourSavedIdxRef.current;
+        let step = 0;
+        const maxPan = 40; // ~10h hacia adelante y vuelta suave para ver cambiar el día
+        panInterval = setInterval(() => {
+          step += 2;
+          const phase = step <= maxPan ? step : Math.max(0, maxPan * 2 - step);
+          const nextStart = Math.max(0, Math.min(maxViewStart, baseStart + phase));
+          setViewStartIndex(nextStart);
+          setSelectedIndex(Math.max(nextStart, Math.min(nextStart + VISIBLE_STEPS, baseSel + phase)));
+          if (step >= maxPan * 2) {
+            step = 0;
+          }
+        }, 130);
+      } else {
+        if (tourSavedViewStartRef.current !== null) {
+          setViewStartIndex(tourSavedViewStartRef.current);
+          tourSavedViewStartRef.current = null;
+        }
+        if (tourSavedIdxRef.current !== null) {
+          setSelectedIndex(tourSavedIdxRef.current);
+          tourSavedIdxRef.current = null;
+        }
+      }
+    };
+
     window.addEventListener('mw-tour-scroll-block', onTourScrollBlock);
     window.addEventListener('mw-tour-demo-scrub', onTourDemoScrub);
+    window.addEventListener('mw-tour-demo-pan', onTourDemoPan);
     return () => {
       if (demoInterval) clearInterval(demoInterval);
+      if (panInterval) clearInterval(panInterval);
       window.removeEventListener('mw-tour-scroll-block', onTourScrollBlock);
       window.removeEventListener('mw-tour-demo-scrub', onTourDemoScrub);
+      window.removeEventListener('mw-tour-demo-pan', onTourDemoPan);
+      if (tourSavedViewStartRef.current !== null) {
+        setViewStartIndex(tourSavedViewStartRef.current);
+        tourSavedViewStartRef.current = null;
+      }
       if (tourSavedIdxRef.current !== null) {
         setSelectedIndex(tourSavedIdxRef.current);
         tourSavedIdxRef.current = null;
       }
     };
-  }, [defaultViewStart, extendedEvaluations.length]);
+  }, [defaultViewStart, maxViewStart, extendedEvaluations.length]);
 
   const handleJumpToOptimalStart = () => {
     setIsLiveTracking(false);
@@ -1558,43 +1746,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             color: 'var(--mw-text-secondary)',
           }}
         >
-          <span
-            className="mw-tabular"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'baseline',
-              gap: '6px',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
-            <span
-              style={{
-                fontSize: '13.5px',
-                fontWeight: 700,
-                color: 'var(--mw-text-primary)',
-              }}
-            >
-              {isLiveTracking
-                ? t.common.live
-                : formatLocalShortDate(current.timestampUtcMs, lang)}
-            </span>
-            <strong
-              className="mw-display"
-              style={{
-                fontSize: '16px',
-                fontWeight: 800,
-                color: 'var(--mw-gold)',
-                background: 'var(--mw-gold-soft)',
-                border: '1px solid var(--mw-border-hero)',
-                padding: '1px 8px',
-                borderRadius: '9999px',
-                lineHeight: 1.25,
-              }}
-            >
-              {formatLocalTime(current.timestampUtcMs, lang)}
-            </strong>
-          </span>
+          {(() => {
+            const curDateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, liveNowUtcMs);
+            const isTodayBlue = !nightVision && curDateMeta.isToday;
+            return (
+              <span
+                className="mw-tabular"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'baseline',
+                  gap: '6px',
+                  whiteSpace: 'nowrap',
+                  minWidth: 0,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    color: isTodayBlue ? '#7DD3FC' : 'var(--mw-text-primary)',
+                  }}
+                >
+                  {isLiveTracking ? t.common.live : curDateMeta.label}
+                </span>
+                <strong
+                  className="mw-display"
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 800,
+                    color: isTodayBlue ? '#7DD3FC' : 'var(--mw-gold)',
+                    background: isTodayBlue ? 'rgba(56, 189, 248, 0.16)' : 'var(--mw-gold-soft)',
+                    border: isTodayBlue
+                      ? '1px solid rgba(56, 189, 248, 0.52)'
+                      : '1px solid var(--mw-border-hero)',
+                    padding: '1px 8px',
+                    borderRadius: '9999px',
+                    lineHeight: 1.25,
+                  }}
+                >
+                  {formatLocalTime(current.timestampUtcMs, lang)}
+                </strong>
+              </span>
+            );
+          })()}
           <span
             className="mw-tabular"
             style={{
@@ -1987,18 +2181,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {isLiveTracking ? t.home.scrubLiveHint : t.home.scrubExploreHint}
             </span>
-            <strong
-              className="mw-tabular"
-              style={{
-                fontSize: '13px',
-                fontWeight: 800,
-                color: 'var(--mw-gold)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {formatLocalShortDate(current.timestampUtcMs, lang)} ·{' '}
-              {formatLocalTime(current.timestampUtcMs, lang)}
-            </strong>
+            {(() => {
+              const curDateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, liveNowUtcMs);
+              return (
+                <strong
+                  className="mw-tabular"
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: 800,
+                    color: !nightVision && curDateMeta.isToday ? '#7DD3FC' : 'var(--mw-gold)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {curDateMeta.label} · {formatLocalTime(current.timestampUtcMs, lang)}
+                </strong>
+              );
+            })()}
           </div>
           {(() => {
             const span = Math.max(1, viewEndIndex - safeViewStart);
@@ -2161,27 +2359,56 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 />
               </div>
 
-              <div
-                className="mw-tabular"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: nightVision ? 'var(--mw-text-primary)' : '#FFFFFF',
-                  marginTop: '2px',
-                }}
-              >
-                <span>
-                  {formatLocalShortDate(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}{' '}
-                  {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
-                </span>
-                <span>
-                  {formatLocalShortDate(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}{' '}
-                  {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
-                </span>
-              </div>
+              {(() => {
+                const leftDate = formatShortDateWithOffset(
+                  extendedEvaluations[safeViewStart].timestampUtcMs,
+                  lang,
+                  liveNowUtcMs,
+                );
+                const rightDate = formatShortDateWithOffset(
+                  extendedEvaluations[viewEndIndex].timestampUtcMs,
+                  lang,
+                  liveNowUtcMs,
+                );
+                return (
+                  <div
+                    className="mw-tabular"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      marginTop: '2px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: nightVision
+                          ? 'var(--mw-text-primary)'
+                          : leftDate.isToday
+                            ? '#7DD3FC'
+                            : '#FFFFFF',
+                      }}
+                    >
+                      {leftDate.label}{' '}
+                      {formatLocalTime(extendedEvaluations[safeViewStart].timestampUtcMs, lang)}
+                    </span>
+                    <span
+                      style={{
+                        color: nightVision
+                          ? 'var(--mw-text-primary)'
+                          : rightDate.isToday
+                            ? '#7DD3FC'
+                            : '#FFFFFF',
+                      }}
+                    >
+                      {rightDate.label}{' '}
+                      {formatLocalTime(extendedEvaluations[viewEndIndex].timestampUtcMs, lang)}
+                    </span>
+                  </div>
+                );
+              })()}
               </div>
             );
           })()}
@@ -2838,21 +3065,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
       </section>
 
-      {/* Navegador flotante discreto ↑ / ↓ para saltar limpio entre bloques sin cortar tarjetas */}
+      {/* Navegador flotante deslizable (arrastrar arriba/abajo + auto-esquive de texto) para saltar entre bloques */}
       <div
+        ref={railRef}
+        onPointerDown={handleRailPointerDown}
+        onPointerMove={handleRailPointerMove}
+        onPointerUp={handleRailPointerUp}
+        onPointerCancel={handleRailPointerUp}
         aria-label="Navegar entre bloques"
         style={{
           position: 'fixed',
           right: '8px',
-          bottom: 'calc(148px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px))',
+          bottom: `calc(${railBottomPx}px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px))`,
           zIndex: 35,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '4px',
+          gap: '3px',
           padding: '4px',
           borderRadius: '9999px',
-          background: nightVision ? 'rgba(12, 2, 3, 0.94)' : 'rgba(13, 22, 46, 0.86)',
+          background: nightVision ? 'rgba(12, 2, 3, 0.94)' : 'rgba(13, 22, 46, 0.88)',
           border: nightVision
             ? '1px solid rgba(224, 72, 62, 0.72)'
             : '1px solid rgba(239, 68, 68, 0.56)',
@@ -2861,11 +3093,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           boxShadow: nightVision
             ? '0 0 0 1px rgba(224, 72, 62, 0.25)'
             : '0 0 0 2px rgba(239, 68, 68, 0.14), 0 8px 22px rgba(2, 6, 18, 0.48)',
+          touchAction: 'none',
+          cursor: isDraggingRail ? 'grabbing' : 'grab',
+          transition: isDraggingRail ? 'none' : 'bottom 240ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
+        <div
+          aria-hidden="true"
+          style={{
+            display: 'grid',
+            placeItems: 'center',
+            color: 'var(--mw-text-muted)',
+            opacity: 0.72,
+            paddingTop: '1px',
+          }}
+        >
+          <GripHorizontal size={12} />
+        </div>
         <button
           type="button"
-          onClick={() => scrollToBlock(Math.max(0, activeBlock - 1) as 0 | 1 | 2)}
+          onClick={() => {
+            if (railDraggedRef.current) return;
+            scrollToBlock(Math.max(0, activeBlock - 1) as 0 | 1 | 2);
+          }}
           disabled={activeBlock === 0}
           aria-label="Bloque anterior"
           style={{
@@ -2908,7 +3158,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         <button
           type="button"
-          onClick={() => scrollToBlock(Math.min(2, activeBlock + 1) as 0 | 1 | 2)}
+          onClick={() => {
+            if (railDraggedRef.current) return;
+            scrollToBlock(Math.min(2, activeBlock + 1) as 0 | 1 | 2);
+          }}
           disabled={activeBlock === 2}
           aria-label="Bloque siguiente"
           style={{

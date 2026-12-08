@@ -1,25 +1,50 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Crown, Lock, X, ZoomIn } from 'lucide-react';
+import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
-import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { parseLocalDateIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getCelestialEventsForNight, type CelestialEvent } from '@/core/utils/celestialEvents';
-import { GlassCard } from '@/design_system';
+import { getCalendarDayOffsetFromToday } from '@/core/utils/timeUtils';
+import { GlassCard, RealisticMoonWidget } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 export interface CalendarViewProps {
   location: SavedLocation;
   weatherResult: WeatherSeriesResult;
+  /** Segundos restantes del minuto diario gratuito en plan Básico (null en Pro) */
+  trialRemainingSec?: number | null;
 }
 
-export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherResult }) => {
+export const CalendarView: React.FC<CalendarViewProps> = ({
+  location,
+  weatherResult,
+  trialRemainingSec = null,
+}) => {
   const { lang, localeTag, t, v12 } = useI18n();
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth()); // 0-11
   const [eventsZoomOpen, setEventsZoomOpen] = useState(false);
+
+  const canJumpToDate = (dateIso: string): boolean => {
+    if (isPro) return true;
+    const offset = getCalendarDayOffsetFromToday(parseLocalDateIso(dateIso).getTime());
+    return offset >= 0 && offset < BASIC_LIMITS.FORECAST_FREE_DAYS;
+  };
+
+  const handleSelectDate = (dateIso: string) => {
+    if (!canJumpToDate(dateIso)) {
+      openPaywall('calendar');
+      return;
+    }
+    setEventsZoomOpen(false);
+    openDateInSimulator(dateIso);
+  };
 
   useEffect(() => {
     if (!eventsZoomOpen) return;
@@ -103,6 +128,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
   );
 
   const prevMonth = () => {
+    if (!isPro) {
+      openPaywall('calendar');
+      return;
+    }
     if (month === 0) {
       setYear((y) => y - 1);
       setMonth(11);
@@ -112,6 +141,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
   };
 
   const nextMonth = () => {
+    if (!isPro) {
+      openPaywall('calendar');
+      return;
+    }
     if (month === 11) {
       setYear((y) => y + 1);
       setMonth(0);
@@ -122,6 +155,52 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
 
   return (
     <GlassCard padding="md">
+      {/* Banda discreta de prueba gratuita de 1 min/día en plan Básico */}
+      {!isPro && trialRemainingSec !== null && (
+        <div
+          className="mw-tabular"
+          style={{
+            marginBottom: '10px',
+            padding: '6px 10px',
+            borderRadius: '11px',
+            background: 'var(--mw-gold-soft)',
+            border: '1px solid var(--mw-border-hero)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            fontSize: '11.5px',
+            fontWeight: 700,
+            color: 'var(--mw-gold)',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Clock size={12} />
+            {`00:${String(Math.max(0, trialRemainingSec)).padStart(2, '0')}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => openPaywall('calendar')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '2px 8px',
+              borderRadius: '9999px',
+              border: 'none',
+              background: 'var(--mw-gold)',
+              color: nightVision ? '#0B0102' : '#081229',
+              fontSize: '10.5px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            <Crown size={10} />
+            <span>{t.pro.badge}</span>
+          </button>
+        </div>
+      )}
+
       {/* Cabecera del mes */}
       <div
         style={{
@@ -136,17 +215,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
           onClick={prevMonth}
           aria-label="Mes anterior"
           style={{
+            position: 'relative',
             width: 34,
             height: 34,
             borderRadius: '10px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
+            opacity: isPro ? 1 : 0.72,
             display: 'grid',
             placeItems: 'center',
             cursor: 'pointer',
           }}
         >
           <ChevronLeft size={16} />
+          {!isPro && (
+            <Lock
+              size={9}
+              color="var(--mw-gold)"
+              style={{ position: 'absolute', bottom: '2px', right: '2px' }}
+            />
+          )}
         </button>
 
         <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
@@ -158,17 +246,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
           onClick={nextMonth}
           aria-label="Mes siguiente"
           style={{
+            position: 'relative',
             width: 34,
             height: 34,
             borderRadius: '10px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
+            opacity: isPro ? 1 : 0.72,
             display: 'grid',
             placeItems: 'center',
             cursor: 'pointer',
           }}
         >
           <ChevronRight size={16} />
+          {!isPro && (
+            <Lock
+              size={9}
+              color="var(--mw-gold)"
+              style={{ position: 'absolute', bottom: '2px', right: '2px' }}
+            />
+          )}
         </button>
       </div>
 
@@ -205,19 +302,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
         {days.map(({ dayNumber, dateIso, summary, events }) => {
           const meta = getScoreVisualMeta(summary.averageWindowScore, nightVision, lang);
           const isSelected = dateIso === selectedDateIso;
+          const jumpAllowed = canJumpToDate(dateIso);
 
           return (
             <button
               key={dateIso}
               type="button"
-              onClick={() => openDateInSimulator(dateIso)}
+              onClick={() => handleSelectDate(dateIso)}
               title={`${dayNumber} · Score ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}${events.length > 0 ? ` · ${events.map((e) => e.label).join(', ')}` : ''}`}
               style={{
-                padding: '6px 2px',
+                padding: '5px 2px',
                 borderRadius: '11px',
                 border: isSelected
                   ? '1px solid var(--mw-gold)'
-                  : `1px solid ${meta.color}40`,
+                  : jumpAllowed && !isPro
+                    ? '1px solid rgba(56, 189, 248, 0.55)'
+                    : `1px solid ${meta.color}40`,
                 background: isSelected ? 'var(--mw-gold-soft)' : meta.glowColor,
                 display: 'flex',
                 flexDirection: 'column',
@@ -229,7 +329,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
               <span
                 className="mw-tabular"
                 style={{
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   fontWeight: 700,
                   color: 'var(--mw-text-primary)',
                   lineHeight: 1.1,
@@ -237,6 +337,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
               >
                 {dayNumber}
               </span>
+              <RealisticMoonWidget
+                phase={summary.phase}
+                cloudsPercent={summary.averageCloudsPercent}
+                animateAtmosphere={false}
+                showGlow={false}
+                size={18}
+              />
               <span
                 className="mw-tabular"
                 style={{
@@ -251,7 +358,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
               <span
                 className="mw-tabular"
                 style={{
-                  fontSize: '9px',
+                  fontSize: '8.5px',
                   color: 'var(--mw-text-secondary)',
                   lineHeight: 1,
                 }}
@@ -329,7 +436,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  openDateInSimulator(item.dateIso);
+                  handleSelectDate(item.dateIso);
                 }}
                 style={{
                   display: 'inline-flex',
@@ -443,10 +550,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ location, weatherRes
                 <button
                   key={`zoom-${item.dateIso}-${idx}`}
                   type="button"
-                  onClick={() => {
-                    setEventsZoomOpen(false);
-                    openDateInSimulator(item.dateIso);
-                  }}
+                  onClick={() => handleSelectDate(item.dateIso)}
                   style={{
                     width: '100%',
                     display: 'flex',

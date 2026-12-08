@@ -16,6 +16,7 @@ describe('Welcome Tour i18n & state', () => {
         expect(step.title.trim().length).toBeGreaterThan(3);
         expect(step.body.trim().length).toBeGreaterThan(15);
       }
+      expect(dict.steps[11].iosBody?.trim().length ?? 0).toBeGreaterThan(15);
     }
   });
 

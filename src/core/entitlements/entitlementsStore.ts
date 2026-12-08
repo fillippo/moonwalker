@@ -28,6 +28,8 @@ interface PersistedDailyUsage {
   nightVisionUsedSeconds: number;
   compass3dSessionsUsed: number;
   compass3dActiveUntilUtcMs: number | null;
+  monthTabSessionsUsed: number;
+  monthTabActiveUntilUtcMs: number | null;
 }
 
 export function getLocalDateKey(nowMs = Date.now()): string {
@@ -73,6 +75,8 @@ function loadPersistedDailyUsage(nowMs = Date.now()): PersistedDailyUsage {
     nightVisionUsedSeconds: 0,
     compass3dSessionsUsed: 0,
     compass3dActiveUntilUtcMs: null,
+    monthTabSessionsUsed: 0,
+    monthTabActiveUntilUtcMs: null,
   };
   if (typeof window === 'undefined') return fresh;
   try {
@@ -89,6 +93,9 @@ function loadPersistedDailyUsage(nowMs = Date.now()): PersistedDailyUsage {
       compass3dSessionsUsed: Math.max(0, Number(parsed.compass3dSessionsUsed) || 0),
       compass3dActiveUntilUtcMs:
         typeof parsed.compass3dActiveUntilUtcMs === 'number' ? parsed.compass3dActiveUntilUtcMs : null,
+      monthTabSessionsUsed: Math.max(0, Number(parsed.monthTabSessionsUsed) || 0),
+      monthTabActiveUntilUtcMs:
+        typeof parsed.monthTabActiveUntilUtcMs === 'number' ? parsed.monthTabActiveUntilUtcMs : null,
     };
   } catch {
     return fresh;
@@ -131,6 +138,8 @@ export interface EntitlementsState {
   nightVisionUsedSeconds: number;
   compass3dSessionsUsed: number;
   compass3dActiveUntilUtcMs: number | null;
+  monthTabSessionsUsed: number;
+  monthTabActiveUntilUtcMs: number | null;
 
   syncDayRollover: (nowMs?: number) => void;
   getNightVisionRemainingSeconds: (nowMs?: number) => number;
@@ -140,6 +149,11 @@ export interface EntitlementsState {
   canStartCompass3dTrial: (nowMs?: number) => boolean;
   startCompass3dTrial: (nowMs?: number) => boolean;
   getCompass3dRemainingSeconds: (nowMs?: number) => number;
+
+  isMonthTrialActive: (nowMs?: number) => boolean;
+  canStartMonthTrial: (nowMs?: number) => boolean;
+  startMonthTrial: (nowMs?: number) => boolean;
+  getMonthTrialRemainingSeconds: (nowMs?: number) => number;
 
   openPaywall: (feature?: ProFeatureKey) => void;
   closePaywall: () => void;
@@ -185,6 +199,8 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
   nightVisionUsedSeconds: initialUsage.nightVisionUsedSeconds,
   compass3dSessionsUsed: initialUsage.compass3dSessionsUsed,
   compass3dActiveUntilUtcMs: initialUsage.compass3dActiveUntilUtcMs,
+  monthTabSessionsUsed: initialUsage.monthTabSessionsUsed,
+  monthTabActiveUntilUtcMs: initialUsage.monthTabActiveUntilUtcMs,
 
   syncDayRollover: (nowMs = Date.now()) => {
     const today = getLocalDateKey(nowMs);
@@ -195,6 +211,8 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
         nightVisionUsedSeconds: 0,
         compass3dSessionsUsed: 0,
         compass3dActiveUntilUtcMs: null,
+        monthTabSessionsUsed: 0,
+        monthTabActiveUntilUtcMs: null,
       };
       savePersistedDailyUsage(fresh);
       set(fresh);
@@ -224,6 +242,9 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
       compass3dSessionsUsed: state.usageDateIso === today ? state.compass3dSessionsUsed : 0,
       compass3dActiveUntilUtcMs:
         state.usageDateIso === today ? state.compass3dActiveUntilUtcMs : null,
+      monthTabSessionsUsed: state.usageDateIso === today ? state.monthTabSessionsUsed : 0,
+      monthTabActiveUntilUtcMs:
+        state.usageDateIso === today ? state.monthTabActiveUntilUtcMs : null,
     };
     savePersistedDailyUsage(nextUsage);
     set(nextUsage);
@@ -267,6 +288,9 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
       nightVisionUsedSeconds: state.usageDateIso === today ? state.nightVisionUsedSeconds : 0,
       compass3dSessionsUsed: prevSessions + 1,
       compass3dActiveUntilUtcMs: nowMs + BASIC_LIMITS.COMPASS_3D_SESSION_SECONDS * 1000,
+      monthTabSessionsUsed: state.usageDateIso === today ? state.monthTabSessionsUsed : 0,
+      monthTabActiveUntilUtcMs:
+        state.usageDateIso === today ? state.monthTabActiveUntilUtcMs : null,
     };
     savePersistedDailyUsage(nextUsage);
     set(nextUsage);
@@ -281,6 +305,62 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
       return 0;
     }
     return Math.max(0, Math.ceil((state.compass3dActiveUntilUtcMs - nowMs) / 1000));
+  },
+
+  isMonthTrialActive: (nowMs = Date.now()) => {
+    const state = get();
+    if (state.isPro) return true;
+    const today = getLocalDateKey(nowMs);
+    if (state.usageDateIso !== today) return false;
+    return (
+      state.monthTabActiveUntilUtcMs !== null && nowMs < state.monthTabActiveUntilUtcMs
+    );
+  },
+
+  canStartMonthTrial: (nowMs = Date.now()) => {
+    const state = get();
+    if (state.isPro) return true;
+    const today = getLocalDateKey(nowMs);
+    const used = state.usageDateIso === today ? state.monthTabSessionsUsed : 0;
+    return used < 1;
+  },
+
+  startMonthTrial: (nowMs = Date.now()) => {
+    const state = get();
+    if (state.isPro) return true;
+    const today = getLocalDateKey(nowMs);
+    const prevSessions = state.usageDateIso === today ? state.monthTabSessionsUsed : 0;
+    const prevActiveUntil = state.usageDateIso === today ? state.monthTabActiveUntilUtcMs : null;
+
+    if (prevActiveUntil !== null && nowMs < prevActiveUntil) {
+      return true;
+    }
+    if (prevSessions >= 1) {
+      return false;
+    }
+
+    const nextUsage: PersistedDailyUsage = {
+      usageDateIso: today,
+      nightVisionUsedSeconds: state.usageDateIso === today ? state.nightVisionUsedSeconds : 0,
+      compass3dSessionsUsed: state.usageDateIso === today ? state.compass3dSessionsUsed : 0,
+      compass3dActiveUntilUtcMs:
+        state.usageDateIso === today ? state.compass3dActiveUntilUtcMs : null,
+      monthTabSessionsUsed: prevSessions + 1,
+      monthTabActiveUntilUtcMs: nowMs + BASIC_LIMITS.MONTH_TAB_SECONDS_PER_DAY * 1000,
+    };
+    savePersistedDailyUsage(nextUsage);
+    set(nextUsage);
+    return true;
+  },
+
+  getMonthTrialRemainingSeconds: (nowMs = Date.now()) => {
+    const state = get();
+    if (state.isPro) return Infinity;
+    const today = getLocalDateKey(nowMs);
+    if (state.usageDateIso !== today || state.monthTabActiveUntilUtcMs === null) {
+      return 0;
+    }
+    return Math.max(0, Math.ceil((state.monthTabActiveUntilUtcMs - nowMs) / 1000));
   },
 
   openPaywall: (feature = 'general') =>
@@ -349,6 +429,8 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
       nightVisionUsedSeconds: 0,
       compass3dSessionsUsed: 0,
       compass3dActiveUntilUtcMs: null,
+      monthTabSessionsUsed: 0,
+      monthTabActiveUntilUtcMs: null,
     };
     savePersistedDailyUsage(fresh);
     set({

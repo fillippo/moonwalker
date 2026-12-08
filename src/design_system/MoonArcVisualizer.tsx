@@ -5,8 +5,8 @@ import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
   formatAltitudeDeg,
   formatAzimuth,
-  formatLocalShortDate,
   formatLocalTime,
+  formatShortDateWithOffset,
 } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
 
@@ -427,13 +427,16 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.font = '600 9px Inter, sans-serif';
+        const dayInfo = formatShortDateWithOffset(visible[i].timestampUtcMs, lang, nowUtcMs);
+        ctx.font = '700 9.5px Inter, sans-serif';
         ctx.fillStyle = nightVision
-          ? 'rgba(184, 57, 57, 0.75)'
-          : 'rgba(164, 176, 192, 0.72)';
+          ? 'rgba(216, 74, 74, 0.82)'
+          : dayInfo.isToday
+            ? '#7DD3FC'
+            : 'rgba(164, 176, 192, 0.78)';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(formatLocalShortDate(visible[i].timestampUtcMs, lang), mx + 4, plotTop + 4);
+        ctx.fillText(dayInfo.label, mx + 4, plotTop + 4);
       }
     }
 
@@ -755,14 +758,15 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
             : '★';
 
       const timeStr = formatLocalTime(current.timestampUtcMs, lang);
-      const dateStr = formatLocalShortDate(current.timestampUtcMs, lang);
+      const dateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, nowUtcMs);
+      const dateStr = dateMeta.label;
       const telemetryStr = ` · ${formatAltitudeDeg(curAlt)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)} ${trendArrow}`;
 
-      // Píldora HUD ampliada: hora en negrita extra grande + fecha clara + telemetría
+      // Píldora HUD ampliada: hora en negrita extra grande + fecha (hoy en azul "Ahora", otros días con (+N)) + telemetría
       const isNarrow = width < 360;
       const timeFont = `800 ${isNarrow ? 16.5 : 18}px Inter, sans-serif`;
       const dateFont = `700 ${isNarrow ? 11.5 : 12.5}px Inter, sans-serif`;
-      const metaFont = `600 ${isNarrow ? 11 : 12}px Inter, sans-serif`;
+      const metaFont = `600 ${isNarrow ? 10.5 : 11.5}px Inter, sans-serif`;
 
       ctx.font = timeFont;
       const timeW = ctx.measureText(timeStr).width;
@@ -772,7 +776,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.font = metaFont;
       const metaW = ctx.measureText(telemetryStr).width;
 
-      const showDateInPill = timeW + gapAfterTime + dateW + metaW + 28 <= width - 8;
+      const showDateInPill = timeW + gapAfterTime + dateW + metaW + 26 <= width - 8;
       const contentW = showDateInPill
         ? timeW + gapAfterTime + dateW + metaW
         : timeW + metaW;
@@ -790,10 +794,14 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.strokeStyle = aboveHorizon
         ? nightVision
           ? 'rgba(224, 72, 62, 0.72)'
-          : 'rgba(247, 210, 106, 0.72)'
+          : dateMeta.isToday
+            ? 'rgba(56, 189, 248, 0.72)'
+            : 'rgba(247, 210, 106, 0.72)'
         : nightVision
           ? 'rgba(130, 38, 38, 0.58)'
-          : 'rgba(164, 176, 192, 0.50)';
+          : dateMeta.isToday
+            ? 'rgba(56, 189, 248, 0.52)'
+            : 'rgba(164, 176, 192, 0.50)';
       ctx.lineWidth = 1.35;
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 999);
@@ -815,15 +823,17 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.fillText(timeStr, cursorX, centerY);
       cursorX += timeW;
 
-      // 2) Fecha corta en acento dorado / rojo OLED
+      // 2) Fecha: HOY en el mismo azul celeste de "Ahora / En Vivo", otros días en dorado/plata con (+N)
       if (showDateInPill) {
         cursorX += gapAfterTime;
         ctx.font = dateFont;
         ctx.fillStyle = nightVision
           ? palette.starlight
-          : aboveHorizon
-            ? palette.accentGold
-            : palette.moonSilver;
+          : dateMeta.isToday
+            ? '#7DD3FC'
+            : aboveHorizon
+              ? palette.accentGold
+              : palette.moonSilver;
         ctx.fillText(dateStr, cursorX, centerY + 0.5);
         cursorX += dateW;
       }

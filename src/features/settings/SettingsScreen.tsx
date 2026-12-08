@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Bell,
   BookMarked,
@@ -881,21 +882,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
-      {/* Linterna rápida por doble giro de muñeca (Android · Pro) */}
+      {/* Linterna rápida por doble giro de muñeca (Android) o Toque trasero + Atajo (iOS · Pro) */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
           <Flashlight size={15} color="var(--mw-gold)" />
           <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {v12.torchGestureTitle}
+            {Capacitor.getPlatform() === 'ios' ? v12.iosTorchTitle : v12.torchGestureTitle}
           </span>
           {!isPro && <ProBadge compact />}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.torchGestureLabel}</div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>
+              {Capacitor.getPlatform() === 'ios' ? v12.iosTorchLabel : v12.torchGestureLabel}
+            </div>
             <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
-              {v12.torchGestureDesc}
+              {Capacitor.getPlatform() === 'ios' ? v12.iosTorchDesc : v12.torchGestureDesc}
             </div>
           </div>
           <button

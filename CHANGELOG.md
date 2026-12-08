@@ -8,6 +8,57 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.0.4] — 2026-12-08 (Build 5)
+### Novedades y mejoras
+- **Arco lunar Pro ampliado a 5 días (120 h) y coherencia cromática de fechas:** la fecha del día actual se muestra en el mismo azul celeste (`#7DD3FC`) que *Ahora / En Vivo* (rojo OLED en Visión Nocturna), mientras que otros días se muestran en tono neutro con su diferencia entre paréntesis, p. ej. `Mié, 9 dic (+1)`.
+- **Plan Básico mejorado en `7d / Mes`:** 3 días gratuitos (en lugar de 2) en pronóstico semanal y desbloqueo automático de **1 minuto al día** en la pestaña `Mes` con porcentajes, miniaturas lunares reales por celda y saltos al simulador para hoy y los 2 días siguientes (incluidos eventos destacados de esos días). Las flechas `←`/`→` de cambio de mes muestran aviso Pro al pulsarlas.
+- **Flechas flotantes arrastrables + auto-esquiva inteligente:** el bloque lateral `↑/↓` de Inicio puede arrastrarse verticalmente (recordando tu posición) y se auto-reubica para evitar tapar texto al asentarse el scroll. Mismo principio de posicionamiento anti-solape aplicado a las tarjetas del tour.
+- **Tour de bienvenida optimizado (12 pasos · 8 idiomas):** paso 6 dividido en demo del deslizador (explicando la marca vertical de medianoche `00:00`) + paso 7 con arrastre horizontal animado del arco lunar; textos adaptados automáticamente a iOS destacando **Toque trasero (doble/triple)** y **Botón Acción** para la linterna.
+- **Preparación nativa iOS (`AppIntents` + `AVCaptureDevice`):** nuevos módulos Swift (`MoonWalkerTorchIntent.swift` y `MoonWalkerNativePlugin.swift`) listos para Toque trasero, Botón Acción, Siri y regulación gradual de linterna en iPhone.
+- **Nuevo precio MoonWalker Pro Anual:** `3,99 €/año` (Licencia de por vida se mantiene en `11,99 €`).
+
+### Notas de la versión para Google Play Console (copiar y pegar · también en `PLAY_RELEASE_NOTES.txt`)
+```xml
+<es-ES>
+- Arco lunar Pro ampliado a 5 días con fecha de hoy en azul y etiqueta (+1/+2) para otros días.
+- Plan Básico mejorado: 3 días gratis en pronóstico semanal y 1 min/día gratis en vista Mes con miniaturas lunares y saltos rápidos.
+- Flechas flotantes de Inicio arrastrables con auto-esquiva de texto y tour mejorado con demo del deslizador y del arco.
+- Nuevo precio MoonWalker Pro Anual: 3,99 €/año.
+</es-ES>
+<ca>
+- Arc lunar Pro ampliat a 5 dies amb la data d'avui en blau i etiqueta (+1/+2) per a altres dies.
+- Pla Bàsic millorat: 3 dies gratis en previsió setmanal i 1 min/dia gratis a la vista Mes amb miniatures lunars i salts ràpids.
+- Fletxes flotants d'Inici arrossegables amb auto-esquiva de text i tour millorat amb demo del lliscador i de l'arc.
+- Nou preu MoonWalker Pro Anual: 3,99 €/any.
+</ca>
+<de-DE>
+- Pro-Mondbogen auf 5 Tage erweitert, mit heutigem Datum in Blau und (+1/+2)-Anzeige für weitere Tage.
+- Basis-Plan verbessert: 3 kostenlose Tage in der Wochenvorschau und 1 Min./Tag Gratis-Monatsansicht mit Mond-Miniaturen.
+- Verschiebbare Schnellpfeile mit automatischer Text-Ausweichung sowie verbesserte Tour mit Slider- und Bogen-Demo.
+- Neuer Preis für MoonWalker Pro Jährlich: 3,99 €/Jahr.
+</de-DE>
+<en-GB>
+- Pro scrollable lunar arc expanded to 5 days, with today's date in matching sky blue and (+1/+2) offsets for other days.
+- Upgraded Basic plan: 3 free forecast days plus 1 free min/day in Month view with lunar miniatures and quick jumps.
+- Draggable floating scroll arrows with auto text-dodge, plus refined welcome tour with slider & arc pan demos.
+- New MoonWalker Pro Annual price: €3.99/year.
+</en-GB>
+<en-US>
+- Pro scrollable lunar arc expanded to 5 days, with today's date in matching sky blue and (+1/+2) offsets for other days.
+- Upgraded Basic plan: 3 free forecast days plus 1 free min/day in Month view with lunar miniatures and quick jumps.
+- Draggable floating scroll arrows with auto text-dodge, plus refined welcome tour with slider & arc pan demos.
+- New MoonWalker Pro Annual price: €3.99/year.
+</en-US>
+<fr-FR>
+- Arc lunaire Pro étendu à 5 jours avec la date d'aujourd'hui en bleu et le décalage (+1/+2) pour les autres jours.
+- Plan Basique enrichi : 3 jours gratuits en prévision et 1 min/jour offerte sur la vue Mois avec miniatures lunaires.
+- Flèches flottantes déplaçables avec évitement auto du texte et visite guidée enrichie (démo curseur et glissement d'arc).
+- Nouveau tarif MoonWalker Pro Annuel : 3,99 €/an.
+</fr-FR>
+```
+
+---
+
 ## [1.0.3] — 2026-12-07 (Build 4)
 ### Novedades y mejoras
 - **Tour interactivo multiidioma de bienvenida (8 idiomas · 12 pasos):** se autoarranca en el primer acceso con spotlight transparente, pulsaciones simuladas, demo reversible del slider, 1 paso dedicado por cada pestaña inferior (`Ruta`, `7d/Mes`, `Lugares`, `Ajustes`), insignias discretas `👑 Pro` y repetición desde **`?`** o **`Ajustes`**.

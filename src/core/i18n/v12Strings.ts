@@ -70,6 +70,9 @@ export interface V12Strings {
   readonly torchGestureTitle: string;
   readonly torchGestureLabel: string;
   readonly torchGestureDesc: string;
+  readonly iosTorchTitle: string;
+  readonly iosTorchLabel: string;
+  readonly iosTorchDesc: string;
   readonly torchTestBtn: string;
   readonly torchWebHint: string;
   readonly torchBrightnessLabel: string;
@@ -150,10 +153,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 ¡Noche lunar ideal en ${loc} (${date})! Ventana Óptima: ${range} (${dur}) · Score medio ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Propongo esta ventana para nuestra salida en ${loc} (${date}): ${range} (${dur}) · Score medio ${score}/100.`,
-    arcTrialBadge: (s) => `Prueba 72h · ${s}s`,
+    arcTrialBadge: (s) => `Prueba 5d · ${s}s`,
     torchGestureTitle: 'Linterna rápida por giro',
     torchGestureLabel: 'Doble giro de muñeca (izq. ↔ der.)',
     torchGestureDesc: 'Agita dos veces rotando la muñeca para encender o apagar la linterna aunque la app esté en segundo plano (Android).',
+    iosTorchTitle: 'Linterna rápida iPhone (Toque trasero)',
+    iosTorchLabel: 'Doble giro en app + Toque trasero iOS',
+    iosTorchDesc: 'Con pantalla apagada o bloqueada: Ajustes → Accesibilidad → Tocar → Tocar atrás (doble o triple toque) → Atajo «Linterna MoonWalker». Compatible también con Botón Acción.',
     torchTestBtn: 'Probar linterna',
     torchWebHint: 'Disponible en la app Android instalada (.apk o Google Play).',
     torchBrightnessLabel: 'Intensidad de linterna',
@@ -232,10 +238,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 Nit lunar ideal a ${loc} (${date})! Finestra Òptima: ${range} (${dur}) · Score mitjà ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Proposo aquesta finestra per a la nostra sortida a ${loc} (${date}): ${range} (${dur}) · Score mitjà ${score}/100.`,
-    arcTrialBadge: (s) => `Prova 72h · ${s}s`,
+    arcTrialBadge: (s) => `Prova 5d · ${s}s`,
     torchGestureTitle: 'Llanterna ràpida per gir',
     torchGestureLabel: 'Doble gir de canell (esq. ↔ dreta)',
     torchGestureDesc: 'Sacseja dues vegades girant el canell per encendre o apagar la llanterna encara que l’app estigui en segon pla (Android).',
+    iosTorchTitle: 'Llanterna ràpida iPhone (Toc posterior)',
+    iosTorchLabel: 'Doble gir en app + Toc posterior iOS',
+    iosTorchDesc: 'Amb pantalla apagada o bloquejada: Configuració → Accessibilitat → Tocar → Toc posterior (doble o triple) → Drecera «Llanterna MoonWalker». Compatible amb Botó Acció.',
     torchTestBtn: 'Provar llanterna',
     torchWebHint: 'Disponible a l’app Android instal·lada (.apk o Google Play).',
     torchBrightnessLabel: 'Intensitat de la llanterna',
@@ -314,10 +323,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 Ideal moonlit night at ${loc} (${date})! Optimal Window: ${range} (${dur}) · Avg Score ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 I propose this window for our walk at ${loc} (${date}): ${range} (${dur}) · Avg Score ${score}/100.`,
-    arcTrialBadge: (s) => `72h preview · ${s}s`,
+    arcTrialBadge: (s) => `5d preview · ${s}s`,
     torchGestureTitle: 'Quick Wrist-Twist Flashlight',
     torchGestureLabel: 'Double wrist twist (left ↔ right)',
     torchGestureDesc: 'Twist your wrist twice to toggle the LED flashlight even while MoonWalker is open in the background (Android).',
+    iosTorchTitle: 'Quick iPhone Flashlight (Back Tap)',
+    iosTorchLabel: 'In-app twist + iOS Back Tap',
+    iosTorchDesc: 'Even with screen off/locked: Settings → Accessibility → Touch → Back Tap (Double or Triple Tap) → "MoonWalker Flashlight" shortcut. Also works with Action Button.',
     torchTestBtn: 'Test flashlight',
     torchWebHint: 'Available in the installed Android app (.apk or Google Play).',
     torchBrightnessLabel: 'Flashlight intensity',
@@ -396,10 +408,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 Nuit lunaire idéale à ${loc} (${date}) ! Créneau optimal : ${range} (${dur}) · Score moyen ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Je propose ce créneau pour notre sortie à ${loc} (${date}) : ${range} (${dur}) · Score moyen ${score}/100.`,
-    arcTrialBadge: (s) => `Essai 72h · ${s}s`,
+    arcTrialBadge: (s) => `Essai 5j · ${s}s`,
     torchGestureTitle: 'Lampe torche par rotation',
     torchGestureLabel: 'Double rotation du poignet (G ↔ D)',
     torchGestureDesc: 'Tournez deux fois le poignet pour allumer ou éteindre la lampe même en arrière-plan (Android).',
+    iosTorchTitle: 'Lampe rapide iPhone (Toucher le dos)',
+    iosTorchLabel: 'Rotation en app + Toucher le dos iOS',
+    iosTorchDesc: 'Même écran verrouillé : Réglages → Accessibilité → Toucher → Toucher le dos de l’appareil (double/triple) → Raccourci « Lampe MoonWalker ». Compatible Bouton Action.',
     torchTestBtn: 'Tester la lampe',
     torchWebHint: 'Disponible dans l’application Android installée (.apk ou Google Play).',
     torchBrightnessLabel: 'Intensité de la lampe',
@@ -478,10 +493,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 Ideale Mondnacht in ${loc} (${date})! Optimales Fenster: ${range} (${dur}) · Ø Score ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Ich schlage dieses Zeitfenster für unsere Tour in ${loc} (${date}) vor: ${range} (${dur}) · Ø Score ${score}/100.`,
-    arcTrialBadge: (s) => `72h-Test · ${s}s`,
+    arcTrialBadge: (s) => `5T-Test · ${s}s`,
     torchGestureTitle: 'Schnell-Taschenlampe per Drehgeste',
     torchGestureLabel: 'Doppeltes Handgelenkdrehen (L ↔ R)',
     torchGestureDesc: 'Drehe das Handgelenk zweimal, um die Taschenlampe auch im Hintergrund ein-/auszuschalten (Android).',
+    iosTorchTitle: 'iPhone Schnell-Taschenlampe (Rückseite)',
+    iosTorchLabel: 'Drehen in App + iOS Auf Rückseite tippen',
+    iosTorchDesc: 'Auch bei gesperrtem Bildschirm: Einstellungen → Bedienungshilfen → Tippen → Auf Rückseite tippen (Doppel-/Dreifachtippen) → Kurzbefehl „MoonWalker Taschenlampe“.',
     torchTestBtn: 'Taschenlampe testen',
     torchWebHint: 'Verfügbar in der installierten Android-App (.apk / Google Play).',
     torchBrightnessLabel: 'Leuchtstärke',
@@ -560,10 +578,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 Ideell månenatt ved ${loc} (${date})! Optimalt vindu: ${range} (${dur}) · Snitt-Score ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Jeg foreslår dette vinduet for turen vår ved ${loc} (${date}): ${range} (${dur}) · Snitt-Score ${score}/100.`,
-    arcTrialBadge: (s) => `72t-prøve · ${s}s`,
+    arcTrialBadge: (s) => `5d-prøve · ${s}s`,
     torchGestureTitle: 'Hurtig-lommelykt ved håndleddsvri',
     torchGestureLabel: 'Dobbel vridning (venstre ↔ høyre)',
     torchGestureDesc: 'Vri håndleddet to ganger for å slå lommelykten av/på selv når appen er i bakgrunnen (Android).',
+    iosTorchTitle: 'iPhone hurtig-lommelykt (Trykk bak)',
+    iosTorchLabel: 'Vri i app + iOS Trykk på baksiden',
+    iosTorchDesc: 'Selv med låst skjerm: Innstillinger → Tilgjengelighet → Berøring → Trykk på baksiden (dobbelt/trippelt) → Snarvei «MoonWalker Lommelykt».',
     torchTestBtn: 'Test lommelykt',
     torchWebHint: 'Tilgjengelig i Android-appen (.apk / Google Play).',
     torchBrightnessLabel: 'Lysstyrke',
@@ -642,10 +663,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 ${loc}（${date}）绝佳月夜！最佳时段：${range}（${dur}）· 平均评分 ${score}/100。`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 我提议我们在 ${loc}（${date}）选择这个时段出行：${range}（${dur}）· 平均评分 ${score}/100。`,
-    arcTrialBadge: (s) => `72小时体验 · ${s}秒`,
+    arcTrialBadge: (s) => `5天体验 · ${s}秒`,
     torchGestureTitle: '转腕快捷手电筒',
     torchGestureLabel: '左右快速转动手腕两次',
     torchGestureDesc: '即使应用在后台运行，左右轻转手腕两次即可开关手电筒（Android）。',
+    iosTorchTitle: 'iPhone 快捷手电筒（轻点背面）',
+    iosTorchLabel: '应用内转腕 + iOS 轻点背面',
+    iosTorchDesc: '锁屏也能一键开关：设置 → 辅助功能 → 触控 → 轻点背面（轻点两下或三下）→ 快捷指令「MoonWalker 手电筒」，也支持操作按钮。',
     torchTestBtn: '测试手电筒',
     torchWebHint: '仅在安装的 Android 客户端（.apk / Google Play）中可用。',
     torchBrightnessLabel: '手电筒亮度',
@@ -724,10 +748,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
       `🌕 ${loc}（${date}）は絶好の月夜！最適時間帯：${range}（${dur}）・平均スコア ${score}/100。`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 ${loc}（${date}）のハイクにこの時間帯を提案します：${range}（${dur}）・平均スコア ${score}/100。`,
-    arcTrialBadge: (s) => `72時間お試し · ${s}秒`,
+    arcTrialBadge: (s) => `5日間お試し · ${s}秒`,
     torchGestureTitle: '手首ひねりクイックライト',
     torchGestureLabel: '手首を左右に2回ひねる',
     torchGestureDesc: 'アプリがバックグラウンドにあっても、手首を2回ひねってLEDライトをオン／オフできます（Android）。',
+    iosTorchTitle: 'iPhone クイックライト（背面タップ）',
+    iosTorchLabel: 'アプリ内ひねり + iOS 背面タップ',
+    iosTorchDesc: 'ロック画面のまま点灯可能：設定 → アクセシビリティ → タッチ → 背面タップ（ダブル/トリプル）→「MoonWalker ライト」。アクションボタンにも対応。',
     torchTestBtn: 'ライトをテスト',
     torchWebHint: 'インストール済みのAndroidアプリ（.apk / Google Play）で利用できます。',
     torchBrightnessLabel: 'ライトの明るさ',

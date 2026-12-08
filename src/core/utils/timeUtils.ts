@@ -70,6 +70,32 @@ export function formatLocalShortDate(
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
+/** Diferencia en días naturales locales respecto a hoy (0 = hoy, +1 = mañana, -1 = ayer) */
+export function getCalendarDayOffsetFromToday(utcMs: number, nowMs = Date.now()): number {
+  const target = new Date(utcMs);
+  const now = new Date(nowMs);
+  const targetMidnightUtc = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate());
+  const nowMidnightUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((targetMidnightUtc - nowMidnightUtc) / 86_400_000);
+}
+
+/**
+ * Formatea fecha corta con diferencia entre paréntesis cuando NO es hoy:
+ * - Hoy -> `{ label: "Mar, 8 dic", dayOffset: 0, isToday: true }`
+ * - Mañana -> `{ label: "Mié, 9 dic (+1)", dayOffset: 1, isToday: false }`
+ */
+export function formatShortDateWithOffset(
+  utcMs: number,
+  lang: AppLanguage = getActiveLanguage(),
+  nowMs = Date.now(),
+): { readonly label: string; readonly dayOffset: number; readonly isToday: boolean } {
+  const base = formatLocalShortDate(utcMs, lang);
+  const dayOffset = getCalendarDayOffsetFromToday(utcMs, nowMs);
+  const isToday = dayOffset === 0;
+  const label = isToday ? base : `${base} (${dayOffset > 0 ? `+${dayOffset}` : dayOffset})`;
+  return { label, dayOffset, isToday };
+}
+
 /** Formatea una duración en minutos como "3h 25m" o "45m" */
 export function formatDurationMinutes(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BASIC_LIMITS, useEntitlementsStore } from '../index';
+import { BASIC_LIMITS, FALLBACK_PRICING, useEntitlementsStore } from '../index';
+import { formatShortDateWithOffset } from '@/core/utils/timeUtils';
 
 describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
   const day1Noon = new Date(2026, 11, 2, 12, 0, 0).getTime();
@@ -7,6 +8,49 @@ describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
 
   beforeEach(() => {
     useEntitlementsStore.getState().resetDailyUsageForTests(day1Noon);
+  });
+
+  it('mantiene los límites Básico actualizados (3 días gratis, 1 min/día Mes) y precios Pro (3,99 € / 11,99 €)', () => {
+    expect(BASIC_LIMITS.FORECAST_FREE_DAYS).toBe(3);
+    expect(BASIC_LIMITS.MONTH_TAB_SECONDS_PER_DAY).toBe(60);
+    expect(FALLBACK_PRICING.annualPriceString).toBe('3,99 €');
+    expect(FALLBACK_PRICING.lifetimePriceString).toBe('11,99 €');
+  });
+
+  it('permite 1 minuto diario de vista Mes en Básico y bloquea hasta el día siguiente tras expirar', () => {
+    const store = useEntitlementsStore.getState();
+    expect(store.canStartMonthTrial(day1Noon)).toBe(true);
+    expect(store.isMonthTrialActive(day1Noon)).toBe(false);
+
+    expect(store.startMonthTrial(day1Noon)).toBe(true);
+    expect(useEntitlementsStore.getState().isMonthTrialActive(day1Noon + 20_000)).toBe(true);
+    expect(useEntitlementsStore.getState().getMonthTrialRemainingSeconds(day1Noon + 20_000)).toBe(40);
+
+    const afterExpiry = day1Noon + 65_000;
+    expect(useEntitlementsStore.getState().isMonthTrialActive(afterExpiry)).toBe(false);
+    expect(useEntitlementsStore.getState().canStartMonthTrial(afterExpiry)).toBe(false);
+    expect(useEntitlementsStore.getState().startMonthTrial(afterExpiry)).toBe(false);
+
+    // Al día siguiente vuelve a tener 1 minuto
+    expect(useEntitlementsStore.getState().canStartMonthTrial(day2Noon)).toBe(true);
+  });
+
+  it('formatea fechas del simulador diferenciando hoy (sin sufijo) y días futuros/pasados con (+N)/(-N)', () => {
+    const nowMs = new Date(2026, 11, 8, 22, 0, 0).getTime();
+    const todayRes = formatShortDateWithOffset(new Date(2026, 11, 8, 23, 30, 0).getTime(), 'es', nowMs);
+    expect(todayRes.isToday).toBe(true);
+    expect(todayRes.dayOffset).toBe(0);
+    expect(todayRes.label).not.toContain('(');
+
+    const tomorrowRes = formatShortDateWithOffset(new Date(2026, 11, 9, 1, 0, 0).getTime(), 'es', nowMs);
+    expect(tomorrowRes.isToday).toBe(false);
+    expect(tomorrowRes.dayOffset).toBe(1);
+    expect(tomorrowRes.label).toContain('(+1)');
+
+    const yesterdayRes = formatShortDateWithOffset(new Date(2026, 11, 7, 21, 0, 0).getTime(), 'es', nowMs);
+    expect(yesterdayRes.isToday).toBe(false);
+    expect(yesterdayRes.dayOffset).toBe(-1);
+    expect(yesterdayRes.label).toContain('(-1)');
   });
 
   it('permite 15 minutos diarios de Visión Nocturna en Básico y reinicia al día siguiente', () => {

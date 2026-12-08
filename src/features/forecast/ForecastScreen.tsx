@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronRight, Cloud, Crown, Lock, Radar, Sparkles } from 'lucide-react';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
@@ -32,7 +32,44 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
+  const monthTabActiveUntilUtcMs = useEntitlementsStore((s) => s.monthTabActiveUntilUtcMs);
+  const startMonthTrial = useEntitlementsStore((s) => s.startMonthTrial);
+  const canStartMonthTrial = useEntitlementsStore((s) => s.canStartMonthTrial);
+  const getMonthTrialRemainingSeconds = useEntitlementsStore(
+    (s) => s.getMonthTrialRemainingSeconds,
+  );
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
+
+  const [monthClockMs, setMonthClockMs] = useState<number>(() => Date.now());
+
+  // En plan Básico, al entrar en la pestaña Mes se desbloquea automáticamente 1 min/día
+  useEffect(() => {
+    if (isPro || mode !== 'month') return;
+    const now = Date.now();
+    if (getMonthTrialRemainingSeconds(now) <= 0 && canStartMonthTrial(now)) {
+      startMonthTrial(now);
+      setMonthClockMs(now);
+    }
+  }, [isPro, mode, getMonthTrialRemainingSeconds, canStartMonthTrial, startMonthTrial]);
+
+  // Cuenta atrás de 1s mientras dure el minuto gratuito diario en la pestaña Mes
+  useEffect(() => {
+    if (isPro || mode !== 'month' || !monthTabActiveUntilUtcMs) return;
+    if (Date.now() >= monthTabActiveUntilUtcMs) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      setMonthClockMs(now);
+      if (now >= monthTabActiveUntilUtcMs) {
+        clearInterval(id);
+        openPaywall('calendar');
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isPro, mode, monthTabActiveUntilUtcMs, openPaywall]);
+
+  const monthTrialRemainingSec = isPro ? Infinity : getMonthTrialRemainingSeconds(monthClockMs);
+  const monthTabUnlocked = isPro || monthTrialRemainingSec > 0;
 
   const handleOpenDay = (dayOffset: number, dateKey: string) => {
     if (!isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
@@ -491,8 +528,12 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             })}
           </div>
         </>
-      ) : isPro ? (
-        <CalendarView location={location} weatherResult={weatherResult} />
+      ) : monthTabUnlocked ? (
+        <CalendarView
+          location={location}
+          weatherResult={weatherResult}
+          trialRemainingSec={isPro ? null : monthTrialRemainingSec}
+        />
       ) : (
         <GlassCard variant="hero" padding="lg">
           <div

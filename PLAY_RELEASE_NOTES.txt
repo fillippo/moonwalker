@@ -1,30 +1,36 @@
 <es-ES>
-- Nuevo tour interactivo de bienvenida en 8 idiomas con autoarranque, pulsaciones guiadas, explicación de cada pestaña y opción de repetirlo.
-- El simulador arranca ahora en la hora actual con botón rápido Óptima ↔ Ahora y fecha/hora ampliadas en negrita.
-- Detección automática de tu ciudad en cualquier país del mundo al iniciar por primera vez (GPS nativo Android + respaldo mundial).
+- Arco lunar Pro ampliado a 5 días con fecha de hoy en azul y etiqueta (+1/+2) para otros días.
+- Plan Básico mejorado: 3 días gratis en pronóstico semanal y 1 min/día gratis en vista Mes con miniaturas lunares y saltos rápidos.
+- Flechas flotantes de Inicio arrastrables con auto-esquiva de texto y tour mejorado con demo del deslizador y del arco.
+- Nuevo precio MoonWalker Pro Anual: 3,99 €/año.
 </es-ES>
 <ca>
-- Nou tour interactiu de benvinguda en 8 idiomes amb autoarrencada, pulsacions guiades, explicació de cada pestanya i opció de repetir-lo.
-- El simulador arrenca ara a l'hora actual amb botó ràpid Òptima ↔ Ara i data/hora ampliades en negreta.
-- Detecció automàtica de la teva ciutat a qualsevol país del món en iniciar per primer cop (GPS natiu Android + suport mundial).
+- Arc lunar Pro ampliat a 5 dies amb la data d'avui en blau i etiqueta (+1/+2) per a altres dies.
+- Pla Bàsic millorat: 3 dies gratis en previsió setmanal i 1 min/dia gratis a la vista Mes amb miniatures lunars i salts ràpids.
+- Fletxes flotants d'Inici arrossegables amb auto-esquiva de text i tour millorat amb demo del lliscador i de l'arc.
+- Nou preu MoonWalker Pro Anual: 3,99 €/any.
 </ca>
 <de-DE>
-- Neue interaktive Willkommens-Tour in 8 Sprachen mit Autostart, animierten Tipps, Erklärung aller Tabs und Wiederholungsoption.
-- Der Simulator startet jetzt bei der aktuellen Uhrzeit mit Schnellwechsel Optimal ↔ Jetzt und vergrößerter Datums-/Uhrzeitanzeige.
-- Automatische weltweite Standorterkennung beim ersten Start (natives Android-GPS + weltweites Fallback).
+- Pro-Mondbogen auf 5 Tage erweitert, mit heutigem Datum in Blau und (+1/+2)-Anzeige für weitere Tage.
+- Basis-Plan verbessert: 3 kostenlose Tage in der Wochenvorschau und 1 Min./Tag Gratis-Monatsansicht mit Mond-Miniaturen.
+- Verschiebbare Schnellpfeile mit automatischer Text-Ausweichung sowie verbesserte Tour mit Slider- und Bogen-Demo.
+- Neuer Preis für MoonWalker Pro Jährlich: 3,99 €/Jahr.
 </de-DE>
 <en-GB>
-- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
-- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
-- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+- Pro scrollable lunar arc expanded to 5 days, with today's date in matching sky blue and (+1/+2) offsets for other days.
+- Upgraded Basic plan: 3 free forecast days plus 1 free min/day in Month view with lunar miniatures and quick jumps.
+- Draggable floating scroll arrows with auto text-dodge, plus refined welcome tour with slider & arc pan demos.
+- New MoonWalker Pro Annual price: €3.99/year.
 </en-GB>
 <en-US>
-- New interactive 8-language welcome tour with auto-start, guided tap highlights, full tab walkthrough, and replay option.
-- Simulator now opens at the current time with a 1-tap Optimal ↔ Now toggle and bolder, larger date & time display.
-- Automatic worldwide location detection on first launch (native Android GPS + global fallback).
+- Pro scrollable lunar arc expanded to 5 days, with today's date in matching sky blue and (+1/+2) offsets for other days.
+- Upgraded Basic plan: 3 free forecast days plus 1 free min/day in Month view with lunar miniatures and quick jumps.
+- Draggable floating scroll arrows with auto text-dodge, plus refined welcome tour with slider & arc pan demos.
+- New MoonWalker Pro Annual price: €3.99/year.
 </en-US>
 <fr-FR>
-- Nouvelle visite guidée interactive en 8 langues avec démarrage automatique, touches animées, présentation de chaque onglet et relecture.
-- Le simulateur démarre désormais sur l'heure actuelle avec bascule Optimale ↔ Maintenant et date/heure agrandies en gras.
-- Détection automatique de votre ville partout dans le monde au premier lancement (GPS natif Android + secours mondial).
+- Arc lunaire Pro étendu à 5 jours avec la date d'aujourd'hui en bleu et le décalage (+1/+2) pour les autres jours.
+- Plan Basique enrichi : 3 jours gratuits en prévision et 1 min/jour offerte sur la vue Mois avec miniatures lunaires.
+- Flèches flottantes déplaçables avec évitement auto du texte et visite guidée enrichie (démo curseur et glissement d'arc).
+- Nouveau tarif MoonWalker Pro Annuel : 3,99 €/an.
 </fr-FR>

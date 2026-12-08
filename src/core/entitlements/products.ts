@@ -22,13 +22,15 @@ export const BASIC_LIMITS = {
   COMPASS_3D_SESSION_SECONDS: 5 * 60,
   /** Máximo de ubicaciones guardadas simultáneamente en plan Básico */
   MAX_SAVED_LOCATIONS: 1,
-  /** Noches gratuitas en pronóstico (Hoy + Mañana = 48h) */
-  FORECAST_FREE_DAYS: 2,
+  /** Noches gratuitas en pronóstico (Hoy + 2 días siguientes = 3 días) */
+  FORECAST_FREE_DAYS: 3,
+  /** 1 minuto diario gratuito en la pestaña Calendario Mensual (plan Básico) */
+  MONTH_TAB_SECONDS_PER_DAY: 60,
 } as const;
 
 export const FALLBACK_PRICING = {
-  annualPriceString: '4,99 €',
-  lifetimePriceString: '9,99 €',
+  annualPriceString: '3,99 €',
+  lifetimePriceString: '11,99 €',
 } as const;
 
 export type ProPlanType = 'free' | 'annual' | 'lifetime';
