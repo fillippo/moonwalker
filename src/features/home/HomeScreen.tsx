@@ -10,6 +10,7 @@ import {
   Compass,
   Crown,
   FileText,
+  Focus,
   GripHorizontal,
   HelpCircle,
   MapPin,
@@ -132,9 +133,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
+  const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
+  const toggleHomeBlockCollapsed = useMoonWalkerStore((s) => s.toggleHomeBlockCollapsed);
+  const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const collapsedOptimal = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.optimal);
+  const collapsedCompass = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.compassWeather);
+  const collapsedMetrics = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.metricsGrid);
+  const simpleOptimal = Boolean(settings.simplifiedHomeCards?.optimal);
+  const simpleSimulator = Boolean(settings.simplifiedHomeCards?.simulator);
+  const simpleCompass = Boolean(settings.simplifiedHomeCards?.compassWeather);
+  const simpleMetrics = Boolean(settings.simplifiedHomeCards?.metricsGrid);
+  const allSimple = simpleOptimal && simpleSimulator && simpleCompass && simpleMetrics;
+  const anySimple = simpleOptimal || simpleSimulator || simpleCompass || simpleMetrics;
   const addMoonLogEntry = useMoonLogStore((s) => s.addEntry);
   const [shareFeedback, setShareFeedback] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -435,17 +448,45 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setActiveBlock(blockIndex);
   };
 
-  // Al iniciar la pantalla de Inicio, encuadrar automáticamente el Bloque 1 (Luna + Score + Simulador Horario)
+  // Ocultar flechas flotantes automáticamente si al minimizar bloques todo cabe ya en pantalla sin scroll
+  const [pageNeedsScroll, setPageNeedsScroll] = useState<boolean>(true);
+  useEffect(() => {
+    const checkOverflow = () => {
+      const overflow = document.documentElement.scrollHeight - window.innerHeight;
+      setPageNeedsScroll(overflow > 56);
+    };
+    const raf = requestAnimationFrame(checkOverflow);
+    const timer = setTimeout(checkOverflow, 180);
+    window.addEventListener('resize', checkOverflow);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      window.removeEventListener('resize', checkOverflow);
+    };
+  }, [
+    collapsedOptimal,
+    collapsedCompass,
+    collapsedMetrics,
+    simpleOptimal,
+    simpleSimulator,
+    simpleCompass,
+    simpleMetrics,
+    welcomeTourOpen,
+  ]);
+
+  // Al iniciar la pantalla de Inicio, encuadrar automáticamente el Bloque 1 solo si Ventana Óptima está expandida y empuja el simulador fuera de pantalla
   useEffect(() => {
     const raf1 = requestAnimationFrame(() => {
       const raf2 = requestAnimationFrame(() => {
         if (window.scrollY < 16 && blockSimRef.current) {
-          const topOffset = Math.max(
-            0,
-            blockSimRef.current.getBoundingClientRect().top + window.scrollY - 10,
-          );
-          window.scrollTo({ top: topOffset, behavior: 'smooth' });
-          setActiveBlock(1);
+          const rect = blockSimRef.current.getBoundingClientRect();
+          if (!settings.collapsedHomeBlocks?.optimal && rect.bottom > window.innerHeight - 64) {
+            const topOffset = Math.max(0, rect.top + window.scrollY - 10);
+            window.scrollTo({ top: topOffset, behavior: 'smooth' });
+            setActiveBlock(1);
+          } else {
+            setActiveBlock(0);
+          }
         }
       });
       return () => cancelAnimationFrame(raf2);
@@ -1285,6 +1326,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
+            onClick={() => {
+              triggerSubtleHaptic();
+              setAllHomeCardsSimplified(!allSimple);
+            }}
+            aria-pressed={anySimple}
+            aria-label={v12.simpleModeBtnTitle}
+            title={v12.simpleModeBtnTitle}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '9999px',
+              border: anySimple ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+              background: anySimple ? 'var(--mw-gold-soft)' : 'var(--mw-surface)',
+              color: anySimple ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <Focus size={15} />
+          </button>
+          <button
+            type="button"
             onClick={startWelcomeTour}
             aria-label={tour.helpBtnAria}
             title={tour.helpBtnAria}
@@ -1388,9 +1452,79 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </div>
 
-      {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada */}
+      {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada (minimizable + simplificable) */}
       {activeWindow && (
         <div data-tour="optimal-window">
+        {collapsedOptimal ? (
+          <GlassCard
+            variant="hero"
+            padding="sm"
+            onClick={() => {
+              triggerSubtleHaptic();
+              toggleHomeBlockCollapsed('optimal');
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                minHeight: '24px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                <Sparkles size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <strong
+                  className="mw-display mw-tabular"
+                  style={{
+                    fontSize: '14.5px',
+                    fontWeight: 700,
+                    color: 'var(--mw-text-primary)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
+                  {formatLocalTime(activeWindow.endUtcMs, lang)}
+                </strong>
+                <span
+                  className="mw-tabular"
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    color: 'var(--mw-gold)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  · {activeWindow.averageScore}/100
+                </span>
+              </div>
+              <span
+                aria-label={v12.expandBlockAria}
+                style={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 24,
+                  height: 24,
+                  borderRadius: '9999px',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  flexShrink: 0,
+                }}
+              >
+                <ChevronDown size={14} />
+              </span>
+            </div>
+          </GlassCard>
+        ) : (
         <GlassCard variant="hero" padding="md" onClick={openOptimalWindowZoom}>
           <div
             style={{
@@ -1421,7 +1555,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <ZoomIn size={11} style={{ opacity: 0.6 }} />
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              {plannedDurationMinutes !== null && (
+              {!simpleOptimal && plannedDurationMinutes !== null && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1460,6 +1594,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 {formatDurationMinutes(activeWindow.durationMinutes)}
               </span>
+              {!simpleOptimal && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -1489,6 +1624,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {t.optimalWindow.alertBtn}
                 {!isPro && <Crown size={10} />}
               </button>
+              )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerSubtleHaptic();
+                  toggleHomeBlockCollapsed('optimal');
+                }}
+                aria-label={v12.collapseBlockAria}
+                title={v12.collapseBlockAria}
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <ChevronUp size={14} />
+              </button>
             </div>
           </div>
 
@@ -1503,19 +1663,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             <div
               className="mw-display mw-tabular"
-              style={{ fontSize: '26px', fontWeight: 700, color: 'var(--mw-text-primary)' }}
+              style={{
+                fontSize: simpleOptimal ? '29px' : '26px',
+                fontWeight: 700,
+                color: 'var(--mw-text-primary)',
+              }}
             >
               {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
               {formatLocalTime(activeWindow.endUtcMs, lang)}
             </div>
             <span
               className="mw-tabular"
-              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mw-gold)' }}
+              style={{
+                fontSize: simpleOptimal ? '14px' : '12px',
+                fontWeight: 700,
+                color: 'var(--mw-gold)',
+              }}
             >
               {t.optimalWindow.avgScore(activeWindow.averageScore)}
             </span>
           </div>
 
+          {!simpleOptimal && (
           <p
             style={{
               margin: '6px 0 0',
@@ -1526,6 +1695,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             {activeWindow.summaryText}
           </p>
+          )}
 
           {/* Acciones rápidas: Compartir quedada (1 toque) + Registrar en Diario + Relieve/Eventos */}
           <div
@@ -1595,6 +1765,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span>{shareFeedback ? v12.sharedOk : v12.shareBtn}</span>
               </button>
 
+              {!simpleOptimal && (
               <button
                 type="button"
                 onClick={handleLogTonight}
@@ -1615,9 +1786,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <BookMarked size={11} />
                 <span>{logFeedback ? v12.loggedOk : v12.logWalkBtn}</span>
               </button>
+              )}
             </div>
 
-            {effectiveTerrainMode !== 'flat' && (
+            {!simpleOptimal && effectiveTerrainMode !== 'flat' && (
               <span
                 className="mw-tabular"
                 style={{
@@ -1638,6 +1810,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
         </GlassCard>
+        )}
         </div>
       )}
 
@@ -1853,8 +2026,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '12px',
-                fontWeight: 600,
+                fontSize: simpleSimulator ? '13.5px' : '12px',
+                fontWeight: simpleSimulator ? 700 : 600,
                 color: 'var(--mw-text-primary)',
                 maxWidth: '100%',
               }}
@@ -1873,7 +2046,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span
               className="mw-tabular"
               style={{
-                fontSize: '11px',
+                fontSize: simpleSimulator ? '12.5px' : '11px',
+                fontWeight: simpleSimulator ? 600 : 400,
                 color: 'var(--mw-text-secondary)',
                 marginTop: '1px',
                 maxWidth: '100%',
@@ -1882,23 +2056,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
-              {current.weather.cloudsPercent}% {t.common.cloudsShort}
-              {current.weather.precipitationMm >= 0.1
-                ? ` · ${
-                    current.weather.severity === 'snow' || current.weather.temperatureC < 0
-                      ? t.common.snowWord
-                      : t.common.rainWord
-                  } ${current.weather.precipitationMm.toFixed(1)}mm`
-                : current.weather.precipitationProbabilityPercent >= 45
-                  ? ` · ${current.weather.precipitationProbabilityPercent}% ${
-                      current.weather.severity === 'snow' || current.weather.temperatureC < 0
-                        ? t.common.snowWord.toLowerCase()
-                        : t.common.rainShort
-                    }`
-                  : current.weather.severity === 'fog'
-                    ? ` · ${t.common.fogWord}`
-                    : ''}
+              {simpleSimulator ? (
+                <>
+                  {current.moon.illuminationPercent}% · ☁ {current.weather.cloudsPercent}%
+                </>
+              ) : (
+                <>
+                  {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+                  {current.weather.cloudsPercent}% {t.common.cloudsShort}
+                  {current.weather.precipitationMm >= 0.1
+                    ? ` · ${
+                        current.weather.severity === 'snow' || current.weather.temperatureC < 0
+                          ? t.common.snowWord
+                          : t.common.rainWord
+                      } ${current.weather.precipitationMm.toFixed(1)}mm`
+                    : current.weather.precipitationProbabilityPercent >= 45
+                      ? ` · ${current.weather.precipitationProbabilityPercent}% ${
+                          current.weather.severity === 'snow' || current.weather.temperatureC < 0
+                            ? t.common.snowWord.toLowerCase()
+                            : t.common.rainShort
+                        }`
+                      : current.weather.severity === 'fog'
+                        ? ` · ${t.common.fogWord}`
+                        : ''}
+                </>
+              )}
             </span>
           </button>
 
@@ -2164,14 +2346,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div
             style={{
               display: 'flex',
-              justifyContent: 'space-between',
+              justifyContent: simpleSimulator ? 'center' : 'space-between',
               alignItems: 'center',
               gap: '8px',
+              minHeight: '20px',
               fontSize: '11px',
               color: 'var(--mw-text-secondary)',
               marginBottom: '1px',
             }}
           >
+            {!simpleSimulator && (
             <span
               style={{
                 overflow: 'hidden',
@@ -2181,13 +2365,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {isLiveTracking ? t.home.scrubLiveHint : t.home.scrubExploreHint}
             </span>
+            )}
             {(() => {
               const curDateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, liveNowUtcMs);
               return (
                 <strong
                   className="mw-tabular"
                   style={{
-                    fontSize: '13px',
+                    fontSize: simpleSimulator ? '14.5px' : '13px',
                     fontWeight: 800,
                     color: !nightVision && curDateMeta.isToday ? '#7DD3FC' : 'var(--mw-gold)',
                     whiteSpace: 'nowrap',
@@ -2417,13 +2602,123 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
       </section>
 
-      {/* BLOQUE 2: Brújula 3D + Condiciones Textuales (debajo de la brújula) + Grid de 4 Métricas */}
+      {/* BLOQUE 2: Brújula 3D + Condiciones Textuales (minimizable + simplificable) + Grid de 4 Métricas (minimizable + simplificable) */}
       <section
         ref={blockCompassRef}
         data-tour="compass-block"
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
       >
+      {collapsedCompass ? (
+        <GlassCard
+          padding="sm"
+          onClick={() => {
+            triggerSubtleHaptic();
+            toggleHomeBlockCollapsed('compassWeather');
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              minHeight: '24px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                minWidth: 0,
+                overflow: 'hidden',
+              }}
+            >
+              <Compass size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  color: 'var(--mw-text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {formatAzimuth(current.moon.position.azimuthDeg, lang)} ·{' '}
+                {formatAltitudeDeg(current.moon.position.altitudeDeg)} · {momentNarrative.badge}
+              </span>
+            </div>
+            <span
+              aria-label={v12.expandBlockAria}
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 24,
+                height: 24,
+                borderRadius: '9999px',
+                background: 'var(--mw-surface-subtle)',
+                border: '1px solid var(--mw-border)',
+                color: 'var(--mw-text-secondary)',
+                flexShrink: 0,
+              }}
+            >
+              <ChevronDown size={14} />
+            </span>
+          </div>
+        </GlassCard>
+      ) : (
       <GlassCard padding="md">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginBottom: '8px',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 700,
+              letterSpacing: '0.07em',
+              textTransform: 'uppercase',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <Compass size={13} color="var(--mw-gold)" />
+            {v12.simpleCardCompass}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerSubtleHaptic();
+              toggleHomeBlockCollapsed('compassWeather');
+            }}
+            aria-label={v12.collapseBlockAria}
+            title={v12.collapseBlockAria}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-secondary)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <ChevronUp size={14} />
+          </button>
+        </div>
         {/* Brújula de Azimut + Barra de Elevación (1 sesión de 5 min/día en Básico · ilimitada en Pro) */}
         {(() => {
           const effectiveHeadingDeg = compass3dUnlocked ? compass.headingDeg : null;
@@ -2538,32 +2833,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     gap: '4px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '14px' : '12px' }}>
                     <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAltitude}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
-                      {formatAltitudeDeg(moonAlt)} · {trendText}
+                      {formatAltitudeDeg(moonAlt)}{simpleCompass ? '' : ` · ${trendText}`}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '14px' : '12px' }}>
                     <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAzimuth}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap' }}>
                       {formatAzimuth(current.moon.position.azimuthDeg, lang)}
                     </strong>
                   </div>
                   {effectiveHeadingDeg !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '13.5px' : '12px' }}>
                       <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.phoneHeading}</span>
                       <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap' }}>
                         {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
                   )}
+                  {!simpleCompass && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
                     <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.visibility}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
                       {(current.weather.visibilityMeters / 1000).toFixed(1)} km
                     </strong>
                   </div>
+                  )}
+                  {!simpleCompass && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '10.5px' }}>
                     <span style={{ color: 'var(--mw-text-muted)' }}>{t.home.scoreBreakdown}</span>
                     <span className="mw-tabular" style={{ color: 'var(--mw-text-secondary)', textAlign: 'right' }}>
@@ -2575,6 +2873,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       )}
                     </span>
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -2853,6 +3152,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               </div>
 
+              {!simpleCompass && (
               <p
                 style={{
                   margin: 0,
@@ -2863,6 +3163,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 {momentNarrative.summary}
               </p>
+              )}
 
               {momentNarrative.gearChips.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
@@ -2870,7 +3171,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span
                       key={chip}
                       style={{
-                        fontSize: '10px',
+                        fontSize: simpleCompass ? '11px' : '10px',
                         fontWeight: 600,
                         color: 'var(--mw-text-primary)',
                         background: 'var(--mw-bg-deep)',
@@ -2888,8 +3189,116 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           );
         })()}
       </GlassCard>
+      )}
 
-      {/* 4. GRID DE 4 MÉTRICAS (cada tarjeta abre ventana emergente ampliada para lectura cómoda) */}
+      {/* 4. GRID DE 4 MÉTRICAS (minimizable + simplificable · cada tarjeta abre ventana emergente ampliada) */}
+      {collapsedMetrics ? (
+        <GlassCard
+          padding="sm"
+          onClick={() => {
+            triggerSubtleHaptic();
+            toggleHomeBlockCollapsed('metricsGrid');
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              minHeight: '24px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                minWidth: 0,
+                overflow: 'hidden',
+              }}
+            >
+              <Sunrise size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  color: 'var(--mw-text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                ↑{current.moon.moonriseUtcMs ? formatLocalTime(current.moon.moonriseUtcMs, lang) : '--:--'}{' '}
+                ↓{current.moon.moonsetUtcMs ? formatLocalTime(current.moon.moonsetUtcMs, lang) : '--:--'} ·{' '}
+                ☁ {current.weather.cloudsPercent}% ·{' '}
+                {formatTemperature(current.weather.temperatureC, settings.temperatureUnit)}
+              </span>
+            </div>
+            <span
+              aria-label={v12.expandBlockAria}
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 24,
+                height: 24,
+                borderRadius: '9999px',
+                background: 'var(--mw-surface-subtle)',
+                border: '1px solid var(--mw-border)',
+                color: 'var(--mw-text-secondary)',
+                flexShrink: 0,
+              }}
+            >
+              <ChevronDown size={14} />
+            </span>
+          </div>
+        </GlassCard>
+      ) : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 4px',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 700,
+              letterSpacing: '0.07em',
+              textTransform: 'uppercase',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            {v12.metricsGroupTitle}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              triggerSubtleHaptic();
+              toggleHomeBlockCollapsed('metricsGrid');
+            }}
+            aria-label={v12.collapseBlockAria}
+            title={v12.collapseBlockAria}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-secondary)',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <ChevronUp size={14} />
+          </button>
+        </div>
+
       <div
         style={{
           display: 'grid',
@@ -2930,19 +3339,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '13.5px',
+                fontSize: simpleMetrics ? '15.5px' : '13.5px',
                 fontWeight: 700,
                 color: 'var(--mw-text-primary)',
                 whiteSpace: 'nowrap',
               }}
               title={t.common.moonWord}
             >
-              <Moon size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <Moon size={simpleMetrics ? 13 : 12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
               <span>
                 ↑{current.moon.moonriseUtcMs ? formatLocalTime(current.moon.moonriseUtcMs, lang) : '--:--'}{' '}
                 ↓{current.moon.moonsetUtcMs ? formatLocalTime(current.moon.moonsetUtcMs, lang) : '--:--'}
               </span>
             </div>
+            {!simpleMetrics && (
             <div
               style={{
                 display: 'flex',
@@ -2960,7 +3370,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 ↓{forecast.events.sunsetUtcMs ? formatLocalTime(forecast.events.sunsetUtcMs, lang) : '--:--'}
               </span>
             </div>
+            )}
           </div>
+          {!simpleMetrics && (
           <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '3px' }}>
             {forecast.events.nauticalDuskUtcMs && forecast.events.nauticalDawnUtcMs
               ? t.home.darknessRange(
@@ -2969,6 +3381,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 )
               : t.home.operationalNight}
           </div>
+          )}
         </GlassCard>
 
         <GlassCard padding="sm" onClick={openAltAzZoom}>
@@ -2992,14 +3405,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
             {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
             {formatAzimuth(current.moon.position.azimuthDeg, lang)}
           </div>
+          {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
             {trendText}
           </div>
+          )}
         </GlassCard>
 
         <GlassCard padding="sm" onClick={openCloudsRainZoom}>
@@ -3023,13 +3438,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
             {current.weather.cloudsPercent}% · {current.weather.precipitationProbabilityPercent}%
           </div>
+          {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
             {forecast.hasRealWeatherForNight ? t.home.interpolatedOpenMeteo : t.home.astroEstimate}
           </div>
+          )}
         </GlassCard>
 
         <GlassCard padding="sm" onClick={openTempWindZoom}>
@@ -3053,19 +3470,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: '16px', fontWeight: 700, marginTop: '6px' }}
+            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
             {formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} ·{' '}
             {formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}
           </div>
+          {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
             {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
           </div>
+          )}
         </GlassCard>
       </div>
+      </div>
+      )}
       </section>
 
-      {/* Navegador flotante deslizable (arrastrar arriba/abajo + auto-esquive de texto) para saltar entre bloques */}
+      {/* Navegador flotante deslizable (solo visible si la página supera la altura de pantalla) */}
+      {pageNeedsScroll && (
       <div
         ref={railRef}
         onPointerDown={handleRailPointerDown}
@@ -3180,6 +3602,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <ChevronDown size={16} />
         </button>
       </div>
+      )}
 
       {/* Ventana emergente de lectura ampliada (accesibilidad / baja visión) */}
       <ZoomDetailModal

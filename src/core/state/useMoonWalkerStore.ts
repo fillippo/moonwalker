@@ -19,6 +19,32 @@ import type { SavedLocation, UserSettings } from '@/domain/models';
 
 export type AppTab = 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
 
+export interface HomeCollapsedBlocks {
+  readonly optimal: boolean;
+  readonly compassWeather: boolean;
+  readonly metricsGrid: boolean;
+}
+
+export interface HomeSimplifiedCards {
+  readonly simulator: boolean;
+  readonly optimal: boolean;
+  readonly compassWeather: boolean;
+  readonly metricsGrid: boolean;
+}
+
+export const DEFAULT_COLLAPSED_HOME_BLOCKS: HomeCollapsedBlocks = {
+  optimal: false,
+  compassWeather: false,
+  metricsGrid: false,
+};
+
+export const DEFAULT_SIMPLIFIED_HOME_CARDS: HomeSimplifiedCards = {
+  simulator: false,
+  optimal: false,
+  compassWeather: false,
+  metricsGrid: false,
+};
+
 export interface ExtendedUserSettings extends UserSettings {
   /** Activa automáticamente el filtro rojo OLED cuando el Sol baja de -6° */
   readonly autoNightVisionAtDusk: boolean;
@@ -38,6 +64,10 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly forecastViewMode: '7d' | 'month';
   /** Si el usuario ya completó o saltó el tour interactivo de bienvenida */
   readonly welcomeTourCompleted: boolean;
+  /** Bloques minimizados en Inicio (estado recordado entre sesiones) */
+  readonly collapsedHomeBlocks: HomeCollapsedBlocks;
+  /** Modo simplificado (lectura rápida nocturna) configurable por tarjeta de Inicio */
+  readonly simplifiedHomeCards: HomeSimplifiedCards;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -71,6 +101,8 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   wristTorchBrightnessPercent: 100,
   forecastViewMode: '7d',
   welcomeTourCompleted: false,
+  collapsedHomeBlocks: DEFAULT_COLLAPSED_HOME_BLOCKS,
+  simplifiedHomeCards: DEFAULT_SIMPLIFIED_HOME_CARDS,
 };
 
 function getTodayIsoLocal(): string {
@@ -112,6 +144,14 @@ function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSli
       celestialEvents: {
         ...DEFAULT_CELESTIAL_PREFS,
         ...(parsed.settings?.celestialEvents ?? {}),
+      },
+      collapsedHomeBlocks: {
+        ...DEFAULT_COLLAPSED_HOME_BLOCKS,
+        ...(parsed.settings?.collapsedHomeBlocks ?? {}),
+      },
+      simplifiedHomeCards: {
+        ...DEFAULT_SIMPLIFIED_HOME_CARDS,
+        ...(parsed.settings?.simplifiedHomeCards ?? {}),
       },
       language: mergedLanguage,
     },
@@ -174,6 +214,10 @@ interface MoonWalkerState extends PersistedSlice {
   clearJumpToUtcMs: () => void;
   setPlannedDurationMinutes: (minutes: number | null) => void;
   updateSettings: (partial: Partial<ExtendedUserSettings>) => void;
+  toggleHomeBlockCollapsed: (block: keyof HomeCollapsedBlocks) => void;
+  expandAllHomeBlocks: () => void;
+  setAllHomeCardsSimplified: (enabled: boolean) => void;
+  toggleHomeCardSimplified: (card: keyof HomeSimplifiedCards) => void;
 }
 
 const initial = loadPersisted();
@@ -329,6 +373,59 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         applyLanguageToDocument(partial.language);
       }
       set({ settings: nextSettings });
+      save();
+    },
+
+    toggleHomeBlockCollapsed: (block) => {
+      const prev = get().settings.collapsedHomeBlocks ?? DEFAULT_COLLAPSED_HOME_BLOCKS;
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          collapsedHomeBlocks: {
+            ...prev,
+            [block]: !prev[block],
+          },
+        },
+      }));
+      save();
+    },
+
+    expandAllHomeBlocks: () => {
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          collapsedHomeBlocks: { ...DEFAULT_COLLAPSED_HOME_BLOCKS },
+        },
+      }));
+      save();
+    },
+
+    setAllHomeCardsSimplified: (enabled) => {
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          simplifiedHomeCards: {
+            simulator: enabled,
+            optimal: enabled,
+            compassWeather: enabled,
+            metricsGrid: enabled,
+          },
+        },
+      }));
+      save();
+    },
+
+    toggleHomeCardSimplified: (card) => {
+      const prev = get().settings.simplifiedHomeCards ?? DEFAULT_SIMPLIFIED_HOME_CARDS;
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          simplifiedHomeCards: {
+            ...prev,
+            [card]: !prev[card],
+          },
+        },
+      }));
       save();
     },
   };

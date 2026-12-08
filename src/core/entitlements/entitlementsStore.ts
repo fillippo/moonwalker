@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import {
   BASIC_LIMITS,
-  FALLBACK_PRICING,
+  getFallbackPricing,
   type ProFeatureKey,
   type ProPlanType,
 } from './products';
@@ -173,6 +173,7 @@ export interface EntitlementsState {
 
 const initialPlan = loadPersistedEntitlement();
 const initialUsage = loadPersistedDailyUsage();
+const initialFallbackPricing = getFallbackPricing();
 
 export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
   isPro: initialPlan !== 'free',
@@ -183,11 +184,11 @@ export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
   catalogLoaded: false,
   annualOffer: {
     productIdentifier: 'moonwalker_pro_annual',
-    priceString: FALLBACK_PRICING.annualPriceString,
+    priceString: initialFallbackPricing.annualPriceString,
   },
   lifetimeOffer: {
     productIdentifier: 'moonwalker_pro_lifetime',
-    priceString: FALLBACK_PRICING.lifetimePriceString,
+    priceString: initialFallbackPricing.lifetimePriceString,
   },
   isBusy: false,
   billingFeedbackKey: null,

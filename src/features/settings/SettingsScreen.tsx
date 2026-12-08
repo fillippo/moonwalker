@@ -7,6 +7,7 @@ import {
   Crown,
   EyeOff,
   Flashlight,
+  Focus,
   Globe,
   HelpCircle,
   Moon,
@@ -58,6 +59,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+  const expandAllHomeBlocks = useMoonWalkerStore((s) => s.expandAllHomeBlocks);
+  const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
+  const toggleHomeCardSimplified = useMoonWalkerStore((s) => s.toggleHomeCardSimplified);
   const moonLogEntries = useMoonLogStore((s) => s.entries);
   const removeMoonLogEntry = useMoonLogStore((s) => s.removeEntry);
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -576,6 +580,141 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </div>
       </GlassCard>
+
+      {/* Vista de Inicio: Modo Simplificado (global y por tarjeta) + Bloques minimizados */}
+      {(() => {
+        const sc = settings.simplifiedHomeCards;
+        const cb = settings.collapsedHomeBlocks;
+        const allSimple = Boolean(sc?.optimal && sc?.simulator && sc?.compassWeather && sc?.metricsGrid);
+        const collapsedCount =
+          (cb?.optimal ? 1 : 0) + (cb?.compassWeather ? 1 : 0) + (cb?.metricsGrid ? 1 : 0);
+        const cardItems: Array<{ key: 'optimal' | 'simulator' | 'compassWeather' | 'metricsGrid'; label: string }> = [
+          { key: 'optimal', label: v12.simpleCardOptimal },
+          { key: 'simulator', label: v12.simpleCardSimulator },
+          { key: 'compassWeather', label: v12.simpleCardCompass },
+          { key: 'metricsGrid', label: v12.simpleCardMetrics },
+        ];
+        return (
+          <GlassCard padding="md">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+              <Focus size={15} color="var(--mw-gold)" />
+              <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+                {v12.homeLayoutTitle}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{v12.simpleModeAllLabel}</div>
+                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
+                  {v12.simpleModeAllDesc}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={allSimple}
+                onClick={() => setAllHomeCardsSimplified(!allSimple)}
+                style={{
+                  minWidth: '52px',
+                  height: '30px',
+                  borderRadius: '9999px',
+                  border: allSimple ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                  background: allSimple ? 'var(--mw-gold)' : 'var(--mw-surface-subtle)',
+                  padding: '3px',
+                  display: 'flex',
+                  justifyContent: allSimple ? 'flex-end' : 'flex-start',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '9999px',
+                    background: allSimple ? '#000000' : 'var(--mw-text-secondary)',
+                  }}
+                />
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: '6px',
+                marginTop: '10px',
+                paddingTop: '10px',
+                borderTop: '1px solid var(--mw-border)',
+              }}
+            >
+              {cardItems.map((item) => {
+                const active = Boolean(sc?.[item.key]);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="switch"
+                    aria-checked={active}
+                    onClick={() => toggleHomeCardSimplified(item.key)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
+                      padding: '8px 10px',
+                      borderRadius: '10px',
+                      border: active ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                      background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                      fontSize: '11.5px',
+                      fontWeight: active ? 700 : 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.label}
+                    </span>
+                    <span
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: '9999px',
+                        flexShrink: 0,
+                        background: active ? 'var(--mw-gold)' : 'transparent',
+                        border: active ? '1px solid var(--mw-gold)' : '1px solid var(--mw-text-muted)',
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {collapsedCount > 0 && (
+              <button
+                type="button"
+                onClick={expandAllHomeBlocks}
+                style={{
+                  marginTop: '10px',
+                  width: '100%',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {v12.expandAllBlocksBtn(collapsedCount)}
+              </button>
+            )}
+          </GlassCard>
+        );
+      })()}
 
       {/* Unidades */}
       <GlassCard padding="md">

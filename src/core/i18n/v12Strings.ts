@@ -82,6 +82,18 @@ export interface V12Strings {
   readonly loggedOk: string;
   readonly moonLogEmpty: string;
   readonly moonLogNotePlaceholder: string;
+  readonly homeLayoutTitle: string;
+  readonly simpleModeAllLabel: string;
+  readonly simpleModeAllDesc: string;
+  readonly simpleModeBtnTitle: string;
+  readonly simpleCardOptimal: string;
+  readonly simpleCardSimulator: string;
+  readonly simpleCardCompass: string;
+  readonly simpleCardMetrics: string;
+  readonly collapseBlockAria: string;
+  readonly expandBlockAria: string;
+  readonly expandAllBlocksBtn: (count: number) => string;
+  readonly metricsGroupTitle: string;
 }
 
 export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
@@ -169,6 +181,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: '¡Guardada en tu Diario!',
     moonLogEmpty: 'Aún no has registrado caminatas. Usa «Registrar noche» en Inicio tras tu salida.',
     moonLogNotePlaceholder: 'Nota opcional (ej. Cima del Matagalls sin frontal)',
+    homeLayoutTitle: 'Vista de Inicio y Lectura Rápida',
+    simpleModeAllLabel: 'Modo simplificado (todas las tarjetas)',
+    simpleModeAllDesc: 'Oculta textos secundarios y amplía cifras clave para mayor legibilidad nocturna. Toca cualquier tarjeta para ver el detalle completo.',
+    simpleModeBtnTitle: 'Alternar modo simplificado',
+    simpleCardOptimal: 'Ventana Óptima',
+    simpleCardSimulator: 'Luna y Simulador',
+    simpleCardCompass: 'Brújula y Condiciones',
+    simpleCardMetrics: '4 Tarjetas inferiores',
+    collapseBlockAria: 'Minimizar bloque',
+    expandBlockAria: 'Restaurar bloque',
+    expandAllBlocksBtn: (n) => `Restaurar bloques minimizados (${n})`,
+    metricsGroupTitle: 'Métricas de la hora',
   },
   ca: {
     shareBtn: 'Compartir',
@@ -254,6 +278,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: 'Desada al teu Diari!',
     moonLogEmpty: 'Encara no has registrat caminades. Prem «Registrar nit» a l’Inici.',
     moonLogNotePlaceholder: 'Nota opcional (ex. Cim del Matagalls sense frontal)',
+    homeLayoutTitle: 'Vista d’Inici i Lectura Ràpida',
+    simpleModeAllLabel: 'Mode simplificat (totes les targetes)',
+    simpleModeAllDesc: 'Oculta textos secundaris i amplia xifres clau per llegir millor de nit. Toca qualsevol targeta per veure tot el detall.',
+    simpleModeBtnTitle: 'Alternar mode simplificat',
+    simpleCardOptimal: 'Finestra Òptima',
+    simpleCardSimulator: 'Lluna i Simulador',
+    simpleCardCompass: 'Brúixola i Condicions',
+    simpleCardMetrics: '4 Targetes inferiors',
+    collapseBlockAria: 'Minimitzar bloc',
+    expandBlockAria: 'Restaurar bloc',
+    expandAllBlocksBtn: (n) => `Restaurar blocs minimitzats (${n})`,
+    metricsGroupTitle: 'Mètriques de l’hora',
   },
   en: {
     shareBtn: 'Share',
@@ -339,6 +375,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: 'Saved to your Log!',
     moonLogEmpty: 'No walks logged yet. Tap "Log walk" on Home after your hike.',
     moonLogNotePlaceholder: 'Optional note (e.g. Clear ridge walk without headlamp)',
+    homeLayoutTitle: 'Home Layout & Quick Read',
+    simpleModeAllLabel: 'Simplified mode (all cards)',
+    simpleModeAllDesc: 'Hides secondary text and enlarges key numbers for effortless night reading. Tap any card to zoom into full details.',
+    simpleModeBtnTitle: 'Toggle simplified mode',
+    simpleCardOptimal: 'Optimal Window',
+    simpleCardSimulator: 'Moon & Simulator',
+    simpleCardCompass: 'Compass & Conditions',
+    simpleCardMetrics: '4 Bottom Cards',
+    collapseBlockAria: 'Minimize section',
+    expandBlockAria: 'Restore section',
+    expandAllBlocksBtn: (n) => `Restore minimized sections (${n})`,
+    metricsGroupTitle: 'Hourly Metrics',
   },
   fr: {
     shareBtn: 'Partager',
@@ -424,6 +472,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: 'Ajoutée au Journal !',
     moonLogEmpty: 'Aucune sortie enregistrée. Appuyez sur « Enregistrer » sur l’Accueil.',
     moonLogNotePlaceholder: 'Note facultative (ex. Crête sous la pleine lune)',
+    homeLayoutTitle: 'Vue Accueil & Lecture Rapide',
+    simpleModeAllLabel: 'Mode simplifié (toutes les cartes)',
+    simpleModeAllDesc: 'Masque le texte secondaire et agrandit les chiffres clés pour une lecture nocturne fluide. Touchez une carte pour le détail.',
+    simpleModeBtnTitle: 'Basculer le mode simplifié',
+    simpleCardOptimal: 'Créneau Optimal',
+    simpleCardSimulator: 'Lune & Simulateur',
+    simpleCardCompass: 'Boussole & Conditions',
+    simpleCardMetrics: '4 Cartes inférieures',
+    collapseBlockAria: 'Réduire le bloc',
+    expandBlockAria: 'Restaurer le bloc',
+    expandAllBlocksBtn: (n) => `Restaurer les blocs réduits (${n})`,
+    metricsGroupTitle: 'Données de l’heure',
   },
   de: {
     shareBtn: 'Teilen',
@@ -509,6 +569,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: 'Im Tagebuch gespeichert!',
     moonLogEmpty: 'Noch keine Touren geloggt. Tippe auf Start auf „Tour loggen“.',
     moonLogNotePlaceholder: 'Optionale Notiz (z. B. Gipfel ohne Stirnlampe)',
+    homeLayoutTitle: 'Startansicht & Schnelllesemodus',
+    simpleModeAllLabel: 'Vereinfachter Modus (alle Karten)',
+    simpleModeAllDesc: 'Blendet Nebentexte aus und vergrößert Schlüsselwerte für klare Nachtlesbarkeit. Tippe auf eine Karte für volle Details.',
+    simpleModeBtnTitle: 'Vereinfachten Modus umschalten',
+    simpleCardOptimal: 'Optimales Fenster',
+    simpleCardSimulator: 'Mond & Simulator',
+    simpleCardCompass: 'Kompass & Bedingungen',
+    simpleCardMetrics: '4 untere Karten',
+    collapseBlockAria: 'Block minimieren',
+    expandBlockAria: 'Block erweitern',
+    expandAllBlocksBtn: (n) => `Minimierte Blöcke öffnen (${n})`,
+    metricsGroupTitle: 'Stündliche Messwerte',
   },
   no: {
     shareBtn: 'Del',
@@ -594,6 +666,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: 'Lagret i loggen!',
     moonLogEmpty: 'Ingen turer logget ennå.',
     moonLogNotePlaceholder: 'Valgfritt notat',
+    homeLayoutTitle: 'Startside og hurtiglesing',
+    simpleModeAllLabel: 'Forenklet modus (alle kort)',
+    simpleModeAllDesc: 'Skjuler detaljtekst og forstørrer nøkkeltall for bedre lesbarhet om natten. Trykk på et kort for full detalj.',
+    simpleModeBtnTitle: 'Bytt forenklet modus',
+    simpleCardOptimal: 'Optimalt vindu',
+    simpleCardSimulator: 'Måne og simulator',
+    simpleCardCompass: 'Kompass og forhold',
+    simpleCardMetrics: '4 nedre kort',
+    collapseBlockAria: 'Minimer blokk',
+    expandBlockAria: 'Utvid blokk',
+    expandAllBlocksBtn: (n) => `Utvid minimerte blokker (${n})`,
+    metricsGroupTitle: 'Timemålinger',
   },
   zh: {
     shareBtn: '分享',
@@ -679,6 +763,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: '已保存到日记！',
     moonLogEmpty: '暂无记录，完成夜行后可在首页一键记录。',
     moonLogNotePlaceholder: '可选备注（如：满月登顶无需头灯）',
+    homeLayoutTitle: '首页布局与精简模式',
+    simpleModeAllLabel: '精简模式（所有卡片）',
+    simpleModeAllDesc: '隐藏次要文字并放大核心数据，夜间更易读。轻触任意卡片仍可查看完整详情。',
+    simpleModeBtnTitle: '切换精简模式',
+    simpleCardOptimal: '最佳时段',
+    simpleCardSimulator: '月亮与模拟器',
+    simpleCardCompass: '指南针与实时条件',
+    simpleCardMetrics: '底部 4 张指标卡',
+    collapseBlockAria: '折叠板块',
+    expandBlockAria: '展开板块',
+    expandAllBlocksBtn: (n) => `展开已折叠板块 (${n})`,
+    metricsGroupTitle: '当前小时指标',
   },
   ja: {
     shareBtn: '共有',
@@ -764,5 +860,17 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     loggedOk: '日記に保存しました！',
     moonLogEmpty: 'まだ記録がありません。ホームから1タップで保存できます。',
     moonLogNotePlaceholder: 'メモ（任意）',
+    homeLayoutTitle: 'ホーム表示とシンプルモード',
+    simpleModeAllLabel: 'シンプル表示（すべてのカード）',
+    simpleModeAllDesc: '補足テキストを省いて主要数値を大きく表示します。カードをタップすれば詳細ズームが開きます。',
+    simpleModeBtnTitle: 'シンプル表示を切替',
+    simpleCardOptimal: '最適ウィンドウ',
+    simpleCardSimulator: '月とシミュレーター',
+    simpleCardCompass: 'コンパスと気象条件',
+    simpleCardMetrics: '下部4枚カード',
+    collapseBlockAria: '折りたたむ',
+    expandBlockAria: '展開する',
+    expandAllBlocksBtn: (n) => `折りたたんだ項目を展開 (${n})`,
+    metricsGroupTitle: '時刻別データ',
   },
 };

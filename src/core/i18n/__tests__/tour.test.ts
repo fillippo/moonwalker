@@ -52,4 +52,37 @@ describe('Welcome Tour i18n & state', () => {
     expect(useMoonWalkerStore.getState().welcomeTourOpen).toBe(false);
     expect(useMoonWalkerStore.getState().settings.welcomeTourCompleted).toBe(true);
   });
+
+  it('persiste correctamente el plegado de bloques de Inicio y el modo simplificado por tarjeta', () => {
+    const store = useMoonWalkerStore.getState();
+    store.expandAllHomeBlocks();
+    store.setAllHomeCardsSimplified(false);
+
+    store.toggleHomeBlockCollapsed('optimal');
+    store.toggleHomeBlockCollapsed('metricsGrid');
+    expect(useMoonWalkerStore.getState().settings.collapsedHomeBlocks).toEqual({
+      optimal: true,
+      compassWeather: false,
+      metricsGrid: true,
+    });
+
+    store.expandAllHomeBlocks();
+    expect(useMoonWalkerStore.getState().settings.collapsedHomeBlocks).toEqual({
+      optimal: false,
+      compassWeather: false,
+      metricsGrid: false,
+    });
+
+    store.setAllHomeCardsSimplified(true);
+    expect(useMoonWalkerStore.getState().settings.simplifiedHomeCards).toEqual({
+      simulator: true,
+      optimal: true,
+      compassWeather: true,
+      metricsGrid: true,
+    });
+
+    store.toggleHomeCardSimplified('compassWeather');
+    expect(useMoonWalkerStore.getState().settings.simplifiedHomeCards.compassWeather).toBe(false);
+    expect(useMoonWalkerStore.getState().settings.simplifiedHomeCards.optimal).toBe(true);
+  });
 });

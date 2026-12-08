@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+
 /**
  * Definición de productos comerciales de MoonWalker Pro (Google Play Billing + App Store StoreKit 2)
  * y cuotas diarias gratuitas del plan Básico.
@@ -28,10 +30,31 @@ export const BASIC_LIMITS = {
   MONTH_TAB_SECONDS_PER_DAY: 60,
 } as const;
 
-export const FALLBACK_PRICING = {
+export interface PlatformFallbackPricing {
+  readonly annualPriceString: string;
+  readonly lifetimePriceString: string;
+}
+
+/** Precios de referencia en Google Play / Web */
+export const ANDROID_FALLBACK_PRICING: PlatformFallbackPricing = {
   annualPriceString: '3,99 €',
   lifetimePriceString: '11,99 €',
 } as const;
+
+/** Precios de referencia recomendados para Apple App Store (ratio 3:1, tier .99 iOS) */
+export const IOS_FALLBACK_PRICING: PlatformFallbackPricing = {
+  annualPriceString: '4,99 €',
+  lifetimePriceString: '14,99 €',
+} as const;
+
+export function getFallbackPricing(platform?: string): PlatformFallbackPricing {
+  const activePlatform =
+    platform ?? (typeof Capacitor?.getPlatform === 'function' ? Capacitor.getPlatform() : 'web');
+  return activePlatform === 'ios' ? IOS_FALLBACK_PRICING : ANDROID_FALLBACK_PRICING;
+}
+
+/** Alias compatible hacia atrás (resuelve Android/Web por defecto) */
+export const FALLBACK_PRICING = ANDROID_FALLBACK_PRICING;
 
 export type ProPlanType = 'free' | 'annual' | 'lifetime';
 

@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BASIC_LIMITS, FALLBACK_PRICING, useEntitlementsStore } from '../index';
+import {
+  ANDROID_FALLBACK_PRICING,
+  BASIC_LIMITS,
+  FALLBACK_PRICING,
+  IOS_FALLBACK_PRICING,
+  getFallbackPricing,
+  useEntitlementsStore,
+} from '../index';
 import { formatShortDateWithOffset } from '@/core/utils/timeUtils';
 
 describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
@@ -10,11 +17,15 @@ describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
     useEntitlementsStore.getState().resetDailyUsageForTests(day1Noon);
   });
 
-  it('mantiene los límites Básico actualizados (3 días gratis, 1 min/día Mes) y precios Pro (3,99 € / 11,99 €)', () => {
+  it('mantiene los límites Básico actualizados (3 días gratis, 1 min/día Mes) y precios Pro por plataforma (Android vs iOS)', () => {
     expect(BASIC_LIMITS.FORECAST_FREE_DAYS).toBe(3);
     expect(BASIC_LIMITS.MONTH_TAB_SECONDS_PER_DAY).toBe(60);
     expect(FALLBACK_PRICING.annualPriceString).toBe('3,99 €');
     expect(FALLBACK_PRICING.lifetimePriceString).toBe('11,99 €');
+    expect(getFallbackPricing('android')).toEqual(ANDROID_FALLBACK_PRICING);
+    expect(getFallbackPricing('ios')).toEqual(IOS_FALLBACK_PRICING);
+    expect(IOS_FALLBACK_PRICING.annualPriceString).toBe('4,99 €');
+    expect(IOS_FALLBACK_PRICING.lifetimePriceString).toBe('14,99 €');
   });
 
   it('permite 1 minuto diario de vista Mes en Básico y bloquea hasta el día siguiente tras expirar', () => {
