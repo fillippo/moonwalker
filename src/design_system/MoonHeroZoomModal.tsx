@@ -207,8 +207,9 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
         >
           <div
             style={{
-              marginTop: '-12px',
-              marginBottom: '-14px',
+              marginTop: '0px',
+              marginBottom: '2px',
+              maxWidth: '100%',
               display: 'flex',
               justifyContent: 'center',
             }}
@@ -226,7 +227,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               visibilityMeters={weather.visibilityMeters}
               weatherSeverity={weather.severity}
               eclipseState={eclipseState}
-              size={186}
+              size={176}
             />
           </div>
 

@@ -42,12 +42,21 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
-  const durationMinutes = isPro ? plannedDurationMinutes ?? 120 : 120;
+  // Sincronización exacta con Inicio:
+  // - Si el usuario Pro eligió una duración personalizada, se aplica esa duración exacta.
+  // - En plan Básico o en modo Auto (null), se muestra exactamente la misma Ventana Óptima automática que en Inicio.
+  const hasCustomProDuration = isPro && plannedDurationMinutes !== null;
+  const plannedWindow = useMemo(() => {
+    if (hasCustomProDuration && plannedDurationMinutes !== null) {
+      return findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes);
+    }
+    return forecast.optimalWindow ?? findBestWindowForDuration(forecast.evaluations, 120);
+  }, [forecast.evaluations, forecast.optimalWindow, hasCustomProDuration, plannedDurationMinutes, lang]);
 
-  const plannedWindow = useMemo(
-    () => findBestWindowForDuration(forecast.evaluations, durationMinutes),
-    [forecast.evaluations, durationMinutes, lang],
-  );
+  const durationMinutes = hasCustomProDuration && plannedDurationMinutes !== null
+    ? plannedDurationMinutes
+    : plannedWindow?.durationMinutes ?? 120;
+  const sliderDurationValue = Math.max(30, Math.min(480, Math.round(durationMinutes / 15) * 15));
 
   const { startIndex, minTempC, maxWindMs } = useMemo(() => {
     if (!plannedWindow) return { startIndex: 0, minTempC: 10, maxWindMs: 0 };
@@ -188,7 +197,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
           min={30}
           max={480}
           step={15}
-          value={durationMinutes}
+          value={sliderDurationValue}
           onChange={(e) => handleChangeDuration(Number(e.target.value))}
           aria-label="Duración deseada de la actividad en minutos (30 min a 8h)"
         />
@@ -233,11 +242,11 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
           }}
         >
           <span>
-            {plannedDurationMinutes !== null
+            {hasCustomProDuration && plannedDurationMinutes !== null
               ? t.planner.appliedHint(formatDurationMinutes(plannedDurationMinutes))
               : t.planner.pickHint}
           </span>
-          {plannedDurationMinutes !== null && (
+          {hasCustomProDuration && (
             <button
               type="button"
               onClick={() => setPlannedDurationMinutes(null)}

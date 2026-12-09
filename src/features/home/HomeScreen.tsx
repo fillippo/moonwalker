@@ -236,13 +236,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const defaultViewStart = PAST_BUFFER_STEPS;
   const maxViewStart = Math.max(0, extendedEvaluations.length - VISIBLE_COUNT);
 
-  // Si el usuario fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella
+  // Si el usuario Pro fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella.
+  // En plan Básico o en modo Auto, siempre se sincroniza exactamente con forecast.optimalWindow.
+  const effectivePlannedDuration = isPro ? plannedDurationMinutes : null;
   const activeWindow = useMemo(() => {
-    if (plannedDurationMinutes !== null) {
-      return findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes);
+    if (effectivePlannedDuration !== null) {
+      return findBestWindowForDuration(forecast.evaluations, effectivePlannedDuration);
     }
     return forecast.optimalWindow;
-  }, [forecast.evaluations, forecast.optimalWindow, plannedDurationMinutes, lang]);
+  }, [forecast.evaluations, forecast.optimalWindow, effectivePlannedDuration, lang]);
 
   const optimalStartIndex = useMemo(() => {
     if (!activeWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
@@ -1018,8 +1020,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (!activeWindow) return;
     openZoom({
       title:
-        plannedDurationMinutes !== null
-          ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+        effectivePlannedDuration !== null
+          ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
           : t.optimalWindow.title,
       badge: `${t.optimalWindow.avgScore(activeWindow.averageScore)} · ${formatDurationMinutes(activeWindow.durationMinutes)}`,
       primaryValue: `${formatLocalTime(activeWindow.startUtcMs, lang)} – ${formatLocalTime(activeWindow.endUtcMs, lang)}`,
@@ -1517,8 +1519,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {plannedDurationMinutes !== null
-                    ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+                  {effectivePlannedDuration !== null
+                    ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
                     : v12.collapsedOptimalTitle}
                 </span>
               </div>
@@ -1572,14 +1574,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {plannedDurationMinutes !== null
-                  ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+                {effectivePlannedDuration !== null
+                  ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
                   : t.optimalWindow.title}
               </span>
               <ZoomIn size={11} style={{ opacity: 0.6, flexShrink: 0 }} />
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto' }}>
-              {!simpleOptimal && plannedDurationMinutes !== null && (
+              {!simpleOptimal && effectivePlannedDuration !== null && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -2049,7 +2051,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               color: 'inherit',
             }}
           >
-            <div style={{ marginTop: '-10px', marginBottom: '-10px' }}>
+            <div style={{ marginTop: '-2px', marginBottom: '2px', maxWidth: '100%', display: 'flex', justifyContent: 'center' }}>
               <RealisticMoonWidget
                 phase={current.moon.phase}
                 visualTiltRad={current.moon.position.visualTiltRad}
@@ -2063,7 +2065,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 visibilityMeters={current.weather.visibilityMeters}
                 weatherSeverity={current.weather.severity}
                 eclipseState={currentEclipseState}
-                size={106}
+                size={98}
               />
             </div>
             <span

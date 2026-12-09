@@ -177,7 +177,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const liveBarPreview = (() => {
     const opt =
-      forecast && plannedDurationMinutes !== null
+      forecast && isPro && plannedDurationMinutes !== null
         ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
         : forecast?.optimalWindow ?? null;
     const mid =

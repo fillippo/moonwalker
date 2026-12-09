@@ -71,8 +71,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: 'Te orienta hora a hora sobre las condiciones reales para planificar caminatas y actividades nocturnas, estimando cuánta luz natural de Luna tendrás según el cielo real de tu ubicación.',
       },
       {
-        title: 'Tu ubicación y Rojo OLED',
-        body: 'Arriba cambias o comparas tu lugar en 1 toque y activas el Modo Visión Nocturna Rojo OLED (#000) para consultar el móvil a oscuras sin perder adaptación visual.',
+        title: 'Tu ubicación y Modo Sencillo',
+        body: 'Arriba cambias de lugar en 1 toque y activas el Modo Sencillo (icono de enfoque) para despejar la pantalla y leer solo lo esencial con letras más grandes. A la derecha también tienes el Modo Visión Nocturna Rojo OLED (#000) para consultar el móvil a oscuras sin deslumbrarte.',
         proHint: 'Pro: Rojo OLED ilimitado y automático al anochecer',
       },
       {
@@ -151,8 +151,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: "T'orienta hora a hora sobre les condicions reals per planificar caminades i activitats nocturnes, estimant quanta llum natural de Lluna tindràs segons el cel real de la teva ubicació.",
       },
       {
-        title: 'La teva ubicació i Vermell OLED',
-        body: "A dalt canvies de lloc amb 1 toc i actives el Mode Visió Nocturna Vermell OLED (#000) per consultar el mòbil a les fosques sense enlluernar-te.",
+        title: 'La teva ubicació i Mode Senzill',
+        body: "A dalt canvies de lloc amb 1 toc i actives el Mode Senzill (icona d'enfocament) per alleugerir la pantalla i llegir l'essencial en gran. A la dreta també tens la Visió Nocturna Vermella OLED (#000) per consultar el mòbil a les fosques sense enlluernar-te.",
         proHint: 'Pro: Vermell OLED il·limitat i automàtic al vespre',
       },
       {
@@ -231,8 +231,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: 'Hour-by-hour guidance to plan night walks and outdoor activities based on how much natural moonlight and clear sky you will actually have at your location.',
       },
       {
-        title: 'Your Location & OLED Red Mode',
-        body: 'Switch locations in 1 tap at the top and turn on OLED Red Night Vision (#000) to check your phone in the dark without ruining night adaptation.',
+        title: 'Your Location & Easy Mode',
+        body: 'Switch locations in 1 tap at the top and toggle Easy / Simplified Mode (focus icon) for a cleaner, larger-text view of the essentials. On the far right you can also turn on OLED Red Night Vision (#000) to check your phone in the dark without losing night adaptation.',
         proHint: 'Pro: unlimited OLED Red + automatic at dusk',
       },
       {
@@ -311,8 +311,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: "Vous guide heure par heure pour planifier vos sorties nocturnes selon la lumière lunaire réelle et la météo de votre lieu.",
       },
       {
-        title: 'Votre lieu et mode Rouge OLED',
-        body: "Changez de lieu en 1 clic en haut et activez la Vision Nocturne Rouge OLED (#000) pour consulter l'écran dans le noir sans vous éblouir.",
+        title: 'Votre lieu et Mode Simple',
+        body: "Changez de lieu en 1 clic en haut et activez le Mode Simple (icône de mise au point) pour alléger l'écran et lire l'essentiel en plus grand. Tout à droite, vous pouvez aussi activer la Vision Nocturne Rouge OLED (#000) pour consulter l'écran dans le noir sans vous éblouir.",
         proHint: 'Pro : Rouge OLED illimité et automatique au crépuscule',
       },
       {
@@ -391,8 +391,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: 'Zeigt dir Stunde für Stunde die realen Bedingungen für Nachtwanderungen und Himmelsbeobachtungen – basierend auf echtem Mondlicht und Wetter an deinem Ort.',
       },
       {
-        title: 'Standort & OLED-Rotlicht',
-        body: 'Wechsle oben mit 1 Tipp deinen Ort und aktiviere den OLED-Rotlicht-Nachtsichtmodus (#000), um im Dunkeln blendfrei abzulesen.',
+        title: 'Standort & Einfacher Modus',
+        body: 'Wechsle oben mit 1 Tipp deinen Ort und aktiviere den Einfachen Modus (Fokus-Symbol) für eine aufgeräumte Ansicht mit größeren Zahlen. Ganz rechts findest du außerdem den OLED-Rotlicht-Nachtsichtmodus (#000) für blendfreies Ablesen im Dunkeln.',
         proHint: 'Pro: unbegrenztes Rotlicht + automatisch bei Dämmerung',
       },
       {
@@ -471,8 +471,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: 'Gir deg time-for-time oversikt over ekte månelys og værforhold for nattvandring og utendørsaktiviteter der du er.',
       },
       {
-        title: 'Stedet ditt og OLED-rødt nattsyn',
-        body: 'Bytt sted med 1 trykk øverst og slå på Rødt OLED-nattsyn (#000) for å se på skjermen i mørket uten å miste nattsynet.',
+        title: 'Stedet ditt og Enkel modus',
+        body: 'Bytt sted med 1 trykk øverst og slå på Enkel modus (fokusikonet) for å rydde skjermen og lese det viktigste i større skrift. Helt til høyre finner du også Rødt OLED-nattsyn (#000) for mørkebruk uten blending.',
         proHint: 'Pro: ubegrenset rødt nattsyn + automatisk ved skumring',
       },
       {
@@ -551,8 +551,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: '按小时评估你所在位置的自然月光与实时天气，帮助你轻松规划夜间徒步、观星与户外活动。',
       },
       {
-        title: '切换位置与 OLED 红光夜视',
-        body: '顶部一键切换地点，并可开启纯黑 OLED 红光夜视模式 (#000)，夜间查看手机不刺眼、不破坏暗视觉。',
+        title: '切换位置与简洁模式',
+        body: '顶部一键切换地点，点击聚焦图标即可开启简洁模式，精简界面并放大核心数据。最右侧还可随时开启纯黑 OLED 红光夜视 (#000)，夜间查看不刺眼。',
         proHint: 'Pro：不限时红光夜视 + 黄昏自动开启',
       },
       {
@@ -631,8 +631,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         body: '現在地の月明かりと実際の天気を1時間ごとに予測し、ナイトハイクや夜間アクティビティの計画をサポートします。',
       },
       {
-        title: '地点切替と OLED レッド夜視',
-        body: '上部で場所をすぐ切替でき、純黒 OLED レッド夜視 (#000) をオンにすると暗順応を保ったまま画面を確認できます。',
+        title: '地点切替とシンプルモード',
+        body: '上部で場所を1タップ切替でき、フォーカスアイコンでシンプルモードをオンにすると重要な情報だけ大きく見やすく表示できます。右端には暗闇でも眩しくない純黒 OLED レッド夜視 (#000) もあります。',
         proHint: 'Pro：無制限レッド夜視＋日没時自動オン',
       },
       {

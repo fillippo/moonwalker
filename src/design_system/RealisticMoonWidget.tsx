@@ -83,8 +83,8 @@ const PRECIP_PARTICLES: readonly PrecipParticle[] = Array.from({ length: 44 }, (
 
 /** Semillas deterministas de estrellas para cielo despejado/poco nuboso y crepúsculo */
 interface SkyStar {
-  readonly nx: number; // [-1, 1] relativo al radio del portal celeste
-  readonly ny: number; // [-1, 1]
+  readonly fx: number; // [0, 1] posición horizontal en el lienzo celeste
+  readonly fy: number; // [0, 1] posición vertical en el lienzo celeste
   readonly radius: number;
   readonly brightness: number; // 0.35..1.0
   readonly twinkleSpeed: number;
@@ -93,28 +93,55 @@ interface SkyStar {
   readonly hasGlint: boolean;
 }
 
-const SKY_STARS: readonly SkyStar[] = Array.from({ length: 58 }, (_, i) => {
+const SKY_STARS: readonly SkyStar[] = Array.from({ length: 62 }, (_, i) => {
   const f = (v: number) => v - Math.floor(v);
   const a1 = f(Math.sin(i * 41.231 + 0.77) * 43758.5453);
   const a2 = f(Math.sin(i * 97.419 + 2.13) * 29431.8321);
   const a3 = f(Math.sin(i * 19.837 + 5.41) * 18392.4192);
   const a4 = f(Math.sin(i * 63.109 + 8.92) * 36281.9183);
-  const angle = a1 * Math.PI * 2;
-  // Distribución radial sesgada al anillo exterior para rodear la Luna con máxima nitidez
-  const dist = 0.28 + Math.sqrt(a2) * 0.68;
-  const isBright = i < 9;
-  const isMed = i >= 9 && i < 26;
+  const isBright = i < 10;
+  const isMed = i >= 10 && i < 28;
   return {
-    nx: Math.cos(angle) * dist,
-    ny: Math.sin(angle) * dist,
+    fx: 0.07 + a1 * 0.86,
+    fy: 0.08 + a2 * 0.84,
     radius: isBright ? 1.35 + a3 * 0.55 : isMed ? 0.85 + a3 * 0.45 : 0.55 + a3 * 0.3,
-    brightness: isBright ? 0.82 + a4 * 0.18 : isMed ? 0.52 + a4 * 0.32 : 0.28 + a4 * 0.28,
+    brightness: isBright ? 0.84 + a4 * 0.16 : isMed ? 0.52 + a4 * 0.32 : 0.28 + a4 * 0.28,
     twinkleSpeed: 1.1 + a3 * 1.9,
     twinklePhase: a4 * Math.PI * 2,
     tint: a3 > 0.72 ? 'warm' : a3 < 0.32 ? 'blue' : 'white',
     hasGlint: isBright,
   };
 });
+
+/**
+ * Aplica un difuminado suave y simétrico en los 4 bordes de un rectángulo (Propuesta A)
+ * para integrar el cielo atmosférico y las nubes en la tarjeta sin cortes rectos ni forma circular.
+ */
+function applySoftRectFeatherMask(
+  targetCtx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  featherXRatio = 0.145,
+  featherYRatio = 0.16,
+): void {
+  targetCtx.globalCompositeOperation = 'destination-in';
+
+  const maskX = targetCtx.createLinearGradient(0, 0, w, 0);
+  maskX.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  maskX.addColorStop(featherXRatio, 'rgba(0, 0, 0, 1)');
+  maskX.addColorStop(1 - featherXRatio, 'rgba(0, 0, 0, 1)');
+  maskX.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  targetCtx.fillStyle = maskX;
+  targetCtx.fillRect(0, 0, w, h);
+
+  const maskY = targetCtx.createLinearGradient(0, 0, 0, h);
+  maskY.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  maskY.addColorStop(featherYRatio, 'rgba(0, 0, 0, 1)');
+  maskY.addColorStop(1 - featherYRatio, 'rgba(0, 0, 0, 1)');
+  maskY.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  targetCtx.fillStyle = maskY;
+  targetCtx.fillRect(0, 0, w, h);
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -551,6 +578,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const shadedSphereRef = useRef<HTMLCanvasElement | null>(null);
   const cloudLayerRef = useRef<HTMLCanvasElement | null>(null);
+  const skyBufferRef = useRef<HTMLCanvasElement | null>(null);
   const atmosphereBufferRef = useRef<HTMLCanvasElement | null>(null);
 
   const lastShadedKeyRef = useRef<string>('');
@@ -587,8 +615,11 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const pad = showGlow ? Math.round(size * 0.24) : 8;
-    const totalCss = size + pad * 2;
+    const showSkyBackdrop = showGlow && size >= 64;
+    const padX = showSkyBackdrop ? Math.round(size * 0.30) : showGlow ? Math.round(size * 0.24) : 8;
+    const padY = showSkyBackdrop ? Math.round(size * 0.17) : showGlow ? Math.round(size * 0.24) : 8;
+    const totalW = size + padX * 2;
+    const totalH = size + padY * 2;
     const clampedClouds = Math.max(0, Math.min(100, cloudsPercent));
     const precip = resolvePrecipitationVisual(
       precipitationMm,
@@ -604,9 +635,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           ? Math.max(0, Math.min(0.55, (5_000 - visibilityMeters) / 5_000 * 0.55))
           : 0;
 
-    if (canvas.width !== Math.round(totalCss * dpr) || canvas.height !== Math.round(totalCss * dpr)) {
-      canvas.width = Math.round(totalCss * dpr);
-      canvas.height = Math.round(totalCss * dpr);
+    if (canvas.width !== Math.round(totalW * dpr) || canvas.height !== Math.round(totalH * dpr)) {
+      canvas.width = Math.round(totalW * dpr);
+      canvas.height = Math.round(totalH * dpr);
     }
 
     const normPhase = ((phase % 1) + 1) % 1;
@@ -722,17 +753,30 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       }
     }
 
+    if (showSkyBackdrop) {
+      if (!skyBufferRef.current) {
+        skyBufferRef.current = document.createElement('canvas');
+      }
+      const skyW = Math.round(totalW * dpr);
+      const skyH = Math.round(totalH * dpr);
+      if (skyBufferRef.current.width !== skyW || skyBufferRef.current.height !== skyH) {
+        skyBufferRef.current.width = skyW;
+        skyBufferRef.current.height = skyH;
+      }
+    }
+
     if (hasAtmosphereOverlay) {
       if (!atmosphereBufferRef.current) {
         atmosphereBufferRef.current = document.createElement('canvas');
       }
-      const bufPx = Math.round(totalCss * dpr);
+      const bufW = Math.round(totalW * dpr);
+      const bufH = Math.round(totalH * dpr);
       if (
-        atmosphereBufferRef.current.width !== bufPx ||
-        atmosphereBufferRef.current.height !== bufPx
+        atmosphereBufferRef.current.width !== bufW ||
+        atmosphereBufferRef.current.height !== bufH
       ) {
-        atmosphereBufferRef.current.width = bufPx;
-        atmosphereBufferRef.current.height = bufPx;
+        atmosphereBufferRef.current.width = bufW;
+        atmosphereBufferRef.current.height = bufH;
       }
     }
 
@@ -744,83 +788,81 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     const drawFrame = (tSec: number) => {
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, totalCss, totalCss);
+      ctx.clearRect(0, 0, totalW, totalH);
 
-      const cx = totalCss / 2;
-      const cy = totalCss / 2;
+      const cx = totalW / 2;
+      const cy = totalH / 2;
       const radius = size / 2;
       const isBelowHorizon = altitudeDeg <= 0;
       const cov = effectiveClouds / 100;
-      const portalR = showGlow ? radius * 1.36 : radius * 1.06;
 
-      // 0. Fondo atmosférico realista del cielo (noche estrellada, crepúsculo dorado/azul o día azul/gris)
-      const showSkyBackdrop = showGlow && size >= 64;
-      if (showSkyBackdrop) {
-        const sky = resolveSkyPalette(sunAltitudeDeg, effectiveClouds, precip.isStorm, nightVision);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, portalR, 0, Math.PI * 2);
-        ctx.clip();
+      // 0. Fondo atmosférico cuadrado/rectangular con bordes difuminados suaves (Propuesta A)
+      if (showSkyBackdrop && skyBufferRef.current) {
+        const sCtx = skyBufferRef.current.getContext('2d');
+        if (sCtx) {
+          const sky = resolveSkyPalette(sunAltitudeDeg, effectiveClouds, precip.isStorm, nightVision);
+          sCtx.save();
+          sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          sCtx.clearRect(0, 0, totalW, totalH);
 
-        const skyGrad = ctx.createLinearGradient(0, cy - portalR, 0, cy + portalR);
-        skyGrad.addColorStop(0, `rgba(${sky.top[0]}, ${sky.top[1]}, ${sky.top[2]}, ${sky.alpha})`);
-        skyGrad.addColorStop(0.56, `rgba(${sky.mid[0]}, ${sky.mid[1]}, ${sky.mid[2]}, ${sky.alpha})`);
-        skyGrad.addColorStop(1, `rgba(${sky.bottom[0]}, ${sky.bottom[1]}, ${sky.bottom[2]}, ${sky.alpha})`);
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(cx - portalR, cy - portalR, portalR * 2, portalR * 2);
+          const skyGrad = sCtx.createLinearGradient(0, 0, 0, totalH);
+          skyGrad.addColorStop(0, `rgba(${sky.top[0]}, ${sky.top[1]}, ${sky.top[2]}, ${sky.alpha})`);
+          skyGrad.addColorStop(0.56, `rgba(${sky.mid[0]}, ${sky.mid[1]}, ${sky.mid[2]}, ${sky.alpha})`);
+          skyGrad.addColorStop(1, `rgba(${sky.bottom[0]}, ${sky.bottom[1]}, ${sky.bottom[2]}, ${sky.alpha})`);
+          sCtx.fillStyle = skyGrad;
+          sCtx.beginPath();
+          sCtx.roundRect(0, 0, totalW, totalH, 16);
+          sCtx.fill();
 
-        // Campo estelar realista detrás de la Luna (nítido en noche despejada, atenuado por nubes/niebla/crepúsculo)
-        const clearStarWeight = starSkyFactor * (1 - fogFactor * 0.85) * (1 - Math.pow(cov, 1.35) * 0.86);
-        if (clearStarWeight > 0.04) {
-          const moonGlareDim = 1 - illumination * 0.18;
-          for (let i = 0; i < SKY_STARS.length; i += 1) {
-            const st = SKY_STARS[i];
-            // En crepúsculo temprano solo asoman las estrellas más brillantes
-            if (starSkyFactor < 0.45 && !st.hasGlint && i > 20) continue;
-            const sx = cx + st.nx * portalR;
-            const sy = cy + st.ny * portalR;
-            const twinkle = 0.78 + 0.22 * Math.sin(tSec * st.twinkleSpeed + st.twinklePhase);
-            const alpha = clamp01(st.brightness * clearStarWeight * moonGlareDim * twinkle);
-            if (alpha <= 0.03) continue;
+          // Campo estelar realista detrás de la Luna (nítido en noche despejada, atenuado por nubes/niebla/crepúsculo)
+          const clearStarWeight = starSkyFactor * (1 - fogFactor * 0.85) * (1 - Math.pow(cov, 1.35) * 0.86);
+          if (clearStarWeight > 0.04) {
+            const moonGlareDim = 1 - illumination * 0.16;
+            for (let i = 0; i < SKY_STARS.length; i += 1) {
+              const st = SKY_STARS[i];
+              // En crepúsculo temprano solo asoman las estrellas más brillantes en la zona alta del cielo
+              if (starSkyFactor < 0.45 && (!st.hasGlint || st.fy > 0.62) && i > 22) continue;
+              const sx = st.fx * totalW;
+              const sy = st.fy * totalH;
+              const twinkle = 0.78 + 0.22 * Math.sin(tSec * st.twinkleSpeed + st.twinklePhase);
+              const alpha = clamp01(st.brightness * clearStarWeight * moonGlareDim * twinkle);
+              if (alpha <= 0.03) continue;
 
-            const starColor = nightVision
-              ? `rgba(216, 74, 74, ${(alpha * 0.62).toFixed(2)})`
-              : st.tint === 'blue'
-                ? `rgba(196, 224, 255, ${alpha.toFixed(2)})`
-                : st.tint === 'warm'
-                  ? `rgba(255, 234, 198, ${alpha.toFixed(2)})`
-                  : `rgba(244, 248, 255, ${alpha.toFixed(2)})`;
+              const starColor = nightVision
+                ? `rgba(216, 74, 74, ${(alpha * 0.62).toFixed(2)})`
+                : st.tint === 'blue'
+                  ? `rgba(196, 224, 255, ${alpha.toFixed(2)})`
+                  : st.tint === 'warm'
+                    ? `rgba(255, 234, 198, ${alpha.toFixed(2)})`
+                    : `rgba(244, 248, 255, ${alpha.toFixed(2)})`;
 
-            const sr = st.radius * (size / 120);
-            ctx.fillStyle = starColor;
-            ctx.beginPath();
-            ctx.arc(sx, sy, Math.max(0.5, sr), 0, Math.PI * 2);
-            ctx.fill();
+              const sr = st.radius * (size / 116);
+              sCtx.fillStyle = starColor;
+              sCtx.beginPath();
+              sCtx.arc(sx, sy, Math.max(0.5, sr), 0, Math.PI * 2);
+              sCtx.fill();
 
-            // Destello sutil en cruz para las estrellas de primera magnitud en noches claras
-            if (st.hasGlint && clearStarWeight > 0.48 && !nightVision && size >= 90) {
-              const arm = sr * (2.2 + twinkle * 0.7);
-              ctx.strokeStyle = `rgba(240, 247, 255, ${(alpha * 0.45).toFixed(2)})`;
-              ctx.lineWidth = 0.65;
-              ctx.beginPath();
-              ctx.moveTo(sx - arm, sy);
-              ctx.lineTo(sx + arm, sy);
-              ctx.moveTo(sx, sy - arm);
-              ctx.lineTo(sx, sy + arm);
-              ctx.stroke();
+              // Destello sutil en cruz para las estrellas de primera magnitud en noches claras
+              if (st.hasGlint && clearStarWeight > 0.45 && !nightVision && size >= 84) {
+                const arm = sr * (2.3 + twinkle * 0.7);
+                sCtx.strokeStyle = `rgba(240, 247, 255, ${(alpha * 0.48).toFixed(2)})`;
+                sCtx.lineWidth = 0.65;
+                sCtx.beginPath();
+                sCtx.moveTo(sx - arm, sy);
+                sCtx.lineTo(sx + arm, sy);
+                sCtx.moveTo(sx, sy - arm);
+                sCtx.lineTo(sx, sy + arm);
+                sCtx.stroke();
+              }
             }
           }
-        }
 
-        // Borde circular difuminado suavemente para integrarse en la tarjeta sin cortes bruscos
-        ctx.globalCompositeOperation = 'destination-in';
-        const edgeFade = ctx.createRadialGradient(cx, cy, portalR * 0.74, cx, cy, portalR);
-        edgeFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        edgeFade.addColorStop(0.82, 'rgba(0, 0, 0, 0.90)');
-        edgeFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = edgeFade;
-        ctx.fillRect(cx - portalR, cy - portalR, portalR * 2, portalR * 2);
-        ctx.restore();
+          // Difuminado elegante en los 4 lados del cuadro atmosférico
+          applySoftRectFeatherMask(sCtx, totalW, totalH, 0.14, 0.155);
+          sCtx.restore();
+
+          ctx.drawImage(skyBufferRef.current, 0, 0, totalW, totalH);
+        }
       }
 
       // Relámpago sutil interno en nubes de tormenta (desactivado en modo Visión Nocturna)
@@ -1009,23 +1051,23 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       }
       ctx.restore();
 
-      // 3. Atmósfera compuesta (Nubes + Bruma/Niebla + Lluvia/Nieve) con viñeta circular suave
+      // 3. Atmósfera compuesta (Nubes + Bruma/Niebla + Lluvia/Nieve) con difuminado rectangular suave
       if (hasAtmosphereOverlay && atmosphereBufferRef.current) {
         const aCtx = atmosphereBufferRef.current.getContext('2d');
         if (aCtx) {
           aCtx.save();
           aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          aCtx.clearRect(0, 0, totalCss, totalCss);
+          aCtx.clearRect(0, 0, totalW, totalH);
 
           // 3A. Nubes volumétricas con deriva acoplada al viento
           if (hasClouds && cloudLayerRef.current) {
-            const tileW = size * 1.9;
-            const tileH = size * 1.08;
+            const tileW = Math.max(totalW * 1.35, size * 1.9);
+            const tileH = Math.max(totalH * 0.92, size * 1.08);
             const driftPx = tSec * cloudDriftSpeed;
             const offset1 = ((driftPx % tileW) + tileW) % tileW;
             const offset2 = (((driftPx * 0.58 + tileW * 0.43) % tileW) + tileW) % tileW;
 
-            const y1 = cy - tileH * 0.42;
+            const y1 = cy - tileH * 0.44;
             aCtx.globalAlpha = 0.92;
             aCtx.drawImage(cloudLayerRef.current, -offset1, y1, tileW, tileH);
             aCtx.drawImage(cloudLayerRef.current, tileW - offset1, y1, tileW, tileH);
@@ -1056,13 +1098,13 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
                 );
                 aCtx.fillStyle = `rgba(${veilRgb[0]}, ${veilRgb[1]}, ${veilRgb[2]}, ${veil})`;
               }
-              aCtx.fillRect(0, 0, totalCss, totalCss);
+              aCtx.fillRect(0, 0, totalW, totalH);
             }
           }
 
           // 3B. Bruma / Niebla realista en montaña (baja visibilidad)
           if (fogFactor > 0.05) {
-            const mistGrad = aCtx.createLinearGradient(0, cy - radius, 0, cy + radius * 1.2);
+            const mistGrad = aCtx.createLinearGradient(0, 0, 0, totalH);
             if (nightVision) {
               mistGrad.addColorStop(0, `rgba(60, 12, 14, ${fogFactor * 0.16})`);
               mistGrad.addColorStop(1, `rgba(92, 18, 22, ${fogFactor * 0.45})`);
@@ -1073,7 +1115,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             }
             aCtx.globalAlpha = 1;
             aCtx.fillStyle = mistGrad;
-            aCtx.fillRect(0, 0, totalCss, totalCss);
+            aCtx.fillRect(0, 0, totalW, totalH);
           }
 
           // 3C. Destello interno sutil en tormentas
@@ -1084,13 +1126,13 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               4,
               cx,
               cy,
-              radius * 1.15,
+              radius * 1.25,
             );
             flashGrad.addColorStop(0, `rgba(210, 232, 255, ${stormPulse})`);
             flashGrad.addColorStop(1, 'rgba(180, 210, 255, 0)');
             aCtx.globalAlpha = 1;
             aCtx.fillStyle = flashGrad;
-            aCtx.fillRect(0, 0, totalCss, totalCss);
+            aCtx.fillRect(0, 0, totalW, totalH);
           }
 
           // 3D. Precipitación realista: Lluvia inclinada por el viento o Nieve flotante
@@ -1103,9 +1145,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             aCtx.lineCap = 'round';
             for (let i = 0; i < activeCount; i += 1) {
               const p = PRECIP_PARTICLES[i];
-              const yProgress = ((p.y0 * totalCss + tSec * fallSpeed * p.speed) % (totalCss + 24)) - 12;
-              const xShift = (yProgress * dxPerPx) % totalCss;
-              const xPos = ((p.x0 * totalCss + xShift) % totalCss + totalCss) % totalCss;
+              const yProgress = ((p.y0 * totalH + tSec * fallSpeed * p.speed) % (totalH + 24)) - 12;
+              const xShift = (yProgress * dxPerPx) % totalW;
+              const xPos = ((p.x0 * totalW + xShift) % totalW + totalW) % totalW;
 
               const len = dropLenBase * p.length;
               const xEnd = xPos + len * dxPerPx;
@@ -1128,10 +1170,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
 
             for (let i = 0; i < activeCount; i += 1) {
               const p = PRECIP_PARTICLES[i];
-              const yPos = ((p.y0 * totalCss + tSec * fallSpeed * p.speed) % (totalCss + 12)) - 6;
+              const yPos = ((p.y0 * totalH + tSec * fallSpeed * p.speed) % (totalH + 12)) - 6;
               const sway = Math.sin(tSec * 1.8 + p.swayPhase) * 6;
               const windDrift = -tSec * (6 + windSpeedMs * 2.5) * p.speed;
-              const xPos = (((p.x0 * totalCss + sway + windDrift) % totalCss) + totalCss) % totalCss;
+              const xPos = (((p.x0 * totalW + sway + windDrift) % totalW) + totalW) % totalW;
               const flakeR = 1.2 + p.length * 1.4;
               const flakeAlpha = p.alpha * (0.55 + precip.intensity * 0.42);
 
@@ -1144,18 +1186,22 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             }
           }
 
-          // Máscara radial suave para que nubes, bruma y lluvia se fundan en el fondo sin recuadro
-          aCtx.globalCompositeOperation = 'destination-in';
-          const maskR = showGlow ? radius * 1.35 : radius * 1.04;
-          const radMask = aCtx.createRadialGradient(cx, cy, radius * 0.64, cx, cy, maskR);
-          radMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
-          radMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.88)');
-          radMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          aCtx.fillStyle = radMask;
-          aCtx.fillRect(0, 0, totalCss, totalCss);
+          // Máscara suave en los 4 bordes (coherente con el marco cuadrado/rectangular del cielo)
+          if (showSkyBackdrop) {
+            applySoftRectFeatherMask(aCtx, totalW, totalH, 0.14, 0.155);
+          } else {
+            aCtx.globalCompositeOperation = 'destination-in';
+            const maskR = showGlow ? radius * 1.35 : radius * 1.04;
+            const radMask = aCtx.createRadialGradient(cx, cy, radius * 0.64, cx, cy, maskR);
+            radMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            radMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.88)');
+            radMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            aCtx.fillStyle = radMask;
+            aCtx.fillRect(0, 0, totalW, totalH);
+          }
           aCtx.restore();
 
-          ctx.drawImage(atmosphereBufferRef.current, 0, 0, totalCss, totalCss);
+          ctx.drawImage(atmosphereBufferRef.current, 0, 0, totalW, totalH);
         }
       }
 
@@ -1229,15 +1275,19 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     nightVision,
   ]);
 
-  const pad = showGlow ? Math.round(size * 0.24) : 8;
-  const totalCss = size + pad * 2;
+  const showSkyBackdrop = showGlow && size >= 64;
+  const padX = showSkyBackdrop ? Math.round(size * 0.30) : showGlow ? Math.round(size * 0.24) : 8;
+  const padY = showSkyBackdrop ? Math.round(size * 0.17) : showGlow ? Math.round(size * 0.24) : 8;
+  const totalW = size + padX * 2;
+  const totalH = size + padY * 2;
 
   return (
     <canvas
       ref={canvasRef}
       style={{
-        width: `${totalCss}px`,
-        height: `${totalCss}px`,
+        width: `${totalW}px`,
+        height: `${totalH}px`,
+        maxWidth: '100%',
         display: 'block',
         flexShrink: 0,
       }}

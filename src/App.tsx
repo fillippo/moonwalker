@@ -283,7 +283,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!onboardingCompleted) return;
     const opt =
-      plannedDurationMinutes !== null
+      isPro && plannedDurationMinutes !== null
         ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
         : forecast.optimalWindow;
     const mid =

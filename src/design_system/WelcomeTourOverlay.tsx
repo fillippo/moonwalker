@@ -300,8 +300,9 @@ export const WelcomeTourOverlay: React.FC = () => {
         y: targetRect.top + targetRect.height / 2,
       });
     } else if (meta.tapVisual === 'right') {
+      // Señala el acceso rápido de Modo Sencillo + Rojo OLED en la cabecera superior derecha
       ripples.push({
-        x: targetRect.left + targetRect.width - 30,
+        x: targetRect.left + targetRect.width - 134,
         y: targetRect.top + targetRect.height / 2,
       });
     } else if (meta.tapVisual === 'dual-zoom') {
@@ -436,7 +437,11 @@ export const WelcomeTourOverlay: React.FC = () => {
             </span>
             <span
               className="mw-tabular"
-              style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-text-secondary)' }}
+              style={{
+                fontSize: '12px',
+                fontWeight: 700,
+                color: nightVision ? 'var(--mw-text-primary)' : 'rgba(255, 255, 255, 0.92)',
+              }}
             >
               {tour.stepOf(stepIdx + 1, totalSteps)}
             </span>
@@ -449,12 +454,12 @@ export const WelcomeTourOverlay: React.FC = () => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '3px',
-              padding: '3px 8px',
+              padding: '4px 9px',
               borderRadius: '9999px',
               border: '1px solid var(--mw-border)',
               background: 'var(--mw-surface-subtle)',
-              color: 'var(--mw-text-secondary)',
-              fontSize: '11px',
+              color: nightVision ? 'var(--mw-text-primary)' : '#FFFFFF',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -489,11 +494,11 @@ export const WelcomeTourOverlay: React.FC = () => {
         <h3
           className="mw-display"
           style={{
-            margin: '0 0 6px',
-            fontSize: '16.5px',
+            margin: '0 0 7px',
+            fontSize: '17.5px',
             fontWeight: 800,
-            color: 'var(--mw-text-primary)',
-            lineHeight: 1.2,
+            color: nightVision ? 'var(--mw-text-primary)' : '#FFFFFF',
+            lineHeight: 1.22,
           }}
         >
           {copy.title}
@@ -502,9 +507,10 @@ export const WelcomeTourOverlay: React.FC = () => {
         <p
           style={{
             margin: 0,
-            fontSize: '12.5px',
-            lineHeight: 1.46,
-            color: 'var(--mw-text-secondary)',
+            fontSize: '14px',
+            fontWeight: 500,
+            lineHeight: 1.5,
+            color: nightVision ? 'var(--mw-text-primary)' : '#FFFFFF',
           }}
         >
           {copy.body}
@@ -513,34 +519,34 @@ export const WelcomeTourOverlay: React.FC = () => {
         {copy.proHint && (
           <div
             style={{
-              marginTop: '8px',
+              marginTop: '9px',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '4px 10px',
+              padding: '5px 10px',
               borderRadius: '10px',
               background: 'var(--mw-gold-soft)',
               border: '1px solid var(--mw-border-hero)',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 600,
               color: 'var(--mw-gold)',
-              lineHeight: 1.35,
+              lineHeight: 1.38,
             }}
           >
-            <Crown size={12} style={{ flexShrink: 0 }} />
+            <Crown size={13} style={{ flexShrink: 0 }} />
             <span>{copy.proHint}</span>
           </div>
         )}
 
         <label
           style={{
-            marginTop: '10px',
+            marginTop: '11px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            fontSize: '11.5px',
+            fontSize: '12.5px',
             fontWeight: 500,
-            color: 'var(--mw-text-secondary)',
+            color: nightVision ? 'var(--mw-text-primary)' : 'rgba(255, 255, 255, 0.94)',
             cursor: 'pointer',
             userSelect: 'none',
           }}
