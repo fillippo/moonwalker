@@ -16,6 +16,8 @@ export interface RealisticMoonWidgetProps {
   visualTiltRad?: number;
   /** Altitud lunar actual en grados (si <= 0°, se atenúa ligeramente indicando bajo horizonte) */
   altitudeDeg?: number;
+  /** Altitud solar actual en grados (para simular cielo nocturno estrellado, crepúsculo o cielo diurno azul/gris) */
+  sunAltitudeDeg?: number;
   /** Porcentaje de nubosidad actual (0 a 100 %) */
   cloudsPercent?: number;
   /** Probabilidad de precipitación (0 a 100 %) */
@@ -78,6 +80,143 @@ const PRECIP_PARTICLES: readonly PrecipParticle[] = Array.from({ length: 44 }, (
     swayPhase: f(s2 + s4) * Math.PI * 2,
   };
 });
+
+/** Semillas deterministas de estrellas para cielo despejado/poco nuboso y crepúsculo */
+interface SkyStar {
+  readonly nx: number; // [-1, 1] relativo al radio del portal celeste
+  readonly ny: number; // [-1, 1]
+  readonly radius: number;
+  readonly brightness: number; // 0.35..1.0
+  readonly twinkleSpeed: number;
+  readonly twinklePhase: number;
+  readonly tint: 'white' | 'blue' | 'warm';
+  readonly hasGlint: boolean;
+}
+
+const SKY_STARS: readonly SkyStar[] = Array.from({ length: 58 }, (_, i) => {
+  const f = (v: number) => v - Math.floor(v);
+  const a1 = f(Math.sin(i * 41.231 + 0.77) * 43758.5453);
+  const a2 = f(Math.sin(i * 97.419 + 2.13) * 29431.8321);
+  const a3 = f(Math.sin(i * 19.837 + 5.41) * 18392.4192);
+  const a4 = f(Math.sin(i * 63.109 + 8.92) * 36281.9183);
+  const angle = a1 * Math.PI * 2;
+  // Distribución radial sesgada al anillo exterior para rodear la Luna con máxima nitidez
+  const dist = 0.28 + Math.sqrt(a2) * 0.68;
+  const isBright = i < 9;
+  const isMed = i >= 9 && i < 26;
+  return {
+    nx: Math.cos(angle) * dist,
+    ny: Math.sin(angle) * dist,
+    radius: isBright ? 1.35 + a3 * 0.55 : isMed ? 0.85 + a3 * 0.45 : 0.55 + a3 * 0.3,
+    brightness: isBright ? 0.82 + a4 * 0.18 : isMed ? 0.52 + a4 * 0.32 : 0.28 + a4 * 0.28,
+    twinkleSpeed: 1.1 + a3 * 1.9,
+    twinklePhase: a4 * Math.PI * 2,
+    tint: a3 > 0.72 ? 'warm' : a3 < 0.32 ? 'blue' : 'white',
+    hasGlint: isBright,
+  };
+});
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function mixRgb(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  t: number,
+): [number, number, number] {
+  const k = clamp01(t);
+  return [
+    Math.round(lerp(a[0], b[0], k)),
+    Math.round(lerp(a[1], b[1], k)),
+    Math.round(lerp(a[2], b[2], k)),
+  ];
+}
+
+/**
+ * Calcula la paleta cenit / centro / horizonte del cielo según altitud solar, nubosidad y tormenta.
+ * Respeta estrictamente el modo Visión Nocturna Rojo OLED (#000 / carmesí tenue).
+ */
+function resolveSkyPalette(
+  sunAltitudeDeg: number,
+  cloudsPercent: number,
+  isStorm: boolean,
+  nightVision: boolean,
+): {
+  top: [number, number, number];
+  mid: [number, number, number];
+  bottom: [number, number, number];
+  alpha: number;
+} {
+  const cov = clamp01(cloudsPercent / 100);
+
+  if (nightVision) {
+    if (sunAltitudeDeg <= -12) {
+      return { top: [0, 0, 0], mid: [4, 0, 1], bottom: [8, 1, 2], alpha: 0.78 };
+    }
+    const dayAmt = clamp01((sunAltitudeDeg + 12) / 30);
+    const top: [number, number, number] = [Math.round(lerp(6, 36, dayAmt)), Math.round(lerp(1, 5, dayAmt)), Math.round(lerp(1, 6, dayAmt))];
+    const bottom: [number, number, number] = [Math.round(lerp(12, 54, dayAmt)), Math.round(lerp(2, 8, dayAmt)), Math.round(lerp(3, 9, dayAmt))];
+    return { top, mid: mixRgb(top, bottom, 0.5), bottom, alpha: lerp(0.82, 0.90, dayAmt) };
+  }
+
+  // Paletas base despejadas según fase solar
+  let clearTop: [number, number, number];
+  let clearMid: [number, number, number];
+  let clearBot: [number, number, number];
+
+  if (sunAltitudeDeg <= -12) {
+    // Noche cerrada despejada: índigo cósmico profundo
+    clearTop = [4, 10, 26];
+    clearMid = [8, 18, 42];
+    clearBot = [13, 27, 58];
+  } else if (sunAltitudeDeg <= -4) {
+    // Crepúsculo náutico / astronómico: índigo profundo arriba + halo cobalto y rubor tenue abajo
+    const t = clamp01((sunAltitudeDeg + 12) / 8);
+    clearTop = mixRgb([4, 10, 26], [16, 40, 92], t);
+    clearMid = mixRgb([8, 18, 42], [44, 68, 128], t);
+    clearBot = mixRgb([13, 27, 58], [148, 86, 98], t);
+  } else if (sunAltitudeDeg <= 6) {
+    // Crepúsculo civil / Hora Azul y Hora Dorada: azul zafiro arriba + violeta/dorado al horizonte
+    const t = clamp01((sunAltitudeDeg + 4) / 10);
+    clearTop = mixRgb([16, 40, 92], [38, 118, 206], t);
+    clearMid = mixRgb([44, 68, 128], [106, 152, 212], t);
+    clearBot = mixRgb([148, 86, 98], [234, 174, 118], t);
+  } else {
+    // Día solar pleno: azul celeste luminoso proporcional a la altura del Sol
+    const t = clamp01((sunAltitudeDeg - 6) / 34);
+    clearTop = mixRgb([38, 118, 206], [42, 134, 226], t);
+    clearMid = mixRgb([106, 152, 212], [86, 166, 238], t);
+    clearBot = mixRgb([234, 174, 118], [156, 208, 248], Math.min(1, t * 2.2));
+  }
+
+  // Paleta encapotada/gris (más gris luminosa de día, pizarra oscura en tormenta o de noche)
+  const dayWeight = smoothstep(-5, 8, sunAltitudeDeg);
+  const overcastTop: [number, number, number] = isStorm
+    ? mixRgb([12, 18, 30], [72, 82, 96], dayWeight)
+    : mixRgb([14, 22, 38], [116, 128, 142], dayWeight);
+  const overcastMid: [number, number, number] = isStorm
+    ? mixRgb([18, 26, 40], [90, 100, 114], dayWeight)
+    : mixRgb([20, 30, 48], [140, 151, 165], dayWeight);
+  const overcastBot: [number, number, number] = isStorm
+    ? mixRgb([24, 34, 50], [108, 118, 132], dayWeight)
+    : mixRgb([26, 38, 58], [162, 172, 184], dayWeight);
+
+  // De día con pocas nubes (<45%), el cielo sigue azul vivo y son las nubes blancas las que flotan encima;
+  // al pasar de ~55% hacia 100% nubosidad, el fondo del cielo se vuelve progresivamente gris encapotado.
+  const skyGreyMix = smoothstep(0.42, 0.96, cov) * (isStorm ? 1.0 : 0.92);
+
+  return {
+    top: mixRgb(clearTop, overcastTop, skyGreyMix),
+    mid: mixRgb(clearMid, overcastMid, skyGreyMix),
+    bottom: mixRgb(clearBot, overcastBot, skyGreyMix),
+    alpha: lerp(0.88, 0.97, dayWeight),
+  };
+}
 
 function hash2D(ix: number, iy: number): number {
   const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
@@ -266,6 +405,8 @@ function buildCloudLayerCanvas(
   illumination: number,
   isStorm: boolean,
   nightVision: boolean,
+  daylightFactor: number,
+  twilightFactor: number,
 ): void {
   const ctx = targetCanvas.getContext('2d');
   if (!ctx) return;
@@ -277,7 +418,7 @@ function buildCloudLayerCanvas(
   const cov = Math.max(0, Math.min(1, cloudsPercent / 100));
   const threshold = 0.78 - cov * 0.64;
   const softness = 0.24 + (1 - cov) * 0.08;
-  const maxOpacity = Math.min(0.94, 0.34 + cov * 0.62 + (isStorm ? 0.08 : 0));
+  const maxOpacity = Math.min(0.95, 0.34 + cov * 0.62 + (isStorm ? 0.08 : 0));
 
   for (let y = 0; y < CLOUD_H; y += 1) {
     for (let x = 0; x < CLOUD_W; x += 1) {
@@ -301,18 +442,38 @@ function buildCloudLayerCanvas(
       let b: number;
 
       if (nightVision) {
-        r = 10 + backlit * 82 + (1 - coreThickness) * 14;
-        g = 2 + backlit * 15;
-        b = 3 + backlit * 13;
+        r = 10 + backlit * 82 + (1 - coreThickness) * 14 + daylightFactor * 22;
+        g = 2 + backlit * 15 + daylightFactor * 3;
+        b = 3 + backlit * 13 + daylightFactor * 3;
       } else {
+        // Color nocturno de nube (azul marino profundo + bordes plateados por la Luna)
         const stormDark = isStorm ? 0.72 : 1;
-        const baseR = (11 + (1 - coreThickness) * 26) * stormDark;
-        const baseG = (21 + (1 - coreThickness) * 38) * stormDark;
-        const baseB = (45 + (1 - coreThickness) * 56) * stormDark;
+        const nightR = (11 + (1 - coreThickness) * 26) * stormDark + backlit * 185;
+        const nightG = (21 + (1 - coreThickness) * 38) * stormDark + backlit * 188;
+        const nightB = (45 + (1 - coreThickness) * 56) * stormDark + backlit * 192;
 
-        r = baseR + backlit * 185;
-        g = baseG + backlit * 188;
-        b = baseB + backlit * 192;
+        // Color diurno de nube: blanco luminoso en día parcial, gris encapotado en día cubierto/tormenta
+        const overcastMix = smoothstep(0.60, 0.96, cov);
+        const dayBrightCore = isStorm ? 96 : lerp(214, 146, overcastMix);
+        const dayBrightEdge = isStorm ? 148 : lerp(252, 186, overcastMix);
+        const dayShade = lerp(dayBrightEdge, dayBrightCore, coreThickness);
+        const dayR = dayShade * (isStorm ? 0.94 : 0.99);
+        const dayG = dayShade * (isStorm ? 0.97 : 1.0);
+        const dayB = Math.min(255, dayShade * (isStorm ? 1.04 : 1.02));
+
+        // Color crepuscular: nube pizarra-violeta con destellos dorados/rosados en bordes finos
+        const twiR = lerp(42, 128, 1 - coreThickness) + thinEdge * 112;
+        const twiG = lerp(46, 98, 1 - coreThickness) + thinEdge * 74;
+        const twiB = lerp(74, 122, 1 - coreThickness) + thinEdge * 48;
+
+        // Mezcla suave Noche -> Crepúsculo -> Día
+        const baseR = lerp(nightR, dayR, daylightFactor);
+        const baseG = lerp(nightG, dayG, daylightFactor);
+        const baseB = lerp(nightB, dayB, daylightFactor);
+
+        r = lerp(baseR, twiR, twilightFactor * 0.78);
+        g = lerp(baseG, twiG, twilightFactor * 0.78);
+        b = lerp(baseB, twiB, twilightFactor * 0.78);
       }
 
       out[idx] = Math.max(0, Math.min(255, Math.round(r)));
@@ -371,6 +532,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   phase,
   visualTiltRad = 0,
   altitudeDeg = 30,
+  sunAltitudeDeg = -25,
   cloudsPercent = 0,
   precipitationProbabilityPercent = 0,
   precipitationMm = 0,
@@ -449,6 +611,12 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
 
     const normPhase = ((phase % 1) + 1) % 1;
     const illumination = (1 - Math.cos(2 * Math.PI * normPhase)) / 2;
+    const daylightFactor = smoothstep(-4, 9, sunAltitudeDeg);
+    const twilightFactor =
+      sunAltitudeDeg > -13 && sunAltitudeDeg < 7
+        ? Math.sin(clamp01((sunAltitudeDeg + 13) / 20) * Math.PI)
+        : 0;
+    const starSkyFactor = smoothstep(-2, -13, sunAltitudeDeg);
 
     // 1. Esfera lunar sombreada
     const shadedKey = `${Math.round(normPhase * 360)}_${photoAlbedo ? 'photo' : 'proc'}_${Math.round(earthshineOpacity * 1000)}_${nightVision ? 'nv' : 'std'}`;
@@ -539,7 +707,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         c.height = CLOUD_H;
         cloudLayerRef.current = c;
       }
-      const cloudKey = `${Math.round(effectiveClouds / 2)}_${Math.round(illumination * 20)}_${precip.isStorm ? 's' : 'n'}_${nightVision ? 'nv' : 'std'}`;
+      const cloudKey = `${Math.round(effectiveClouds / 2)}_${Math.round(illumination * 20)}_${precip.isStorm ? 's' : 'n'}_${nightVision ? 'nv' : 'std'}_${Math.round(daylightFactor * 6)}_${Math.round(twilightFactor * 4)}`;
       if (lastCloudKeyRef.current !== cloudKey) {
         buildCloudLayerCanvas(
           cloudLayerRef.current,
@@ -547,6 +715,8 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           illumination,
           precip.isStorm,
           nightVision,
+          daylightFactor,
+          twilightFactor,
         );
         lastCloudKeyRef.current = cloudKey;
       }
@@ -581,6 +751,77 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       const radius = size / 2;
       const isBelowHorizon = altitudeDeg <= 0;
       const cov = effectiveClouds / 100;
+      const portalR = showGlow ? radius * 1.36 : radius * 1.06;
+
+      // 0. Fondo atmosférico realista del cielo (noche estrellada, crepúsculo dorado/azul o día azul/gris)
+      const showSkyBackdrop = showGlow && size >= 64;
+      if (showSkyBackdrop) {
+        const sky = resolveSkyPalette(sunAltitudeDeg, effectiveClouds, precip.isStorm, nightVision);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, portalR, 0, Math.PI * 2);
+        ctx.clip();
+
+        const skyGrad = ctx.createLinearGradient(0, cy - portalR, 0, cy + portalR);
+        skyGrad.addColorStop(0, `rgba(${sky.top[0]}, ${sky.top[1]}, ${sky.top[2]}, ${sky.alpha})`);
+        skyGrad.addColorStop(0.56, `rgba(${sky.mid[0]}, ${sky.mid[1]}, ${sky.mid[2]}, ${sky.alpha})`);
+        skyGrad.addColorStop(1, `rgba(${sky.bottom[0]}, ${sky.bottom[1]}, ${sky.bottom[2]}, ${sky.alpha})`);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(cx - portalR, cy - portalR, portalR * 2, portalR * 2);
+
+        // Campo estelar realista detrás de la Luna (nítido en noche despejada, atenuado por nubes/niebla/crepúsculo)
+        const clearStarWeight = starSkyFactor * (1 - fogFactor * 0.85) * (1 - Math.pow(cov, 1.35) * 0.86);
+        if (clearStarWeight > 0.04) {
+          const moonGlareDim = 1 - illumination * 0.18;
+          for (let i = 0; i < SKY_STARS.length; i += 1) {
+            const st = SKY_STARS[i];
+            // En crepúsculo temprano solo asoman las estrellas más brillantes
+            if (starSkyFactor < 0.45 && !st.hasGlint && i > 20) continue;
+            const sx = cx + st.nx * portalR;
+            const sy = cy + st.ny * portalR;
+            const twinkle = 0.78 + 0.22 * Math.sin(tSec * st.twinkleSpeed + st.twinklePhase);
+            const alpha = clamp01(st.brightness * clearStarWeight * moonGlareDim * twinkle);
+            if (alpha <= 0.03) continue;
+
+            const starColor = nightVision
+              ? `rgba(216, 74, 74, ${(alpha * 0.62).toFixed(2)})`
+              : st.tint === 'blue'
+                ? `rgba(196, 224, 255, ${alpha.toFixed(2)})`
+                : st.tint === 'warm'
+                  ? `rgba(255, 234, 198, ${alpha.toFixed(2)})`
+                  : `rgba(244, 248, 255, ${alpha.toFixed(2)})`;
+
+            const sr = st.radius * (size / 120);
+            ctx.fillStyle = starColor;
+            ctx.beginPath();
+            ctx.arc(sx, sy, Math.max(0.5, sr), 0, Math.PI * 2);
+            ctx.fill();
+
+            // Destello sutil en cruz para las estrellas de primera magnitud en noches claras
+            if (st.hasGlint && clearStarWeight > 0.48 && !nightVision && size >= 90) {
+              const arm = sr * (2.2 + twinkle * 0.7);
+              ctx.strokeStyle = `rgba(240, 247, 255, ${(alpha * 0.45).toFixed(2)})`;
+              ctx.lineWidth = 0.65;
+              ctx.beginPath();
+              ctx.moveTo(sx - arm, sy);
+              ctx.lineTo(sx + arm, sy);
+              ctx.moveTo(sx, sy - arm);
+              ctx.lineTo(sx, sy + arm);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Borde circular difuminado suavemente para integrarse en la tarjeta sin cortes bruscos
+        ctx.globalCompositeOperation = 'destination-in';
+        const edgeFade = ctx.createRadialGradient(cx, cy, portalR * 0.74, cx, cy, portalR);
+        edgeFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        edgeFade.addColorStop(0.82, 'rgba(0, 0, 0, 0.90)');
+        edgeFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = edgeFade;
+        ctx.fillRect(cx - portalR, cy - portalR, portalR * 2, portalR * 2);
+        ctx.restore();
+      }
 
       // Relámpago sutil interno en nubes de tormenta (desactivado en modo Visión Nocturna)
       let stormPulse = 0;
@@ -591,52 +832,81 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         }
       }
 
-      // Halo / corona atmosférica lunar (más difusa con niebla o nubosidad media)
+      // Halo / corona atmosférica lunar (se atenúa de día porque el cielo azul domina el resplandor)
       if (showGlow) {
+        const dayHaloFade = nightVision ? 1 : 1 - daylightFactor * 0.88;
         const cloudHaloMod = cov > 0.75 ? 1 - (cov - 0.75) * 2.1 : 1 + cov * 0.25;
         const glowStrength =
           (0.08 + illumination * 0.34 + fogFactor * 0.16) *
           (isBelowHorizon ? 0.32 : 1) *
           (nightVision ? 0.42 : 1) *
+          dayHaloFade *
           Math.max(0.25, cloudHaloMod);
-        const haloRadius = radius * (1.28 + illumination * 0.2 + cov * 0.14 + fogFactor * 0.16);
-        const grad = ctx.createRadialGradient(cx, cy, radius * 0.65, cx, cy, haloRadius);
-        if (nightVision) {
-          grad.addColorStop(0, `rgba(180, 38, 34, ${glowStrength})`);
-          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        } else if (eclipseState && (eclipseState.stage === 'total' || eclipseState.umbraCoverage >= 0.45)) {
-          const bloodAlpha = glowStrength * (0.72 + eclipseState.umbraCoverage * 0.42);
-          grad.addColorStop(0, `rgba(218, 72, 28, ${bloodAlpha})`);
-          grad.addColorStop(0.55, `rgba(162, 36, 18, ${bloodAlpha * 0.55})`);
-          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
-        } else if (isBelowHorizon) {
-          grad.addColorStop(0, `rgba(164, 176, 192, ${glowStrength})`);
-          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
-        } else {
-          grad.addColorStop(0, `rgba(247, 210, 106, ${glowStrength})`);
-          grad.addColorStop(
-            0.55,
-            `rgba(221, 229, 242, ${glowStrength * (0.42 + cov * 0.24 + fogFactor * 0.35)})`,
-          );
-          grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+        if (glowStrength > 0.015) {
+          const haloRadius = radius * (1.28 + illumination * 0.2 + cov * 0.14 + fogFactor * 0.16);
+          const grad = ctx.createRadialGradient(cx, cy, radius * 0.65, cx, cy, haloRadius);
+          if (nightVision) {
+            grad.addColorStop(0, `rgba(180, 38, 34, ${glowStrength})`);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          } else if (eclipseState && (eclipseState.stage === 'total' || eclipseState.umbraCoverage >= 0.45)) {
+            const bloodAlpha = glowStrength * (0.72 + eclipseState.umbraCoverage * 0.42);
+            grad.addColorStop(0, `rgba(218, 72, 28, ${bloodAlpha})`);
+            grad.addColorStop(0.55, `rgba(162, 36, 18, ${bloodAlpha * 0.55})`);
+            grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+          } else if (isBelowHorizon) {
+            grad.addColorStop(0, `rgba(164, 176, 192, ${glowStrength})`);
+            grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+          } else {
+            grad.addColorStop(0, `rgba(247, 210, 106, ${glowStrength})`);
+            grad.addColorStop(
+              0.55,
+              `rgba(221, 229, 242, ${glowStrength * (0.42 + cov * 0.24 + fogFactor * 0.35)})`,
+            );
+            grad.addColorStop(1, 'rgba(8, 18, 41, 0)');
+          }
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
-        ctx.fill();
       }
 
       // Disco lunar sombreado con rotación topocéntrica
+      // De día, la cara oscura de la Luna se funde ópticamente con el cielo azul/gris (compositing 'screen')
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(visualTiltRad);
-      const cloudMoonDim = cov > 0.65 ? 1 - (cov - 0.65) * 0.92 : 1;
-      const fogMoonDim = 1 - fogFactor * 0.32;
-      ctx.globalAlpha =
-        (isBelowHorizon ? 0.48 : 1.0) * Math.max(0.38, cloudMoonDim * fogMoonDim);
+      const cloudMoonDim = cov > 0.65 ? 1 - (cov - 0.65) * 0.96 : 1;
+      const fogMoonDim = 1 - fogFactor * 0.38;
+      const baseMoonAlpha =
+        (isBelowHorizon ? 0.44 : 1.0) * Math.max(0.28, cloudMoonDim * fogMoonDim);
 
       if (shadedSphereRef.current) {
-        ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
+        if (!nightVision && daylightFactor > 0.05 && showSkyBackdrop) {
+          // Porción nocturna (desaparece al 100% en pleno día para que no haya disco negro sobre cielo azul)
+          const nightPassAlpha = baseMoonAlpha * (1 - daylightFactor);
+          if (nightPassAlpha > 0.02) {
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = nightPassAlpha;
+            ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
+          }
+
+          // Porción diurna realista: luz reflejada lunar sumada sobre la atmósfera diurna (contraste según fase y sol)
+          const sunWashout = clamp01(sunAltitudeDeg / 55) * 0.28 * (1 - illumination * 0.72);
+          const dayVisibilityFactor = clamp01(
+            (0.45 + 0.55 * Math.pow(illumination, 0.45)) * (1 - sunWashout),
+          );
+          const dayPassAlpha = baseMoonAlpha * daylightFactor * dayVisibilityFactor;
+          if (dayPassAlpha > 0.02) {
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = dayPassAlpha;
+            ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
+          }
+          ctx.globalCompositeOperation = 'source-over';
+        } else {
+          ctx.globalAlpha = baseMoonAlpha;
+          ctx.drawImage(shadedSphereRef.current, -radius, -radius, size, size);
+        }
       }
 
       // 2B. Simulación física en tiempo real de Eclipse Lunar (Penumbra + Umbra curva + Luna de Sangre)
@@ -724,17 +994,19 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         ctx.restore();
       }
 
-      ctx.strokeStyle = nightVision
-        ? 'rgba(153, 52, 52, 0.28)'
-        : eclipseState && eclipseState.stage !== 'none'
-          ? 'rgba(232, 98, 44, 0.36)'
-          : isBelowHorizon
-            ? 'rgba(164, 176, 192, 0.22)'
-            : 'rgba(221, 229, 242, 0.14)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius - 0.5, 0, Math.PI * 2);
-      ctx.stroke();
+      if (daylightFactor < 0.72 || nightVision) {
+        ctx.strokeStyle = nightVision
+          ? 'rgba(153, 52, 52, 0.28)'
+          : eclipseState && eclipseState.stage !== 'none'
+            ? 'rgba(232, 98, 44, 0.36)'
+            : isBelowHorizon
+              ? `rgba(164, 176, 192, ${(0.22 * (1 - daylightFactor)).toFixed(2)})`
+              : `rgba(221, 229, 242, ${(0.14 * (1 - daylightFactor)).toFixed(2)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius - 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
 
       // 3. Atmósfera compuesta (Nubes + Bruma/Niebla + Lluvia/Nieve) con viñeta circular suave
@@ -772,11 +1044,18 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             }
 
             if (effectiveClouds > 80) {
-              const veil = ((effectiveClouds - 80) / 20) * 0.36;
+              const veil = ((effectiveClouds - 80) / 20) * (daylightFactor > 0.4 ? 0.46 : 0.36);
               aCtx.globalAlpha = 1;
-              aCtx.fillStyle = nightVision
-                ? `rgba(8, 1, 2, ${veil})`
-                : `rgba(11, 21, 44, ${veil})`;
+              if (nightVision) {
+                aCtx.fillStyle = `rgba(8, 1, 2, ${veil})`;
+              } else {
+                const veilRgb = mixRgb(
+                  [11, 21, 44],
+                  precip.isStorm ? [92, 102, 116] : [142, 152, 166],
+                  daylightFactor,
+                );
+                aCtx.fillStyle = `rgba(${veilRgb[0]}, ${veilRgb[1]}, ${veilRgb[2]}, ${veil})`;
+              }
               aCtx.fillRect(0, 0, totalCss, totalCss);
             }
           }
@@ -888,7 +1167,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     const shouldAnimate =
       animateAtmosphere &&
       size >= 80 &&
-      (hasClouds || precip.kind !== 'none');
+      (hasClouds || precip.kind !== 'none' || (starSkyFactor > 0.2 && effectiveClouds < 65));
     if (!shouldAnimate) return;
 
     let rafId = 0;
@@ -933,6 +1212,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     phase,
     visualTiltRad,
     altitudeDeg,
+    sunAltitudeDeg,
     cloudsPercent,
     precipitationProbabilityPercent,
     precipitationMm,

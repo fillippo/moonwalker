@@ -9,6 +9,7 @@ import {
   Cloud,
   Compass,
   Crown,
+  Eye,
   FileText,
   Focus,
   GripHorizontal,
@@ -1099,32 +1100,53 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     });
   };
 
-  const openAltAzZoom = () => {
-    const rows = [
-      {
-        label: t.home.moonAltitude,
-        value: `${formatAltitudeDeg(current.moon.position.altitudeDeg)} · ${trendText}`,
-        highlight: true,
-      },
-      {
-        label: t.home.moonAzimuth,
-        value: formatAzimuth(current.moon.position.azimuthDeg, lang),
-      },
-      ...(compass.headingDeg !== null
-        ? [
-            {
-              label: t.home.phoneHeading,
-              value: formatAzimuth(compass.headingDeg, lang),
-            },
-          ]
-        : []),
-    ];
+  const openVisibilitySunZoom = () => {
+    const sunAlt = current.moon.sunAltitudeDeg;
+    const skyLabel =
+      sunAlt > 0
+        ? v12.skyStateDay
+        : sunAlt > settings.twilightThresholdDeg
+          ? v12.skyStateTwilight
+          : v12.skyStateNight;
+    const visKm = `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`;
 
     openZoom({
-      title: t.home.altAz,
-      badge: `${formatLocalTime(current.timestampUtcMs, lang)} · ${trendText}`,
-      primaryValue: `${formatAltitudeDeg(current.moon.position.altitudeDeg)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)}`,
-      rows,
+      title: v12.visibilityCardTitle,
+      badge: `${skyLabel} · ${formatLocalTime(current.timestampUtcMs, lang)}`,
+      primaryValue: visKm,
+      rows: [
+        {
+          label: t.home.visibility,
+          value: visKm,
+          highlight: true,
+        },
+        {
+          label: t.common.sunWord,
+          value: `${skyLabel} (${formatAltitudeDeg(sunAlt)})`,
+        },
+        {
+          label: capitalizeWord(t.common.lightShort),
+          value: `${current.moon.illuminationPercent}%`,
+        },
+        ...(current.daytimeVisibility && current.moon.position.altitudeDeg > 0
+          ? [
+              {
+                label: v12.scoreZoomDayTitle,
+                value: `${current.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`,
+              },
+            ]
+          : [
+              {
+                label: t.home.scoreBreakdown,
+                value: t.home.breakdownLine(
+                  Math.round(current.breakdown.illuminationComponent),
+                  Math.round(current.breakdown.clearSkyComponent),
+                  Math.round(current.breakdown.visibilityComponent),
+                  Math.round(current.breakdown.altitudeComponent),
+                ),
+              },
+            ]),
+      ],
     });
   };
 
@@ -1483,28 +1505,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 }}
               >
                 <Sparkles size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-                <strong
-                  className="mw-display mw-tabular"
-                  style={{
-                    fontSize: '14.5px',
-                    fontWeight: 700,
-                    color: 'var(--mw-text-primary)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
-                  {formatLocalTime(activeWindow.endUtcMs, lang)}
-                </strong>
                 <span
-                  className="mw-tabular"
                   style={{
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
                     color: 'var(--mw-gold)',
                     whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
-                  · {activeWindow.averageScore}/100
+                  {plannedDurationMinutes !== null
+                    ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+                    : v12.collapsedOptimalTitle}
                 </span>
               </div>
               <span
@@ -1512,8 +1527,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 style={{
                   display: 'grid',
                   placeItems: 'center',
-                  width: 24,
-                  height: 24,
+                  width: 26,
+                  height: 26,
                   borderRadius: '9999px',
                   background: 'var(--mw-gold-soft)',
                   color: 'var(--mw-gold)',
@@ -1533,7 +1548,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               justifyContent: 'space-between',
               gap: '8px',
               marginBottom: '6px',
-              flexWrap: 'wrap',
+              flexWrap: 'nowrap',
             }}
           >
             <span
@@ -1541,20 +1556,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
+                minWidth: 0,
                 fontSize: '11px',
                 fontWeight: 700,
-                letterSpacing: '0.08em',
+                letterSpacing: '0.07em',
                 textTransform: 'uppercase',
                 color: 'var(--mw-gold)',
               }}
             >
-              <Sparkles size={13} />
-              {plannedDurationMinutes !== null
-                ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
-                : t.optimalWindow.title}
-              <ZoomIn size={11} style={{ opacity: 0.6 }} />
+              <Sparkles size={13} style={{ flexShrink: 0 }} />
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {plannedDurationMinutes !== null
+                  ? t.optimalWindow.routeTitle(formatDurationMinutes(plannedDurationMinutes))
+                  : t.optimalWindow.title}
+              </span>
+              <ZoomIn size={11} style={{ opacity: 0.6, flexShrink: 0 }} />
             </span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto' }}>
               {!simpleOptimal && plannedDurationMinutes !== null && (
                 <button
                   type="button"
@@ -1590,41 +1614,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   background: 'var(--mw-gold-soft)',
                   padding: '2px 8px',
                   borderRadius: '9999px',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {formatDurationMinutes(activeWindow.durationMinutes)}
               </span>
-              {!simpleOptimal && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isPro) {
-                    openPaywall('alerts');
-                    return;
-                  }
-                  downloadOptimalWindowIcs(location, activeWindow, lang);
-                }}
-                title={t.planner.reminderBtn}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '3px 8px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border-hero)',
-                  background: 'transparent',
-                  color: 'var(--mw-gold)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                <BellPlus size={12} />
-                {t.optimalWindow.alertBtn}
-                {!isPro && <Crown size={10} />}
-              </button>
-              )}
               <button
                 type="button"
                 onClick={(e) => {
@@ -1764,6 +1758,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Share2 size={11} />
                 <span>{shareFeedback ? v12.sharedOk : v12.shareBtn}</span>
               </button>
+
+              {!simpleOptimal && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isPro) {
+                    openPaywall('alerts');
+                    return;
+                  }
+                  downloadOptimalWindowIcs(location, activeWindow, lang);
+                }}
+                title={t.planner.reminderBtn}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'transparent',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <BellPlus size={11} />
+                <span>{t.optimalWindow.alertBtn}</span>
+                {!isPro && <Crown size={10} />}
+              </button>
+              )}
 
               {!simpleOptimal && (
               <button
@@ -1927,7 +1953,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="mw-tabular"
                 style={{
                   display: 'inline-flex',
-                  alignItems: 'baseline',
+                  alignItems: 'center',
                   gap: '6px',
                   whiteSpace: 'nowrap',
                   minWidth: 0,
@@ -1935,7 +1961,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <span
                   style={{
-                    fontSize: '13.5px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    color: 'var(--mw-text-secondary)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Moon size={12} color="var(--mw-gold)" />
+                  {t.common.moonWord}
+                </span>
+                <span style={{ opacity: 0.35, fontSize: '11px' }}>·</span>
+                <span
+                  style={{
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: isTodayBlue ? '#7DD3FC' : 'var(--mw-text-primary)',
                   }}
@@ -1962,10 +2005,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
             );
           })()}
+          {!simpleSimulator && (
           <span
             className="mw-tabular"
             style={{
-              fontSize: '12px',
+              fontSize: '11.5px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
               flexShrink: 0,
@@ -1974,6 +2018,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
             {formatAzimuth(current.moon.position.azimuthDeg, lang)}
           </span>
+          )}
         </div>
 
         <div
@@ -2009,6 +2054,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 phase={current.moon.phase}
                 visualTiltRad={current.moon.position.visualTiltRad}
                 altitudeDeg={current.moon.position.altitudeDeg}
+                sunAltitudeDeg={current.moon.sunAltitudeDeg}
                 cloudsPercent={current.weather.cloudsPercent}
                 precipitationProbabilityPercent={current.weather.precipitationProbabilityPercent}
                 precipitationMm={current.weather.precipitationMm}
@@ -2636,18 +2682,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               <Compass size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
               <span
-                className="mw-tabular"
                 style={{
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
-                  color: 'var(--mw-text-primary)',
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: 'var(--mw-text-secondary)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                 }}
               >
-                {formatAzimuth(current.moon.position.azimuthDeg, lang)} ·{' '}
-                {formatAltitudeDeg(current.moon.position.altitudeDeg)} · {momentNarrative.badge}
+                {v12.collapsedCompassTitle}
               </span>
             </div>
             <span
@@ -2655,8 +2701,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{
                 display: 'grid',
                 placeItems: 'center',
-                width: 24,
-                height: 24,
+                width: 26,
+                height: 26,
                 borderRadius: '9999px',
                 background: 'var(--mw-surface-subtle)',
                 border: '1px solid var(--mw-border)',
@@ -2852,27 +2898,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
-                  )}
-                  {!simpleCompass && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px' }}>
-                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.visibility}</span>
-                    <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
-                      {(current.weather.visibilityMeters / 1000).toFixed(1)} km
-                    </strong>
-                  </div>
-                  )}
-                  {!simpleCompass && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '10.5px' }}>
-                    <span style={{ color: 'var(--mw-text-muted)' }}>{t.home.scoreBreakdown}</span>
-                    <span className="mw-tabular" style={{ color: 'var(--mw-text-secondary)', textAlign: 'right' }}>
-                      {t.home.breakdownLine(
-                        Math.round(current.breakdown.illuminationComponent),
-                        Math.round(current.breakdown.clearSkyComponent),
-                        Math.round(current.breakdown.visibilityComponent),
-                        Math.round(current.breakdown.altitudeComponent),
-                      )}
-                    </span>
-                  </div>
                   )}
                 </div>
               </div>
@@ -3220,20 +3245,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               <Sunrise size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
               <span
-                className="mw-tabular"
                 style={{
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
-                  color: 'var(--mw-text-primary)',
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: 'var(--mw-text-secondary)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                 }}
               >
-                ↑{current.moon.moonriseUtcMs ? formatLocalTime(current.moon.moonriseUtcMs, lang) : '--:--'}{' '}
-                ↓{current.moon.moonsetUtcMs ? formatLocalTime(current.moon.moonsetUtcMs, lang) : '--:--'} ·{' '}
-                ☁ {current.weather.cloudsPercent}% ·{' '}
-                {formatTemperature(current.weather.temperatureC, settings.temperatureUnit)}
+                {v12.metricsGroupTitle}
               </span>
             </div>
             <span
@@ -3241,8 +3264,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{
                 display: 'grid',
                 placeItems: 'center',
-                width: 24,
-                height: 24,
+                width: 26,
+                height: 26,
                 borderRadius: '9999px',
                 background: 'var(--mw-surface-subtle)',
                 border: '1px solid var(--mw-border)',
@@ -3384,7 +3407,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           )}
         </GlassCard>
 
-        <GlassCard padding="sm" onClick={openAltAzZoom}>
+        <GlassCard padding="sm" onClick={openVisibilitySunZoom}>
           <div
             style={{
               display: 'flex',
@@ -3396,9 +3419,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-              <Compass size={13} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
+              <Eye size={13} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {t.home.altAz}
+                {v12.visibilityCardTitle}
               </span>
             </span>
             <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
@@ -3407,12 +3430,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="mw-display mw-tabular"
             style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
-            {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
-            {formatAzimuth(current.moon.position.azimuthDeg, lang)}
+            {(current.weather.visibilityMeters / 1000).toFixed(1)} km
           </div>
           {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {trendText}
+            {(current.moon.sunAltitudeDeg > 0
+              ? v12.skyStateDay
+              : current.moon.sunAltitudeDeg > settings.twilightThresholdDeg
+                ? v12.skyStateTwilight
+                : v12.skyStateNight)}{' '}
+            · {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
           </div>
           )}
         </GlassCard>
@@ -3477,7 +3504,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
+            {t.settings.temperature} · {t.settings.wind}
           </div>
           )}
         </GlassCard>

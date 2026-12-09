@@ -94,6 +94,12 @@ export interface V12Strings {
   readonly expandBlockAria: string;
   readonly expandAllBlocksBtn: (count: number) => string;
   readonly metricsGroupTitle: string;
+  readonly collapsedOptimalTitle: string;
+  readonly collapsedCompassTitle: string;
+  readonly visibilityCardTitle: string;
+  readonly skyStateNight: string;
+  readonly skyStateTwilight: string;
+  readonly skyStateDay: string;
 }
 
 export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
@@ -192,7 +198,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: 'Minimizar bloque',
     expandBlockAria: 'Restaurar bloque',
     expandAllBlocksBtn: (n) => `Restaurar bloques minimizados (${n})`,
-    metricsGroupTitle: 'Métricas de la hora',
+    metricsGroupTitle: 'Datos de la hora',
+    collapsedOptimalTitle: 'Mejor ventana',
+    collapsedCompassTitle: 'Brújula y condiciones',
+    visibilityCardTitle: 'Visibilidad y Sol',
+    skyStateNight: 'Noche',
+    skyStateTwilight: 'Crepúsculo',
+    skyStateDay: 'Día',
   },
   ca: {
     shareBtn: 'Compartir',
@@ -289,7 +301,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: 'Minimitzar bloc',
     expandBlockAria: 'Restaurar bloc',
     expandAllBlocksBtn: (n) => `Restaurar blocs minimitzats (${n})`,
-    metricsGroupTitle: 'Mètriques de l’hora',
+    metricsGroupTitle: 'Dades de l’hora',
+    collapsedOptimalTitle: 'Millor finestra',
+    collapsedCompassTitle: 'Brúixola i condicions',
+    visibilityCardTitle: 'Visibilitat i Sol',
+    skyStateNight: 'Nit',
+    skyStateTwilight: 'Crepuscle',
+    skyStateDay: 'Dia',
   },
   en: {
     shareBtn: 'Share',
@@ -386,7 +404,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: 'Minimize section',
     expandBlockAria: 'Restore section',
     expandAllBlocksBtn: (n) => `Restore minimized sections (${n})`,
-    metricsGroupTitle: 'Hourly Metrics',
+    metricsGroupTitle: 'Hourly details',
+    collapsedOptimalTitle: 'Best window',
+    collapsedCompassTitle: 'Compass & conditions',
+    visibilityCardTitle: 'Visibility & Sun',
+    skyStateNight: 'Night',
+    skyStateTwilight: 'Twilight',
+    skyStateDay: 'Daytime',
   },
   fr: {
     shareBtn: 'Partager',
@@ -484,6 +508,12 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     expandBlockAria: 'Restaurer le bloc',
     expandAllBlocksBtn: (n) => `Restaurer les blocs réduits (${n})`,
     metricsGroupTitle: 'Données de l’heure',
+    collapsedOptimalTitle: 'Meilleur créneau',
+    collapsedCompassTitle: 'Boussole et conditions',
+    visibilityCardTitle: 'Visibilité & Soleil',
+    skyStateNight: 'Nuit',
+    skyStateTwilight: 'Crépuscule',
+    skyStateDay: 'Jour',
   },
   de: {
     shareBtn: 'Teilen',
@@ -580,7 +610,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: 'Block minimieren',
     expandBlockAria: 'Block erweitern',
     expandAllBlocksBtn: (n) => `Minimierte Blöcke öffnen (${n})`,
-    metricsGroupTitle: 'Stündliche Messwerte',
+    metricsGroupTitle: 'Stündliche Daten',
+    collapsedOptimalTitle: 'Bestes Fenster',
+    collapsedCompassTitle: 'Kompass & Bedingungen',
+    visibilityCardTitle: 'Sicht & Sonne',
+    skyStateNight: 'Nacht',
+    skyStateTwilight: 'Dämmerung',
+    skyStateDay: 'Tag',
   },
   no: {
     shareBtn: 'Del',
@@ -677,7 +713,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: 'Minimer blokk',
     expandBlockAria: 'Utvid blokk',
     expandAllBlocksBtn: (n) => `Utvid minimerte blokker (${n})`,
-    metricsGroupTitle: 'Timemålinger',
+    metricsGroupTitle: 'Timedata',
+    collapsedOptimalTitle: 'Beste vindu',
+    collapsedCompassTitle: 'Kompass og forhold',
+    visibilityCardTitle: 'Sikt og Sol',
+    skyStateNight: 'Natt',
+    skyStateTwilight: 'Skumring',
+    skyStateDay: 'Dag',
   },
   zh: {
     shareBtn: '分享',
@@ -774,7 +816,13 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     collapseBlockAria: '折叠板块',
     expandBlockAria: '展开板块',
     expandAllBlocksBtn: (n) => `展开已折叠板块 (${n})`,
-    metricsGroupTitle: '当前小时指标',
+    metricsGroupTitle: '当前小时数据',
+    collapsedOptimalTitle: '最佳时段',
+    collapsedCompassTitle: '指南针与条件',
+    visibilityCardTitle: '能见度与太阳',
+    skyStateNight: '夜间',
+    skyStateTwilight: '暮光',
+    skyStateDay: '白天',
   },
   ja: {
     shareBtn: '共有',
@@ -872,5 +920,11 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     expandBlockAria: '展開する',
     expandAllBlocksBtn: (n) => `折りたたんだ項目を展開 (${n})`,
     metricsGroupTitle: '時刻別データ',
+    collapsedOptimalTitle: '最適ウィンドウ',
+    collapsedCompassTitle: 'コンパスと気象',
+    visibilityCardTitle: '視程と太陽',
+    skyStateNight: '夜間',
+    skyStateTwilight: '薄明',
+    skyStateDay: '日中',
   },
 };

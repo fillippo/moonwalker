@@ -72,21 +72,22 @@ export function calculateDaytimeMoonVisibility(
   const cosElong = clamp(1 - 2 * moon.illuminationFraction, -1, 1);
   const elongationDeg = (Math.acos(cosElong) * 180) / Math.PI;
 
-  // Factor de elongación: por debajo de ~22° se pierde en el resplandor solar; óptimo >= 115°
-  const elongationFactor = clamp((elongationDeg - 22) / (115 - 22), 0, 1);
+  // Factor de elongación: por debajo de ~20° se pierde en el resplandor solar; óptimo >= 115°
+  const elongationFactor = clamp((elongationDeg - 20) / (115 - 20), 0, 1);
 
   // Factor de brillo superficial del disco lunar
   const illumFactor = Math.pow(clamp(moon.illuminationFraction, 0, 1), 0.72);
 
-  // Factor de brillo del cielo: en crepúsculo (<= 0°) el cielo es oscuro (1.0);
-  // a pleno mediodía (+60°) el cielo azul brillante reduce el contraste (~0.62)
-  const skyContrastFactor =
-    moon.sunAltitudeDeg <= 0
-      ? 1.0
-      : 1.0 - clamp(moon.sunAltitudeDeg / 60, 0, 1) * 0.38;
+  // Factor de contraste frente al cielo diurno:
+  // - En crepúsculo (<= 0°) el cielo es oscuro (1.0).
+  // - A pleno mediodía (+60°), las fases finas o medias pierden contraste por el brillo azul del cielo,
+  //   mientras que una Luna llena (100%) en día completamente despejado alcanza el 100% de visibilidad diurna
+  //   (referencia máxima diurna), manteniendo siempre Walking Score = 0 para no recomendarla como ruta nocturna.
+  const sunGlare = moon.sunAltitudeDeg <= 0 ? 0 : clamp(moon.sunAltitudeDeg / 60, 0, 1);
+  const skyContrastFactor = 1.0 - sunGlare * 0.36 * (1 - illumFactor * illumFactor);
 
-  // Extinción atmosférica cerca del horizonte (hasta 18° de altura)
-  const altitudeAirmassFactor = clamp(moon.position.altitudeDeg / 18, 0, 1);
+  // Extinción atmosférica cerca del horizonte (hasta 15° de altura)
+  const altitudeAirmassFactor = clamp(moon.position.altitudeDeg / 15, 0, 1);
 
   // Transparencia atmosférica y nubosidad
   const clearSkyFrac = 1 - clamp(weather.cloudsPercent, 0, 100) / 100;

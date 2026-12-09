@@ -217,6 +217,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               phase={moon.phase}
               visualTiltRad={moon.position.visualTiltRad}
               altitudeDeg={moon.position.altitudeDeg}
+              sunAltitudeDeg={moon.sunAltitudeDeg}
               cloudsPercent={weather.cloudsPercent}
               precipitationProbabilityPercent={weather.precipitationProbabilityPercent}
               precipitationMm={weather.precipitationMm}

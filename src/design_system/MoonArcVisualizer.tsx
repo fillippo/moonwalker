@@ -44,12 +44,32 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
+/** Estrellas sutiles deterministas para los tramos de noche despejada del arco celeste */
+const ARC_STARS: readonly { fx: number; fy: number; r: number; a: number }[] = Array.from(
+  { length: 42 },
+  (_, i) => {
+    const f = (v: number) => v - Math.floor(v);
+    return {
+      fx: f(Math.sin(i * 37.719 + 1.13) * 43758.5453),
+      fy: 0.08 + f(Math.sin(i * 81.233 + 4.71) * 29431.8321) * 0.78,
+      r: i < 8 ? 1.15 : 0.75,
+      a: i < 8 ? 0.85 : 0.48 + f(Math.sin(i * 19.31 + 2.7) * 15731.11) * 0.3,
+    };
+  },
+);
+
 /**
- * Devuelve un color RGBA elegante y sutil según la altitud solar (luminosidad diurna,
- * hora dorada/crepúsculo y oscuridad nocturna), respetando el filtro rojo OLED en
- * modo Visión Nocturna.
+ * Devuelve un color RGBA elegante y realista según la altitud solar y la nubosidad
+ * (cielo azul luminoso en día despejado, gris encapotado en día cubierto,
+ * crepúsculo dorado/cobalto y oscuridad estrellada nocturna), respetando el filtro rojo OLED.
  */
-function getSolarSkyColor(sunAltitudeDeg: number, nightVision: boolean): string {
+function getSolarSkyColor(
+  sunAltitudeDeg: number,
+  cloudsPercent: number,
+  nightVision: boolean,
+): string {
+  const cov = clamp01(cloudsPercent / 100);
+
   if (nightVision) {
     if (sunAltitudeDeg <= -12) return 'rgba(0, 0, 0, 0.96)';
     if (sunAltitudeDeg < 0) {
@@ -68,31 +88,46 @@ function getSolarSkyColor(sunAltitudeDeg: number, nightVision: boolean): string 
     return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
   }
 
+  let r: number;
+  let g: number;
+  let b: number;
+  let a: number;
+
   if (sunAltitudeDeg <= -14) {
-    return 'rgba(5, 11, 26, 0.86)';
-  }
-  if (sunAltitudeDeg <= -6) {
+    r = 5;
+    g = 11;
+    b = 26;
+    a = 0.88;
+  } else if (sunAltitudeDeg <= -6) {
     const t = clamp01((sunAltitudeDeg + 14) / 8);
-    const r = Math.round(lerp(5, 28, t));
-    const g = Math.round(lerp(11, 52, t));
-    const b = Math.round(lerp(26, 108, t));
-    const a = lerp(0.86, 0.56, t);
-    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+    r = lerp(5, 34, t);
+    g = lerp(11, 56, t);
+    b = lerp(26, 118, t);
+    a = lerp(0.88, 0.62, t);
+  } else if (sunAltitudeDeg <= 3) {
+    const t = clamp01((sunAltitudeDeg + 6) / 9);
+    r = lerp(34, 158, t);
+    g = lerp(56, 118, t);
+    b = lerp(118, 134, t);
+    a = lerp(0.62, 0.48, t);
+  } else {
+    const t = clamp01((sunAltitudeDeg - 3) / 26);
+    r = lerp(158, 56, t);
+    g = lerp(118, 146, t);
+    b = lerp(134, 232, t);
+    a = lerp(0.48, 0.58, t);
   }
-  if (sunAltitudeDeg <= 2) {
-    const t = clamp01((sunAltitudeDeg + 6) / 8);
-    const r = Math.round(lerp(28, 126, t));
-    const g = Math.round(lerp(52, 108, t));
-    const b = Math.round(lerp(108, 146, t));
-    const a = lerp(0.56, 0.40, t);
-    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+
+  // En horas diurnas o crepusculares, si está muy nublado, el azul/dorado vira hacia gris encapotado
+  if (sunAltitudeDeg > -6 && cov > 0.45) {
+    const greyMix = clamp01((cov - 0.45) / 0.55) * clamp01((sunAltitudeDeg + 6) / 14) * 0.82;
+    r = lerp(r, 122, greyMix);
+    g = lerp(g, 132, greyMix);
+    b = lerp(b, 145, greyMix);
+    a = lerp(a, 0.52, greyMix);
   }
-  const t = clamp01((sunAltitudeDeg - 2) / 26);
-  const r = Math.round(lerp(126, 98, t));
-  const g = Math.round(lerp(108, 156, t));
-  const b = Math.round(lerp(146, 224, t));
-  const a = lerp(0.40, 0.46, t);
-  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(2)})`;
 }
 
 export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
@@ -374,12 +409,20 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       const stop = i / (visible.length - 1);
       solarGrad.addColorStop(
         stop,
-        getSolarSkyColor(visible[i].moon.sunAltitudeDeg, nightVision),
+        getSolarSkyColor(
+          visible[i].moon.sunAltitudeDeg,
+          visible[i].weather.cloudsPercent,
+          nightVision,
+        ),
       );
     }
     solarGrad.addColorStop(
       1,
-      getSolarSkyColor(visible[visible.length - 1].moon.sunAltitudeDeg, nightVision),
+      getSolarSkyColor(
+        visible[visible.length - 1].moon.sunAltitudeDeg,
+        visible[visible.length - 1].weather.cloudsPercent,
+        nightVision,
+      ),
     );
 
     ctx.fillStyle = solarGrad;
@@ -390,6 +433,27 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     zenithShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = zenithShade;
     ctx.fillRect(plotLeft, plotTop, plotW, skyH);
+
+    // 1B. Estrellas sutiles en los tramos nocturnos despejados (ocultadas por nubes y luz solar)
+    if (skyH > 20) {
+      for (const st of ARC_STARS) {
+        const localIdx = Math.min(visible.length - 1, Math.floor(st.fx * visible.length));
+        const ev = visible[localIdx];
+        const nightClear =
+          clamp01((-ev.moon.sunAltitudeDeg - 5) / 9) *
+          clamp01(1 - (ev.weather.cloudsPercent / 100) * 1.15);
+        if (nightClear <= 0.08) continue;
+        const sx = plotLeft + st.fx * plotW;
+        const sy = plotTop + st.fy * skyH;
+        const alpha = st.a * nightClear * (nightVision ? 0.42 : 0.72);
+        ctx.fillStyle = nightVision
+          ? `rgba(216, 74, 74, ${alpha.toFixed(2)})`
+          : `rgba(232, 242, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     ctx.fillStyle = nightVision ? 'rgba(0, 0, 0, 0.96)' : 'rgba(4, 9, 20, 0.78)';
     ctx.fillRect(plotLeft, horizonY, plotW, Math.max(0, plotBottom - horizonY));

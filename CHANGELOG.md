@@ -8,6 +8,56 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.0.5] — 2026-12-09 (Build 6)
+### Novedades y mejoras
+- **Simulación atmosférica realista día / crepúsculo / noche estrellada:** `RealisticMoonWidget` y `MoonArcVisualizer` ahora simulan el cielo real según altura solar y nubosidad: cielo azul luminoso en días despejados con nubes blancas al sol o cielo gris encapotado en días cubiertos/lluviosos (fundiendo ópticamente la cara oscura lunar con la atmósfera diurna), degradados de crepúsculo dorado/azul y campo de estrellas brillantes en noches despejadas que se ocultan dinámicamente al paso de las nubes. 100% compatible con Visión Nocturna Roja OLED.
+- **Visibilidad diurna calibrada:** la métrica diurna de la Luna refleja un `100%` en un día completamente despejado con Luna llena (descendiendo de forma realista con nubes, bruma, baja altura o fases finas), manteniendo siempre el `Moon Walking Score = 0` para no proponer nunca horas diurnas como Ventana Óptima nocturna.
+- **Minimizadores limpios y alineados a la derecha:** al plegar un bloque de Inicio se muestra únicamente un título limpio y ligero (`Mejor ventana`, `Brújula y condiciones`, `Datos de la hora`) en lugar de acumular cifras; todos los botones `▴` quedan siempre fijos a la derecha (incluido `Ventana Óptima` en pantallas estrechas) y todos los bloques inician maximizados por defecto.
+- **Reorganización y titulado claro de tarjetas en Inicio (cero duplicados):** la tarjeta principal incorpora título `Luna`, `Brújula y condiciones` se centra exclusivamente en orientación y consejos prácticos, y la tarjeta repetida `Altitud / Azimut` del bloque inferior se sustituye por **`Visibilidad y Sol`** (visibilidad horizontal + estado/altura solar con zoom), manteniendo total coherencia con el **Modo Simplificado**.
+- **Entorno de despliegue preparado (`v1.0.5` · Build 6):** `package.json`, `.github/workflows/build-mobile.yml` (valores por defecto `version_code=6`, `version_name=1.0.5`), `PLAY_RELEASE_NOTES.txt` y sincronización nativa Android listos para GitHub y Google Play Console.
+
+### Notas de la versión para Google Play Console (copiar y pegar · también en `PLAY_RELEASE_NOTES.txt`)
+```xml
+<es-ES>
+- Cielo realista en el visor lunar: azul vivo de día, nubes blancas o gris encapotado, crepúsculo dorado y estrellas brillantes en noches despejadas (ocultas con nubes).
+- Visibilidad diurna calibrada (100% en día despejado con Luna llena, sin recomendar rutas nocturnas).
+- Tarjetas de Inicio reorganizadas sin duplicados, títulos claros, Modo Simplificado y minimizadores limpios a la derecha.
+- Arco Pro de 5 días, plan Básico mejorado (3 días + 1 min/día en Mes) y Pro Anual a 3,99 €/año.
+</es-ES>
+<ca>
+- Cel realista al visor lunar: blau viu de dia, núvols blancs o gris tapat, crepuscle daurat i estrelles brillants en nits serenes (ocultes amb núvols).
+- Visibilitat diürna calibrada (100% en dia serè amb Lluna plena, sense recomanar rutes nocturnes).
+- Targetes d'Inici reorganitzades sense duplicats, títols clars, Mode Simplificat i minimitzadors nets a la dreta.
+- Arc Pro de 5 dies, pla Bàsic millorat (3 dies + 1 min/dia al Mes) i Pro Anual a 3,99 €/any.
+</ca>
+<de-DE>
+- Realistischer Himmel im Mond-Visier: klares Tagesblau, weiße/graue Wolken, goldene Dämmerung und helle Sterne in klaren Nächten (von Wolken verdeckt).
+- Kalibrierte Tagsichtbarkeit (100 % bei klarem Vollmondtag, nie als Nachttour empfohlen).
+- Startkarten ohne Duplikate neu geordnet, klare Titel, vereinfachter Modus und saubere Minimierer rechts.
+- 5-Tage-Pro-Bogen, Basis-Plan verbessert (3 Tage + 1 Min./Tag Monat) & Pro Jährlich 3,99 €/Jahr.
+</de-DE>
+<en-GB>
+- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
+- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
+- Reorganised Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimisers.
+- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
+</en-GB>
+<en-US>
+- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
+- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
+- Reorganized Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimizers.
+- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
+</en-US>
+<fr-FR>
+- Ciel réaliste dans le viseur lunaire : bleu vif de jour, nuages blancs ou gris couvert, crépuscule doré et étoiles brillantes par nuit claire (masquées par les nuages).
+- Visibilité diurne calibrée (100 % par jour clair de Pleine Lune, sans recommandation nocturne).
+- Cartes d'Accueil réorganisées sans doublons, titres clairs, Mode Simplifié et boutons de réduction alignés à droite.
+- Arc Pro 5 jours, Basique enrichi (3 jours + 1 min/jour Mois) et Pro Annuel à 3,99 €/an.
+</fr-FR>
+```
+
+---
+
 ## [1.0.4] — 2026-12-08 (Build 5)
 ### Novedades y mejoras
 - **Bloques minimizables en Inicio con estado recordado:** Ventana Óptima, Brújula/Condiciones y el grupo de 4 tarjetas inferiores se pliegan en una sola línea compacta con sus cifras clave y se restauran con 1 toque (y se auto-expanden temporalmente al ejecutar el tour).

@@ -167,6 +167,27 @@ describe('MoonScoreCalculator (Moon Walking Score 2.0)', () => {
       makeWeather({ cloudsPercent: 0 }),
     );
     expect(thinMoonDay.visibilityPercent).toBeLessThan(15);
+
+    // Un día completamente despejado con Luna llena alcanza 100% de visibilidad diurna, pero Score nocturno = 0
+    const fullMoonClearDay = calculateMoonWalkingScore(
+      makeMoon({
+        illuminationFraction: 1,
+        illuminationPercent: 100,
+        altitudeDeg: 25,
+        sunAltitudeDeg: 25,
+      }),
+      makeWeather({ cloudsPercent: 0, visibilityMeters: 15_000 }),
+    );
+    expect(fullMoonClearDay.score).toBe(0);
+    expect(fullMoonClearDay.breakdown.vetoReason).toBe('daylight_twilight');
+    expect(fullMoonClearDay.daytimeVisibility?.visibilityPercent).toBe(100);
+
+    // Con día completamente nublado (95% nubes), la Luna llena diurna apenas es visible
+    const fullMoonOvercastDay = calculateDaytimeMoonVisibility(
+      makeMoon({ illuminationFraction: 1, illuminationPercent: 100, altitudeDeg: 25, sunAltitudeDeg: 25 }),
+      makeWeather({ cloudsPercent: 95, visibilityMeters: 10_000 }),
+    );
+    expect(fullMoonOvercastDay.visibilityPercent).toBeLessThanOrEqual(12);
   });
 
   it('penaliza progresivamente lluvia moderada/activa y viento fuerte (>= 32 km/h) en el Score nocturno', () => {

@@ -1,36 +1,36 @@
 <es-ES>
-- Tarjetas minimizables en Inicio (con memoria) y nuevo Modo Simplificado global o por tarjeta para máxima lectura nocturna.
-- Arco lunar Pro ampliado a 5 días con fecha de hoy en azul y (+1/+2) para otros días.
-- Plan Básico mejorado: 3 días gratis en pronóstico y 1 min/día gratis en vista Mes con miniaturas lunares.
-- Flechas flotantes arrastrables con auto-esquiva, tour refinado y nuevo precio Pro Anual: 3,99 €/año.
+- Cielo realista en el visor lunar: azul vivo de día, nubes blancas o gris encapotado, crepúsculo dorado y estrellas brillantes en noches despejadas (ocultas con nubes).
+- Visibilidad diurna calibrada (100% en día despejado con Luna llena, sin recomendar rutas nocturnas).
+- Tarjetas de Inicio reorganizadas sin duplicados, títulos claros, Modo Simplificado y minimizadores limpios a la derecha.
+- Arco Pro de 5 días, plan Básico mejorado (3 días + 1 min/día en Mes) y Pro Anual a 3,99 €/año.
 </es-ES>
 <ca>
-- Targetes minimitzables a Inici (amb memòria) i nou Mode Simplificat global o per targeta per a màxima lectura nocturna.
-- Arc lunar Pro ampliat a 5 dies amb la data d'avui en blau i (+1/+2) per a altres dies.
-- Pla Bàsic millorat: 3 dies gratis en previsió i 1 min/dia gratis a la vista Mes amb miniatures lunars.
-- Fletxes flotants arrossegables amb auto-esquiva, tour millorat i nou preu Pro Anual: 3,99 €/any.
+- Cel realista al visor lunar: blau viu de dia, núvols blancs o gris tapat, crepuscle daurat i estrelles brillants en nits serenes (ocultes amb núvols).
+- Visibilitat diürna calibrada (100% en dia serè amb Lluna plena, sense recomanar rutes nocturnes).
+- Targetes d'Inici reorganitzades sense duplicats, títols clars, Mode Simplificat i minimitzadors nets a la dreta.
+- Arc Pro de 5 dies, pla Bàsic millorat (3 dies + 1 min/dia al Mes) i Pro Anual a 3,99 €/any.
 </ca>
 <de-DE>
-- Einklappbare Startkarten (gespeichert) & neuer vereinfachter Modus global oder pro Karte für klare Nachtlesbarkeit.
-- Pro-Mondbogen auf 5 Tage erweitert, heutiges Datum in Blau und (+1/+2) für weitere Tage.
-- Basis-Plan verbessert: 3 Tage Vorschau gratis & 1 Min./Tag Monatsansicht mit Mond-Miniaturen.
-- Verschiebbare Pfeile mit Text-Ausweichung, optimierte Tour & neuer Preis Pro Jährlich: 3,99 €/Jahr.
+- Realistischer Himmel im Mond-Visier: klares Tagesblau, weiße/graue Wolken, goldene Dämmerung und helle Sterne in klaren Nächten (von Wolken verdeckt).
+- Kalibrierte Tagsichtbarkeit (100 % bei klarem Vollmondtag, nie als Nachttour empfohlen).
+- Startkarten ohne Duplikate neu geordnet, klare Titel, vereinfachter Modus und saubere Minimierer rechts.
+- 5-Tage-Pro-Bogen, Basis-Plan verbessert (3 Tage + 1 Min./Tag Monat) & Pro Jährlich 3,99 €/Jahr.
 </de-DE>
 <en-GB>
-- Collapsible Home sections (state saved) & new Simplified Mode globally or per card for clearer night reading.
-- Pro scrollable lunar arc expanded to 5 days, with today's date in blue and (+1/+2) for other days.
-- Upgraded Basic plan: 3 free forecast days & 1 free min/day in Month view with lunar miniatures.
-- Draggable auto-dodge arrows, refined welcome tour & new Pro Annual price: €3.99/year.
+- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
+- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
+- Reorganised Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimisers.
+- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
 </en-GB>
 <en-US>
-- Collapsible Home sections (state saved) & new Simplified Mode globally or per card for clearer night reading.
-- Pro scrollable lunar arc expanded to 5 days, with today's date in blue and (+1/+2) for other days.
-- Upgraded Basic plan: 3 free forecast days & 1 free min/day in Month view with lunar miniatures.
-- Draggable auto-dodge arrows, refined welcome tour & new Pro Annual price: €3.99/year.
+- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
+- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
+- Reorganized Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimizers.
+- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
 </en-US>
 <fr-FR>
-- Blocs réductibles sur l'Accueil (mémorisés) et Mode Simplifié global ou par carte pour une lecture nocturne claire.
-- Arc lunaire Pro étendu à 5 jours avec la date d'aujourd'hui en bleu et (+1/+2) pour les autres jours.
-- Plan Basique enrichi : 3 jours gratuits et 1 min/jour offerte sur la vue Mois avec miniatures lunaires.
-- Flèches déplaçables anti-chevauchement, guide affiné et Pro Annuel à 3,99 €/an.
+- Ciel réaliste dans le viseur lunaire : bleu vif de jour, nuages blancs ou gris couvert, crépuscule doré et étoiles brillantes par nuit claire (masquées par les nuages).
+- Visibilité diurne calibrée (100 % par jour clair de Pleine Lune, sans recommandation nocturne).
+- Cartes d'Accueil réorganisées sans doublons, titres clairs, Mode Simplifié et boutons de réduction alignés à droite.
+- Arc Pro 5 jours, Basique enrichi (3 jours + 1 min/jour Mois) et Pro Annuel à 3,99 €/an.
 </fr-FR>
