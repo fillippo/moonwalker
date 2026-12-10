@@ -188,6 +188,15 @@ describe('MoonScoreCalculator (Moon Walking Score 2.0)', () => {
       makeWeather({ cloudsPercent: 95, visibilityMeters: 10_000 }),
     );
     expect(fullMoonOvercastDay.visibilityPercent).toBeLessThanOrEqual(12);
+
+    // Creciente fina (3% a +2° en crepúsculo civil/náutico, Sol bajo el horizonte): es perceptible (> 0%), no 0%
+    const thinCrescentTwilight = calculateDaytimeMoonVisibility(
+      makeMoon({ illuminationFraction: 0.03, illuminationPercent: 3, altitudeDeg: 2, sunAltitudeDeg: -5 }),
+      makeWeather({ cloudsPercent: 38, visibilityMeters: 12_000 }),
+    );
+    expect(thinCrescentTwilight.isTwilight).toBe(true);
+    expect(thinCrescentTwilight.visibilityPercent).toBeGreaterThanOrEqual(5);
+    expect(thinCrescentTwilight.visibilityPercent).toBeLessThan(30);
   });
 
   it('penaliza progresivamente lluvia moderada/activa y viento fuerte (>= 32 km/h) en el Score nocturno', () => {

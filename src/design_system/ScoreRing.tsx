@@ -6,8 +6,10 @@ import { useVisionModeStore } from '@/core/theme/useVisionMode';
 export interface ScoreRingProps {
   /** Puntuación Moon Walking Score 2.0 (0 a 100) o porcentaje de visibilidad diurna */
   score: number;
-  /** Modo de visualización: puntuación nocturna (/100) o visibilidad diurna (%) */
-  mode?: 'night_score' | 'daytime_visibility';
+  /** Modo de visualización: puntuación nocturna (/100), visibilidad diurna (%) o eclipse solar (% ocultación) */
+  mode?: 'night_score' | 'daytime_visibility' | 'solar_eclipse';
+  /** Unidad personalizada opcional debajo del número (ej. "ocultación") */
+  unitLabel?: string;
   /** Etiqueta personalizada opcional en la píldora inferior */
   customLabel?: string;
   /** Tamaño exterior en px */
@@ -24,6 +26,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
   score,
   mode = 'night_score',
   customLabel,
+  unitLabel,
   size = 128,
   strokeWidth = 10,
   showLabel = true,
@@ -34,25 +37,39 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const isDaytime = mode === 'daytime_visibility';
+  const isSolarEclipse = mode === 'solar_eclipse';
+  const isPercentMode = isDaytime || isSolarEclipse;
 
   const baseMeta = getScoreVisualMeta(clamped, nightVision, lang);
-  const color = isDaytime
+  const color = isSolarEclipse
     ? nightVision
-      ? '#C43B35'
-      : clamped >= 40
-        ? '#38BDF8'
-        : '#94A3B8'
-    : baseMeta.color;
-  const accentColor = isDaytime
+      ? '#E0483E'
+      : '#FBBF24'
+    : isDaytime
+      ? nightVision
+        ? '#C43B35'
+        : clamped >= 40
+          ? '#38BDF8'
+          : '#94A3B8'
+      : baseMeta.color;
+  const accentColor = isSolarEclipse
     ? nightVision
-      ? '#DF4840'
-      : '#DDE5F2'
-    : baseMeta.accentColor;
-  const glowColor = isDaytime
+      ? '#FF6B61'
+      : '#FEF08A'
+    : isDaytime
+      ? nightVision
+        ? '#DF4840'
+        : '#DDE5F2'
+      : baseMeta.accentColor;
+  const glowColor = isSolarEclipse
     ? nightVision
-      ? 'rgba(196, 59, 53, 0.14)'
-      : 'rgba(56, 189, 248, 0.20)'
-    : baseMeta.glowColor;
+      ? 'rgba(224, 72, 62, 0.18)'
+      : 'rgba(251, 191, 36, 0.24)'
+    : isDaytime
+      ? nightVision
+        ? 'rgba(196, 59, 53, 0.14)'
+        : 'rgba(56, 189, 248, 0.20)'
+      : baseMeta.glowColor;
   const pillLabel = customLabel ?? (isDaytime ? t.daytime.daytimePill : baseMeta.label);
 
   const center = size / 2;
@@ -141,7 +158,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
               color: 'var(--mw-text-primary)',
             }}
           >
-            {isDaytime ? `${clamped}%` : clamped}
+            {isPercentMode ? `${clamped}%` : clamped}
           </span>
           <span
             className="mw-tabular"
@@ -153,7 +170,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
               letterSpacing: '0.04em',
             }}
           >
-            {isDaytime ? t.daytime.visibleUnit : '/ 100'}
+            {unitLabel ?? (isDaytime ? t.daytime.visibleUnit : '/ 100')}
           </span>
         </div>
       </div>

@@ -37,13 +37,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return offset >= 0 && offset < BASIC_LIMITS.FORECAST_FREE_DAYS;
   };
 
-  const handleSelectDate = (dateIso: string) => {
+  const handleSelectDate = (dateIso: string, jumpUtcMs?: number | null) => {
     if (!canJumpToDate(dateIso)) {
       openPaywall('calendar');
       return;
     }
     setEventsZoomOpen(false);
-    openDateInSimulator(dateIso);
+    openDateInSimulator(dateIso, jumpUtcMs ?? null);
   };
 
   useEffect(() => {
@@ -436,7 +436,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleSelectDate(item.dateIso);
+                  handleSelectDate(item.dateIso, item.event.jumpUtcMs ?? null);
                 }}
                 style={{
                   display: 'inline-flex',
@@ -550,7 +550,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <button
                   key={`zoom-${item.dateIso}-${idx}`}
                   type="button"
-                  onClick={() => handleSelectDate(item.dateIso)}
+                  onClick={() => handleSelectDate(item.dateIso, item.event.jumpUtcMs ?? null)}
                   style={{
                     width: '100%',
                     display: 'flex',

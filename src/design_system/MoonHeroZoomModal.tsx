@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import type { LunarEclipseVisualState } from '@/core/utils/celestialEvents';
+import type {
+  LunarEclipseVisualState,
+  SolarEclipseVisualState,
+} from '@/core/utils/celestialEvents';
 import { formatTemperature, formatWindSpeed } from '@/core/utils/formatters';
 import {
   formatAltitudeDeg,
@@ -27,6 +30,7 @@ export interface MoonHeroZoomModalProps {
   readonly open: boolean;
   readonly evaluation: HourlyMoonEvaluation;
   readonly eclipseState: LunarEclipseVisualState;
+  readonly solarEclipseState?: SolarEclipseVisualState | null;
   readonly locationName: string;
   readonly temperatureUnit: UserSettings['temperatureUnit'];
   readonly windUnit: UserSettings['windUnit'];
@@ -43,6 +47,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   open,
   evaluation,
   eclipseState,
+  solarEclipseState = null,
   locationName,
   temperatureUnit,
   windUnit,
@@ -72,7 +77,25 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   const moonriseStr = moon.moonriseUtcMs ? formatLocalTime(moon.moonriseUtcMs, lang) : '--:--';
   const moonsetStr = moon.moonsetUtcMs ? formatLocalTime(moon.moonsetUtcMs, lang) : '--:--';
 
-  const hasEclipse = eclipseState.stage !== 'none';
+  const hasSolarEclipse = Boolean(
+    solarEclipseState &&
+      (solarEclipseState.stage === 'total' ||
+        solarEclipseState.stage === 'annular' ||
+        solarEclipseState.stage === 'partial'),
+  );
+  const solarEclipseBadgeText = hasSolarEclipse && solarEclipseState
+    ? solarEclipseState.stage === 'total'
+      ? v12.solarEclipseTotal
+      : solarEclipseState.stage === 'annular'
+        ? v12.solarEclipseAnnular
+        : v12.solarEclipsePartial(Math.round(solarEclipseState.obscuration * 100))
+    : null;
+  const solarEclipsePeakStr =
+    hasSolarEclipse && solarEclipseState?.peakUtcMs
+      ? v12.eclipsePeakAt(formatLocalTime(solarEclipseState.peakUtcMs, lang))
+      : null;
+
+  const hasEclipse = eclipseState.stage !== 'none' || hasSolarEclipse;
   const eclipseBadgeText =
     eclipseState.stage === 'total'
       ? v12.eclipseBloodMoon
@@ -227,6 +250,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               visibilityMeters={weather.visibilityMeters}
               weatherSeverity={weather.severity}
               eclipseState={eclipseState}
+              solarEclipseState={solarEclipseState}
               size={176}
             />
           </div>
@@ -306,7 +330,29 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             )}
           </div>
 
-          {hasEclipse && eclipseBadgeText && (
+          {hasSolarEclipse && solarEclipseBadgeText && (
+            <div
+              className="mw-tabular"
+              style={{
+                marginTop: '7px',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: nightVision ? '#FF6B61' : '#FDE68A',
+                background: nightVision ? 'rgba(90, 12, 12, 0.55)' : 'rgba(217, 119, 6, 0.24)',
+                border: nightVision
+                  ? '1px solid rgba(224, 72, 62, 0.55)'
+                  : '1px solid rgba(251, 191, 36, 0.58)',
+                padding: '4px 11px',
+                borderRadius: '9999px',
+                textAlign: 'center',
+              }}
+            >
+              ☀️ {solarEclipseBadgeText}
+              {solarEclipsePeakStr ? ` · ${solarEclipsePeakStr}` : ''}
+            </div>
+          )}
+
+          {eclipseState.stage !== 'none' && eclipseBadgeText && (
             <div
               className="mw-tabular"
               style={{

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Footprints, MapPin, Moon, Settings, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Footprints, MapPin, Moon, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 import {
   initializeBilling,
   syncExistingPurchases,
@@ -9,6 +9,7 @@ import { useI18n } from '@/core/i18n';
 import {
   detectDebugBuild,
   phaseToMoonEmoji,
+  syncNativeEphemerisNotification,
   syncNativeTorchGesture,
   syncNativeWidgetsAndStatusBar,
 } from '@/core/native/moonWalkerNative';
@@ -26,6 +27,7 @@ import {
 } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
+import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { formatTemperature } from '@/core/utils/formatters';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
@@ -36,6 +38,7 @@ import {
 } from '@/core/utils/horizonProfile';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { ProPaywallModal, WelcomeTourOverlay } from '@/design_system';
+import { EphemeridesScreen } from '@/features/ephemerides';
 import { FavoritesScreen } from '@/features/favorites';
 import { ForecastScreen } from '@/features/forecast';
 import { HomeScreen } from '@/features/home';
@@ -54,18 +57,19 @@ let tourAutoPromptedThisSession = false;
 
 const NAV_ITEMS: ReadonlyArray<{
   id: AppTab;
-  key: 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
+  key: 'home' | 'planner' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
   Icon: LucideIcon;
 }> = [
   { id: 'home', key: 'home', Icon: Moon },
   { id: 'planner', key: 'planner', Icon: Footprints },
   { id: 'forecast', key: 'forecast', Icon: CalendarDays },
+  { id: 'ephemerides', key: 'ephemerides', Icon: Sparkles },
   { id: 'favorites', key: 'favorites', Icon: MapPin },
   { id: 'settings', key: 'settings', Icon: Settings },
 ];
 
 export const App: React.FC = () => {
-  const { lang, t } = useI18n();
+  const { lang, t, v12 } = useI18n();
   const onboardingCompleted = useMoonWalkerStore((s) => s.onboardingCompleted);
   const activeTab = useMoonWalkerStore((s) => s.activeTab);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
@@ -331,6 +335,61 @@ export const App: React.FC = () => {
     settings.temperatureUnit,
   ]);
 
+  // Notificación diaria silenciosa de efemérides astronómicas de HOY y MAÑANA (si existen)
+  useEffect(() => {
+    if (!onboardingCompleted) return;
+    if (!settings.ephemerisNotificationsEnabled) {
+      void syncNativeEphemerisNotification({
+        enabled: false,
+        title: '',
+        body: '',
+        signature: '',
+      });
+      return;
+    }
+
+    const ephem = getTodayAndTomorrowEphemerides({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      prefs: settings.celestialEvents,
+      lang,
+    });
+
+    const lines: string[] = [];
+    if (ephem.todayEvents.length > 0) {
+      lines.push(
+        `${v12.todayWord}: ${ephem.todayEvents.map((e) => `${e.label} (${e.detail})`).join(' · ')}`,
+      );
+    }
+    if (ephem.tomorrowEvents.length > 0) {
+      lines.push(
+        `${v12.tomorrowWord}: ${ephem.tomorrowEvents.map((e) => `${e.label} (${e.detail})`).join(' · ')}`,
+      );
+    }
+
+    const body = lines.join('\n');
+    const signature =
+      lines.length > 0
+        ? `${ephem.todayDateIso}|${location.id}|${lines.join('|')}`
+        : '';
+
+    void syncNativeEphemerisNotification({
+      enabled: lines.length > 0,
+      title: `★ ${v12.ephemerisNotifTitle}`,
+      body,
+      signature,
+    });
+  }, [
+    onboardingCompleted,
+    settings.ephemerisNotificationsEnabled,
+    settings.celestialEvents,
+    location.id,
+    location.latitude,
+    location.longitude,
+    lang,
+    v12,
+  ]);
+
   if (!onboardingCompleted) {
     return <OnboardingView />;
   }
@@ -352,6 +411,7 @@ export const App: React.FC = () => {
         {activeTab === 'forecast' && (
           <ForecastScreen location={location} weatherResult={weatherResult} />
         )}
+        {activeTab === 'ephemerides' && <EphemeridesScreen location={location} />}
         {activeTab === 'favorites' && <FavoritesScreen />}
         {activeTab === 'settings' && (
           <SettingsScreen horizonProfile={horizonProfile} forecast={forecast} location={location} />

@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -137,6 +138,42 @@ public class MoonWalkerNativePlugin extends Plugin {
 
         JSObject ret = new JSObject();
         ret.put("synced", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void syncEphemerisNotification(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+            String title = call.getString("title", "MoonWalker");
+            String body = call.getString("body", "");
+            String signature = call.getString("signature", "");
+            MoonWalkerWidgetHelper.syncEphemerisNotification(ctx, enabled, title, body, signature);
+        }
+        JSObject ret = new JSObject();
+        ret.put("synced", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+            ret.put("opened", true);
+        } catch (Exception e) {
+            ret.put("opened", false);
+        }
         call.resolve(ret);
     }
 

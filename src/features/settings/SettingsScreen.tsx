@@ -9,7 +9,6 @@ import {
   Flashlight,
   Focus,
   Globe,
-  HelpCircle,
   Moon,
   Mountain,
   RotateCcw,
@@ -27,6 +26,7 @@ import {
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import {
+  openNativeBatterySettings,
   phaseToMoonEmoji,
   requestNativeNotificationPermission,
   requestPinAndroidWidget,
@@ -54,27 +54,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   horizonProfile = null,
   forecast,
 }) => {
-  const { lang, t, v12, tour, setLanguage } = useI18n();
+  const { lang, t, v12, setLanguage } = useI18n();
   const settings = useMoonWalkerStore((s) => s.settings);
-  const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const expandAllHomeBlocks = useMoonWalkerStore((s) => s.expandAllHomeBlocks);
-  const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
   const toggleHomeCardSimplified = useMoonWalkerStore((s) => s.toggleHomeCardSimplified);
   const moonLogEntries = useMoonLogStore((s) => s.entries);
   const removeMoonLogEntry = useMoonLogStore((s) => s.removeEntry);
   const nightVision = useVisionModeStore((s) => s.nightVision);
-  const setNightVision = useVisionModeStore((s) => s.setNightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const planType = useEntitlementsStore((s) => s.planType);
   const isDebugBuild = useEntitlementsStore((s) => s.isDebugBuild);
   const debugProOverride = useEntitlementsStore((s) => s.debugProOverride);
   const setDebugProOverride = useEntitlementsStore((s) => s.setDebugProOverride);
   const nightVisionUsedSeconds = useEntitlementsStore((s) => s.nightVisionUsedSeconds);
-  const getNightVisionRemainingSeconds = useEntitlementsStore(
-    (s) => s.getNightVisionRemainingSeconds,
-  );
   const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
   const getCompass3dRemainingSeconds = useEntitlementsStore(
     (s) => s.getCompass3dRemainingSeconds,
@@ -98,22 +92,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const compassRemSec = getCompass3dRemainingSeconds();
   const compassAvail = canStartCompass3dTrial();
 
-  const handleToggleNightVision = () => {
-    const next = !nightVision;
-    if (next && !isPro && getNightVisionRemainingSeconds() <= 0) {
-      openPaywall('night_vision');
-      return;
-    }
-    setNightVision(next);
-    updateSettings({ nightVisionMode: next });
-  };
-
   const handleToggleAutoDusk = () => {
     if (!isPro) {
       openPaywall('auto_dusk');
       return;
     }
     updateSettings({ autoNightVisionAtDusk: !settings.autoNightVisionAtDusk });
+  };
+
+  const handleToggleEphemerisNotifications = async () => {
+    const next = !settings.ephemerisNotificationsEnabled;
+    if (next) {
+      await requestNativeNotificationPermission();
+    }
+    updateSettings({ ephemerisNotificationsEnabled: next });
   };
 
   const handleSelectTerrainMode = (mode: TerrainMode) => {
@@ -479,113 +471,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
-      {/* Visión Nocturna (Filtro Rojo OLED Anti-Deslumbramiento) */}
-      <GlassCard variant="hero" padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <EyeOff size={16} color="var(--mw-gold)" />
-          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {t.settings.nightVisionTitle}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-            <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{t.settings.redFilterLabel}</div>
-              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                {t.settings.redFilterDesc}
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={nightVision}
-              onClick={handleToggleNightVision}
-              style={{
-                minWidth: '52px',
-                height: '30px',
-                borderRadius: '9999px',
-                border: '1px solid var(--mw-border-hero)',
-                background: nightVision ? 'var(--mw-gold)' : 'var(--mw-surface-subtle)',
-                padding: '3px',
-                display: 'flex',
-                justifyContent: nightVision ? 'flex-end' : 'flex-start',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              <span
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: '9999px',
-                  background: nightVision ? '#000000' : 'var(--mw-text-secondary)',
-                }}
-              />
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              paddingTop: '10px',
-              borderTop: '1px solid var(--mw-border)',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{t.settings.autoDuskLabel}</span>
-                {!isPro && <ProBadge compact />}
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                {t.settings.autoDuskDesc}
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isPro && settings.autoNightVisionAtDusk}
-              onClick={handleToggleAutoDusk}
-              style={{
-                minWidth: '52px',
-                height: '30px',
-                borderRadius: '9999px',
-                border: '1px solid var(--mw-border)',
-                background:
-                  isPro && settings.autoNightVisionAtDusk
-                    ? 'var(--mw-gold)'
-                    : 'var(--mw-surface-subtle)',
-                padding: '3px',
-                display: 'flex',
-                justifyContent: isPro && settings.autoNightVisionAtDusk ? 'flex-end' : 'flex-start',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              <span
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: '9999px',
-                  background:
-                    isPro && settings.autoNightVisionAtDusk
-                      ? '#000000'
-                      : 'var(--mw-text-secondary)',
-                }}
-              />
-            </button>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* Vista de Inicio: Modo Simplificado (global y por tarjeta) + Bloques minimizados */}
+      {/* Vista de Inicio (personalización por tarjeta) + Visión Nocturna automática al anochecer */}
       {(() => {
         const sc = settings.simplifiedHomeCards;
         const cb = settings.collapsedHomeBlocks;
-        const allSimple = Boolean(sc?.optimal && sc?.simulator && sc?.compassWeather && sc?.metricsGrid);
         const collapsedCount =
           (cb?.optimal ? 1 : 0) + (cb?.compassWeather ? 1 : 0) + (cb?.metricsGrid ? 1 : 0);
         const cardItems: Array<{ key: 'optimal' | 'simulator' | 'compassWeather' | 'metricsGrid'; label: string }> = [
@@ -603,40 +492,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div>
-                <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{v12.simpleModeAllLabel}</div>
-                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
-                  {v12.simpleModeAllDesc}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={allSimple}
-                onClick={() => setAllHomeCardsSimplified(!allSimple)}
-                style={{
-                  minWidth: '52px',
-                  height: '30px',
-                  borderRadius: '9999px',
-                  border: allSimple ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
-                  background: allSimple ? 'var(--mw-gold)' : 'var(--mw-surface-subtle)',
-                  padding: '3px',
-                  display: 'flex',
-                  justifyContent: allSimple ? 'flex-end' : 'flex-start',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '9999px',
-                    background: allSimple ? '#000000' : 'var(--mw-text-secondary)',
-                  }}
-                />
-              </button>
+            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginBottom: '8px', lineHeight: 1.38 }}>
+              {v12.simpleModeAllDesc}
             </div>
 
             <div
@@ -644,9 +501,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                 gap: '6px',
-                marginTop: '10px',
-                paddingTop: '10px',
-                borderTop: '1px solid var(--mw-border)',
               }}
             >
               {cardItems.map((item) => {
@@ -712,6 +566,63 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {v12.expandAllBlocksBtn(collapsedCount)}
               </button>
             )}
+
+            {/* Activación automática del Filtro Rojo OLED al anochecer (el interruptor manual ya está en la cabecera principal) */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                marginTop: '12px',
+                paddingTop: '10px',
+                borderTop: '1px solid var(--mw-border)',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <EyeOff size={13} color="var(--mw-gold)" />
+                  <span style={{ fontSize: '13px', fontWeight: 600 }}>{t.settings.autoDuskLabel}</span>
+                  {!isPro && <ProBadge compact />}
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                  {t.settings.autoDuskDesc}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPro && settings.autoNightVisionAtDusk}
+                onClick={handleToggleAutoDusk}
+                style={{
+                  minWidth: '52px',
+                  height: '30px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background:
+                    isPro && settings.autoNightVisionAtDusk
+                      ? 'var(--mw-gold)'
+                      : 'var(--mw-surface-subtle)',
+                  padding: '3px',
+                  display: 'flex',
+                  justifyContent: isPro && settings.autoNightVisionAtDusk ? 'flex-end' : 'flex-start',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '9999px',
+                    background:
+                      isPro && settings.autoNightVisionAtDusk
+                        ? '#000000'
+                        : 'var(--mw-text-secondary)',
+                  }}
+                />
+              </button>
+            </div>
           </GlassCard>
         );
       })()}
@@ -912,6 +823,57 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onChange={(e) => updateSettings({ notificationScoreThreshold: Number(e.target.value) })}
             aria-label={t.settings.alertsThreshold}
           />
+        </div>
+
+        {/* Efemérides diarias de hoy y mañana en notificaciones */}
+        <div
+          style={{
+            marginTop: '12px',
+            paddingTop: '10px',
+            borderTop: '1px solid var(--mw-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.ephemerisNotifLabel}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
+              {v12.ephemerisNotifDesc}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.ephemerisNotificationsEnabled}
+            onClick={() => void handleToggleEphemerisNotifications()}
+            style={{
+              minWidth: '52px',
+              height: '30px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: settings.ephemerisNotificationsEnabled
+                ? 'var(--mw-gold)'
+                : 'var(--mw-surface-subtle)',
+              padding: '3px',
+              display: 'flex',
+              justifyContent: settings.ephemerisNotificationsEnabled ? 'flex-end' : 'flex-start',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '9999px',
+                background: settings.ephemerisNotificationsEnabled
+                  ? '#000000'
+                  : 'var(--mw-text-secondary)',
+              }}
+            />
+          </button>
         </div>
       </GlassCard>
 
@@ -1136,12 +1098,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <Flashlight size={13} />
             <span>{v12.torchTestBtn}</span>
           </button>
+          {Capacitor.getPlatform() === 'android' && isPro && settings.wristTorchGestureEnabled && (
+            <button
+              type="button"
+              onClick={() => void openNativeBatterySettings()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '7px 11px',
+                borderRadius: '10px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-primary)',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span>{v12.torchBatteryBtn}</span>
+            </button>
+          )}
           {torchWebFeedback && (
             <span style={{ fontSize: '11px', color: 'var(--mw-gold)' }}>
               {v12.torchWebHint}
             </span>
           )}
         </div>
+        {Capacitor.getPlatform() === 'android' && isPro && settings.wristTorchGestureEnabled && (
+          <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '7px', lineHeight: 1.38 }}>
+            {v12.torchBatteryHint}
+          </div>
+        )}
       </GlassCard>
 
       {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets Android */}
@@ -1351,78 +1339,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ))}
           </div>
         )}
-      </GlassCard>
-
-      {/* Repetir Tour Interactivo de Bienvenida */}
-      <GlassCard variant="subtle" padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-          <HelpCircle size={15} color="var(--mw-gold)" />
-          <span className="mw-display" style={{ fontSize: '14px', fontWeight: 700 }}>
-            {tour.replayTitle}
-          </span>
-        </div>
-        <p
-          style={{
-            margin: '0 0 10px',
-            fontSize: '12px',
-            lineHeight: 1.45,
-            color: 'var(--mw-text-secondary)',
-          }}
-        >
-          {tour.replayDesc}
-        </p>
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '8px 10px',
-            marginBottom: '10px',
-            borderRadius: '11px',
-            background: 'var(--mw-surface)',
-            border: '1px solid var(--mw-border)',
-            fontSize: '12.5px',
-            fontWeight: 600,
-            color: 'var(--mw-text-primary)',
-            cursor: 'pointer',
-          }}
-        >
-          <span>{tour.showOnStartupLabel}</span>
-          <input
-            type="checkbox"
-            checked={!settings.welcomeTourCompleted}
-            onChange={(e) => updateSettings({ welcomeTourCompleted: !e.target.checked })}
-            style={{
-              width: '16px',
-              height: '16px',
-              margin: 0,
-              accentColor: nightVision ? '#E0483E' : '#F7D26A',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={startWelcomeTour}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '8px 13px',
-            borderRadius: '11px',
-            border: '1px solid var(--mw-border-hero)',
-            background: 'var(--mw-gold-soft)',
-            color: 'var(--mw-gold)',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          <Sparkles size={13} />
-          <span>{tour.replayBtn}</span>
-        </button>
       </GlassCard>
 
       {/* Privacidad y Caché */}

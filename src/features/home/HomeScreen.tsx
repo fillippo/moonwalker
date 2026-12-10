@@ -53,6 +53,7 @@ import {
   computeGoldenAndBlueHours,
   getCelestialEventsForNight,
   getLunarEclipseStateAt,
+  getSolarEclipseStateAt,
 } from '@/core/utils/celestialEvents';
 import {
   downloadOptimalWindowIcs,
@@ -172,6 +173,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const viewingToday = isTodayIso(selectedDateIso);
   const [liveNowUtcMs, setLiveNowUtcMs] = useState<number>(() => Date.now());
   const [isLiveTracking, setIsLiveTracking] = useState<boolean>(false);
+  const [exactMomentUtcMs, setExactMomentUtcMs] = useState<number | null>(null);
   const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
   const [moonHeroZoomOpen, setMoonHeroZoomOpen] = useState<boolean>(false);
   const [compassClockMs, setCompassClockMs] = useState<number>(() => Date.now());
@@ -566,13 +568,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         }
       });
       setIsLiveTracking(false);
-      setViewStartIndex(defaultViewStart);
+      const targetViewStart =
+        closest < defaultViewStart || closest > defaultViewStart + VISIBLE_STEPS
+          ? Math.max(0, Math.min(maxViewStart, closest - Math.floor(VISIBLE_STEPS * 0.45)))
+          : defaultViewStart;
+      setViewStartIndex(targetViewStart);
       setSelectedIndex(closest);
+      setExactMomentUtcMs(jumpToUtcMs);
       clearJumpToUtcMs();
       return;
     }
 
     setIsLiveTracking(false);
+    setExactMomentUtcMs(null);
     const currentNowIdx = nowIndexRef.current;
     if (viewingToday && currentNowIdx !== null) {
       const nextViewStart =
@@ -648,6 +656,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const handleManualScrub = (nextGlobalIdx: number) => {
     if (isLiveTracking) setIsLiveTracking(false);
+    if (exactMomentUtcMs !== null) setExactMomentUtcMs(null);
     const clamped = Math.max(0, Math.min(extendedEvaluations.length - 1, nextGlobalIdx));
     setSelectedIndex(clamped);
     if (clamped !== lastHapticIdxRef.current) {
@@ -663,6 +672,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     if (nowIndex === null) return;
     const now = Date.now();
+    setExactMomentUtcMs(null);
     setLiveNowUtcMs(now);
     setIsLiveTracking(true);
     setSelectedIndex(nowIndex);
@@ -791,6 +801,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const handleJumpToOptimalStart = () => {
     setIsLiveTracking(false);
+    setExactMomentUtcMs(null);
     setViewStartIndex(defaultViewStart);
     setSelectedIndex(optimalStartIndex);
     triggerSubtleHaptic();
@@ -799,9 +810,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const handleJumpToNowFree = () => {
     if (nowIndex === null) return;
     setIsLiveTracking(false);
+    setExactMomentUtcMs(null);
     setViewStartIndex(computeNowViewStart(nowIndex));
     setSelectedIndex(nowIndex);
     triggerSubtleHaptic();
+  };
+
+  const handleJumpToExactEventUtc = (utcMs: number) => {
+    let closest = defaultViewStart;
+    let bestDiff = Infinity;
+    extendedEvaluations.forEach((e, idx) => {
+      const diff = Math.abs(e.timestampUtcMs - utcMs);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        closest = idx;
+      }
+    });
+    const targetViewStart =
+      closest < defaultViewStart || closest > defaultViewStart + VISIBLE_STEPS
+        ? Math.max(0, Math.min(maxViewStart, closest - Math.floor(VISIBLE_STEPS * 0.45)))
+        : defaultViewStart;
+    setIsLiveTracking(false);
+    setViewStartIndex(targetViewStart);
+    setSelectedIndex(closest);
+    setExactMomentUtcMs(utcMs);
+    triggerSubtleHaptic();
+    scrollToBlock(1, 'smooth');
   };
 
   const safeViewStart = Math.max(0, Math.min(maxViewStart, viewStartIndex));
@@ -822,17 +856,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   };
 
-  // En modo "En Vivo", calcular posición lunar y meteo para el minuto exacto actual (liveNowUtcMs)
+  // En modo "En Vivo" o al saltar a un instante exacto de efeméride (ej. máximo de eclipse solar/lunar),
+  // calcular posición lunar y meteo para el minuto exacto sin perder el grid de 15 min del slider.
   const current: HourlyMoonEvaluation = useMemo(() => {
-    if (isLiveTracking && nowIndex !== null) {
+    const exactTs =
+      isLiveTracking && nowIndex !== null
+        ? liveNowUtcMs
+        : exactMomentUtcMs;
+    if (exactTs !== null) {
       const exactMoon = getMoonDataAt(
-        liveNowUtcMs,
+        exactTs,
         location.latitude,
         location.longitude,
         forecast.events,
         settings.twilightThresholdDeg,
       );
-      const { weather } = interpolateWeatherAt(weatherResult.hourly, liveNowUtcMs);
+      const { weather } = interpolateWeatherAt(weatherResult.hourly, exactTs);
       return calculateMoonWalkingScore(exactMoon, weather, {
         twilightThresholdDeg: settings.twilightThresholdDeg,
       });
@@ -842,6 +881,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     isLiveTracking,
     nowIndex,
     liveNowUtcMs,
+    exactMomentUtcMs,
     location.latitude,
     location.longitude,
     forecast.events,
@@ -966,25 +1006,45 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     current.moon.position.altitudeDeg > 0 &&
     current.moon.position.altitudeDeg < currentTerrainMaskDeg;
 
-  // Simulación de eclipse lunar en tiempo real para el instante actual del simulador
+  // Simulación de eclipse lunar y eclipse solar en tiempo real para el instante actual del simulador
   const currentEclipseState = useMemo(
     () => getLunarEclipseStateAt(current.timestampUtcMs),
     [current.timestampUtcMs],
   );
+  const currentSolarEclipseState = useMemo(
+    () =>
+      getSolarEclipseStateAt(
+        current.timestampUtcMs,
+        location.latitude,
+        location.longitude,
+      ),
+    [current.timestampUtcMs, location.latitude, location.longitude],
+  );
+  const isSolarEclipseVisibleNow =
+    currentSolarEclipseState.obscuration >= 0.01 &&
+    (currentSolarEclipseState.stage === 'partial' ||
+      currentSolarEclipseState.stage === 'annular' ||
+      currentSolarEclipseState.stage === 'total');
 
   // Línea única fija (sin salto de altura) para el pie de la tarjeta Luna + Score
   const fixedStatusLine =
-    currentEclipseState.stage === 'total'
-      ? `🌑 ${v12.eclipseBloodMoon}`
-      : currentEclipseState.stage === 'partial'
-        ? `🌑 ${v12.eclipsePartial(Math.round(currentEclipseState.umbraCoverage * 100))}`
-        : currentEclipseState.stage === 'penumbral'
-          ? `🌑 ${v12.eclipsePenumbral}`
-          : current.daytimeVisibility && current.moon.position.altitudeDeg > 0
-            ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
-            : isMoonBehindTerrain
-              ? v12.terrainBehindRidge(currentTerrainMaskDeg)
-              : vetoMessage ?? momentNarrative.badge;
+    isSolarEclipseVisibleNow
+      ? currentSolarEclipseState.stage === 'total'
+        ? `☀️ ${v12.solarEclipseTotal}`
+        : currentSolarEclipseState.stage === 'annular'
+          ? `☀️ ${v12.solarEclipseAnnular}`
+          : `☀️ ${v12.solarEclipsePartial(Math.round(currentSolarEclipseState.obscuration * 100))}`
+      : currentEclipseState.stage === 'total'
+        ? `🌑 ${v12.eclipseBloodMoon}`
+        : currentEclipseState.stage === 'partial'
+          ? `🌑 ${v12.eclipsePartial(Math.round(currentEclipseState.umbraCoverage * 100))}`
+          : currentEclipseState.stage === 'penumbral'
+            ? `🌑 ${v12.eclipsePenumbral}`
+            : current.daytimeVisibility && current.moon.position.altitudeDeg > 0
+              ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
+              : isMoonBehindTerrain
+                ? v12.terrainBehindRidge(currentTerrainMaskDeg)
+                : vetoMessage ?? momentNarrative.badge;
 
   const handleShareInvite = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1203,6 +1263,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const openScoreExplanationZoom = () => {
+    if (isSolarEclipseVisibleNow) {
+      const se = currentSolarEclipseState;
+      const pct = Math.round(se.obscuration * 100);
+      const peakPct = Math.round(se.peakObscuration * 100);
+      openZoom({
+        title: v12.solarEclipseZoomTitle,
+        badge:
+          se.stage === 'total'
+            ? v12.solarEclipseTotal
+            : se.stage === 'annular'
+              ? v12.solarEclipseAnnular
+              : v12.solarEclipsePartial(pct),
+        accentColor: '#FBBF24',
+        primaryValue: `${pct}% ${v12.solarEclipseObscUnit}`,
+        rows: [
+          ...(se.peakUtcMs
+            ? [
+                {
+                  label: v12.eclipsePeakAt(formatLocalTime(se.peakUtcMs, lang)),
+                  value: `${peakPct}%`,
+                  highlight: true,
+                },
+              ]
+            : []),
+          ...(se.partialBeginUtcMs && se.partialEndUtcMs
+            ? [
+                {
+                  label: v12.solarEclipsePill,
+                  value: `${formatLocalTime(se.partialBeginUtcMs, lang)} – ${formatLocalTime(se.partialEndUtcMs, lang)}`,
+                },
+              ]
+            : []),
+          {
+            label: v12.scoreZoomSolarElong,
+            value: `${se.angularSeparationDeg.toFixed(2)}°`,
+          },
+          {
+            label: t.common.sunWord,
+            value: formatAltitudeDeg(se.sunAltitudeDeg),
+          },
+        ],
+        bodyText: v12.solarEclipseZoomNote,
+      });
+      return;
+    }
+
     const isDayVis = Boolean(current.daytimeVisibility && current.moon.position.altitudeDeg > 0);
     if (isDayVis && current.daytimeVisibility) {
       const dv = current.daytimeVisibility;
@@ -1350,6 +1456,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
+            data-tour="simple-mode-btn"
             onClick={() => {
               triggerSubtleHaptic();
               setAllHomeCardsSimplified(!allSimple);
@@ -1890,22 +1997,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {(nightCelestialEvents.length > 0 ||
         (goldenBlueHours && (goldenBlueHours.eveningGoldenStart || goldenBlueHours.eveningBlueStart))) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {nightCelestialEvents.map((ev) => (
-            <span
-              key={`${ev.kind}-${ev.label}`}
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: nightVision ? 'var(--mw-gold)' : ev.color,
-                background: 'var(--mw-surface)',
-                border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}55`}`,
-                padding: '3px 9px',
-                borderRadius: '9999px',
-              }}
-            >
-              ★ {ev.label} ({ev.detail})
-            </span>
-          ))}
+          {nightCelestialEvents.map((ev) =>
+            ev.jumpUtcMs ? (
+              <button
+                key={`${ev.kind}-${ev.label}`}
+                type="button"
+                onClick={() => handleJumpToExactEventUtc(ev.jumpUtcMs!)}
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: nightVision ? 'var(--mw-gold)' : ev.color,
+                  background: 'var(--mw-surface)',
+                  border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}66`}`,
+                  padding: '3px 9px',
+                  borderRadius: '9999px',
+                  cursor: 'pointer',
+                }}
+              >
+                {ev.kind === 'solar_eclipse' ? '☀️ ' : '★ '}
+                {ev.label} ({ev.detail}) →
+              </button>
+            ) : (
+              <span
+                key={`${ev.kind}-${ev.label}`}
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: nightVision ? 'var(--mw-gold)' : ev.color,
+                  background: 'var(--mw-surface)',
+                  border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}55`}`,
+                  padding: '3px 9px',
+                  borderRadius: '9999px',
+                }}
+              >
+                ★ {ev.label} ({ev.detail})
+              </span>
+            ),
+          )}
           {goldenBlueHours?.eveningGoldenStart && (
             <span
               className="mw-tabular"
@@ -2065,6 +2193,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 visibilityMeters={current.weather.visibilityMeters}
                 weatherSeverity={current.weather.severity}
                 eclipseState={currentEclipseState}
+                solarEclipseState={currentSolarEclipseState}
                 size={98}
               />
             </div>
@@ -2158,7 +2287,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               color: 'inherit',
             }}
           >
-            {current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
+            {isSolarEclipseVisibleNow ? (
+              <ScoreRing
+                score={Math.round(currentSolarEclipseState.obscuration * 100)}
+                mode="solar_eclipse"
+                unitLabel={v12.solarEclipseObscUnit}
+                customLabel={v12.solarEclipsePill}
+                size={112}
+                strokeWidth={9}
+              />
+            ) : current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
               <ScoreRing
                 score={current.daytimeVisibility.visibilityPercent}
                 mode="daytime_visibility"
@@ -3645,6 +3783,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         open={moonHeroZoomOpen}
         evaluation={current}
         eclipseState={currentEclipseState}
+        solarEclipseState={currentSolarEclipseState}
         locationName={location.name}
         temperatureUnit={settings.temperatureUnit}
         windUnit={settings.windUnit}

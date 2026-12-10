@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -15,7 +17,10 @@ import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import androidx.annotation.Nullable;
@@ -25,23 +30,31 @@ import androidx.core.app.NotificationCompat;
  * Servicio en primer plano silencioso (MoonWalker Pro):
  * Detecta un doble giro rápido de muñeca (izquierda <-> derecha en eje longitudinal Y)
  * para encender o apagar la linterna LED incluso con la app en segundo plano o pantalla apagada.
- * Se detiene automáticamente al desactivar la opción en Ajustes o al cerrar la app.
+ * Mantiene un PARTIAL_WAKE_LOCK acotado y re-registra el sensor al apagar la pantalla para evitar
+ * que Android Doze / HyperOS / MIUI detengan la lectura del giroscopio tras varios minutos.
  */
 public class MoonWalkerTorchGestureService extends Service implements SensorEventListener {
 
     private static final String CHANNEL_ID = "moonwalker_torch_gesture";
     private static final int NOTIFICATION_ID = 4108;
+    public static final String ACTION_STOP_SERVICE = "com.alvarvaillo.moonwalker.ACTION_STOP_TORCH_GESTURE";
 
     private static final float GYRO_TWIST_THRESHOLD_RAD_S = 4.8f;
     private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 13.5f;
     private static final long MIN_REVERSAL_GAP_MS = 75L;
     private static final long MAX_REVERSAL_GAP_MS = 550L;
     private static final long TOGGLE_COOLDOWN_MS = 1150L;
+    /** Límite de seguridad de WakeLock (8 horas, renovado en cada interacción) */
+    private static final long WAKELOCK_TIMEOUT_MS = 8L * 60L * 60L * 1000L;
 
     private SensorManager sensorManager;
     private Sensor activeSensor;
     private boolean usingGyroscope = false;
     private float gravityX = 0f;
+
+    private PowerManager.WakeLock partialWakeLock;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean screenReceiverRegistered = false;
 
     private int lastPeakSign = 0;
     private long lastPeakTimeMs = 0L;
@@ -62,6 +75,25 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         }
     };
 
+    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) return;
+            // Algunos fabricantes (Xiaomi HyperOS/MIUI, Samsung) pausan los sensores al apagar pantalla:
+            // renovamos el wake lock parcial y re-registramos el listener con latencia 0 tras 250ms.
+            acquireWakeLockSafe();
+            mainHandler.removeCallbacks(reRegisterSensorTask);
+            mainHandler.postDelayed(reRegisterSensorTask, 250L);
+        }
+    };
+
+    private final Runnable reRegisterSensorTask = new Runnable() {
+        @Override
+        public void run() {
+            registerActiveSensorListener();
+        }
+    };
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -75,6 +107,16 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             }
         }
 
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            partialWakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "MoonWalker:TorchGestureWakeLock"
+            );
+            partialWakeLock.setReferenceCounted(false);
+        }
+        acquireWakeLockSafe();
+
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager != null) {
             Sensor gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
@@ -85,14 +127,71 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 activeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
                 usingGyroscope = false;
             }
-            if (activeSensor != null) {
-                sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME);
+            registerActiveSensorListener();
+        }
+
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenOffReceiver, filter);
             }
+            screenReceiverRegistered = true;
+        } catch (Exception ignored) {
+            screenReceiverRegistered = false;
+        }
+    }
+
+    private void registerActiveSensorListener() {
+        if (sensorManager == null || activeSensor == null) return;
+        try {
+            sensorManager.unregisterListener(this);
+            // maxReportLatencyUs = 0 evita que Android acumule eventos en el FIFO cuando la pantalla está apagada
+            sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME, 0);
+        } catch (Exception ignored) {
+            // Fallback estándar
+            try {
+                sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME);
+            } catch (Exception ignored2) {
+                // ignore
+            }
+        }
+    }
+
+    private void acquireWakeLockSafe() {
+        if (partialWakeLock == null) return;
+        try {
+            partialWakeLock.acquire(WAKELOCK_TIMEOUT_MS);
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
+    private void releaseWakeLockSafe() {
+        if (partialWakeLock == null) return;
+        try {
+            if (partialWakeLock.isHeld()) {
+                partialWakeLock.release();
+            }
+        } catch (Exception ignored) {
+            // ignore
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP_SERVICE.equals(intent.getAction())) {
+            if (torchEnabledState) {
+                setTorchSafe(cameraManager, rearFlashCameraId, false, torchBrightnessPercent);
+            }
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        acquireWakeLockSafe();
+        registerActiveSensorListener();
+
         Notification notification = buildSilentNotification();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -108,21 +207,31 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             stopSelf();
             return START_NOT_STICKY;
         }
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Al cerrar la app completamente desde recientes, apagar linterna y liberar sensores
+        // Al cerrar la app completamente desde recientes, apagar linterna y liberar sensores y wake lock
         if (torchEnabledState) {
             setTorchSafe(cameraManager, rearFlashCameraId, false, torchBrightnessPercent);
         }
+        releaseWakeLockSafe();
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
+        mainHandler.removeCallbacks(reRegisterSensorTask);
+        if (screenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenOffReceiver);
+            } catch (Exception ignored) {
+                // ignore
+            }
+            screenReceiverRegistered = false;
+        }
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);
         }
@@ -133,6 +242,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 // ignore
             }
         }
+        releaseWakeLockSafe();
         super.onDestroy();
     }
 
@@ -151,11 +261,9 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         float signal;
         float threshold;
         if (usingGyroscope && event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
-            // Rotación de muñeca izquierda <-> derecha alrededor del eje longitudinal del teléfono (Y)
             signal = event.values[1];
             threshold = GYRO_TWIST_THRESHOLD_RAD_S;
         } else if (!usingGyroscope && event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
-            // Fallback sin giroscopio: filtro paso-alto sobre el eje lateral X
             gravityX = 0.8f * gravityX + 0.2f * event.values[0];
             signal = event.values[0] - gravityX;
             threshold = ACCEL_FALLBACK_THRESHOLD_MS2;
@@ -180,11 +288,11 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             lastPeakTimeMs = now;
             reversalCount += 1;
 
-            // 3 inversiones rápidas (Izq -> Der -> Izq o Der -> Izq -> Der) = doble giro de muñeca
             if (reversalCount >= 3) {
                 lastPeakSign = 0;
                 reversalCount = 0;
                 cooldownUntilMs = now + TOGGLE_COOLDOWN_MS;
+                acquireWakeLockSafe();
                 boolean nextState = !torchEnabledState;
                 if (setTorchSafe(cameraManager, rearFlashCameraId, nextState, torchBrightnessPercent)) {
                     torchEnabledState = nextState;
@@ -312,7 +420,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     "MoonWalker Flashlight Gesture",
-                    NotificationManager.IMPORTANCE_MIN
+                    NotificationManager.IMPORTANCE_LOW
                 );
                 channel.setDescription("Double wrist-twist flashlight shortcut");
                 channel.setShowBadge(false);
@@ -322,23 +430,29 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             }
         }
 
-        Intent launchIntent = new Intent(this, MainActivity.class);
-        launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
+
+        Intent launchIntent = new Intent(this, MainActivity.class);
+        launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 1, launchIntent, pendingFlags);
+
+        Intent stopIntent = new Intent(this, MoonWalkerTorchGestureService.class);
+        stopIntent.setAction(ACTION_STOP_SERVICE);
+        PendingIntent stopPi = PendingIntent.getService(this, 2, stopIntent, pendingFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_moonwalker)
             .setContentTitle("MoonWalker · Linterna por giro activa")
-            .setContentText("Gira la muñeca dos veces (izq. ↔ der.) para encender o apagar")
+            .setContentText("Gira la muñeca dos veces (izq. ↔ der.) incluso con pantalla apagada")
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pi)
+            .addAction(0, "Detener", stopPi)
             .build();
     }
 }

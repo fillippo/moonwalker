@@ -256,19 +256,19 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   right: 0;
   bottom: var(--mw-ad-banner-height, 0px);
   z-index: 40;
-  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, transparent 0%, var(--mw-bg) 32%);
   pointer-events: none;
 }
 
 .mw-bottom-nav-inner {
   pointer-events: auto;
-  max-width: 536px;
+  max-width: 548px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  padding: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 5px;
   border-radius: 22px;
   background: var(--mw-surface);
   border: 1px solid var(--mw-border);
@@ -281,15 +281,18 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   border: none;
   background: transparent;
   color: var(--mw-text-secondary);
-  padding: 7px 4px;
-  border-radius: 15px;
+  padding: 7px 2px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background 160ms ease, color 160ms ease;
 }

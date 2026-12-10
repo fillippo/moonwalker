@@ -8,6 +8,8 @@ import { triggerSubtleHaptic } from '@/core/utils/formatters';
 
 interface TourStepMeta {
   readonly target: string | null;
+  /** Selector exacto opcional para centrar la pulsación en un botón concreto dentro del spotlight */
+  readonly rippleTarget?: string;
   readonly act: 'home' | 'tabs';
   readonly scrollMode: 'none' | 'top' | 'block1' | 'block2' | 'center';
   readonly tapVisual: 'none' | 'center' | 'right' | 'dual-zoom' | 'slider' | 'graph-pan';
@@ -17,7 +19,7 @@ interface TourStepMeta {
 
 const TOUR_STEPS_META: readonly TourStepMeta[] = [
   { target: null, act: 'home', scrollMode: 'block1', tapVisual: 'none' },
-  { target: 'header', act: 'home', scrollMode: 'top', tapVisual: 'right' },
+  { target: 'header', rippleTarget: 'simple-mode-btn', act: 'home', scrollMode: 'top', tapVisual: 'right' },
   { target: 'optimal-window', act: 'home', scrollMode: 'top', tapVisual: 'center' },
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'none' },
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'dual-zoom' },
@@ -26,6 +28,7 @@ const TOUR_STEPS_META: readonly TourStepMeta[] = [
   { target: 'compass-block', act: 'home', scrollMode: 'block2', tapVisual: 'none' },
   { target: 'nav-planner', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-forecast', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
+  { target: 'nav-ephemerides', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-favorites', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-settings', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
 ];
@@ -98,6 +101,7 @@ export const WelcomeTourOverlay: React.FC = () => {
   const [stepIdx, setStepIdx] = useState(0);
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(welcomeTourCompleted);
   const [targetRect, setTargetRect] = useState<RectBox | null>(null);
+  const [ripplePoint, setRipplePoint] = useState<{ x: number; y: number } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [cardHeight, setCardHeight] = useState<number>(220);
   const [viewportH, setViewportH] = useState(() =>
@@ -135,11 +139,13 @@ export const WelcomeTourOverlay: React.FC = () => {
   const measureTarget = useCallback(() => {
     if (!open || !meta.target) {
       setTargetRect(null);
+      setRipplePoint(null);
       return;
     }
     const el = document.querySelector<HTMLElement>(`[data-tour="${meta.target}"]`);
     if (!el) {
       setTargetRect(null);
+      setRipplePoint(null);
       return;
     }
     const r = el.getBoundingClientRect();
@@ -149,7 +155,22 @@ export const WelcomeTourOverlay: React.FC = () => {
       width: Math.max(24, r.width),
       height: Math.max(24, r.height),
     });
-  }, [open, meta.target]);
+
+    if (meta.rippleTarget) {
+      const rpEl = document.querySelector<HTMLElement>(`[data-tour="${meta.rippleTarget}"]`);
+      if (rpEl) {
+        const rr = rpEl.getBoundingClientRect();
+        setRipplePoint({
+          x: rr.left + rr.width / 2,
+          y: rr.top + rr.height / 2,
+        });
+      } else {
+        setRipplePoint(null);
+      }
+    } else {
+      setRipplePoint(null);
+    }
+  }, [open, meta.target, meta.rippleTarget]);
 
   // Desplazar suavemente al bloque correcto y recalcular rectángulo
   useEffect(() => {
@@ -300,11 +321,13 @@ export const WelcomeTourOverlay: React.FC = () => {
         y: targetRect.top + targetRect.height / 2,
       });
     } else if (meta.tapVisual === 'right') {
-      // Señala el acceso rápido de Modo Sencillo + Rojo OLED en la cabecera superior derecha
-      ripples.push({
-        x: targetRect.left + targetRect.width - 134,
-        y: targetRect.top + targetRect.height / 2,
-      });
+      // Señala con precisión exacta el centro del botón Modo Sencillo (`data-tour="simple-mode-btn"`)
+      ripples.push(
+        ripplePoint ?? {
+          x: targetRect.left + targetRect.width - 134,
+          y: targetRect.top + targetRect.height / 2,
+        },
+      );
     } else if (meta.tapVisual === 'dual-zoom') {
       ripples.push(
         {

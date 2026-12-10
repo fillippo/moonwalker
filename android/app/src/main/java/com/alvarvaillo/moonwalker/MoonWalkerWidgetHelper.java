@@ -30,6 +30,9 @@ public final class MoonWalkerWidgetHelper {
 
     private static final String CHANNEL_ID = "moonwalker_live_bar";
     private static final int NOTIFICATION_ID = 4107;
+    private static final String EPHEMERIS_CHANNEL_ID = "moonwalker_ephemeris";
+    private static final int EPHEMERIS_NOTIFICATION_ID = 4109;
+    public static final String KEY_LAST_EPHEMERIS_SIG = "last_ephemeris_sig";
 
     private MoonWalkerWidgetHelper() {}
 
@@ -160,6 +163,75 @@ public final class MoonWalkerWidgetHelper {
 
         try {
             nm.notify(NOTIFICATION_ID, builder.build());
+        } catch (SecurityException ignored) {
+            // Permiso denegado por el usuario
+        }
+    }
+
+    /**
+     * Muestra o cancela una notificación silenciosa con las efemérides astronómicas de HOY y/o MAÑANA.
+     * Deduplica mediante `signature` para no repetir avisos idénticos al reabrir la app el mismo día.
+     */
+    public static void syncEphemerisNotification(
+        Context context,
+        boolean enabled,
+        String title,
+        String body,
+        String signature
+    ) {
+        NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+        if (!enabled || body == null || body.trim().isEmpty()) {
+            nm.cancel(EPHEMERIS_NOTIFICATION_ID);
+            return;
+        }
+
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return;
+        }
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String prevSig = prefs.getString(KEY_LAST_EPHEMERIS_SIG, "");
+        if (signature != null && !signature.isEmpty() && signature.equals(prevSig)) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager sysNm = context.getSystemService(NotificationManager.class);
+            if (sysNm != null) {
+                NotificationChannel channel = new NotificationChannel(
+                    EPHEMERIS_CHANNEL_ID,
+                    "MoonWalker Ephemerides",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                channel.setDescription("Daily notifications for today and tomorrow celestial events");
+                channel.setShowBadge(false);
+                channel.enableVibration(false);
+                channel.setSound(null, null);
+                sysNm.createNotificationChannel(channel);
+            }
+        }
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, EPHEMERIS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_moonwalker)
+            .setContentTitle(title != null && !title.isEmpty() ? title : "MoonWalker")
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(buildLaunchPendingIntent(context));
+
+        try {
+            nm.notify(EPHEMERIS_NOTIFICATION_ID, builder.build());
+            if (signature != null && !signature.isEmpty()) {
+                prefs.edit().putString(KEY_LAST_EPHEMERIS_SIG, signature).apply();
+            }
         } catch (SecurityException ignored) {
             // Permiso denegado por el usuario
         }

@@ -11,6 +11,13 @@ export interface MoonWalkerLiveSurfacePayload {
   readonly persistentEnabled: boolean;
 }
 
+export interface MoonWalkerEphemerisNotificationPayload {
+  readonly enabled: boolean;
+  readonly title: string;
+  readonly body: string;
+  readonly signature: string;
+}
+
 export interface NativeLocationResult {
   readonly ok: boolean;
   readonly latitude?: number;
@@ -24,6 +31,8 @@ interface MoonWalkerNativePluginAPI {
   getBuildInfo(): Promise<{ isDebuggable: boolean; platform: string }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
+  syncEphemerisNotification(payload: MoonWalkerEphemerisNotificationPayload): Promise<{ synced: boolean }>;
+  openBatterySettings(): Promise<{ opened: boolean }>;
   pinWidget(options: { type: 'compact' | 'card' }): Promise<{ supported: boolean; requested: boolean }>;
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
   loadAppConfig(): Promise<{ json: string }>;
@@ -83,6 +92,44 @@ export async function syncNativeWidgetsAndStatusBar(
     await MoonWalkerNative.syncLiveSurface(payload);
   } catch {
     // Silencioso en plataformas sin soporte nativo de widget/notificación persistente
+  }
+}
+
+const WEB_EPHEMERIS_SIG_KEY = 'mw_web_ephemeris_sig_v1';
+
+export async function syncNativeEphemerisNotification(
+  payload: MoonWalkerEphemerisNotificationPayload,
+): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await MoonWalkerNative.syncEphemerisNotification(payload);
+    } catch {
+      // Silencioso si no hay soporte nativo
+    }
+    return;
+  }
+
+  if (!payload.enabled || !payload.body.trim() || typeof window === 'undefined' || !('Notification' in window)) {
+    return;
+  }
+  if (Notification.permission !== 'granted') return;
+  try {
+    const prev = window.localStorage.getItem(WEB_EPHEMERIS_SIG_KEY);
+    if (prev === payload.signature) return;
+    new Notification(payload.title, { body: payload.body, silent: true });
+    window.localStorage.setItem(WEB_EPHEMERIS_SIG_KEY, payload.signature);
+  } catch {
+    // ignore
+  }
+}
+
+export async function openNativeBatterySettings(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.openBatterySettings();
+    return Boolean(res?.opened);
+  } catch {
+    return false;
   }
 }
 

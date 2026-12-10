@@ -46,6 +46,7 @@ export interface TranslationDict {
     home: string;
     planner: string;
     forecast: string;
+    ephemerides: string;
     favorites: string;
     settings: string;
   };
@@ -306,6 +307,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Inicio',
       planner: 'Ruta',
       forecast: '7d / Mes',
+      ephemerides: 'Efemérides',
       favorites: 'Lugares',
       settings: 'Ajustes',
     },
@@ -613,6 +615,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Inici',
       planner: 'Ruta',
       forecast: '7d / Mes',
+      ephemerides: 'Efemèrides',
       favorites: 'Llocs',
       settings: 'Ajustos',
     },
@@ -920,6 +923,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Home',
       planner: 'Route',
       forecast: '7d / Month',
+      ephemerides: 'Events',
       favorites: 'Places',
       settings: 'Settings',
     },
@@ -1227,6 +1231,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Accueil',
       planner: 'Parcours',
       forecast: '7j / Mois',
+      ephemerides: 'Éphém.',
       favorites: 'Lieux',
       settings: 'Réglages',
     },
@@ -1534,6 +1539,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Start',
       planner: 'Route',
       forecast: '7T / Monat',
+      ephemerides: 'Events',
       favorites: 'Orte',
       settings: 'Optionen',
     },
@@ -1841,6 +1847,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'Hjem',
       planner: 'Tur',
       forecast: '7d / Mnd',
+      ephemerides: 'Himmel',
       favorites: 'Steder',
       settings: 'Valg',
     },
@@ -2148,6 +2155,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: '首页',
       planner: '路线',
       forecast: '7日/月历',
+      ephemerides: '天象',
       favorites: '地点',
       settings: '设置',
     },
@@ -2455,6 +2463,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       home: 'ホーム',
       planner: 'ルート',
       forecast: '7日/月暦',
+      ephemerides: '天象',
       favorites: '場所',
       settings: '設定',
     },

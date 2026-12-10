@@ -8,6 +8,16 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.0.6] — 2026-12-10 (Build 7)
+### Novedades y mejoras
+- **Nueva pestaña `Efemérides` en la barra inferior (junto a `7d / Mes`):** buscador compacto plurianual (2, 5 o 10 años) para encontrar próximos eclipses solares y lunares visibles en tu ubicación (como el eclipse solar del 2 de agosto de 2027), superlunas, lluvias de estrellas y solsticios/equinoccios, con salto en 1 toque al instante exacto del máximo. En el plan Básico permite ejecutar cualquier consulta mostrando el **1.er resultado abierto** y los siguientes **bloqueados sin mostrar fecha ni hora** (desbloqueables con Pro).
+- **Motor astronómico a largo plazo (`astronomy-engine` · VSOP87/ELP2000 100 % offline):** eclipses solares locales exactos (totales, anulares y parciales), eclipses lunares de cualquier año, Superlunas, Microlunas, Luna Azul, Luna Negra, Equinoccios y Solsticios.
+- **Visor lunar hiperrealista con física óptica real:** las estrellas quedan estrictamente ocultas detrás de la Luna opaca (nunca a través del disco), el crepúsculo y el día integran la atmósfera por delante del astro (eliminando el disco negro artificial sobre cielo crepuscular), y los eclipses solares renderizan el Sol detrás de la Luna con corona solar, anillo de diamantes y oscurecimiento del cielo.
+- **Linterna por doble giro en pantalla apagada + Notificaciones de efemérides (hoy/mañana):** `PARTIAL_WAKE_LOCK` acotado, `maxReportLatencyUs = 0`, re-registro de sensor en `ACTION_SCREEN_OFF`, acción «Detener» en notificación y acceso a batería en Android; más aviso silencioso diario deduplicado cuando hoy o mañana haya efemérides.
+- **Visibilidad crepuscular calibrada, Ajustes simplificados y Tour de 13 pasos:** calibración de crecientes finas en crepúsculo (sin marcar `0%` indebidamente), retirada de controles duplicados en Ajustes (Rojo OLED manual, Modo Sencillo global y tarjeta de Tour), paso 1 recordando la visión nocturna humana sin frontal, paso 2 apuntando exactamente al botón Modo Sencillo y nuevo paso para la pestaña `Efemérides`.
+
+---
+
 ## [1.0.5] — 2026-12-09 (Build 6)
 ### Novedades y mejoras
 - **Simulación atmosférica realista día / crepúsculo / noche estrellada con marco cuadrado difuminado:** `RealisticMoonWidget` (en Inicio y en Zoom) y `MoonArcVisualizer` simulan el cielo real en un elegante marco cuadrado/rectangular de bordes suavemente difuminados según altura solar y nubosidad: cielo azul luminoso en días despejados con nubes blancas al sol o cielo gris encapotado en días cubiertos/lluviosos (fundiendo ópticamente la cara oscura lunar con la atmósfera diurna), degradados de crepúsculo dorado/azul y campo de estrellas brillantes en noches despejadas que se ocultan dinámicamente al paso de las nubes. 100% compatible con Visión Nocturna Roja OLED.

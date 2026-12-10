@@ -1,36 +1,30 @@
 <es-ES>
-- Cielo realista en el visor lunar: azul vivo de día, nubes blancas o gris encapotado, crepúsculo dorado y estrellas brillantes en noches despejadas (ocultas con nubes).
-- Visibilidad diurna calibrada (100% en día despejado con Luna llena, sin recomendar rutas nocturnas).
-- Tarjetas de Inicio reorganizadas sin duplicados, títulos claros, Modo Simplificado y minimizadores limpios a la derecha.
-- Arco Pro de 5 días, plan Básico mejorado (3 días + 1 min/día en Mes) y Pro Anual a 3,99 €/año.
+- Nueva pestaña Efemérides con buscador sencillo de próximos eclipses solares y lunares locales (incl. 2 ago 2027), superlunas, lluvias y solsticios (1.er resultado gratis; lista completa Pro).
+- Visor lunar hiperrealista: estrellas siempre detrás de la Luna opaca, crepúsculo atmosférico fiel y simulación en vivo del Sol tras la Luna en eclipses.
+- Avisos diarios de efemérides (hoy/mañana), linterna por giro reforzada con pantalla apagada, Ajustes simplificados y Tour de 13 pasos.
 </es-ES>
 <ca>
-- Cel realista al visor lunar: blau viu de dia, núvols blancs o gris tapat, crepuscle daurat i estrelles brillants en nits serenes (ocultes amb núvols).
-- Visibilitat diürna calibrada (100% en dia serè amb Lluna plena, sense recomanar rutes nocturnes).
-- Targetes d'Inici reorganitzades sense duplicats, títols clars, Mode Simplificat i minimitzadors nets a la dreta.
-- Arc Pro de 5 dies, pla Bàsic millorat (3 dies + 1 min/dia al Mes) i Pro Anual a 3,99 €/any.
+- Nova pestanya Efemèrides amb cercador senzill de pròxims eclipsis solars i lunars locals (incl. 2 ago 2027), superllunes, pluges i solsticis (1r resultat gratis; llista completa Pro).
+- Visor lunar hiperrealista: estrelles sempre darrere la Lluna opaca, crepuscle fidel a l'atmosfera i simulació del Sol rere la Lluna en eclipsis.
+- Avisos diaris d'efemèrides (avui/demà), llanterna per gir reforçada amb pantalla apagada, Ajustos simplificats i Tour de 13 passos.
 </ca>
 <de-DE>
-- Realistischer Himmel im Mond-Visier: klares Tagesblau, weiße/graue Wolken, goldene Dämmerung und helle Sterne in klaren Nächten (von Wolken verdeckt).
-- Kalibrierte Tagsichtbarkeit (100 % bei klarem Vollmondtag, nie als Nachttour empfohlen).
-- Startkarten ohne Duplikate neu geordnet, klare Titel, vereinfachter Modus und saubere Minimierer rechts.
-- 5-Tage-Pro-Bogen, Basis-Plan verbessert (3 Tage + 1 Min./Tag Monat) & Pro Jährlich 3,99 €/Jahr.
+- Neuer Tab „Events“ zum schnellen Suchen kommender Sonnen- & Mondfinsternisse (inkl. 2. Aug 2027), Supermonde, Meteore & Sonnenwenden (1. Treffer frei; volle Liste Pro).
+- Hyperrealistisches Mond-Visier: Sterne strikt hinter dem opaken Mond, echte Dämmerung & Live-Simulation von Sonnenfinsternissen.
+- Tägliche Ephemeriden-Hinweise, verbesserte Handgelenk-Lampe bei ausgeschaltetem Bildschirm, schlankere Einstellungen & 13-Schritte-Tour.
 </de-DE>
 <en-GB>
-- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
-- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
-- Reorganised Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimisers.
-- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
+- New Events tab with a compact finder for upcoming local solar & lunar eclipses (incl. 2 Aug 2027), supermoons, meteor showers & solstices (1st result free; full list Pro).
+- Hyper-realistic Moon viewer: stars strictly behind the opaque Moon, true twilight atmosphere & live Sun-behind-Moon eclipse simulation.
+- Daily today/tomorrow ephemeris notifications, wake-lock wrist-twist torch reliability, simplified Settings & 13-step Welcome Tour.
 </en-GB>
 <en-US>
-- Realistic sky in the Moon viewer: vivid daytime blue, sunlit white or overcast grey clouds, twilight glow & bright stars on clear nights (hidden by clouds).
-- Calibrated daytime Moon visibility (100% on a clear Full Moon day, never recommended as a night hike).
-- Reorganized Home cards with no duplicates, clear titles, Simplified Mode & clean right-aligned minimizers.
-- 5-day Pro arc, upgraded Basic plan (3 days + 1 min/day Month view) & Pro Annual at €3.99/year.
+- New Events tab with a compact finder for upcoming local solar & lunar eclipses (incl. Aug 2, 2027), supermoons, meteor showers & solstices (1st result free; full list Pro).
+- Hyper-realistic Moon viewer: stars strictly behind the opaque Moon, true twilight atmosphere & live Sun-behind-Moon eclipse simulation.
+- Daily today/tomorrow ephemeris notifications, wake-lock wrist-twist flashlight reliability, simplified Settings & 13-step Welcome Tour.
 </en-US>
 <fr-FR>
-- Ciel réaliste dans le viseur lunaire : bleu vif de jour, nuages blancs ou gris couvert, crépuscule doré et étoiles brillantes par nuit claire (masquées par les nuages).
-- Visibilité diurne calibrée (100 % par jour clair de Pleine Lune, sans recommandation nocturne).
-- Cartes d'Accueil réorganisées sans doublons, titres clairs, Mode Simplifié et boutons de réduction alignés à droite.
-- Arc Pro 5 jours, Basique enrichi (3 jours + 1 min/jour Mois) et Pro Annuel à 3,99 €/an.
+- Nouvel onglet Éphém. pour rechercher les prochaines éclipses solaires et lunaires locales (dont 2 août 2027), super lunes, météores et solstices (1er résultat gratuit ; liste complète Pro).
+- Viseur lunaire hyperréaliste : étoiles derrière la Lune opaque, crépuscule réaliste et simulation du Soleil derrière la Lune en éclipse.
+- Alertes d'éphémérides (aujourd'hui/demain), torche au poignet fiabilisée écran éteint, Réglages simplifiés et Tour en 13 étapes.
 </fr-FR>

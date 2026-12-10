@@ -29,8 +29,9 @@ export interface TourStrings {
   /** Botón dinámico en tarjeta Ventana Óptima (Bloque 0) */
   readonly cardToOptimal: string;
   readonly cardToNow: string;
-  /** Exactamente 12 pasos optimizados (Acto 1: Inicio 1-8 · Acto 2: Pestañas 9-12) */
+  /** Exactamente 13 pasos optimizados (Acto 1: Inicio 1-8 · Acto 2: Pestañas 9-13) */
   readonly steps: readonly [
+    TourStepCopy,
     TourStepCopy,
     TourStepCopy,
     TourStepCopy,
@@ -68,7 +69,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Bienvenido a MoonWalker',
-        body: 'Te orienta hora a hora sobre las condiciones reales para planificar caminatas y actividades nocturnas, estimando cuánta luz natural de Luna tendrás según el cielo real de tu ubicación.',
+        body: 'El ojo humano tiene una gran capacidad de visión nocturna: con buena luz de Luna a menudo puedes caminar con poco o ningún frontal. MoonWalker te orienta hora a hora sobre la claridad lunar y el cielo real de tu ubicación para planificar tus salidas.',
       },
       {
         title: 'Tu ubicación y Modo Sencillo',
@@ -113,15 +114,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: 7 días completos y calendario ilimitado entre meses',
       },
       {
+        title: 'Pestaña Efemérides · Buscador celeste',
+        body: 'Busca en segundos los próximos eclipses solares y lunares visibles en tu ubicación, superlunas, lluvias de estrellas o solsticios, y salta en 1 toque a su simulación exacta.',
+        proHint: 'Básico muestra el 1.er resultado · Pro desbloquea la lista completa',
+      },
+      {
         title: 'Pestaña Lugares · Comparativa en vivo',
         body: 'Guarda tus rutas, montes o miradores favoritos y compara al instante qué ubicación tiene hoy el mejor Moon Score.',
         proHint: 'Pro: ubicaciones guardadas ilimitadas',
       },
       {
         title: 'Ajustes y ¡ya dominas MoonWalker!',
-        body: 'Activa Modo Simplificado por tarjeta (o pliega bloques con ▴ en Inicio), Rojo OLED auto, linterna por giro de muñeca y relieve 30 m. Repite esta guía desde ? o Ajustes.',
+        body: 'Personaliza el Modo Sencillo tarjeta a tarjeta, el Rojo OLED automático al anochecer, alertas y efemérides de hoy/mañana, linterna por giro de muñeca y relieve 30 m. Cuando quieras repetir esta guía, pulsa ? en Inicio.',
         proHint: 'Pro: linterna por giro, relieve 30 m y barra fija',
-        iosBody: 'Activa Modo Simplificado por tarjeta (o pliega bloques con ▴ en Inicio), Rojo OLED auto, linterna por doble/triple toque trasero (Back Tap) o Botón Acción sin desbloquear el iPhone, y relieve 30 m.',
+        iosBody: 'Personaliza el Modo Sencillo tarjeta a tarjeta, el Rojo OLED automático al anochecer, alertas y efemérides, linterna por toque trasero (Back Tap) o Botón Acción sin desbloquear el iPhone, y relieve 30 m. Repite esta guía desde ? en Inicio.',
         iosProHint: 'Pro: linterna Back Tap / Botón de Acción y relieve 30 m',
       },
     ],
@@ -148,7 +154,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Benvingut a MoonWalker',
-        body: "T'orienta hora a hora sobre les condicions reals per planificar caminades i activitats nocturnes, estimant quanta llum natural de Lluna tindràs segons el cel real de la teva ubicació.",
+        body: "L'ull humà té una gran capacitat de visió nocturna: amb bona llum de Lluna sovint pots caminar amb poc o cap frontal. MoonWalker t'orienta hora a hora sobre la claredat lunar i el cel real de la teva ubicació per planificar les sortides.",
       },
       {
         title: 'La teva ubicació i Mode Senzill',
@@ -193,15 +199,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: 7 dies complets i navegació il·limitada entre mesos',
       },
       {
+        title: 'Pestanya Efemèrides · Cercador celeste',
+        body: "Cerca en segons els pròxims eclipsis solars i lunars visibles a la teva ubicació, superllunes, pluges d'estrelles o solsticis, i salta amb 1 toc a la simulació exacta.",
+        proHint: 'Bàsic mostra el 1r resultat · Pro desbloqueja tota la llista',
+      },
+      {
         title: 'Pestanya Llocs · Comparativa en viu',
         body: "Desa les teves rutes o miradors favorits i compara a l'instant quin lloc té avui el millor Moon Score.",
         proHint: 'Pro: ubicacions desades il·limitades',
       },
       {
         title: 'Ajustos i ja domines MoonWalker!',
-        body: "Activa Mode Simplificat per targeta (o plega blocs amb ▴ a Inici), Vermell OLED auto, llanterna per gir de canell i relleu 30 m. Repeteix aquesta guia des de ? o Ajustos.",
+        body: "Personalitza el Mode Senzill targeta a targeta, el Vermell OLED automàtic al vespre, alertes i efemèrides d'avui/demà, llanterna per gir de canell i relleu 30 m. Quan vulguis repetir aquesta guia, prem ? a Inici.",
         proHint: 'Pro: llanterna per gir, relleu 30 m i barra fixa',
-        iosBody: "Activa Mode Simplificat per targeta (o plega blocs amb ▴ a Inici), Vermell OLED auto, llanterna amb doble/triple toc posterior (Back Tap) o Botó d'Acció sense desbloquejar l'iPhone, i relleu 30 m.",
+        iosBody: "Personalitza el Mode Senzill targeta a targeta, el Vermell OLED automàtic al vespre, alertes i efemèrides, llanterna amb toc posterior (Back Tap) o Botó d'Acció sense desbloquejar l'iPhone, i relleu 30 m. Repeteix la guia des de ? a Inici.",
         iosProHint: "Pro: llanterna Back Tap / Botó d'Acció i relleu 30 m",
       },
     ],
@@ -228,7 +239,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Welcome to MoonWalker',
-        body: 'Hour-by-hour guidance to plan night walks and outdoor activities based on how much natural moonlight and clear sky you will actually have at your location.',
+        body: 'Human eyes have remarkable natural night vision: under enough moonlight you can often hike and navigate with little or no headlamp. MoonWalker gives hour-by-hour moonlight and sky guidance at your location.',
       },
       {
         title: 'Your Location & Easy Mode',
@@ -273,15 +284,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: full 7-day forecast & unlimited month browsing',
       },
       {
+        title: 'Events Tab · Ephemerides Finder',
+        body: 'Search upcoming local solar & lunar eclipses, supermoons, meteor showers, or solstices over 2–10 years and jump in 1 tap straight to their live simulation peak.',
+        proHint: 'Basic unlocks the 1st result · Pro unlocks the full list',
+      },
+      {
         title: 'Places Tab · Live Comparison',
         body: 'Save your favorite trails or viewpoints and compare at a glance which spot has the highest Moon Score tonight.',
         proHint: 'Pro: unlimited saved locations',
       },
       {
         title: 'Settings & You’ve Mastered It!',
-        body: 'Enable Simplified Mode per card (or fold blocks with ▴ on Home), auto OLED Red, wrist-twist torch, and 30m terrain relief. Replay anytime via ? or Settings.',
+        body: 'Fine-tune Easy Mode per card, auto OLED Red at dusk, today/tomorrow ephemeris alerts, wrist-twist flashlight, and 30m terrain relief. Tap ? on Home anytime to replay this guide.',
         proHint: 'Pro: wrist-twist torch, 30m terrain & top bar',
-        iosBody: 'Enable Simplified Mode per card (or fold blocks with ▴ on Home), auto OLED Red, flashlight via Double/Triple Back Tap or Action Button without unlocking iPhone, and 30m terrain.',
+        iosBody: 'Fine-tune Easy Mode per card, auto OLED Red at dusk, ephemeris alerts, flashlight via Back Tap or Action Button without unlocking iPhone, and 30m terrain. Tap ? on Home anytime to replay.',
         iosProHint: 'Pro: Back Tap / Action Button torch & 30m terrain',
       },
     ],
@@ -308,7 +324,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Bienvenue dans MoonWalker',
-        body: "Vous guide heure par heure pour planifier vos sorties nocturnes selon la lumière lunaire réelle et la météo de votre lieu.",
+        body: "L'œil humain possède une excellente vision nocturne : avec assez de lumière lunaire, on peut souvent marcher avec peu ou pas de lampe frontale. MoonWalker vous guide heure par heure selon la vraie clarté lunaire et la météo de votre lieu.",
       },
       {
         title: 'Votre lieu et Mode Simple',
@@ -353,15 +369,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro : prévisions 7 jours et navigation illimitée entre mois',
       },
       {
+        title: 'Onglet Éphém. · Recherche céleste',
+        body: "Trouvez en un instant les prochaines éclipses solaires et lunaires visibles chez vous, super lunes, météores ou solstices, et sautez en 1 clic vers leur simulation exacte.",
+        proHint: 'Basique affiche le 1er résultat · Pro débloque toute la liste',
+      },
+      {
         title: 'Onglet Lieux · Comparateur en direct',
         body: "Enregistrez vos sentiers ou sommets favoris et comparez immédiatement quel lieu offre le meilleur Moon Score ce soir.",
         proHint: 'Pro : lieux enregistrés illimités',
       },
       {
         title: 'Réglages et vous maîtrisez tout !',
-        body: "Activez le Mode Simplifié par carte (ou repliez les blocs avec ▴ sur Accueil), Rouge OLED auto, torche au poignet et relief 30 m. Revoir via ? ou Réglages.",
+        body: "Personnalisez le Mode Simple carte par carte, le Rouge OLED auto au crépuscule, les alertes d'éphémérides, la torche au poignet et le relief 30 m. Rejouez ce guide via ? sur l'Accueil.",
         proHint: 'Pro : torche au poignet, relief 30 m et barre fixe',
-        iosBody: "Activez le Mode Simplifié par carte (ou repliez avec ▴ sur Accueil), Rouge OLED auto, torche par double/triple toucher au dos (Back Tap) ou Bouton Action sans déverrouiller l'iPhone, et relief 30 m.",
+        iosBody: "Personnalisez le Mode Simple carte par carte, le Rouge OLED auto, les éphémérides, la torche par toucher au dos (Back Tap) ou Bouton Action sans déverrouiller l'iPhone, et le relief 30 m. Rejouez via ? sur l'Accueil.",
         iosProHint: 'Pro : torche Back Tap / Bouton Action et relief 30 m',
       },
     ],
@@ -388,7 +409,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Willkommen bei MoonWalker',
-        body: 'Zeigt dir Stunde für Stunde die realen Bedingungen für Nachtwanderungen und Himmelsbeobachtungen – basierend auf echtem Mondlicht und Wetter an deinem Ort.',
+        body: 'Das menschliche Auge hat ein erstaunliches Nachtsehen: Bei genügend Mondlicht kannst du oft mit wenig oder ganz ohne Stirnlampe wandern. MoonWalker zeigt dir Stunde für Stunde Mondlicht und Wetter an deinem Ort.',
       },
       {
         title: 'Standort & Einfacher Modus',
@@ -433,15 +454,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: volle 7-Tage-Vorschau & unbegrenzter Monatswechsel',
       },
       {
+        title: 'Tab Events · Ephemeriden-Suche',
+        body: 'Suche kommende Sonnen- & Mondfinsternisse an deinem Standort, Supermonde, Meteore oder Sonnenwenden über 2–10 Jahre und springe per Tipp direkt zur Simulation.',
+        proHint: 'Basis zeigt den 1. Treffer · Pro schaltet alle Ergebnisse frei',
+      },
+      {
         title: 'Tab Orte · Live-Vergleich',
         body: 'Speichere deine Lieblingsgipfel oder Aussichtspunkte und vergleiche sofort, wo heute der beste Moon Score herrscht.',
         proHint: 'Pro: unbegrenzte gespeicherte Orte',
       },
       {
         title: 'Einstellungen & schon fertig!',
-        body: 'Vereinfachter Modus je Karte (oder Blöcke auf Start mit ▴ einklappen), Auto-Rotlicht, Handgelenk-Lampe & 30-m-Relief. Wiederholen jederzeit über ? oder Einstellungen.',
+        body: 'Feinabstimmung für Einfachen Modus je Karte, Auto-Rotlicht bei Dämmerung, Ephemeriden-Hinweise, Handgelenk-Lampe und 30-m-Relief. Tippe auf Start jederzeit auf ?, um diese Tour zu wiederholen.',
         proHint: 'Pro: Handgelenk-Lampe, 30-m-Relief & Statusleiste',
-        iosBody: 'Vereinfachter Modus je Karte (oder mit ▴ einklappen), Auto-Rotlicht, Taschenlampe per Doppel-/Dreifachtipp auf die Rückseite (Back Tap) oder Aktionstaste ohne Entsperren, plus 30-m-Relief.',
+        iosBody: 'Einfacher Modus je Karte, Auto-Rotlicht, Ephemeriden-Hinweise, Taschenlampe per Back Tap oder Aktionstaste ohne Entsperren und 30-m-Relief. Wiederholen jederzeit über ? auf Start.',
         iosProHint: 'Pro: Back-Tap-/Aktionstasten-Lampe & 30-m-Relief',
       },
     ],
@@ -468,7 +494,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Velkommen til MoonWalker',
-        body: 'Gir deg time-for-time oversikt over ekte månelys og værforhold for nattvandring og utendørsaktiviteter der du er.',
+        body: 'Menneskeøyet har imponerende nattsyn: med nok månelys kan du ofte gå tur med lite eller ingen hodelykt. MoonWalker gir deg time-for-time oversikt over ekte månelys og himmelforhold der du er.',
       },
       {
         title: 'Stedet ditt og Enkel modus',
@@ -513,15 +539,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: full 7-dagersprognose og ubegrenset månedsbytte',
       },
       {
+        title: 'Himmel-fane · Efemeridesøk',
+        body: 'Søk raskt etter kommende lokale sol- og måneformørkelser, supermåner, meteorsvermer eller solverv, og hopp direkte til toppen i simulatoren med 1 trykk.',
+        proHint: 'Basis viser 1. treff · Pro åpner hele listen',
+      },
+      {
         title: 'Steder-fane · Direkte sammenligning',
         body: 'Lagre favorittstier og utsiktspunkter og se med ett blikk hvilket sted som har høyest Moon Score i kveld.',
         proHint: 'Pro: ubegrenset antall lagrede steder',
       },
       {
         title: 'Innstillinger – du kan alt nå!',
-        body: 'Forenklet modus per kort (eller minimer blokker med ▴ på Hjem), auto-rødt nattsyn, håndleddslykt og 30 m terreng. Gjenta via ? eller Innstillinger.',
+        body: 'Tilpass Enkel modus per kort, auto-rødt nattsyn ved skumring, varsler for dagens/morgendagens efemerider, håndleddslykt og 30 m terreng. Gjenta guiden når som helst via ? på Hjem.',
         proHint: 'Pro: håndleddslykt, 30 m terreng og topplinje',
-        iosBody: 'Forenklet modus per kort (eller minimer med ▴), auto-rødt nattsyn, lommelykt med dobbelt/trippelt trykk på baksiden (Back Tap) eller Handlingsknapp uten å låse opp iPhone, og 30 m terreng.',
+        iosBody: 'Tilpass Enkel modus per kort, auto-rødt nattsyn, efemeridevarsler, lommelykt med Back Tap eller Handlingsknapp uten å låse opp iPhone, og 30 m terreng. Gjenta via ? på Hjem.',
         iosProHint: 'Pro: Back Tap / Handlingsknapp-lykt og 30 m terreng',
       },
     ],
@@ -548,7 +579,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: '欢迎使用 MoonWalker',
-        body: '按小时评估你所在位置的自然月光与实时天气，帮助你轻松规划夜间徒步、观星与户外活动。',
+        body: '人眼天生具备出色的暗视觉能力：在充足的月光下，你常常几乎不需要甚至完全不用头灯就能看清山路。MoonWalker 按小时预测你所在位置的自然月光与实时天气，助你规划夜行。',
       },
       {
         title: '切换位置与简洁模式',
@@ -593,15 +624,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro：完整 7 天预报与自由切换任意月份',
       },
       {
+        title: '天象标签 · 快捷检索',
+        body: '一键查询未来 2–10 年本地可见的日食、月食、超级月亮、流星雨或节气，并直接跳转至食甚/极大时刻的实时模拟。',
+        proHint: '基础版显示第 1 条结果 · Pro 解锁完整列表',
+      },
+      {
         title: '地点标签 · 实时对比',
         body: '收藏常去的山路或观景点，一眼对比今晚哪里拥有最高 Moon Score。',
         proHint: 'Pro：无限收藏地点',
       },
       {
         title: '设置与轻松上手！',
-        body: '按卡片开启精简模式（或在主页点 ▴ 折叠板块），自定义自动红光、甩腕手电与 30 米地形。随时可在 ? 或设置重播引导。',
+        body: '按卡片微调简洁模式、黄昏自动红光、今日/明日天象提醒、甩腕手电与 30 米地形。随时点击主页的 ? 即可重播引导。',
         proHint: 'Pro：甩腕手电、30 米地形与常驻顶栏',
-        iosBody: '按卡片开启精简模式（或在主页点 ▴ 折叠板块），自动红光，以及无需解锁 iPhone 的轻点背面两/三下（Back Tap）或操作按钮调光手电与 30 米地形。',
+        iosBody: '按卡片微调简洁模式、黄昏自动红光、天象提醒，以及无需解锁 iPhone 的背面轻点（Back Tap）或操作按钮手电与 30 米地形。随时点击主页 ? 重播引导。',
         iosProHint: 'Pro：背面轻点/操作按钮手电与 30 米地形',
       },
     ],
@@ -628,7 +664,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'MoonWalkerへようこそ',
-        body: '現在地の月明かりと実際の天気を1時間ごとに予測し、ナイトハイクや夜間アクティビティの計画をサポートします。',
+        body: '人の目には優れた暗視能力があり、十分な月明かりがあればヘッドライトをほとんど使わず歩けることも少なくありません。MoonWalkerは現在地の月明かりと空の状況を1時間ごとに案内します。',
       },
       {
         title: '地点切替とシンプルモード',
@@ -673,15 +709,20 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro：7日間完全予報＆月移動を無制限開放',
       },
       {
+        title: '天象タブ · 天文イベント検索',
+        body: '現在地で見られる今後の日食・月食・スーパームーン・流星群・至点/分点を数秒で検索し、1タップで最大時刻の再現へジャンプできます。',
+        proHint: '基本プランは最初の1件を表示 · Proで全結果を解放',
+      },
+      {
         title: '場所タブ · リアルタイム比較',
         body: 'お気に入りの山道や展望地を保存し、今夜もっともスコアが高い場所を一目で比較できます。',
         proHint: 'Pro：保存地点を無制限登録',
       },
       {
         title: '設定とマスター完了！',
-        body: 'カード別のシンプル表示（ホームで ▴ 折りたたみ可）、自動レッド夜視、手首ひねりライト、30m実地形を設定可能。? や設定からいつでも再再生できます。',
+        body: 'カード別のシンプル表示、日没時の自動レッド夜視、今日/明日の天文通知、手首ひねりライト、30m実地形を設定可能。ガイドの再再生はホームの ? からいつでも行えます。',
         proHint: 'Pro：手首ライト・30m地形・常駐バー',
-        iosBody: 'カード別のシンプル表示（▴ 折りたたみ可）、自動レッド夜視、ロック解除不要の背面タップ（Back Tap）やアクションボタン調光ライト、30m実地形を設定可能。',
+        iosBody: 'カード別のシンプル表示、自動レッド夜視、天文通知、ロック解除不要の背面タップ（Back Tap）やアクションボタンライト、30m実地形を設定可能。ホームの ? からいつでも再再生できます。',
         iosProHint: 'Pro：背面タップ/アクションボタンライト・30m地形',
       },
     ],

@@ -17,7 +17,7 @@ import {
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import type { SavedLocation, UserSettings } from '@/domain/models';
 
-export type AppTab = 'home' | 'planner' | 'forecast' | 'favorites' | 'settings';
+export type AppTab = 'home' | 'planner' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
 
 export interface HomeCollapsedBlocks {
   readonly optimal: boolean;
@@ -54,6 +54,8 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly terrainMode: TerrainMode;
   /** Preferencias de eventos celestes en calendario e Inicio */
   readonly celestialEvents: CelestialEventPrefs;
+  /** Mostrar notificación diaria cuando hoy o mañana haya efemérides astronómicas */
+  readonly ephemerisNotificationsEnabled: boolean;
   /** Notificación silenciosa fija de 1 línea en la barra de estado (Android · Pro) */
   readonly persistentStatusBarEnabled: boolean;
   /** Encender/apagar linterna con doble giro de muñeca izq.↔der. incluso en segundo plano (Android · Pro) */
@@ -96,6 +98,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   language: getDefaultLanguage(),
   terrainMode: 'flat',
   celestialEvents: DEFAULT_CELESTIAL_PREFS,
+  ephemerisNotificationsEnabled: true,
   persistentStatusBarEnabled: false,
   wristTorchGestureEnabled: false,
   wristTorchBrightnessPercent: 100,

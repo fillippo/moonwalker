@@ -72,31 +72,49 @@ export function calculateDaytimeMoonVisibility(
   const cosElong = clamp(1 - 2 * moon.illuminationFraction, -1, 1);
   const elongationDeg = (Math.acos(cosElong) * 180) / Math.PI;
 
-  // Factor de elongación: por debajo de ~20° se pierde en el resplandor solar; óptimo >= 115°
-  const elongationFactor = clamp((elongationDeg - 20) / (115 - 20), 0, 1);
+  // Factor de elongación solar calibrado:
+  // - De día pleno (Sol >= +5°), el resplandor solar oculta crecientes por debajo de ~18° (óptimo >= 110°).
+  // - En crepúsculo (Sol <= 0°), el Sol ya está bajo el horizonte y crecientes finas de 10°–20° son
+  //   claramente visibles a simple vista (límite de Danjon ~7°, óptimo crepuscular ~65°).
+  const dayGlareBlend = clamp((moon.sunAltitudeDeg + 4) / 9, 0, 1);
+  const minElongDeg = 7 + dayGlareBlend * 11; // 7° en crepúsculo -> 18° de día
+  const optElongDeg = isTwilight ? 65 : 110;
+  const elongationFactor = clamp(
+    (elongationDeg - minElongDeg) / Math.max(1, optElongDeg - minElongDeg),
+    0,
+    1,
+  );
 
-  // Factor de brillo superficial del disco lunar
-  const illumFactor = Math.pow(clamp(moon.illuminationFraction, 0, 1), 0.72);
+  // Factor perceptual de brillo superficial del disco lunar (respuesta logarítmica ocular más sensible en crepúsculo)
+  const illumGamma = isTwilight ? 0.48 : 0.68;
+  const illumFactor = Math.pow(clamp(moon.illuminationFraction, 0, 1), illumGamma);
 
   // Factor de contraste frente al cielo diurno:
-  // - En crepúsculo (<= 0°) el cielo es oscuro (1.0).
-  // - A pleno mediodía (+60°), las fases finas o medias pierden contraste por el brillo azul del cielo,
-  //   mientras que una Luna llena (100%) en día completamente despejado alcanza el 100% de visibilidad diurna
-  //   (referencia máxima diurna), manteniendo siempre Walking Score = 0 para no recomendarla como ruta nocturna.
+  // - En crepúsculo (<= 0°) el cielo se oscurece progresivamente (1.0).
+  // - De día, las fases finas o medias pierden contraste por la dispersión Rayleigh, mientras que una
+  //   Luna llena (100%) en día completamente despejado alcanza el 100% de visibilidad diurna (referencia máxima),
+  //   manteniendo siempre Walking Score = 0 para no recomendarla como ruta nocturna.
   const sunGlare = moon.sunAltitudeDeg <= 0 ? 0 : clamp(moon.sunAltitudeDeg / 60, 0, 1);
   const skyContrastFactor = 1.0 - sunGlare * 0.36 * (1 - illumFactor * illumFactor);
 
-  // Extinción atmosférica cerca del horizonte (hasta 15° de altura)
-  const altitudeAirmassFactor = clamp(moon.position.altitudeDeg / 15, 0, 1);
+  // Transmisión atmosférica / masa de aire cerca del horizonte (0°..15°):
+  // A +2° la extinción reduce la señal aprox. a la mitad (no a ~13%), alcanzando 100% a partir de 15°.
+  const altNorm = clamp(moon.position.altitudeDeg / 15, 0, 1);
+  const altitudeAirmassFactor =
+    moon.position.altitudeDeg <= 0 ? 0 : 0.26 + 0.74 * Math.pow(altNorm, 0.55);
 
   // Transparencia atmosférica y nubosidad
   const clearSkyFrac = 1 - clamp(weather.cloudsPercent, 0, 100) / 100;
   const visFrac = normalizeVisibility(weather.visibilityMeters) / 100;
   const weatherFactor = clearSkyFrac * 0.78 + visFrac * 0.22;
 
+  const baseWeight = isTwilight
+    ? 0.58 * illumFactor + 0.42 * elongationFactor
+    : 0.55 * illumFactor + 0.45 * elongationFactor;
+
   let raw =
     100 *
-    (0.55 * illumFactor + 0.45 * elongationFactor) *
+    baseWeight *
     skyContrastFactor *
     altitudeAirmassFactor *
     weatherFactor;
