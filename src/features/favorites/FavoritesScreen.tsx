@@ -6,6 +6,7 @@ import {
   LocateFixed,
   Lock,
   MapPin,
+  Navigation,
   Plus,
   Search,
   Trash2,
@@ -22,6 +23,7 @@ import {
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { openExternalDirections } from '@/core/utils/deepLink';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -33,7 +35,7 @@ interface RankedLocationEntry {
 }
 
 export const FavoritesScreen: React.FC = () => {
-  const { lang, t } = useI18n();
+  const { lang, t, v12 } = useI18n();
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
   const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
   const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
@@ -434,6 +436,31 @@ export const FavoritesScreen: React.FC = () => {
                           {meta.shortLabel}
                         </div>
                       </div>
+                    )}
+
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        aria-label={`${v12.directionsBtn} · ${location.name}`}
+                        title={v12.directionsBtn}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openExternalDirections(location.latitude, location.longitude, location.name);
+                        }}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '10px',
+                          border: '1px solid var(--mw-border)',
+                          background: 'var(--mw-surface-subtle)',
+                          color: 'var(--mw-gold)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Navigation size={14} />
+                      </button>
                     )}
 
                     {isPro && savedLocations.length > 1 && (

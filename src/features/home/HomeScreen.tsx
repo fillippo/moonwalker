@@ -552,11 +552,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [isLiveTracking, nowIndex, maxViewStart]);
 
-  // Al iniciar, cambiar de fecha/ubicación o saltar desde Planificador/Calendario:
-  // - Si hay salto explícito (jumpToUtcMs), ir a esa hora exacta.
-  // - Si es Hoy y "Ahora" está dentro del rango, orientar por defecto en la hora actual ("Ahora").
-  // - Para fechas futuras, abrir en el inicio de la Ventana Óptima de esa noche.
+  // Al iniciar, cambiar de fecha/ubicación o saltar desde Planificador/Calendario/Deep Link:
+  // - Si hay salto explícito (jumpToUtcMs), ir a esa hora exacta y NO resetear al limpiarse jumpToUtcMs.
+  // - Si cambia la fecha o ubicación sin salto explícito, orientar en "Ahora" (hoy) o Ventana Óptima (futuro).
+  const lastJumpContextKeyRef = useRef<string>('');
   useEffect(() => {
+    const contextKey = `${selectedDateIso}|${location.id}|${viewingToday}`;
     if (jumpToUtcMs !== null) {
       let closest = defaultViewStart;
       let bestDiff = Infinity;
@@ -575,9 +576,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       setViewStartIndex(targetViewStart);
       setSelectedIndex(closest);
       setExactMomentUtcMs(jumpToUtcMs);
+      lastJumpContextKeyRef.current = contextKey;
       clearJumpToUtcMs();
       return;
     }
+
+    if (lastJumpContextKeyRef.current === contextKey) {
+      return;
+    }
+    lastJumpContextKeyRef.current = contextKey;
 
     setIsLiveTracking(false);
     setExactMomentUtcMs(null);

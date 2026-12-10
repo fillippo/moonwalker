@@ -1,11 +1,13 @@
 /**
- * Generador automático de Assets Oficiales de Google Play para MoonWalker:
- * - 5 capturas promocionales (1080x1920 PNG) en cada idioma (ES / EN / FR / DE) usando la app REAL
- * - Feature Graphic (1024x500 PNG) en los 4 idiomas (ES / EN / FR / DE)
- * - Icono oficial recortado a 512x512 PNG
+ * Generador automático de Assets Oficiales de Google Play para MoonWalker (v1.0.6+):
+ * - 8 capturas promocionales de alto impacto (1080x1920 PNG) en 5 idiomas (ES / CA / EN / FR / DE)
+ *   usando la app REAL + diapositiva comparativa Base Gratis vs. Pro
+ * - Feature Graphic cinematográfico (1024x500 PNG) en 5 idiomas (ES / CA / EN / FR / DE)
+ * - Icono oficial recortado a 512x512 PNG (si se pasa --icon)
+ * - Sincroniza automáticamente el pack español listo para subir en store_assets/google_play/SUBIR_A_PLAY_CONSOLE/
  *
  * Uso:
- *   node scripts/generate-store-assets.mjs [--icon <path>] [--banner <path>]
+ *   node scripts/generate-store-assets.mjs [--icon <path>] [--banner <path>] [--langs es,ca,en,fr,de]
  */
 
 import { execFile } from 'node:child_process';
@@ -23,12 +25,21 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT, 'dist');
 const OUT_DIR = path.join(ROOT, 'store_assets', 'google_play');
+const READY_DIR = path.join(OUT_DIR, 'SUBIR_A_PLAY_CONSOLE');
 
 const EDGE_PATHS = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ];
+
+// Fechas astronómicas exactas para capturas ultra-vistosas:
+// 1) Noche de Luna Llena radiante (98.8% luz, +57.1° altitud en Montseny)
+const FULL_MOON_DATE_ISO = '2026-12-24';
+const FULL_MOON_UTC_MS = 1798151400000; // 2026-12-24T22:30:00Z
+// 2) Eclipse Solar Total del 2 de agosto de 2027 en Málaga (100% totalidad + corona)
+const ECLIPSE_DATE_ISO = '2027-08-02';
+const ECLIPSE_UTC_MS = 1817196538000; // 2027-08-02T08:48:58Z
 
 function findBrowser() {
   for (const p of EDGE_PATHS) {
@@ -44,6 +55,10 @@ function parseArg(flag) {
 
 const ICON_SRC = parseArg('--icon');
 const BANNER_SRC = parseArg('--banner');
+const LANGS_ARG = parseArg('--langs');
+const TARGET_LANGS = LANGS_ARG
+  ? LANGS_ARG.split(',').map((s) => s.trim()).filter(Boolean)
+  : ['es', 'ca', 'en', 'fr', 'de'];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -52,262 +67,638 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
 };
 
+const FULL_MOON_URL = `/?date=${FULL_MOON_DATE_ISO}&t=${FULL_MOON_UTC_MS}`;
+const ECLIPSE_MALAGA_URL = `/?lat=36.7213&lon=-4.4214&name=M%C3%A1laga&date=${ECLIPSE_DATE_ISO}&t=${ECLIPSE_UTC_MS}`;
+
 const SLIDES = {
   es: [
     {
-      file: '01_home_optimal.png',
-      badge: 'MOON WALKING SCORE · GRATIS',
-      title: '¿Vale la pena caminar hoy?',
-      subtitle: 'Luna realista con clima, Score 0–100 y simulador horario estable',
+      file: '01_home_moon_score.png',
+      badge: 'GRATIS · SIN ANUNCIOS · MOON SCORE',
+      title: 'Camina bajo la Luna sin frontal',
+      subtitle: 'Luna hiperrealista, clima en vivo, Score 0–100 y tu ventana óptima al instante',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 0,
       nightVision: false,
       proPreview: false,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '02_simulator_compass.png',
-      badge: 'BRÚJULA 3D · CONDICIONES · ZOOM',
-      title: 'Localiza la Luna y lee todo en grande',
-      subtitle: 'Brújula 3D (1/día gratis · ∞ Pro), texto de condiciones y zoom táctil',
+      file: '02_solar_eclipse_live.png',
+      badge: 'ECLIPSE SOLAR 2027 · SIMULACIÓN REAL',
+      title: 'Vive los eclipses antes de que ocurran',
+      subtitle: 'Simulación física exacta del Sol tras la Luna, corona solar y oscurecimiento real',
       tabIndex: 0,
-      scrollY: 790,
+      scrollY: 225,
       nightVision: false,
       proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
     },
     {
-      file: '03_route_planner.png',
-      badge: 'MOONWALKER PRO · PLANIFICADOR',
-      title: 'Rutas de 30 min hasta 8 horas',
-      subtitle: 'Calcula tu tramo óptimo a medida con recordatorios .ics (Pro)',
-      tabIndex: 1,
+      file: '03_ephemerides_finder.png',
+      badge: 'NUEVO · EFEMÉRIDES Y CALENDARIO VIVO',
+      title: 'Eclipses, superlunas y lluvia de estrellas',
+      subtitle: 'Buscador plurianual 100% offline y suscripción viva webcal:// para tu agenda (Pro)',
+      tabIndex: 3,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
     },
     {
-      file: '04_forecast_7d.png',
-      badge: 'MOONWALKER PRO · 7 DÍAS Y MES',
-      title: 'Elige la mejor noche del mes',
-      subtitle: '48h gratis · Pronóstico 7 días y calendario lunar mensual en Pro',
+      file: '04_route_gpx_planner.png',
+      badge: 'IMPORTADOR .GPX · SEGURIDAD GPS',
+      title: 'Planifica rutas de Wikiloc y Komoot',
+      subtitle: 'Importa tus tracks .gpx, estima duración nocturna y comparte tu GPS por WhatsApp',
+      tabIndex: 1,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_calendar_magic_radar.png',
+      badge: 'MOONWALKER PRO · CALENDARIO Y RADAR',
+      title: 'Encuentra la próxima Noche Mágica',
+      subtitle: '3 días gratis · Calendario mensual completo y Radar de fines de semana en Pro',
       tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
+      forecastViewMode: 'month',
     },
     {
-      file: '05_red_night_vision.png',
-      badge: 'VISIÓN NOCTURNA OLED',
-      title: 'Cero deslumbramiento en ruta',
-      subtitle: 'Negro puro #000 (15 min/día gratis · ilimitado y automático en Pro)',
+      file: '06_compass_3d_terrain.png',
+      badge: 'BRÚJULA 3D · RELIEVE 30M · ZOOM',
+      title: 'Sabe exactamente por dónde saldrá la Luna',
+      subtitle: 'Brújula 3D, horizonte real con relieve 30m (Pro) y tarjetas con zoom táctil',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 790,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_oled_red_night_vision.png',
+      badge: 'ROJO OLED #000 · LINTERNA SIN TOCAR',
+      title: 'Protege tu visión nocturna en montaña',
+      subtitle: 'Filtro rojo puro #000, modo automático al ocaso y linterna por doble giro de muñeca',
+      tabIndex: 0,
+      scrollY: 0,
       nightVision: true,
       proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '08_free_vs_pro_value.png',
+      type: 'comparison',
+      badge: 'SIN ANUNCIOS · SIN CUENTAS · 100% PRIVADO',
+      title: 'Gratis para empezar. Irresistible en Pro.',
+      subtitle: 'Todo lo esencial es gratis para siempre. Desbloquea el pack completo por menos que un café.',
+      baseHeading: 'VERSIÓN BASE',
+      basePrice: 'Gratis',
+      baseTag: '0 anuncios · Para siempre',
+      baseItems: [
+        'Moon Score 0–100 + Luna hiperrealista con clima',
+        'Simulador horario 48h + pronóstico de 3 días',
+        'Importar tracks .gpx (Wikiloc/Komoot) para hoy',
+        'Botón «Cómo llegar» y enviar GPS por WhatsApp',
+        '1.ª efeméride astronómica + 15 min/día Rojo OLED',
+      ],
+      proHeading: 'MOONWALKER PRO',
+      proPrice: '3,99 €/año',
+      proAlt: 'o 11,99 € pago único vitalicio',
+      proTag: 'Desbloqueo total',
+      proItems: [
+        'Eclipses solares y lunares plurianuales + webcal://',
+        'Calendario mensual completo + Radar Noche Mágica',
+        'Relieve real 30m, 7 días + simulador arco 5 días',
+        'Rojo OLED ilimitado + linterna doble giro de muñeca',
+        'Tarjetas Stories 9:16, rutas 30m–8h y lugares ∞',
+      ],
+      footerNote: 'Cálculo astronómico 100% offline · Funciona sin cobertura en alta montaña',
+    },
+  ],
+  ca: [
+    {
+      file: '01_home_moon_score.png',
+      badge: 'GRATIS · SENSE ANUNCIS · MOON SCORE',
+      title: 'Camina sota la Lluna sense frontal',
+      subtitle: 'Lluna hiperrealista, clima en viu, Score 0–100 i la teva finestra òptima a l’instant',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: false,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '02_solar_eclipse_live.png',
+      badge: 'ECLIPSI SOLAR 2027 · SIMULACIÓ REAL',
+      title: 'Viu els eclipsis abans que passin',
+      subtitle: 'Simulació física exacta del Sol darrere la Lluna, corona solar i cel fosc real',
+      tabIndex: 0,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
+    },
+    {
+      file: '03_ephemerides_finder.png',
+      badge: 'NOU · EFEMÈRIDES I CALENDARI VIU',
+      title: 'Eclipsis, superllunes i pluges d’estels',
+      subtitle: 'Cercador plurianual 100% offline i subscripció viva webcal:// per a la teva agenda (Pro)',
+      tabIndex: 3,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+    },
+    {
+      file: '04_route_gpx_planner.png',
+      badge: 'IMPORTADOR .GPX · SEGURETAT GPS',
+      title: 'Planifica rutes de Wikiloc i Komoot',
+      subtitle: 'Importa tracks .gpx, estima durada nocturna i comparteix el GPS per WhatsApp',
+      tabIndex: 1,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_calendar_magic_radar.png',
+      badge: 'MOONWALKER PRO · CALENDARI I RADAR',
+      title: 'Troba la propera Nit Màgica',
+      subtitle: '3 dies gratis · Calendari mensual complet i Radar de caps de setmana a Pro',
+      tabIndex: 2,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      forecastViewMode: 'month',
+    },
+    {
+      file: '06_compass_3d_terrain.png',
+      badge: 'BRÚIXOLA 3D · RELLEU 30M · ZOOM',
+      title: 'Sàpigues exactament per on surt la Lluna',
+      subtitle: 'Brúixola 3D, horitzó real amb relleu 30m (Pro) i targetes amb zoom tàctil',
+      tabIndex: 0,
+      scrollY: 790,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_oled_red_night_vision.png',
+      badge: 'VERMELL OLED #000 · LLANTERNA SENSE TOCAR',
+      title: 'Protegeix la visió nocturna a muntanya',
+      subtitle: 'Filtre vermell pur #000, mode automàtic al capvespre i llanterna amb gir de canell',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: true,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '08_free_vs_pro_value.png',
+      type: 'comparison',
+      badge: 'SENSE ANUNCIS · SENSE COMPTES · 100% PRIVAT',
+      title: 'Gratis per començar. Irresistible en Pro.',
+      subtitle: 'Tot l’essencial és gratis per sempre. Desbloqueja el pack complet per molt poc.',
+      baseHeading: 'VERSIÓ BASE',
+      basePrice: 'Gratis',
+      baseTag: '0 anuncis · Per sempre',
+      baseItems: [
+        'Moon Score 0–100 + Lluna hiperrealista amb clima',
+        'Simulador horari 48h + pronòstic de 3 dies',
+        'Importar tracks .gpx (Wikiloc/Komoot) per avui',
+        'Botó «Com arribar» i enviar GPS per WhatsApp',
+        '1a efemèride astronòmica + 15 min/dia Vermell OLED',
+      ],
+      proHeading: 'MOONWALKER PRO',
+      proPrice: '3,99 €/any',
+      proAlt: 'o 11,99 € pagament únic vitalici',
+      proTag: 'Desbloqueig total',
+      proItems: [
+        'Eclipsis solars i lunars plurianuals + webcal://',
+        'Calendari mensual complet + Radar Nit Màgica',
+        'Relleu real 30m, 7 dies + simulador arc 5 dies',
+        'Vermell OLED il·limitat + llanterna gir de canell',
+        'Targetes Stories 9:16, rutes 30m–8h i llocs ∞',
+      ],
+      footerNote: 'Càlcul astronòmic 100% offline · Funciona sense cobertura a l’alta muntanya',
     },
   ],
   en: [
     {
-      file: '01_home_optimal.png',
-      badge: 'MOON WALKING SCORE · FREE',
-      title: 'Worth a moonlit hike tonight?',
-      subtitle: 'Realistic Moon with live weather, Score 0–100 & zero-shift scrubber',
+      file: '01_home_moon_score.png',
+      badge: 'FREE · AD-FREE · MOON SCORE',
+      title: 'Hike under moonlight, no headlamp',
+      subtitle: 'Hyperrealistic Moon, live weather, 0–100 Score & instant optimal walking window',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 0,
       nightVision: false,
       proPreview: false,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '02_simulator_compass.png',
-      badge: '3D COMPASS · CONDITIONS · ZOOM',
-      title: 'Lock on the Moon & read effortlessly',
-      subtitle: '3D Compass (1/day free · ∞ Pro), trail conditions & large-print zoom',
+      file: '02_solar_eclipse_live.png',
+      badge: '2027 SOLAR ECLIPSE · LIVE SIMULATION',
+      title: 'Preview eclipses before they happen',
+      subtitle: 'Physics-accurate Sun behind the Moon, solar corona & real sky darkening',
       tabIndex: 0,
-      scrollY: 790,
+      scrollY: 225,
       nightVision: false,
       proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
     },
     {
-      file: '03_route_planner.png',
-      badge: 'MOONWALKER PRO · ROUTE PLANNER',
-      title: 'Plan hikes from 30m to 8h',
-      subtitle: 'Find your exact best departure slot with .ics reminders (Pro)',
-      tabIndex: 1,
+      file: '03_ephemerides_finder.png',
+      badge: 'NEW · EPHEMERIS & LIVE CALENDAR',
+      title: 'Eclipses, supermoons & meteor showers',
+      subtitle: '100% offline multi-year finder + live webcal:// feed synced to your calendar (Pro)',
+      tabIndex: 3,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
     },
     {
-      file: '04_forecast_7d.png',
-      badge: 'MOONWALKER PRO · 7-DAY & MONTH',
-      title: 'Pick the best night this month',
-      subtitle: '48h free · Full 7-day forecast & monthly lunar calendar in Pro',
+      file: '04_route_gpx_planner.png',
+      badge: '.GPX IMPORTER · GPS SAFETY SHARE',
+      title: 'Plan Wikiloc, Komoot & AllTrails hikes',
+      subtitle: 'Import .gpx tracks for night duration estimates & share live GPS via WhatsApp',
+      tabIndex: 1,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_calendar_magic_radar.png',
+      badge: 'MOONWALKER PRO · CALENDAR & RADAR',
+      title: 'Spot your next Magic Night in seconds',
+      subtitle: '3 days free · Full monthly lunar calendar & Weekend Magic Night Radar in Pro',
       tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
+      forecastViewMode: 'month',
     },
     {
-      file: '05_red_night_vision.png',
-      badge: 'OLED RED NIGHT VISION',
-      title: 'Zero glare on dark trails',
-      subtitle: 'Pure #000 black (15 min/day free · unlimited & auto-dusk in Pro)',
+      file: '06_compass_3d_terrain.png',
+      badge: '3D SKY COMPASS · 30M RELIEF · ZOOM',
+      title: 'Know exactly where the Moon rises',
+      subtitle: '3D Compass, real 30m mountain horizon correction (Pro) & large-print tap zoom',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 790,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_oled_red_night_vision.png',
+      badge: 'OLED RED #000 · HANDS-FREE TORCH',
+      title: 'Preserve natural night vision on trail',
+      subtitle: 'Pure #000 red OLED filter, auto-dusk switch & double wrist-twist LED torch',
+      tabIndex: 0,
+      scrollY: 0,
       nightVision: true,
       proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '08_free_vs_pro_value.png',
+      type: 'comparison',
+      badge: 'NO ADS · NO ACCOUNTS · 100% PRIVATE',
+      title: 'Generous Free tier. Irresistible Pro.',
+      subtitle: 'Everything you need is free forever. Unlock the full pro suite for less than a coffee.',
+      baseHeading: 'FREE EDITION',
+      basePrice: 'Free',
+      baseTag: '0 ads · Forever',
+      baseItems: [
+        '0–100 Moon Score + hyperrealistic Moon & weather',
+        '48h interactive simulator + 3-day night forecast',
+        'Import .gpx tracks (Wikiloc / Komoot) for tonight',
+        '1-tap Directions & WhatsApp GPS safety check-in',
+        '1st upcoming ephemeris + 15 min/day OLED Red',
+      ],
+      proHeading: 'MOONWALKER PRO',
+      proPrice: '€3.99/yr',
+      proAlt: 'or €11.99 one-time lifetime unlock',
+      proTag: 'Full access',
+      proItems: [
+        'Multi-year Solar/Lunar eclipses + live webcal://',
+        'Full monthly calendar + Magic Night Radar',
+        'Real 30m mountain relief, 7-day & 5-day scrubber',
+        'Unlimited OLED Red + wrist-twist background torch',
+        '9:16 Stories cards, 30m–8h hikes & unlimited places',
+      ],
+      footerNote: '100% offline astronomical engine · Built for signal-free backcountry trails',
     },
   ],
   fr: [
     {
-      file: '01_home_optimal.png',
-      badge: 'MOON WALKING SCORE · GRATUIT',
-      title: 'Idéal pour marcher ce soir ?',
-      subtitle: 'Lune réaliste, météo animée, Score 0–100 et simulateur stable',
+      file: '01_home_moon_score.png',
+      badge: 'GRATUIT · SANS PUB · MOON SCORE',
+      title: 'Marchez sous la Lune sans frontale',
+      subtitle: 'Lune réaliste, météo en direct, Score 0–100 et créneau optimal instantané',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 0,
       nightVision: false,
       proPreview: false,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '02_simulator_compass.png',
-      badge: 'BOUSSOLE 3D · CONDITIONS · ZOOM',
-      title: 'Repérez la Lune, lisez sans effort',
-      subtitle: 'Boussole 3D (1/j gratuit · ∞ Pro), résumé météo et zoom tactile',
+      file: '02_solar_eclipse_live.png',
+      badge: 'ÉCLIPSE SOLAIRE 2027 · SIMULATION',
+      title: 'Vivez les éclipses en avant-première',
+      subtitle: 'Simulation physique du Soleil derrière la Lune, couronne solaire et ciel réel',
       tabIndex: 0,
-      scrollY: 790,
+      scrollY: 225,
       nightVision: false,
       proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
     },
     {
-      file: '03_route_planner.png',
-      badge: 'MOONWALKER PRO · PARCOURS',
-      title: 'Sorties de 30 min à 8 heures',
-      subtitle: 'Trouvez votre créneau idéal sur mesure avec rappel .ics (Pro)',
-      tabIndex: 1,
+      file: '03_ephemerides_finder.png',
+      badge: 'NOUVEAU · ÉPHÉMÉRIDES & WEBCAL',
+      title: 'Éclipses, super-lunes et étoiles filantes',
+      subtitle: 'Moteur pluriannuel 100% hors ligne et flux webcal:// pour votre agenda (Pro)',
+      tabIndex: 3,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
     },
     {
-      file: '04_forecast_7d.png',
-      badge: 'MOONWALKER PRO · 7 JOURS & MOIS',
-      title: 'Choisissez la plus belle nuit',
-      subtitle: '48h gratuit · Prévisions 7 jours et calendrier mensuel en Pro',
+      file: '04_route_gpx_planner.png',
+      badge: 'IMPORT .GPX · SÉCURITÉ GPS',
+      title: 'Planifiez vos traces Wikiloc et Komoot',
+      subtitle: 'Importez vos fichiers .gpx et partagez votre position GPS sur WhatsApp',
+      tabIndex: 1,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_calendar_magic_radar.png',
+      badge: 'MOONWALKER PRO · CALENDRIER & RADAR',
+      title: 'Repérez votre prochaine Nuit Magique',
+      subtitle: '3 jours gratuits · Calendrier mensuel complet et Radar week-end en Pro',
       tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
+      forecastViewMode: 'month',
     },
     {
-      file: '05_red_night_vision.png',
-      badge: 'VISION NOCTURNE OLED',
-      title: 'Zéro éblouissement en rando',
-      subtitle: 'Noir pur #000 (15 min/j gratuit · illimité et auto au crépuscule Pro)',
+      file: '06_compass_3d_terrain.png',
+      badge: 'BOUSSOLE 3D · RELIEF 30M · ZOOM',
+      title: 'Sachez exactement où la Lune se lève',
+      subtitle: 'Boussole 3D, horizon réel avec relief 30m (Pro) et zoom tactile grand format',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 790,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_oled_red_night_vision.png',
+      badge: 'ROUGE OLED #000 · TORCHE POIGNET',
+      title: 'Préservez votre vision nocturne',
+      subtitle: 'Noir pur #000, passage auto au crépuscule et torche par double rotation du poignet',
+      tabIndex: 0,
+      scrollY: 0,
       nightVision: true,
       proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '08_free_vs_pro_value.png',
+      type: 'comparison',
+      badge: 'SANS PUB · SANS COMPTE · 100% PRIVÉ',
+      title: 'Gratuit pour partir. Irrésistible en Pro.',
+      subtitle: 'L’essentiel est gratuit à vie. Débloquez toute la suite Pro à prix mini.',
+      baseHeading: 'VERSION GRATUITE',
+      basePrice: 'Gratuit',
+      baseTag: '0 pub · Pour toujours',
+      baseItems: [
+        'Moon Score 0–100 + Lune réaliste et météo',
+        'Simulateur 48h + prévisions sur 3 jours',
+        'Import de traces .gpx (Wikiloc/Komoot) du jour',
+        'Itinéraire 1 clic et partage GPS sécurité',
+        '1re éphéméride + 15 min/j Rouge OLED',
+      ],
+      proHeading: 'MOONWALKER PRO',
+      proPrice: '3,99 €/an',
+      proAlt: 'ou 11,99 € paiement unique à vie',
+      proTag: 'Accès complet',
+      proItems: [
+        'Éclipses pluriannuelles + agenda vivant webcal://',
+        'Calendrier mensuel complet + Radar Nuit Magique',
+        'Relief réel 30m, 7 jours + simulateur 5 jours',
+        'Rouge OLED illimité + torche rotation du poignet',
+        'Cartes Stories 9:16, sorties 30m–8h et lieux ∞',
+      ],
+      footerNote: 'Calcul astronomique 100% hors ligne · Fonctionne sans réseau en montagne',
     },
   ],
   de: [
     {
-      file: '01_home_optimal.png',
-      badge: 'MOON WALKING SCORE · GRATIS',
-      title: 'Lohnt sich eine Mondwanderung?',
-      subtitle: 'Realistischer Mond mit Wetter, Score 0–100 & ruhigem Simulator',
+      file: '01_home_moon_score.png',
+      badge: 'GRATIS · WERBEFREI · MOON SCORE',
+      title: 'Wandere im Mondlicht ohne Stirnlampe',
+      subtitle: 'Realistischer Mond, Live-Wetter, Score 0–100 & optimales Zeitfenster sofort',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 0,
       nightVision: false,
       proPreview: false,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '02_simulator_compass.png',
-      badge: '3D-KOMPASS · BEDINGUNGEN · ZOOM',
-      title: 'Finde den Mond & lies alles groß',
-      subtitle: '3D-Kompass (1×/Tag gratis · ∞ Pro), Klartext-Bericht & Lese-Zoom',
+      file: '02_solar_eclipse_live.png',
+      badge: 'SONNENFINSTERNIS 2027 · LIVE',
+      title: 'Erlebe Finsternisse schon im Voraus',
+      subtitle: 'Exakte Simulation von Sonne hinter dem Mond, Korona & realer Himmelsabdunklung',
       tabIndex: 0,
-      scrollY: 790,
+      scrollY: 225,
       nightVision: false,
       proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
     },
     {
-      file: '03_route_planner.png',
-      badge: 'MOONWALKER PRO · ROUTENPLANER',
-      title: 'Touren von 30 Min. bis 8 Std.',
-      subtitle: 'Dein exaktes optimales Startfenster inkl. .ics-Alarm (Pro)',
-      tabIndex: 1,
+      file: '03_ephemerides_finder.png',
+      badge: 'NEU · EPHEMERIDEN & LIVE-KALENDER',
+      title: 'Finsternisse, Supermonde & Sternschnuppen',
+      subtitle: '100% Offline-Suche über Jahre + Live-webcal://-Abo für deinen Kalender (Pro)',
+      tabIndex: 3,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
     },
     {
-      file: '04_forecast_7d.png',
-      badge: 'MOONWALKER PRO · 7 TAGE & MONAT',
-      title: 'Die beste Nacht des Monats',
-      subtitle: '48h gratis · 7-Tage-Vorhersage & voller Monatskalender in Pro',
+      file: '04_route_gpx_planner.png',
+      badge: '.GPX-IMPORT · GPS-SICHERHEIT',
+      title: 'Plane Komoot- & Wikiloc-Nachttouren',
+      subtitle: 'Importiere .gpx-Tracks, schätze Gehzeiten & teile deinen GPS-Standort per WhatsApp',
+      tabIndex: 1,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_calendar_magic_radar.png',
+      badge: 'MOONWALKER PRO · KALENDER & RADAR',
+      title: 'Finde die nächste Magische Nacht',
+      subtitle: '3 Tage gratis · Voller Monatskalender & Wochenend-Radar in Pro',
       tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
+      forecastViewMode: 'month',
     },
     {
-      file: '05_red_night_vision.png',
-      badge: 'OLED-ROTLICHTMODUS',
-      title: 'Blendfrei auf dunklen Wegen',
-      subtitle: 'Reines #000 Schwarz (15 Min./Tag gratis · unbegrenzt in Pro)',
+      file: '06_compass_3d_terrain.png',
+      badge: '3D-KOMPASS · 30M-RELIEF · ZOOM',
+      title: 'Sieh genau, wo der Mond aufgeht',
+      subtitle: '3D-Kompass, echtes 30m-Gebirgsrelief (Pro) & Großdruck-Zoom auf Tipp',
       tabIndex: 0,
-      scrollY: -1,
+      scrollY: 790,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_oled_red_night_vision.png',
+      badge: 'OLED-ROTLICHT #000 · HANDGELENK-LICHT',
+      title: 'Schütze deine Nachtsicht am Berg',
+      subtitle: 'Reines #000 Rotlicht, Auto-Dämmerung & Taschenlampe per Handgelenksdreh',
+      tabIndex: 0,
+      scrollY: 0,
       nightVision: true,
       proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '08_free_vs_pro_value.png',
+      type: 'comparison',
+      badge: 'KEINE WERBUNG · KEIN KONTO · PRIVAT',
+      title: 'Stark in Gratis. Unwiderstehlich in Pro.',
+      subtitle: 'Alles Wesentliche bleibt dauerhaft gratis. Hol dir Pro günstiger als einen Kaffee.',
+      baseHeading: 'BASIS-VERSION',
+      basePrice: 'Gratis',
+      baseTag: '0 Werbung · Für immer',
+      baseItems: [
+        'Moon Score 0–100 + realistischer Mond & Wetter',
+        '48h-Simulator + 3-Tage-Nachtvorhersage',
+        '.gpx-Tracks (Komoot / Wikiloc) für heute importieren',
+        'Anfahrt-Button & GPS-Sicherheitslink per WhatsApp',
+        '1. Ephemeride + 15 Min./Tag OLED-Rotlicht',
+      ],
+      proHeading: 'MOONWALKER PRO',
+      proPrice: '3,99 €/Jahr',
+      proAlt: 'oder 11,99 € einmalig lebenslang',
+      proTag: 'Vollzugriff',
+      proItems: [
+        'Mehrjährige Finsternisse + Live-webcal://-Abo',
+        'Voller Monatskalender + Magische-Nacht-Radar',
+        'Echtes 30m-Relief, 7-Tage- & 5-Tage-Simulator',
+        'Unbegrenztes OLED-Rotlicht + Handgelenk-Taschenlampe',
+        '9:16 Stories-Karten, 30m–8h-Touren & Orte ∞',
+      ],
+      footerNote: '100% Offline-Astronomie · Funktioniert auch ohne Mobilfunknetz im Gebirge',
     },
   ],
 };
 
 const FEATURE_COPY = {
   es: {
-    pill: 'PLANIFICADOR DE CAMINATAS LUNARES',
-    tagline: 'Descubre en 3 segundos la mejor hora para caminar bajo la luna',
-    chips: ['Moon Score 0–100', 'Brújula 3D', 'Visión Roja OLED', '100% Offline'],
+    pill: 'SENDERISMO NOCTURNO Y ASTRONOMÍA',
+    tagline: 'Camina bajo la Luna sin frontal. Planifica tus noches y eclipses en 3 segundos.',
+    chips: ['Moon Score 0–100', 'Eclipses 2027', 'Rutas .GPX', 'Rojo OLED #000'],
+    trust: 'Gratis sin anuncios · 100% Offline · Pro desde 3,99 €/año',
+  },
+  ca: {
+    pill: 'SENDERISME NOCTURN I ASTRONOMIA',
+    tagline: 'Camina sota la Lluna sense frontal. Planifica nits i eclipsis en 3 segons.',
+    chips: ['Moon Score 0–100', 'Eclipsis 2027', 'Rutes .GPX', 'Vermell OLED #000'],
+    trust: 'Gratis sense anuncis · 100% Offline · Pro des de 3,99 €/any',
   },
   en: {
-    pill: 'NIGHT HIKING & MOONLIT WALK PLANNER',
-    tagline: 'Know the best time to hike under the moon in under 3 seconds',
-    chips: ['Moon Score 0–100', '3D Sky Compass', 'OLED Red Vision', '100% Offline'],
+    pill: 'NIGHT HIKING & MOONLIGHT PLANNER',
+    tagline: 'Hike under moonlight without a headlamp. Plan magic nights & eclipses in 3 seconds.',
+    chips: ['Moon Score 0–100', '2027 Eclipses', '.GPX Routes', 'OLED Red #000'],
+    trust: 'Free & ad-free · 100% Offline · Pro from €3.99/yr',
   },
   fr: {
-    pill: 'PLANIFICATEUR DE RANDONNÉES LUNAIRES',
-    tagline: 'Trouvez en 3 secondes le meilleur moment pour marcher sous la lune',
-    chips: ['Moon Score 0–100', 'Boussole 3D', 'Vision Rouge OLED', '100% Hors ligne'],
+    pill: 'RANDONNÉE NOCTURNE & ASTRONOMIE',
+    tagline: 'Marchez sous la Lune sans frontale. Planifiez vos nuits et éclipses en 3 secondes.',
+    chips: ['Moon Score 0–100', 'Éclipses 2027', 'Traces .GPX', 'Rouge OLED #000'],
+    trust: 'Gratuit sans pub · 100% Hors ligne · Pro dès 3,99 €/an',
   },
   de: {
-    pill: 'PLANER FÜR NACHTWANDERUNGEN',
-    tagline: 'Finde in 3 Sekunden die beste Zeit für Wanderungen im Mondlicht',
-    chips: ['Moon Score 0–100', '3D-Kompass', 'OLED-Rotlicht', '100% Offline'],
+    pill: 'NACHTWANDERN & MOND-PLANER',
+    tagline: 'Wandere im Mondlicht ohne Stirnlampe. Plane klare Nächte & Finsternisse in 3 Sek.',
+    chips: ['Moon Score 0–100', 'Finsternis 2027', '.GPX-Routen', 'OLED-Rot #000'],
+    trust: 'Gratis & werbefrei · 100% Offline · Pro ab 3,99 €/Jahr',
   },
 };
 
-function buildSeedWeatherHourly() {
-  const now = Date.now();
-  const baseHour = Math.floor(now / 3_600_000) * 3_600_000 - 24 * 3_600_000;
+function buildSeedWeatherHourly(anchorMs) {
+  const ref = anchorMs || Date.now();
+  const baseHour = Math.floor(ref / 3_600_000) * 3_600_000 - 36 * 3_600_000;
   const hourly = [];
   for (let i = 0; i < 220; i += 1) {
     const ts = baseHour + i * 3_600_000;
     const wave = Math.sin(i * 0.25);
-    const clouds = Math.max(4, Math.min(28, Math.round(14 + wave * 9)));
+    const clouds = Math.max(2, Math.min(14, Math.round(7 + wave * 5)));
     hourly.push({
       timestampUtcMs: ts,
       cloudsPercent: clouds,
-      visibilityMeters: 18500,
-      temperatureC: Number((9.8 + Math.cos(i * 0.26) * 3.4).toFixed(1)),
-      windSpeedMs: 2.1,
-      precipitationProbabilityPercent: 5,
+      visibilityMeters: 22000,
+      temperatureC: Number((10.5 + Math.cos(i * 0.26) * 3.2).toFixed(1)),
+      windSpeedMs: 1.8,
+      precipitationProbabilityPercent: 0,
       precipitationMm: 0,
-      weatherCode: clouds > 22 ? 1 : 0,
+      weatherCode: 0,
       severity: 'clear',
       isSevereWeather: false,
       isInterpolated: false,
@@ -316,8 +707,236 @@ function buildSeedWeatherHourly() {
   return hourly;
 }
 
+function buildComparisonSlideHtml(lang, slide) {
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 95% 42% at 50% 0%, rgba(49, 77, 148, 0.54), transparent 68%),
+      radial-gradient(circle at 82% 82%, rgba(247, 210, 106, 0.16), transparent 45%),
+      linear-gradient(180deg, #071024 0%, #030712 100%);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #F6F8FC;
+  }
+  .canvas {
+    width: 1080px;
+    height: 1920px;
+    padding: 76px 64px 68px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 10px 24px;
+    border-radius: 999px;
+    background: rgba(247, 210, 106, 0.14);
+    border: 1.5px solid rgba(247, 210, 106, 0.42);
+    color: #F7D26A;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-size: 56px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    letter-spacing: -0.025em;
+    color: #FFFFFF;
+    max-width: 940px;
+  }
+  .sub {
+    margin-top: 18px;
+    font-size: 26px;
+    line-height: 1.36;
+    text-align: center;
+    color: #A8B5C8;
+    max-width: 880px;
+    margin-bottom: 48px;
+  }
+  .cards {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+    flex: 1;
+    justify-content: center;
+  }
+  .card {
+    border-radius: 36px;
+    padding: 42px 44px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-base {
+    background: linear-gradient(155deg, rgba(20, 34, 66, 0.92), rgba(11, 20, 42, 0.96));
+    border: 2px solid rgba(110, 148, 224, 0.34);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+  .card-pro {
+    background: linear-gradient(155deg, rgba(44, 34, 14, 0.92), rgba(16, 20, 38, 0.98));
+    border: 2.5px solid rgba(247, 210, 106, 0.62);
+    box-shadow: 0 28px 80px rgba(247, 210, 106, 0.14), 0 24px 64px rgba(0, 0, 0, 0.55);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+    gap: 20px;
+  }
+  .tier-label {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .card-base .tier-label { color: #7CC0FF; }
+  .card-pro .tier-label { color: #F7D26A; }
+  .price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .price {
+    font-size: 56px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #FFFFFF;
+    line-height: 1;
+  }
+  .price-alt {
+    font-size: 23px;
+    font-weight: 600;
+    color: #F7D26A;
+  }
+  .pill-tag {
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 19px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .card-base .pill-tag {
+    background: rgba(124, 192, 255, 0.16);
+    border: 1.5px solid rgba(124, 192, 255, 0.4);
+    color: #9DD2FF;
+  }
+  .card-pro .pill-tag {
+    background: linear-gradient(135deg, #F7D26A, #E2AA38);
+    color: #091020;
+  }
+  .list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .list li {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 26px;
+    line-height: 1.3;
+    color: #EDF2FA;
+    font-weight: 500;
+  }
+  .check {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .card-base .check {
+    background: rgba(124, 192, 255, 0.18);
+    color: #7CC0FF;
+    border: 1.5px solid rgba(124, 192, 255, 0.45);
+  }
+  .card-pro .check {
+    background: rgba(247, 210, 106, 0.2);
+    color: #F7D26A;
+    border: 1.5px solid rgba(247, 210, 106, 0.55);
+  }
+  .footer {
+    margin-top: 38px;
+    padding: 18px 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #C7D4E8;
+    font-size: 21px;
+    font-weight: 600;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="badge">${slide.badge}</div>
+    <h1>${slide.title}</h1>
+    <p class="sub">${slide.subtitle}</p>
+    <div class="cards">
+      <div class="card card-base">
+        <div class="card-top">
+          <div>
+            <div class="tier-label">${slide.baseHeading}</div>
+            <div class="price-row">
+              <span class="price">${slide.basePrice}</span>
+            </div>
+          </div>
+          <span class="pill-tag">${slide.baseTag}</span>
+        </div>
+        <ul class="list">
+          ${slide.baseItems.map((item) => `<li><span class="check">✓</span><span>${item}</span></li>`).join('')}
+        </ul>
+      </div>
+      <div class="card card-pro">
+        <div class="card-top">
+          <div>
+            <div class="tier-label">★ ${slide.proHeading}</div>
+            <div class="price-row">
+              <span class="price">${slide.proPrice}</span>
+              <span class="price-alt">${slide.proAlt}</span>
+            </div>
+          </div>
+          <span class="pill-tag">${slide.proTag}</span>
+        </div>
+        <ul class="list">
+          ${slide.proItems.map((item) => `<li><span class="check">★</span><span>${item}</span></li>`).join('')}
+        </ul>
+      </div>
+    </div>
+    <div class="footer">${slide.footerNote}</div>
+  </div>
+</body>
+</html>`;
+}
+
 function buildSlideHtml(lang, slide) {
-  const seedHourlyJson = JSON.stringify(buildSeedWeatherHourly());
+  if (slide.type === 'comparison') {
+    return buildComparisonSlideHtml(lang, slide);
+  }
+
+  const seedHourlyJson = JSON.stringify(buildSeedWeatherHourly(slide.weatherAnchorMs));
+  const weatherKey = slide.weatherCoordKey || 'weather_41.77_2.38';
+  const frameUrl = slide.frameUrl || '/';
   const isRed = slide.nightVision;
   const bgStyle = isRed
     ? 'radial-gradient(ellipse 85% 42% at 50% 0%, rgba(168, 32, 32, 0.34), transparent 68%), linear-gradient(180deg, #000000 0%, #090102 100%)'
@@ -346,7 +965,7 @@ function buildSlideHtml(lang, slide) {
   .canvas {
     width: 1080px;
     height: 1920px;
-    padding: 76px 68px 0;
+    padding: 72px 64px 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -362,29 +981,29 @@ function buildSlideHtml(lang, slide) {
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    margin-bottom: 24px;
+    margin-bottom: 22px;
   }
   h1 {
-    font-size: 56px;
+    font-size: 54px;
     font-weight: 800;
     line-height: 1.1;
     text-align: center;
     letter-spacing: -0.025em;
     color: ${titleColor};
-    max-width: 940px;
+    max-width: 950px;
   }
   p {
-    margin-top: 18px;
-    font-size: 27px;
-    line-height: 1.38;
+    margin-top: 16px;
+    font-size: 26px;
+    line-height: 1.36;
     text-align: center;
     color: ${subColor};
-    max-width: 880px;
+    max-width: 900px;
   }
   .phone-wrap {
-    margin-top: 50px;
+    margin-top: 46px;
     width: 828px;
-    height: 1520px;
+    height: 1534px;
     border-radius: 64px;
     padding: 16px;
     background: linear-gradient(160deg, ${bezelBorder} 0%, #091020 55%, ${bezelBorder} 100%);
@@ -398,22 +1017,43 @@ function buildSlideHtml(lang, slide) {
     overflow: hidden;
     background: ${isRed ? '#000000' : '#081229'};
     position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-statusbar {
+    height: 54px;
+    flex-shrink: 0;
+    background: ${isRed ? '#000000' : '#081229'};
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 38px;
+    position: relative;
+    z-index: 20;
+    color: ${isRed ? '#A83838' : '#CBD5E1'};
+    font-size: 20px;
+    font-weight: 700;
   }
   .phone-notch {
     position: absolute;
-    top: 14px;
+    top: 13px;
     left: 50%;
     transform: translateX(-50%);
-    width: 156px;
+    width: 150px;
     height: 28px;
     border-radius: 999px;
     background: #02040a;
-    z-index: 20;
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .frame-box {
+    width: 796px;
+    height: 1448px;
+    overflow: hidden;
+    position: relative;
   }
   iframe {
     width: 398px;
-    height: 744px;
+    height: 724px;
     border: none;
     transform: scale(2.0);
     transform-origin: top left;
@@ -428,8 +1068,14 @@ function buildSlideHtml(lang, slide) {
     <p>${slide.subtitle}</p>
     <div class="phone-wrap">
       <div class="phone-screen">
-        <div class="phone-notch"></div>
-        <iframe id="appFrame" src="about:blank"></iframe>
+        <div class="phone-statusbar">
+          <span>${slide.statusTime || '22:30'}</span>
+          <div class="phone-notch"></div>
+          <span>5G · 96%</span>
+        </div>
+        <div class="frame-box">
+          <iframe id="appFrame" src="about:blank"></iframe>
+        </div>
       </div>
     </div>
   </div>
@@ -475,7 +1121,12 @@ function buildSlideHtml(lang, slide) {
           notificationsEnabled: false,
           nightVisionMode: ${slide.nightVision ? 'true' : 'false'},
           autoNightVisionAtDusk: false,
-          language: '${lang}'
+          language: '${lang}',
+          terrainMode: 'auto',
+          forecastViewMode: '${slide.forecastViewMode || '7d'}',
+          welcomeTourCompleted: true,
+          collapsedHomeBlocks: { optimal: false, compassWeather: false, metricsGrid: false },
+          simplifiedHomeCards: { simulator: false, optimal: false, compassWeather: false, metricsGrid: false }
         }
       };
 
@@ -487,9 +1138,9 @@ function buildSlideHtml(lang, slide) {
       );
       localStorage.removeItem('moonwalker_daily_usage_v1');
       localStorage.setItem(
-        'mw_geo_cache::weather_41.77_2.38',
+        'mw_geo_cache::${weatherKey}',
         JSON.stringify({
-          cacheKey: 'weather_41.77_2.38',
+          cacheKey: '${weatherKey}',
           fetchedAtUtcMs: now - 120000,
           hourly: ${seedHourlyJson}
         })
@@ -503,23 +1154,32 @@ function buildSlideHtml(lang, slide) {
             const win = frame.contentWindow;
             if (!doc || !win) return;
             const styleEl = doc.createElement('style');
-            styleEl.textContent = '*, *::before, *::after { transition: none !important; }';
+            styleEl.textContent = \`
+              *, *::before, *::after { transition: none !important; }
+              .mw-bottom-nav-inner {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: ${isRed ? 'rgba(12, 2, 2, 0.98)' : 'rgba(11, 20, 42, 0.97)'} !important;
+              }
+            \`;
             doc.head.appendChild(styleEl);
             const navBtns = doc.querySelectorAll('.mw-nav-item');
             if (${slide.tabIndex} > 0 && navBtns[${slide.tabIndex}]) {
               navBtns[${slide.tabIndex}].click();
             }
-            setTimeout(() => {
+            const applyScroll = () => {
               if (${slide.scrollY} > 0) {
                 win.scrollTo({ top: ${slide.scrollY}, behavior: 'instant' });
               } else if (${slide.scrollY} === 0) {
                 win.scrollTo({ top: 0, behavior: 'instant' });
               }
-            }, 350);
+            };
+            setTimeout(applyScroll, 380);
+            setTimeout(applyScroll, 950);
           } catch (e) {}
-        }, 600);
+        }, 700);
       };
-      frame.src = '/';
+      frame.src = '${frameUrl}';
     })();
   </script>
 </body>
@@ -527,7 +1187,7 @@ function buildSlideHtml(lang, slide) {
 }
 
 function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
-  const copy = FEATURE_COPY[lang];
+  const copy = FEATURE_COPY[lang] || FEATURE_COPY.es;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -539,7 +1199,7 @@ function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
     height: 500px;
     overflow: hidden;
     font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: #060D20;
+    background: #050B1A;
     color: #F5F7FC;
   }
   .wrap {
@@ -547,7 +1207,7 @@ function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
     height: 500px;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(135deg, #060D20 0%, #0E1F46 58%, #081229 100%);
+    background: linear-gradient(135deg, #050B1A 0%, #0E1F46 58%, #071024 100%);
   }
   .bg-img {
     position: absolute;
@@ -555,35 +1215,37 @@ function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center;
+    object-position: 62% 38%;
   }
   .scrim {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgba(5, 11, 26, 0.94) 0%, rgba(7, 16, 38, 0.80) 48%, rgba(8, 18, 41, 0.18) 100%);
+    background:
+      linear-gradient(90deg, rgba(4, 9, 22, 0.96) 0%, rgba(6, 13, 32, 0.86) 44%, rgba(7, 16, 38, 0.36) 68%, rgba(8, 18, 41, 0.06) 100%),
+      linear-gradient(180deg, rgba(4, 9, 22, 0.12) 0%, rgba(4, 9, 22, 0.35) 100%);
   }
   .content {
     position: relative;
     z-index: 2;
     height: 100%;
-    padding: 50px 58px;
+    padding: 40px 52px 36px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    max-width: 670px;
+    max-width: 635px;
   }
   .brand-row {
     display: flex;
     align-items: center;
     gap: 18px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .icon-box {
-    width: 72px;
-    height: 72px;
-    border-radius: 18px;
+    width: 74px;
+    height: 74px;
+    border-radius: 19px;
     overflow: hidden;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 1.5px rgba(247, 210, 106, 0.35);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 0 1.5px rgba(247, 210, 106, 0.45);
     flex-shrink: 0;
   }
   .icon {
@@ -597,40 +1259,48 @@ function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
     display: inline-block;
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.13em;
     color: #F7D26A;
     text-transform: uppercase;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
   }
   .brand-name {
     font-size: 54px;
     font-weight: 800;
-    line-height: 1;
+    line-height: 0.98;
     letter-spacing: -0.03em;
     color: #FFFFFF;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
   }
   .tagline {
-    font-size: 25px;
-    line-height: 1.32;
-    color: #D2DCEB;
+    font-size: 23px;
+    line-height: 1.34;
+    color: #E2EAF6;
     font-weight: 500;
-    max-width: 560px;
+    max-width: 530px;
   }
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 26px;
+    gap: 9px;
+    margin-top: 22px;
   }
   .chip {
-    padding: 8px 15px;
+    padding: 7px 14px;
     border-radius: 999px;
-    background: rgba(19, 28, 51, 0.82);
-    border: 1px solid rgba(247, 210, 106, 0.34);
+    background: rgba(15, 25, 48, 0.86);
+    border: 1px solid rgba(247, 210, 106, 0.42);
     color: #F7D26A;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 700;
     backdrop-filter: blur(8px);
+  }
+  .trust {
+    margin-top: 18px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #A8BAD6;
+    letter-spacing: 0.01em;
   }
 </style>
 </head>
@@ -652,6 +1322,7 @@ function buildFeatureGraphicHtml(lang, hasBanner, hasIcon) {
       <div class="chips">
         ${copy.chips.map((c) => `<span class="chip">${c}</span>`).join('')}
       </div>
+      <div class="trust">${copy.trust}</div>
     </div>
   </div>
 </body>
@@ -694,7 +1365,7 @@ async function capturePng(browserPath, url, outPath, width, height, userDataDir,
       `--screenshot=${outPath}`,
       url,
     ],
-    { timeout: 35_000, maxBuffer: 10 * 1024 * 1024 },
+    { timeout: 40_000, maxBuffer: 10 * 1024 * 1024 },
   );
 }
 
@@ -771,8 +1442,9 @@ async function main() {
       console.log('OK icon:', iconOut);
     }
 
-    // 2. Feature Graphics 1024x500 en los 4 idiomas
-    for (const lang of ['es', 'en', 'fr', 'de']) {
+    // 2. Feature Graphics 1024x500 en los idiomas solicitados
+    for (const lang of TARGET_LANGS) {
+      if (!FEATURE_COPY[lang]) continue;
       const featOut = path.join(OUT_DIR, `feature_graphic_1024x500_${lang}.png`);
       await capturePng(
         browserPath,
@@ -781,16 +1453,26 @@ async function main() {
         1024,
         500,
         tmpProfile,
-        1500,
+        1800,
       );
       console.log('OK feature:', featOut);
     }
 
-    // 3. 5 capturas promocionales 1080x1920 por idioma (20 PNGs en total)
-    for (const lang of ['es', 'en', 'fr', 'de']) {
+    // 3. 8 capturas promocionales 1080x1920 por idioma (limpiando viejos PNGs del idioma)
+    for (const lang of TARGET_LANGS) {
       const list = SLIDES[lang];
+      if (!list) continue;
+      const langDir = path.join(OUT_DIR, 'screenshots', lang);
+      fs.mkdirSync(langDir, { recursive: true });
+      for (const oldFile of fs.readdirSync(langDir)) {
+        if (oldFile.endsWith('.png')) {
+          fs.unlinkSync(path.join(langDir, oldFile));
+        }
+      }
       for (let idx = 0; idx < list.length; idx += 1) {
-        const outFile = path.join(OUT_DIR, 'screenshots', lang, list[idx].file);
+        const slide = list[idx];
+        const outFile = path.join(langDir, slide.file);
+        const budget = slide.type === 'comparison' ? 1600 : 4800;
         await capturePng(
           browserPath,
           `${baseUrl}/_slide.html?lang=${lang}&idx=${idx}`,
@@ -798,10 +1480,31 @@ async function main() {
           1080,
           1920,
           tmpProfile,
-          4500,
+          budget,
         );
         console.log('OK slide:', outFile);
       }
+    }
+
+    // 4. Sincronizar carpeta lista para subir a Play Console (ES)
+    if (TARGET_LANGS.includes('es')) {
+      fs.mkdirSync(READY_DIR, { recursive: true });
+      for (const old of fs.readdirSync(READY_DIR)) {
+        if (/^\d{2}_.*\.png$/.test(old) || old.startsWith('2_BANNER_')) {
+          fs.unlinkSync(path.join(READY_DIR, old));
+        }
+      }
+      const esFeature = path.join(OUT_DIR, 'feature_graphic_1024x500_es.png');
+      if (fs.existsSync(esFeature)) {
+        fs.copyFileSync(esFeature, path.join(READY_DIR, '2_BANNER_feature_graphic_1024x500_es.png'));
+      }
+      for (const slide of SLIDES.es) {
+        const src = path.join(OUT_DIR, 'screenshots', 'es', slide.file);
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, path.join(READY_DIR, slide.file));
+        }
+      }
+      console.log('OK synced SUBIR_A_PLAY_CONSOLE (ES 8 slides + Feature Graphic)');
     }
   } finally {
     server.close();

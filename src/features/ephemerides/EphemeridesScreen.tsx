@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Crown, Lock, Search, Sparkles, Sun } from 'lucide-react';
+import { CalendarPlus, ChevronRight, Crown, Lock, Search, Share2, Sparkles, Sun } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
@@ -9,6 +11,7 @@ import {
   type EphemerisFilterKind,
   type UpcomingEphemerisHit,
 } from '@/core/utils/celestialEvents';
+import { buildMoonWalkerDeepLink, buildWebcalEphemeridesUrl } from '@/core/utils/deepLink';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
@@ -34,6 +37,90 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
     filter: EphemerisFilterKind;
     horizon: 2 | 5 | 10;
   }>({ filter: 'all', horizon: 5 });
+  const [webcalToast, setWebcalToast] = useState(false);
+
+  const handleDownloadSingleIcs = (hit: UpcomingEphemerisHit) => {
+    const start = new Date(hit.utcMs);
+    const end = new Date(hit.utcMs + 60 * 60_000);
+    const toIcs = (d: Date) =>
+      `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}T${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}00Z`;
+    const link = buildMoonWalkerDeepLink({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      name: location.name,
+      region: location.region,
+      dateIso: hit.dateIso,
+      utcMs: hit.utcMs,
+    });
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//MoonWalker//Ephemeris//EN',
+      'BEGIN:VEVENT',
+      `UID:${hit.id}@moonwalker.app`,
+      `DTSTAMP:${toIcs(new Date())}`,
+      `DTSTART:${toIcs(start)}`,
+      `DTEND:${toIcs(end)}`,
+      `SUMMARY:${hit.label} — MoonWalker`,
+      `DESCRIPTION:${hit.label} (${hit.detail})\\n${link}`,
+      `LOCATION:${location.name}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `moonwalker-${hit.dateIso}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleShareEphemeris = async (hit: UpcomingEphemerisHit) => {
+    const link = buildMoonWalkerDeepLink({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      name: location.name,
+      region: location.region,
+      dateIso: hit.dateIso,
+      utcMs: hit.utcMs,
+    });
+    const text = `✨ ${hit.label} · ${location.name} (${formatFullDate(hit.utcMs)} · ${formatLocalTime(hit.utcMs, lang)})\n${link}`;
+    if (Capacitor.isNativePlatform()) {
+      await shareNativeWalkCard({ title: `MoonWalker · ${hit.label}`, text });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `MoonWalker · ${hit.label}`, text });
+        return;
+      } catch {
+        // fallback clipboard
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {});
+    }
+  };
+
+  const handleSubscribeWebcal = () => {
+    if (!isPro) {
+      openPaywall('calendar');
+      return;
+    }
+    triggerSubtleHaptic();
+    const webcalUrl = buildWebcalEphemeridesUrl(location, lang, 'webcal');
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(webcalUrl).catch(() => {});
+    }
+    setWebcalToast(true);
+    setTimeout(() => setWebcalToast(false), 3000);
+    if (typeof window !== 'undefined') {
+      window.location.href = webcalUrl;
+    }
+  };
 
   const filterChips: ReadonlyArray<{ id: EphemerisFilterKind; label: string }> = [
     { id: 'all', label: v12.ephemFilterAll },
@@ -144,12 +231,13 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
             paddingTop: '8px',
             borderTop: '1px solid var(--mw-border)',
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '8px',
+            gap: '6px',
           }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             {HORIZON_OPTIONS.map((yr) => {
               const active = selectedHorizon === yr;
               return (
@@ -158,7 +246,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                   type="button"
                   onClick={() => handleRunSearch(selectedFilter, yr)}
                   style={{
-                    padding: '4px 8px',
+                    padding: '5px 7px',
                     borderRadius: '9px',
                     border: active
                       ? '1px solid var(--mw-border-hero)'
@@ -167,6 +255,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                     color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
                     fontSize: '11px',
                     fontWeight: 700,
+                    whiteSpace: 'nowrap',
                     cursor: 'pointer',
                   }}
                 >
@@ -176,27 +265,53 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleRunSearch(selectedFilter, selectedHorizon)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '6px 12px',
-              borderRadius: '10px',
-              border: 'none',
-              background: 'var(--mw-gold)',
-              color: nightVision ? '#0B0102' : '#081229',
-              fontSize: '12px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <Search size={13} />
-            <span>{v12.ephemSearchBtn}</span>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0, marginLeft: 'auto' }}>
+            <button
+              type="button"
+              onClick={handleSubscribeWebcal}
+              title={v12.webcalSubscribeBtn}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 8px',
+                borderRadius: '10px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: isPro ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                fontSize: '11px',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+              }}
+            >
+              {isPro ? <CalendarPlus size={12} /> : <Lock size={11} color="var(--mw-gold)" />}
+              <span>{webcalToast ? v12.webcalCopiedToast : v12.webcalSubscribeBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleRunSearch(selectedFilter, selectedHorizon)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 10px',
+                borderRadius: '10px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: nightVision ? '#0B0102' : '#081229',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <Search size={12} />
+              <span>{v12.ephemSearchBtn}</span>
+            </button>
+          </div>
         </div>
       </GlassCard>
 
@@ -397,25 +512,72 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                     </div>
                   </div>
 
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      padding: '5px 9px',
-                      borderRadius: '10px',
-                      background: 'var(--mw-gold-soft)',
-                      border: '1px solid var(--mw-border-hero)',
-                      color: 'var(--mw-gold)',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      flexShrink: 0,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <span>{v12.ephemJumpBtn}</span>
-                    <ChevronRight size={12} />
-                  </span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      aria-label={v12.ephemDownloadIcsAria}
+                      title={v12.ephemDownloadIcsAria}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerSubtleHaptic();
+                        handleDownloadSingleIcs(hit);
+                      }}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '9px',
+                        border: '1px solid var(--mw-border)',
+                        background: 'var(--mw-surface-subtle)',
+                        color: 'var(--mw-text-secondary)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <CalendarPlus size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={v12.ephemShareAria}
+                      title={v12.ephemShareAria}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerSubtleHaptic();
+                        void handleShareEphemeris(hit);
+                      }}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '9px',
+                        border: '1px solid var(--mw-border)',
+                        background: 'var(--mw-surface-subtle)',
+                        color: 'var(--mw-text-secondary)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Share2 size={12} />
+                    </button>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        padding: '5px 9px',
+                        borderRadius: '10px',
+                        background: 'var(--mw-gold-soft)',
+                        border: '1px solid var(--mw-border-hero)',
+                        color: 'var(--mw-gold)',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span>{v12.ephemJumpBtn}</span>
+                      <ChevronRight size={12} />
+                    </span>
+                  </div>
                 </div>
               </GlassCard>
             );

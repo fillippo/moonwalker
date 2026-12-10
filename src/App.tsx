@@ -28,6 +28,7 @@ import {
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
+import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { formatTemperature } from '@/core/utils/formatters';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
@@ -97,7 +98,7 @@ export const App: React.FC = () => {
     getCachedHorizonProfile(location.latitude, location.longitude),
   );
 
-  // Inicializar respaldo nativo, facturación, detección de build Debug y reinicio diario
+  // Inicializar respaldo nativo, enlaces profundos compartidos, facturación, detección de build Debug y reinicio diario
   useEffect(() => {
     void hydrateStateFromNativeBackup();
     syncDayRollover();
@@ -105,14 +106,83 @@ export const App: React.FC = () => {
     void detectDebugBuild().then((isDebug) => {
       useEntitlementsStore.getState().setDebugBuild(isDebug);
     });
+
+    // Procesar enlace profundo entrante (?lat=&lon=&name=&date=&t=&red=1)
+    if (typeof window !== 'undefined' && window.location.search) {
+      const parsed = parseMoonWalkerDeepLink(window.location.search);
+      if (parsed) {
+        const mw = useMoonWalkerStore.getState();
+        if (parsed.location) {
+          if (!mw.onboardingCompleted) {
+            mw.completeOnboardingWithLocation(parsed.location);
+          } else if (useEntitlementsStore.getState().isPro) {
+            mw.addLocation(parsed.location, true);
+          } else {
+            mw.replaceActiveLocation(parsed.location);
+          }
+        }
+        if (parsed.dateIso) {
+          mw.openDateInSimulator(parsed.dateIso, parsed.utcMs ?? null);
+        } else if (parsed.utcMs) {
+          const d = new Date(parsed.utcMs);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          mw.openDateInSimulator(iso, parsed.utcMs);
+        }
+        if (parsed.activateRedMode) {
+          const ent = useEntitlementsStore.getState();
+          if (ent.isPro || ent.getNightVisionRemainingSeconds() > 0) {
+            useVisionModeStore.getState().setNightVision(true);
+          }
+        }
+        try {
+          window.history.replaceState({}, '', window.location.pathname);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         useEntitlementsStore.getState().syncDayRollover();
         void syncExistingPurchases();
       }
     };
+    const onNativeRedTile = () => {
+      const ent = useEntitlementsStore.getState();
+      if (ent.isPro || ent.getNightVisionRemainingSeconds() > 0) {
+        useVisionModeStore.getState().setNightVision(true);
+      } else {
+        ent.openPaywall('night_vision');
+      }
+    };
+    const handleIncomingGpx = (payload: { name?: string; xml?: string } | null | undefined) => {
+      if (!payload || typeof payload.xml !== 'string' || !payload.xml.trim()) return;
+      const mw = useMoonWalkerStore.getState();
+      if (!mw.onboardingCompleted) {
+        mw.completeOnboarding();
+      }
+      mw.setPendingExternalGpx({ name: payload.name || 'ruta.gpx', xml: payload.xml });
+      mw.setActiveTab('planner');
+    };
+    const onNativeOpenGpx = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ name?: string; xml?: string }>).detail;
+      handleIncomingGpx(detail);
+    };
+    const winWithGpx = window as unknown as { __mwPendingGpx?: { name?: string; xml?: string } };
+    if (winWithGpx.__mwPendingGpx) {
+      const pending = winWithGpx.__mwPendingGpx;
+      delete winWithGpx.__mwPendingGpx;
+      handleIncomingGpx(pending);
+    }
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    window.addEventListener('mw-open-red-mode', onNativeRedTile);
+    window.addEventListener('mw-open-gpx', onNativeOpenGpx);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('mw-open-red-mode', onNativeRedTile);
+      window.removeEventListener('mw-open-gpx', onNativeOpenGpx);
+    };
   }, [syncDayRollover]);
 
   // Autoarranque del tour interactivo al abrir la app (una vez por sesión) mientras el usuario no marque "No volver a mostrar al inicio"

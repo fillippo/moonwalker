@@ -294,6 +294,13 @@ public class MoonWalkerNativePlugin extends Plugin {
             return;
         }
         MoonWalkerTorchGestureService.setTorchBrightness(ctx, brightness);
+        SharedPreferences prefs = ctx.getSharedPreferences(
+            MoonWalkerWidgetHelper.PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        if (enabled) {
+            prefs.edit().putBoolean(MoonWalkerTorchTileService.PREF_KEY_TORCH_PRO_UNLOCKED, true).apply();
+        }
         Intent serviceIntent = new Intent(ctx, MoonWalkerTorchGestureService.class);
         try {
             if (enabled) {

@@ -8,6 +8,7 @@ import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
+import { buildMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { formatTemperature } from '@/core/utils/formatters';
 import {
   formatAltitudeDeg,
@@ -41,6 +42,8 @@ export interface ShareWalkCardParams {
   readonly representativeEval?: HourlyMoonEvaluation | null;
   /** Serie de evaluaciones (~24h) para dibujar el Mini Arco Lunar destacando la franja elegida */
   readonly arcEvaluations?: readonly HourlyMoonEvaluation[];
+  /** Relación de aspecto de la tarjeta PNG: '4:5' (Feed/WhatsApp) o '9:16' (Stories · Pro) */
+  readonly aspectRatio?: '4:5' | '9:16';
 }
 
 const MOON_TEX_RES = 256;
@@ -473,8 +476,9 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   const t = getTranslations(lang);
   const photoAlbedo = await loadMoonAlbedoCached();
 
+  const isStory = params.aspectRatio === '9:16';
   const W = 1080;
-  const H = 1350;
+  const H = isStory ? 1920 : 1350;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -503,13 +507,19 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   // Estrellas discretas (más tenues de día)
   const starAlpha = sunAlt > 0 ? 0.12 : 0.46;
   ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha})`;
-  for (let i = 0; i < 48; i += 1) {
+  const starSpanY = isStory ? H - 120 : 520;
+  for (let i = 0; i < (isStory ? 72 : 48); i += 1) {
     const sx = ((i * 217) % (W - 80)) + 40;
-    const sy = ((i * 173) % 520) + 40;
+    const sy = ((i * 173) % starSpanY) + 40;
     const sr = i % 4 === 0 ? 2.4 : 1.4;
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  if (isStory) {
+    ctx.save();
+    ctx.translate(0, 265);
   }
 
   // Cabecera marca
@@ -619,6 +629,9 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1272);
+  if (isStory) {
+    ctx.restore();
+  }
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
@@ -645,7 +658,18 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
   const shareTitle = `MoonWalker · ${location.name}`;
   const defaultText = `🌕 MoonWalker · ${location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
-  const shareText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
+  const startDate = new Date(windowData.startUtcMs);
+  const dateIso = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
+  const deepLink = buildMoonWalkerDeepLink({
+    latitude: location.latitude,
+    longitude: location.longitude,
+    name: location.name,
+    region: location.region,
+    dateIso,
+    utcMs: windowData.startUtcMs,
+  });
+  const baseText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
+  const shareText = baseText.includes(deepLink) ? baseText : `${baseText}\n${deepLink}`;
 
   const blob = await renderShareWalkCardBlob(params);
 

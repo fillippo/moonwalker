@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Share2, Sparkles, X } from 'lucide-react';
+import { Clock, Lock, Share2, Sparkles, X } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
+import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
@@ -106,8 +107,11 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
 }) => {
   const { lang, t, v12 } = useI18n();
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const [mode, setMode] = useState<'optimal' | 'custom'>(optimalWindow ? 'optimal' : 'custom');
+  const [aspectRatio, setAspectRatio] = useState<'4:5' | '9:16'>('4:5');
   const [durationMin, setDurationMin] = useState<number>(120);
   const [message, setMessage] = useState<string>('');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -232,6 +236,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       isCustomProposal: activeSelection.isCustomProposal,
       representativeEval: activeSelection.representativeEval,
       arcEvaluations: activeSelection.arcEvaluations,
+      aspectRatio: isPro ? aspectRatio : '4:5',
     };
 
     void renderShareWalkCardBlob(params).then((blob) => {
@@ -244,7 +249,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, activeSelection, location, temperatureUnit, lang]);
+  }, [open, activeSelection, location, temperatureUnit, lang, aspectRatio, isPro]);
 
   if (!open || !activeSelection) return null;
 
@@ -264,6 +269,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         isCustomProposal: activeSelection.isCustomProposal,
         representativeEval: activeSelection.representativeEval,
         arcEvaluations: activeSelection.arcEvaluations,
+        aspectRatio: isPro ? aspectRatio : '4:5',
       });
       onShared?.();
       onClose();
@@ -397,6 +403,60 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
             <span>
               {v12.shareModeCustom} ({formatLocalTime(evaluations[selectedIndex]?.timestampUtcMs ?? Date.now(), lang)})
             </span>
+          </button>
+        </div>
+
+        {/* Selector compacto de formato: Feed 4:5 (Base) vs Stories 9:16 (Pro) */}
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => setAspectRatio('4:5')}
+            style={{
+              flex: 1,
+              padding: '6px 8px',
+              borderRadius: '10px',
+              border: aspectRatio === '4:5' ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+              background: aspectRatio === '4:5' ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+              color: aspectRatio === '4:5' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {v12.shareFormatFeed}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isPro) {
+                openPaywall('general');
+                return;
+              }
+              setAspectRatio('9:16');
+            }}
+            style={{
+              flex: 1,
+              padding: '6px 8px',
+              borderRadius: '10px',
+              border:
+                isPro && aspectRatio === '9:16'
+                  ? '1px solid var(--mw-border-hero)'
+                  : '1px solid var(--mw-border)',
+              background:
+                isPro && aspectRatio === '9:16' ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+              color:
+                isPro && aspectRatio === '9:16' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '4px',
+              cursor: 'pointer',
+            }}
+          >
+            {!isPro && <Lock size={11} color="var(--mw-gold)" />}
+            <span>{v12.shareFormatStory}</span>
           </button>
         </div>
 

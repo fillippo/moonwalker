@@ -202,8 +202,11 @@ interface MoonWalkerState extends PersistedSlice {
   jumpToUtcMs: number | null;
   /** Estado abierto/cerrado del Tour Interactivo de Bienvenida */
   welcomeTourOpen: boolean;
+  /** Archivo .gpx recibido desde un intent externo de Android ("Abrir con MoonWalker") */
+  pendingExternalGpx: { name: string; xml: string } | null;
 
   setActiveTab: (tab: AppTab) => void;
+  setPendingExternalGpx: (payload: { name: string; xml: string } | null) => void;
   startWelcomeTour: () => void;
   finishWelcomeTour: (dontShowOnStartup?: boolean) => void;
   completeOnboarding: () => void;
@@ -245,8 +248,10 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     selectedDateIso: getTodayIsoLocal(),
     jumpToUtcMs: null,
     welcomeTourOpen: false,
+    pendingExternalGpx: null,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
+    setPendingExternalGpx: (payload) => set({ pendingExternalGpx: payload }),
 
     startWelcomeTour: () => {
       set({ activeTab: 'home', welcomeTourOpen: true });

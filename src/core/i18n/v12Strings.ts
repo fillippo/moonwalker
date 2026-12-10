@@ -132,6 +132,19 @@ export interface V12Strings {
   readonly ephemLockedDateMask: string;
   readonly ephemLockedTapHint: string;
   readonly ephemBelowHorizonNote: string;
+  readonly directionsBtn: string;
+  readonly safetyGpsBtn: string;
+  readonly safetyGpsSent: string;
+  readonly shareFormatFeed: string;
+  readonly shareFormatStory: string;
+  readonly gpxImportBtn: string;
+  readonly gpxErrorMsg: string;
+  readonly gpxSummaryLine: (km: number, gainM: number, dur: string) => string;
+  readonly gpxSavePlaceBtn: string;
+  readonly webcalSubscribeBtn: string;
+  readonly webcalCopiedToast: string;
+  readonly ephemDownloadIcsAria: string;
+  readonly ephemShareAria: string;
 }
 
 export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
@@ -269,6 +282,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Fecha y hora ocultas · Solo Pro',
     ephemLockedTapHint: 'Desbloquear lista completa con Pro',
     ephemBelowHorizonNote: 'Bajo horizonte aquí',
+    directionsBtn: 'Cómo llegar',
+    safetyGpsBtn: 'Enviar mi GPS',
+    safetyGpsSent: 'Posición GPS compartida',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: 'Importar .gpx',
+    gpxErrorMsg: 'No se pudo leer el archivo .gpx',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Guardar inicio',
+    webcalSubscribeBtn: 'Calendario vivo',
+    webcalCopiedToast: 'Enlace webcal copiado',
+    ephemDownloadIcsAria: 'Guardar en calendario (.ics)',
+    ephemShareAria: 'Compartir efeméride',
   },
   ca: {
     shareBtn: 'Compartir',
@@ -404,6 +430,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Data i hora ocultes · Només Pro',
     ephemLockedTapHint: 'Desbloquejar llista completa amb Pro',
     ephemBelowHorizonNote: 'Sota l’horitzó aquí',
+    directionsBtn: 'Com arribar',
+    safetyGpsBtn: 'Enviar el meu GPS',
+    safetyGpsSent: 'Posició GPS compartida',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: 'Importar .gpx',
+    gpxErrorMsg: 'No s’ha pogut llegir el fitxer .gpx',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Desar inici',
+    webcalSubscribeBtn: 'Calendari viu',
+    webcalCopiedToast: 'Enllaç webcal copiat',
+    ephemDownloadIcsAria: 'Afegir al calendari (.ics)',
+    ephemShareAria: 'Compartir efemèride',
   },
   en: {
     shareBtn: 'Share',
@@ -539,6 +578,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Date & time hidden · Pro only',
     ephemLockedTapHint: 'Unlock full list with Pro',
     ephemBelowHorizonNote: 'Below horizon here',
+    directionsBtn: 'Directions',
+    safetyGpsBtn: 'Share my GPS',
+    safetyGpsSent: 'GPS position shared',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: 'Import .gpx',
+    gpxErrorMsg: 'Could not read .gpx file',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Save trailhead',
+    webcalSubscribeBtn: 'Live calendar',
+    webcalCopiedToast: 'Webcal link copied',
+    ephemDownloadIcsAria: 'Add to calendar (.ics)',
+    ephemShareAria: 'Share event',
   },
   fr: {
     shareBtn: 'Partager',
@@ -674,6 +726,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Date et heure masquées · Pro',
     ephemLockedTapHint: 'Débloquer toute la liste avec Pro',
     ephemBelowHorizonNote: 'Sous l’horizon ici',
+    directionsBtn: 'Itinéraire',
+    safetyGpsBtn: 'Envoyer mon GPS',
+    safetyGpsSent: 'Position GPS partagée',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: 'Importer .gpx',
+    gpxErrorMsg: 'Fichier .gpx invalide',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Enregistrer départ',
+    webcalSubscribeBtn: 'Calendrier live',
+    webcalCopiedToast: 'Lien webcal copié',
+    ephemDownloadIcsAria: 'Ajouter au calendrier (.ics)',
+    ephemShareAria: 'Partager l’événement',
   },
   de: {
     shareBtn: 'Teilen',
@@ -809,6 +874,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Datum & Uhrzeit verborgen · Pro',
     ephemLockedTapHint: 'Alle Ergebnisse mit Pro freischalten',
     ephemBelowHorizonNote: 'Hier unter Horizont',
+    directionsBtn: 'Route starten',
+    safetyGpsBtn: 'GPS senden',
+    safetyGpsSent: 'GPS-Position geteilt',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: '.gpx importieren',
+    gpxErrorMsg: '.gpx-Datei ungültig',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Start speichern',
+    webcalSubscribeBtn: 'Live-Kalender',
+    webcalCopiedToast: 'Webcal-Link kopiert',
+    ephemDownloadIcsAria: 'Zum Kalender (.ics)',
+    ephemShareAria: 'Event teilen',
   },
   no: {
     shareBtn: 'Del',
@@ -944,6 +1022,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: 'Dato og klokkeslett skjult · Pro',
     ephemLockedTapHint: 'Lås opp hele listen med Pro',
     ephemBelowHorizonNote: 'Under horisonten her',
+    directionsBtn: 'Veibeskrivelse',
+    safetyGpsBtn: 'Send min GPS',
+    safetyGpsSent: 'GPS-posisjon delt',
+    shareFormatFeed: 'Feed 4:5',
+    shareFormatStory: 'Stories 9:16',
+    gpxImportBtn: 'Importer .gpx',
+    gpxErrorMsg: 'Kunne ikke lese .gpx-fil',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: 'Lagre start',
+    webcalSubscribeBtn: 'Live-kalender',
+    webcalCopiedToast: 'Webcal-lenke kopiert',
+    ephemDownloadIcsAria: 'Legg i kalender (.ics)',
+    ephemShareAria: 'Del hendelse',
   },
   zh: {
     shareBtn: '分享',
@@ -1079,6 +1170,19 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: '日期与时间已隐藏 · Pro 专享',
     ephemLockedTapHint: '升级 Pro 查看全部结果',
     ephemBelowHorizonNote: '本地地平线以下',
+    directionsBtn: '导航前往',
+    safetyGpsBtn: '发送我的 GPS',
+    safetyGpsSent: '已分享 GPS 位置',
+    shareFormatFeed: '动态 4:5',
+    shareFormatStory: '快拍 9:16',
+    gpxImportBtn: '导入 .gpx',
+    gpxErrorMsg: '无法解析 .gpx 文件',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: '保存起点',
+    webcalSubscribeBtn: '实时日历',
+    webcalCopiedToast: '已复制 webcal 链接',
+    ephemDownloadIcsAria: '加入日历 (.ics)',
+    ephemShareAria: '分享天象',
   },
   ja: {
     shareBtn: '共有',
@@ -1214,5 +1318,18 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     ephemLockedDateMask: '日時非表示 · Pro限定',
     ephemLockedTapHint: 'Proで全結果を解放',
     ephemBelowHorizonNote: '現在地は地平線下',
+    directionsBtn: '経路案内',
+    safetyGpsBtn: 'GPS位置を送信',
+    safetyGpsSent: 'GPS位置を共有しました',
+    shareFormatFeed: 'フィード 4:5',
+    shareFormatStory: 'ストーリーズ 9:16',
+    gpxImportBtn: '.gpx取込',
+    gpxErrorMsg: '.gpxファイルを読み込めません',
+    gpxSummaryLine: (km, gainM, dur) => `${km} km · +${gainM} m · ~${dur}`,
+    gpxSavePlaceBtn: '出発地を保存',
+    webcalSubscribeBtn: 'ライブ暦',
+    webcalCopiedToast: 'webcalリンクをコピーしました',
+    ephemDownloadIcsAria: 'カレンダー追加 (.ics)',
+    ephemShareAria: 'イベントを共有',
   },
 };

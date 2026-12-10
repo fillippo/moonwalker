@@ -64,7 +64,12 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private CameraManager cameraManager;
     private String rearFlashCameraId;
     private static volatile boolean torchEnabledState = false;
+    private static volatile boolean serviceRunning = false;
     private static volatile int torchBrightnessPercent = 100;
+
+    public static boolean isServiceActive() {
+        return serviceRunning;
+    }
 
     private final CameraManager.TorchCallback torchCallback = new CameraManager.TorchCallback() {
         @Override
@@ -191,6 +196,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
         acquireWakeLockSafe();
         registerActiveSensorListener();
+        serviceRunning = true;
 
         Notification notification = buildSilentNotification();
         try {
@@ -243,6 +249,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             }
         }
         releaseWakeLockSafe();
+        serviceRunning = false;
         super.onDestroy();
     }
 

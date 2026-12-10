@@ -18,6 +18,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/gpx+xml" />
+            </intent-filter>
         </activity>
 
         <provider
@@ -61,6 +69,30 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="wrist_twist_flashlight_gesture" />
+        </service>
+
+        <!-- Quick Settings Tile: Linterna por doble giro de muñeca (Pro) -->
+        <service
+            android:name=".MoonWalkerTorchTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_moonwalker"
+            android:label="Linterna giro"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile: Abrir MoonWalker en Rojo OLED -->
+        <service
+            android:name=".MoonWalkerRedModeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_moonwalker"
+            android:label="MoonWalker Rojo"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
     </application>
 

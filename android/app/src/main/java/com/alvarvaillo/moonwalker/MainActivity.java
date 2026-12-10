@@ -1,12 +1,125 @@
 package com.alvarvaillo.moonwalker;
 
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.util.Base64;
 import com.getcapacitor.BridgeActivity;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends BridgeActivity {
+
+    public static final String EXTRA_OPEN_RED_MODE = "mw_open_red_mode";
+    private static final int MAX_GPX_BYTES = 4 * 1024 * 1024; // 4 MB max
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MoonWalkerNativePlugin.class);
         super.onCreate(savedInstanceState);
+        dispatchRedModeIfRequested(getIntent());
+        dispatchIncomingGpxIfPresent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchRedModeIfRequested(intent);
+        dispatchIncomingGpxIfPresent(intent);
+    }
+
+    private void dispatchRedModeIfRequested(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_OPEN_RED_MODE, false)) return;
+        intent.removeExtra(EXTRA_OPEN_RED_MODE);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('mw-open-red-mode'));",
+                    null
+                );
+            }
+        }, 450L);
+    }
+
+    private void dispatchIncomingGpxIfPresent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        Uri uri = intent.getData();
+        if (!Intent.ACTION_VIEW.equals(action) || uri == null) return;
+        String scheme = uri.getScheme();
+        if (!"content".equalsIgnoreCase(scheme) && !"file".equalsIgnoreCase(scheme)) return;
+
+        // Evitar reprocesar el mismo intent al rotar pantalla
+        intent.setData(null);
+
+        final String fileName = resolveDisplayName(uri);
+        new Thread(() -> {
+            try (InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return;
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int read;
+                int total = 0;
+                while ((read = is.read(buf)) != -1) {
+                    total += read;
+                    if (total > MAX_GPX_BYTES) return;
+                    bos.write(buf, 0, read);
+                }
+                byte[] xmlBytes = bos.toByteArray();
+                String preview = new String(xmlBytes, 0, Math.min(xmlBytes.length, 4096), StandardCharsets.UTF_8)
+                    .toLowerCase();
+                if (!preview.contains("<gpx")) return;
+
+                String nameB64 = Base64.encodeToString(
+                    fileName.getBytes(StandardCharsets.UTF_8),
+                    Base64.NO_WRAP
+                );
+                String xmlB64 = Base64.encodeToString(xmlBytes, Base64.NO_WRAP);
+
+                String js =
+                    "(function(){"
+                        + "try{"
+                        + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
+                        + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
+                        + "return new TextDecoder('utf-8').decode(a);};"
+                        + "var p={name:dec('" + nameB64 + "'),xml:dec('" + xmlB64 + "')};"
+                        + "window.__mwPendingGpx=p;"
+                        + "window.dispatchEvent(new CustomEvent('mw-open-gpx',{detail:p}));"
+                        + "}catch(e){}"
+                        + "})();";
+
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (bridge != null && bridge.getWebView() != null) {
+                        bridge.getWebView().evaluateJavascript(js, null);
+                    }
+                }, 650L);
+            } catch (Exception ignored) {
+                // Ignorar ficheros inaccesibles o inválidos
+            }
+        }).start();
+    }
+
+    private String resolveDisplayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = cursor.getString(idx);
+                    if (name != null && !name.trim().isEmpty()) {
+                        return name.trim();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fallback
+        }
+        String seg = uri.getLastPathSegment();
+        return (seg != null && !seg.trim().isEmpty()) ? seg.trim() : "ruta.gpx";
     }
 }

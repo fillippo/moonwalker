@@ -1,15 +1,29 @@
-import React, { useMemo } from 'react';
-import { BellPlus, Clock, Crown, Footprints, Lock, Play, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BellPlus,
+  Clock,
+  Crown,
+  Footprints,
+  Lock,
+  MapPin,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import type { OperationalNightForecast } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
   downloadOptimalWindowIcs,
   formatTemperature,
   formatWindSpeed,
   triggerSubtleHaptic,
 } from '@/core/utils/formatters';
+import { parseGpxXml, type ParsedGpxRoute } from '@/core/utils/gpxParser';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
   formatDurationMinutes,
@@ -33,14 +47,82 @@ export interface PlannerScreenProps {
 const DURATION_PRESETS = [60, 120, 240, 360, 480] as const;
 
 export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast }) => {
-  const { lang, t } = useI18n();
+  const { lang, t, v12 } = useI18n();
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
+  const addLocation = useMoonWalkerStore((s) => s.addLocation);
+  const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
+  const pendingExternalGpx = useMoonWalkerStore((s) => s.pendingExternalGpx);
+  const setPendingExternalGpx = useMoonWalkerStore((s) => s.setPendingExternalGpx);
   const settings = useMoonWalkerStore((s) => s.settings);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
+
+  const gpxInputRef = useRef<HTMLInputElement | null>(null);
+  const [importedGpx, setImportedGpx] = useState<ParsedGpxRoute | null>(null);
+  const [gpxError, setGpxError] = useState(false);
+  const [gpsToast, setGpsToast] = useState(false);
+
+  const processGpxText = useCallback(
+    (text: string, fallbackName?: string) => {
+      const parsed = parseGpxXml(text, fallbackName);
+      if (!parsed) {
+        setGpxError(true);
+        setTimeout(() => setGpxError(false), 3000);
+        return;
+      }
+      setGpxError(false);
+      setImportedGpx(parsed);
+      triggerSubtleHaptic();
+
+      const gpxLoc: SavedLocation = {
+        id: `gpx_${parsed.centerLat.toFixed(3)}_${parsed.centerLon.toFixed(3)}`,
+        name: parsed.name,
+        region: `GPX · ${parsed.distanceKm} km · +${parsed.elevationGainM} m`,
+        latitude: parsed.centerLat,
+        longitude: parsed.centerLon,
+      };
+      if (isPro) {
+        addLocation(gpxLoc, true);
+        setPlannedDurationMinutes(parsed.estimatedDurationMinutes);
+      } else {
+        // En plan Básico: prueba real inmediata evaluando la Ventana Óptima de hoy sobre esa ruta
+        replaceActiveLocation(gpxLoc);
+      }
+    },
+    [addLocation, isPro, replaceActiveLocation, setPlannedDurationMinutes],
+  );
+
+  // Consumir .gpx abierto desde otra app de Android (Wikiloc, WhatsApp, Archivos → "Abrir con MoonWalker")
+  useEffect(() => {
+    if (!pendingExternalGpx) return;
+    processGpxText(pendingExternalGpx.xml, pendingExternalGpx.name);
+    setPendingExternalGpx(null);
+  }, [pendingExternalGpx, processGpxText, setPendingExternalGpx]);
+
+  const handleGpxFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      processGpxText(text, file.name);
+    } catch {
+      setGpxError(true);
+      setTimeout(() => setGpxError(false), 3000);
+    }
+  };
+
+  const handleShareSafetyGps = async () => {
+    triggerSubtleHaptic();
+    const res = await shareSafetyGpsPosition(lang, location);
+    if (res !== 'failed') {
+      setGpsToast(true);
+      setTimeout(() => setGpsToast(false), 2600);
+    }
+  };
 
   // Sincronización exacta con Inicio:
   // - Si el usuario Pro eligió una duración personalizada, se aplica esa duración exacta.
@@ -412,6 +494,115 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
           height={176}
         />
       </GlassCard>
+
+      {/* Utilidades minimalistas de montaña en 1 sola fila: Importar .gpx + Posición GPS de seguridad */}
+      <input
+        ref={gpxInputRef}
+        type="file"
+        accept=".gpx,application/gpx+xml,text/xml"
+        onChange={(e) => void handleGpxFileChange(e)}
+        style={{ display: 'none' }}
+      />
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <button
+          type="button"
+          onClick={() => gpxInputRef.current?.click()}
+          style={{
+            flex: 1,
+            minHeight: '38px',
+            borderRadius: '12px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface)',
+            color: 'var(--mw-text-primary)',
+            fontSize: '12px',
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            cursor: 'pointer',
+          }}
+        >
+          <Upload size={13} color="var(--mw-gold)" />
+          <span>{v12.gpxImportBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleShareSafetyGps()}
+          style={{
+            flex: 1,
+            minHeight: '38px',
+            borderRadius: '12px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface)',
+            color: gpsToast ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+            fontSize: '12px',
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            cursor: 'pointer',
+          }}
+        >
+          <MapPin size={13} color="var(--mw-gold)" />
+          <span>{gpsToast ? v12.safetyGpsSent : v12.safetyGpsBtn}</span>
+        </button>
+      </div>
+
+      {gpxError && (
+        <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', textAlign: 'center' }}>
+          {v12.gpxErrorMsg}
+        </div>
+      )}
+
+      {importedGpx && (
+        <GlassCard padding="sm">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ minWidth: 0 }}>
+              <div
+                className="mw-display"
+                style={{
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {importedGpx.name}
+              </div>
+              <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                {v12.gpxSummaryLine(
+                  importedGpx.distanceKm,
+                  importedGpx.elevationGainM,
+                  formatDurationMinutes(importedGpx.estimatedDurationMinutes),
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportedGpx(null)}
+              aria-label="Cerrar resumen GPX"
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-secondary)',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </GlassCard>
+      )}
     </div>
   );
 };
