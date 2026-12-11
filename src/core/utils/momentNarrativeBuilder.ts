@@ -7,6 +7,7 @@
  */
 
 import { getActiveLanguage } from '@/core/i18n/activeLanguage';
+import { getV12Strings } from '@/core/i18n/v12Strings';
 import type { AppLanguage } from '@/core/i18n/translations';
 import { formatTemperature, formatWindSpeed } from '@/core/utils/formatters';
 import { azimuthToCardinal, formatLocalTime } from '@/core/utils/timeUtils';
@@ -648,6 +649,67 @@ export function buildMomentNarrative(
   const visKm = (weather.visibilityMeters / 1000).toFixed(1);
 
   const isDaylight = breakdown.vetoReason === 'daylight_twilight';
+  const isBelowHorizon = moon.position.altitudeDeg <= 0;
+
+  // Fechas fuera del horizonte meteorológico real (~9 días MET Norway) o sin caché:
+  // nunca mostrar datos ficticios de nubes, temperatura o viento.
+  if (weather.hasRealWeather === false) {
+    const v12 = getV12Strings(lang);
+    let astroBadge: string;
+    let astroTone: NarrativeTone = 'neutral';
+    let astroLead: string;
+
+    if (isDaylight) {
+      if (isBelowHorizon) {
+        astroBadge = L.badges.dayNoMoon;
+        astroLead = `${v12.skyStateDay} · ${L.badges.belowHorizon}.`;
+      } else if (daytimeVisibility && daytimeVisibility.visibilityPercent >= 40) {
+        astroBadge = L.badges.dayVisible;
+        astroLead = `${v12.skyStateDay} · +${Math.max(1, altRounded)}° ${cardinal} (${moon.illuminationPercent}%).`;
+      } else {
+        astroBadge = L.badges.dayFaint;
+        astroLead = `${v12.skyStateDay} · +${Math.max(1, altRounded)}° ${cardinal} (${moon.illuminationPercent}%).`;
+      }
+    } else if (isBelowHorizon) {
+      astroBadge = L.badges.belowHorizon;
+      astroTone = 'caution';
+      astroLead = `${L.badges.belowHorizon}. ${L.comfort.headlampRequired}`;
+    } else if (moon.position.altitudeDeg < 15) {
+      astroBadge = L.badges.lowMoon;
+      astroTone = score >= 61 ? 'good' : 'caution';
+      astroLead = `+${Math.max(1, altRounded)}° ${cardinal} (${moon.illuminationPercent}%). ${
+        score >= 81 ? L.comfort.headlampMinimal : score >= 55 ? L.comfort.headlampBackup : L.comfort.headlampRequired
+      }`;
+    } else if (moon.illuminationPercent >= 65) {
+      astroBadge = score >= 81 ? L.badges.excellent : L.badges.good;
+      astroTone = 'good';
+      astroLead = `${L.sky.clearBright(altRounded, moon.illuminationPercent)} ${
+        score >= 81 ? L.comfort.headlampMinimal : L.comfort.headlampBackup
+      }`;
+    } else {
+      astroBadge = score >= 61 ? L.badges.good : L.badges.dark;
+      astroTone = score >= 61 ? 'good' : 'caution';
+      astroLead = `+${Math.max(1, altRounded)}° ${cardinal} (${moon.illuminationPercent}%). ${
+        score >= 55 ? L.comfort.headlampBackup : L.comfort.headlampRequired
+      }`;
+    }
+
+    const astroChips: string[] = [];
+    if (!isDaylight) {
+      if (score >= 81) astroChips.push(L.chips.headlampOptional);
+      else if (score >= 55) astroChips.push(L.chips.headlampBackup);
+      else astroChips.push(L.chips.headlampRequired);
+    }
+
+    return {
+      sectionTitle: L.sectionAt(timeStr),
+      badge: astroBadge,
+      summary: `${astroLead} ${v12.astroOnlyNote}`,
+      gearChips: astroChips,
+      tone: astroTone,
+    };
+  }
+
   const isStorm = weather.severity === 'storm';
   const isSubZero = weather.temperatureC < 0;
   const hasActivePrecip = weather.precipitationMm >= 0.1;
@@ -659,7 +721,6 @@ export function buildMomentNarrative(
   const isDenseFog = weather.severity === 'fog' || weather.visibilityMeters < 2000;
   const isStrongWind = windKmh >= 42;
   const isModerateWind = windKmh >= 28 && windKmh < 42;
-  const isBelowHorizon = moon.position.altitudeDeg <= 0;
 
   // 1. Frase principal: Cielo, Luna y meteo activa
   let skySentence: string;

@@ -13,6 +13,7 @@
 
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
+import { getV12Strings } from '@/core/i18n/v12Strings';
 import type { AppLanguage } from '@/core/i18n/translations';
 import { formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
@@ -26,6 +27,7 @@ export function buildWindowSummary(
   averageCloudsPercent: number,
   meetsIdealThreshold: boolean,
   lang: AppLanguage = getActiveLanguage(),
+  hasRealWeather = true,
 ): string {
   const ow = getTranslations(lang).optimalWindow;
   const range = `${formatLocalTime(startUtcMs, lang)}–${formatLocalTime(endUtcMs, lang)}`;
@@ -33,6 +35,11 @@ export function buildWindowSummary(
 
   if (averageScore === 0) {
     return ow.summaryZero;
+  }
+  if (!hasRealWeather) {
+    const v12 = getV12Strings(lang);
+    const t = getTranslations(lang);
+    return `${dur} (${range}) · ${averageIlluminationPercent}% ${t.common.lightShort}. ${v12.astroOnlyNote}`;
   }
   if (averageScore >= 81) {
     return ow.summaryExcellent(dur, range, averageIlluminationPercent, averageCloudsPercent);
@@ -78,6 +85,7 @@ function buildOptimalWindowFromSlice(
   const averageScore = Math.round(scoreSum / count);
   const averageIlluminationPercent = Math.round(illumSum / count);
   const averageCloudsPercent = Math.round(cloudsSum / count);
+  const hasRealWeather = slice.some((ev) => ev.weather.hasRealWeather !== false);
 
   return {
     startUtcMs,
@@ -97,6 +105,8 @@ function buildOptimalWindowFromSlice(
       averageIlluminationPercent,
       averageCloudsPercent,
       meetsIdealThreshold,
+      getActiveLanguage(),
+      hasRealWeather,
     ),
   };
 }

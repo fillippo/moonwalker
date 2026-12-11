@@ -402,9 +402,15 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
                 }}
               >
                 <span>{t.planner.avgLight(plannedWindow.averageIlluminationPercent)}</span>
-                <span>{t.planner.clouds(plannedWindow.averageCloudsPercent)}</span>
-                <span>{t.planner.minTemp(formatTemperature(minTempC, settings.temperatureUnit))}</span>
-                <span>{t.planner.gustWind(formatWindSpeed(maxWindMs, settings.windUnit))}</span>
+                {forecast.hasRealWeatherForNight ? (
+                  <>
+                    <span>{t.planner.clouds(plannedWindow.averageCloudsPercent)}</span>
+                    <span>{t.planner.minTemp(formatTemperature(minTempC, settings.temperatureUnit))}</span>
+                    <span>{t.planner.gustWind(formatWindSpeed(maxWindMs, settings.windUnit))}</span>
+                  </>
+                ) : (
+                  <span>{v12.noWeatherDataShort}</span>
+                )}
               </div>
             </div>
 

@@ -110,6 +110,11 @@ export interface WeatherData {
   readonly isSevereWeather: boolean;
   /** true si el punto procede de interpolación lineal entre horas enteras */
   readonly isInterpolated: boolean;
+  /**
+   * true si los datos proceden de previsión meteorológica real (~9 días MET Norway);
+   * false si son una referencia astronómica neutra (fechas lejanas u offline sin caché).
+   */
+  readonly hasRealWeather?: boolean;
 }
 
 /**

@@ -1170,6 +1170,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const openVisibilitySunZoom = () => {
+    const hasRealWeatherNow = current.weather.hasRealWeather !== false;
     const sunAlt = current.moon.sunAltitudeDeg;
     const skyLabel =
       sunAlt > 0
@@ -1178,20 +1179,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ? v12.skyStateTwilight
           : v12.skyStateNight;
     const visKm = `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`;
+    const airClarityValue = !hasRealWeatherNow
+      ? `— (${v12.noWeatherDataShort})`
+      : current.weather.visibilityMeters < 4000
+        ? `${v12.airClarityFog} (~${visKm})`
+        : current.weather.visibilityMeters < 10_000
+          ? `${v12.airClarityHaze} (~${visKm})`
+          : `${v12.airClarityClear} (~${visKm})`;
 
     openZoom({
       title: v12.visibilityCardTitle,
       badge: `${skyLabel} · ${formatLocalTime(current.timestampUtcMs, lang)}`,
-      primaryValue: visKm,
+      primaryValue:
+        hasRealWeatherNow && current.weather.visibilityMeters < 4000
+          ? v12.airClarityFog
+          : skyLabel,
       rows: [
-        {
-          label: t.home.visibility,
-          value: visKm,
-          highlight: true,
-        },
         {
           label: t.common.sunWord,
           value: `${skyLabel} (${formatAltitudeDeg(sunAlt)})`,
+          highlight: true,
+        },
+        {
+          label: v12.airClarityLabel,
+          value: airClarityValue,
         },
         {
           label: capitalizeWord(t.common.lightShort),
@@ -1216,56 +1227,73 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               },
             ]),
       ],
+      bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
     });
   };
 
   const openCloudsRainZoom = () => {
-    const isSnow = current.weather.severity === 'snow' || current.weather.temperatureC < 0;
+    const hasRealWeatherNow = current.weather.hasRealWeather !== false;
+    const isSnow = hasRealWeatherNow && (current.weather.severity === 'snow' || current.weather.temperatureC < 0);
     const precipLabel = isSnow ? t.common.snowWord : t.common.rainWord;
     const pop = current.weather.precipitationProbabilityPercent;
     const mm = current.weather.precipitationMm;
     openZoom({
       title: t.home.cloudsRain,
-      badge: forecast.hasRealWeatherForNight ? t.home.interpolatedOpenMeteo : t.home.astroEstimate,
-      primaryValue: `${current.weather.cloudsPercent}% · ${pop}%`,
+      badge: hasRealWeatherNow ? t.home.interpolatedOpenMeteo : v12.noWeatherDataShort,
+      primaryValue: hasRealWeatherNow ? `${current.weather.cloudsPercent}% · ${pop}%` : '—',
       rows: [
         {
           label: capitalizeWord(t.common.cloudsShort),
-          value: `${current.weather.cloudsPercent}%`,
+          value: hasRealWeatherNow ? `${current.weather.cloudsPercent}%` : '—',
           highlight: true,
         },
         {
           label: precipLabel,
-          value: mm >= 0.1 ? `${pop}% · ${mm.toFixed(1)} mm/h` : `${pop}%`,
+          value: !hasRealWeatherNow ? '—' : mm >= 0.1 ? `${pop}% · ${mm.toFixed(1)} mm/h` : `${pop}%`,
         },
         {
-          label: t.home.visibility,
-          value: `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`,
+          label: v12.airClarityLabel,
+          value: !hasRealWeatherNow
+            ? '—'
+            : current.weather.visibilityMeters < 4000
+              ? `${v12.airClarityFog} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`
+              : current.weather.visibilityMeters < 10_000
+                ? `${v12.airClarityHaze} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`
+                : `${v12.airClarityClear} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
         },
       ],
+      bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
     });
   };
 
   const openTempWindZoom = () => {
+    const hasRealWeatherNow = current.weather.hasRealWeather !== false;
     openZoom({
       title: t.home.tempWind,
-      badge: formatLocalTime(current.timestampUtcMs, lang),
-      primaryValue: `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`,
+      badge: hasRealWeatherNow ? formatLocalTime(current.timestampUtcMs, lang) : v12.noWeatherDataShort,
+      primaryValue: hasRealWeatherNow
+        ? `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`
+        : '— · —',
       rows: [
         {
           label: t.settings.temperature,
-          value: formatTemperature(current.weather.temperatureC, settings.temperatureUnit),
+          value: hasRealWeatherNow
+            ? formatTemperature(current.weather.temperatureC, settings.temperatureUnit)
+            : '—',
           highlight: true,
         },
         {
           label: t.settings.wind,
-          value: formatWindSpeed(current.weather.windSpeedMs, settings.windUnit),
+          value: hasRealWeatherNow
+            ? formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)
+            : '—',
         },
         {
           label: t.common.sunWord,
           value: t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg)),
         },
       ],
+      bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
     });
   };
 
@@ -1345,7 +1373,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 },
                 {
                   label: v12.scoreZoomWeatherClarity,
-                  value: `${f.weatherClarityPercent}% (${current.weather.cloudsPercent}% ${t.common.cloudsShort} · ${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
+                  value:
+                    current.weather.hasRealWeather === false
+                      ? `— (${v12.noWeatherDataShort})`
+                      : `${f.weatherClarityPercent}% (${current.weather.cloudsPercent}% ${t.common.cloudsShort})`,
                 },
               ]
             : []),
@@ -1355,6 +1386,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       return;
     }
 
+    const hasRealWeatherNow = current.weather.hasRealWeather !== false;
     const bd = current.breakdown;
     const rows = [
       {
@@ -1364,17 +1396,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       },
       {
         label: v12.scoreZoomClearSky,
-        value: `+${Math.round(bd.clearSkyComponent)} / 30 (${current.weather.cloudsPercent}% ${t.common.cloudsShort})`,
+        value: hasRealWeatherNow
+          ? `+${Math.round(bd.clearSkyComponent)} / 30 (${current.weather.cloudsPercent}% ${t.common.cloudsShort})`
+          : `+${Math.round(bd.clearSkyComponent)} / 30 (${v12.noWeatherDataShort})`,
       },
       {
         label: v12.scoreZoomAtmosphere,
-        value: `+${Math.round(bd.visibilityComponent)} / 15 (${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
+        value: hasRealWeatherNow
+          ? `+${Math.round(bd.visibilityComponent)} / 15 (${current.weather.visibilityMeters < 4000 ? v12.airClarityFog : current.weather.visibilityMeters < 10_000 ? v12.airClarityHaze : v12.airClarityClear})`
+          : `+${Math.round(bd.visibilityComponent)} / 15 (${v12.noWeatherDataShort})`,
       },
       {
         label: v12.scoreZoomAltitude,
         value: `+${Math.round(bd.altitudeComponent)} / 10 (${formatAltitudeDeg(current.moon.position.altitudeDeg)})`,
       },
-      ...(bd.weatherPenalty > 0
+      ...(hasRealWeatherNow && bd.weatherPenalty > 0
         ? [
             {
               label: v12.scoreZoomPenalty,
@@ -1389,9 +1425,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       badge: vetoMessage ?? momentNarrative.badge,
       primaryValue: `${current.score} / 100`,
       rows,
-      bodyText: vetoMessage
-        ? `${vetoMessage}. ${v12.scoreZoomNightPhysicsNote}`
-        : v12.scoreZoomNightPhysicsNote,
+      bodyText: `${vetoMessage ? `${vetoMessage}. ` : ''}${
+        hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
+      }`,
     });
   };
 
@@ -2192,13 +2228,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 visualTiltRad={current.moon.position.visualTiltRad}
                 altitudeDeg={current.moon.position.altitudeDeg}
                 sunAltitudeDeg={current.moon.sunAltitudeDeg}
-                cloudsPercent={current.weather.cloudsPercent}
-                precipitationProbabilityPercent={current.weather.precipitationProbabilityPercent}
-                precipitationMm={current.weather.precipitationMm}
-                windSpeedMs={current.weather.windSpeedMs}
+                cloudsPercent={current.weather.hasRealWeather === false ? 0 : current.weather.cloudsPercent}
+                precipitationProbabilityPercent={current.weather.hasRealWeather === false ? 0 : current.weather.precipitationProbabilityPercent}
+                precipitationMm={current.weather.hasRealWeather === false ? 0 : current.weather.precipitationMm}
+                windSpeedMs={current.weather.hasRealWeather === false ? 0 : current.weather.windSpeedMs}
                 temperatureC={current.weather.temperatureC}
-                visibilityMeters={current.weather.visibilityMeters}
-                weatherSeverity={current.weather.severity}
+                visibilityMeters={current.weather.hasRealWeather === false ? 18_000 : current.weather.visibilityMeters}
+                weatherSeverity={current.weather.hasRealWeather === false ? 'clear' : current.weather.severity}
                 eclipseState={currentEclipseState}
                 solarEclipseState={currentSolarEclipseState}
                 size={98}
@@ -2242,7 +2278,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {simpleSimulator ? (
                 <>
-                  {current.moon.illuminationPercent}% · ☁ {current.weather.cloudsPercent}%
+                  {current.moon.illuminationPercent}% · ☁{' '}
+                  {current.weather.hasRealWeather === false ? '—' : `${current.weather.cloudsPercent}%`}
+                </>
+              ) : current.weather.hasRealWeather === false ? (
+                <>
+                  {current.moon.illuminationPercent}% {t.common.lightShort} · {v12.noWeatherDataShort}
                 </>
               ) : (
                 <>
@@ -3577,16 +3618,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="mw-display mw-tabular"
             style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
-            {(current.weather.visibilityMeters / 1000).toFixed(1)} km
+            {current.weather.hasRealWeather !== false && current.weather.visibilityMeters < 4000
+              ? v12.airClarityFog
+              : current.moon.sunAltitudeDeg > 0
+                ? v12.skyStateDay
+                : current.moon.sunAltitudeDeg > settings.twilightThresholdDeg
+                  ? v12.skyStateTwilight
+                  : v12.skyStateNight}
           </div>
           {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {(current.moon.sunAltitudeDeg > 0
-              ? v12.skyStateDay
-              : current.moon.sunAltitudeDeg > settings.twilightThresholdDeg
-                ? v12.skyStateTwilight
-                : v12.skyStateNight)}{' '}
-            · {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
+            {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
+            {current.weather.hasRealWeather !== false
+              ? ` · ${
+                  current.weather.visibilityMeters < 4000
+                    ? `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`
+                    : current.weather.visibilityMeters < 10_000
+                      ? v12.airClarityHaze
+                      : v12.airClarityClear
+                }`
+              : ''}
           </div>
           )}
         </GlassCard>
@@ -3614,11 +3665,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="mw-display mw-tabular"
             style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
-            {current.weather.cloudsPercent}% · {current.weather.precipitationProbabilityPercent}%
+            {current.weather.hasRealWeather === false
+              ? '—'
+              : `${current.weather.cloudsPercent}% · ${current.weather.precipitationProbabilityPercent}%`}
           </div>
           {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {forecast.hasRealWeatherForNight ? t.home.interpolatedOpenMeteo : t.home.astroEstimate}
+            {current.weather.hasRealWeather === false
+              ? v12.noWeatherDataShort
+              : t.home.interpolatedOpenMeteo}
           </div>
           )}
         </GlassCard>
@@ -3646,12 +3701,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="mw-display mw-tabular"
             style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
           >
-            {formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} ·{' '}
-            {formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}
+            {current.weather.hasRealWeather === false
+              ? '— · —'
+              : `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`}
           </div>
           {!simpleMetrics && (
           <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {t.settings.temperature} · {t.settings.wind}
+            {current.weather.hasRealWeather === false
+              ? v12.noWeatherDataShort
+              : `${t.settings.temperature} · ${t.settings.wind}`}
           </div>
           )}
         </GlassCard>

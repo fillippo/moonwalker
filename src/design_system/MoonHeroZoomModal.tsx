@@ -69,8 +69,16 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   if (!open) return null;
 
   const { moon, weather } = evaluation;
-  const isSnow = weather.severity === 'snow' || weather.temperatureC < 0;
+  const hasRealWeather = weather.hasRealWeather !== false;
+  const isSnow = hasRealWeather && (weather.severity === 'snow' || weather.temperatureC < 0);
   const precipWord = isSnow ? t.common.snowWord : t.common.rainWord;
+  const airClarityText = !hasRealWeather
+    ? v12.noWeatherDataShort
+    : weather.visibilityMeters < 4000
+      ? `${v12.airClarityFog} (~${(weather.visibilityMeters / 1000).toFixed(1)} km)`
+      : weather.visibilityMeters < 10_000
+        ? v12.airClarityHaze
+        : v12.airClarityClear;
   const isSupermoon = moon.illuminationPercent >= 97 && moon.position.distanceKm <= 363_500;
   const waxingWaningLabel = moon.isWaxing ? v12.moonZoomWaxing : v12.moonZoomWaning;
   const trendLabel = t.trends[moon.position.trend];
@@ -242,13 +250,13 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               visualTiltRad={moon.position.visualTiltRad}
               altitudeDeg={moon.position.altitudeDeg}
               sunAltitudeDeg={moon.sunAltitudeDeg}
-              cloudsPercent={weather.cloudsPercent}
-              precipitationProbabilityPercent={weather.precipitationProbabilityPercent}
-              precipitationMm={weather.precipitationMm}
-              windSpeedMs={weather.windSpeedMs}
+              cloudsPercent={hasRealWeather ? weather.cloudsPercent : 0}
+              precipitationProbabilityPercent={hasRealWeather ? weather.precipitationProbabilityPercent : 0}
+              precipitationMm={hasRealWeather ? weather.precipitationMm : 0}
+              windSpeedMs={hasRealWeather ? weather.windSpeedMs : 0}
               temperatureC={weather.temperatureC}
-              visibilityMeters={weather.visibilityMeters}
-              weatherSeverity={weather.severity}
+              visibilityMeters={hasRealWeather ? weather.visibilityMeters : 18_000}
+              weatherSeverity={hasRealWeather ? weather.severity : 'clear'}
               eclipseState={eclipseState}
               solarEclipseState={solarEclipseState}
               size={176}
@@ -400,7 +408,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               <span>{t.home.cloudsRain}</span>
             </div>
             <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
-              {weather.cloudsPercent}%
+              {hasRealWeather ? `${weather.cloudsPercent}%` : '—'}
             </div>
             <div
               className="mw-tabular"
@@ -412,11 +420,17 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
                 color: 'var(--mw-text-secondary)',
               }}
             >
-              <Droplets size={11} color={nightVision ? 'var(--mw-gold)' : '#7DD3FC'} />
-              <span>
-                {precipWord} {weather.precipitationProbabilityPercent}%
-                {weather.precipitationMm >= 0.1 ? ` (${weather.precipitationMm.toFixed(1)}mm)` : ''}
-              </span>
+              {hasRealWeather ? (
+                <>
+                  <Droplets size={11} color={nightVision ? 'var(--mw-gold)' : '#7DD3FC'} />
+                  <span>
+                    {precipWord} {weather.precipitationProbabilityPercent}%
+                    {weather.precipitationMm >= 0.1 ? ` (${weather.precipitationMm.toFixed(1)}mm)` : ''}
+                  </span>
+                </>
+              ) : (
+                <span>{v12.noWeatherDataShort}</span>
+              )}
             </div>
           </div>
 
@@ -427,7 +441,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               <span>{t.home.tempWind}</span>
             </div>
             <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
-              {formatTemperature(weather.temperatureC, temperatureUnit)}
+              {hasRealWeather ? formatTemperature(weather.temperatureC, temperatureUnit) : '—'}
             </div>
             <div
               className="mw-tabular"
@@ -440,7 +454,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               }}
             >
               <Wind size={11} />
-              <span>{formatWindSpeed(weather.windSpeedMs, windUnit)}</span>
+              <span>{hasRealWeather ? formatWindSpeed(weather.windSpeedMs, windUnit) : '—'}</span>
             </div>
           </div>
 
@@ -484,7 +498,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Eye size={12} />
             <strong style={{ color: 'var(--mw-text-primary)' }}>
-              {(weather.visibilityMeters / 1000).toFixed(1)} km
+              {airClarityText}
             </strong>
           </span>
         </div>

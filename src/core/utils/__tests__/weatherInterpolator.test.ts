@@ -71,13 +71,17 @@ describe('WeatherInterpolator (interpolación lineal a 15 minutos)', () => {
     expect(res.weather.temperatureC).toBe(9.5);
   });
 
-  it('devuelve referencia astronómica neutra cuando la fecha está fuera del horizonte de previsión', () => {
+  it('devuelve referencia astronómica neutra marcada con hasRealWeather=false fuera del horizonte de previsión', () => {
     const sample = makeHourlySample();
     const farFuture = HOUR_0 + 15 * 24 * HOUR_MS;
     const res = interpolateWeatherAt(sample, farFuture);
 
     expect(res.withinForecastRange).toBe(false);
     expect(res.weather.isInterpolated).toBe(true);
+    expect(res.weather.hasRealWeather).toBe(false);
     expect(res.weather.cloudsPercent).toBe(20);
+
+    const inRange = interpolateWeatherAt(sample, HOUR_0 + 30 * 60_000);
+    expect(inRange.weather.hasRealWeather).toBe(true);
   });
 });

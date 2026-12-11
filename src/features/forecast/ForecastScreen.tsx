@@ -344,7 +344,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                   </span>
                   <RealisticMoonWidget
                     phase={day.phase}
-                    cloudsPercent={day.averageCloudsPercent}
+                    cloudsPercent={day.hasRealWeather ? day.averageCloudsPercent : 0}
                     animateAtmosphere={false}
                     size={34}
                     showGlow={false}
@@ -372,7 +372,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                         {day.averageWindowScore}
                       </span>
                       <span className="mw-tabular" style={{ fontSize: '10px', color: 'var(--mw-text-muted)' }}>
-                        {day.illuminationPercent}% · {day.averageCloudsPercent}%☁
+                        {day.illuminationPercent}% · {day.hasRealWeather ? `${day.averageCloudsPercent}%☁` : '—'}
                       </span>
                     </>
                   )}
@@ -451,7 +451,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <RealisticMoonWidget
                         phase={day.phase}
-                        cloudsPercent={day.averageCloudsPercent}
+                        cloudsPercent={day.hasRealWeather ? day.averageCloudsPercent : 0}
                         animateAtmosphere={false}
                         size={42}
                         showGlow={false}
@@ -495,7 +495,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                               {t.phases[day.phaseName]} ({day.illuminationPercent}%)
                             </span>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Cloud size={11} /> {day.averageCloudsPercent}%
+                              <Cloud size={11} /> {day.hasRealWeather ? `${day.averageCloudsPercent}%` : '—'}
                             </span>
                           </div>
                         )}

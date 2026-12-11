@@ -1127,7 +1127,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
         {Capacitor.getPlatform() === 'android' && isPro && settings.wristTorchGestureEnabled && (
           <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '7px', lineHeight: 1.38 }}>
-            {v12.torchBatteryHint}
+            {v12.torchPowerNote} {v12.torchBatteryHint}
           </div>
         )}
       </GlassCard>

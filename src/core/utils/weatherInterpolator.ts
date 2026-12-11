@@ -30,6 +30,7 @@ export function createAstronomicalReferenceWeather(timestampUtcMs: number): Weat
     severity: 'clear',
     isSevereWeather: false,
     isInterpolated: true,
+    hasRealWeather: false,
   };
 }
 
@@ -64,13 +65,23 @@ export function interpolateWeatherAt(
 
   if (targetUtcMs <= first.timestampUtcMs) {
     return {
-      weather: { ...first, timestampUtcMs: targetUtcMs, isInterpolated: targetUtcMs !== first.timestampUtcMs },
+      weather: {
+        ...first,
+        timestampUtcMs: targetUtcMs,
+        isInterpolated: targetUtcMs !== first.timestampUtcMs,
+        hasRealWeather: true,
+      },
       withinForecastRange: true,
     };
   }
   if (targetUtcMs >= last.timestampUtcMs) {
     return {
-      weather: { ...last, timestampUtcMs: targetUtcMs, isInterpolated: targetUtcMs !== last.timestampUtcMs },
+      weather: {
+        ...last,
+        timestampUtcMs: targetUtcMs,
+        isInterpolated: targetUtcMs !== last.timestampUtcMs,
+        hasRealWeather: true,
+      },
       withinForecastRange: true,
     };
   }
@@ -91,10 +102,10 @@ export function interpolateWeatherAt(
   const p1 = hourlySorted[hi];
 
   if (p0.timestampUtcMs === targetUtcMs) {
-    return { weather: p0, withinForecastRange: true };
+    return { weather: { ...p0, hasRealWeather: true }, withinForecastRange: true };
   }
   if (p1.timestampUtcMs === targetUtcMs) {
-    return { weather: p1, withinForecastRange: true };
+    return { weather: { ...p1, hasRealWeather: true }, withinForecastRange: true };
   }
 
   const span = Math.max(1, p1.timestampUtcMs - p0.timestampUtcMs);
@@ -118,6 +129,7 @@ export function interpolateWeatherAt(
       // Seguridad en montaña: si cualquiera de las horas adyacentes tiene clima severo, mantener alerta
       isSevereWeather: p0.isSevereWeather || p1.isSevereWeather,
       isInterpolated: true,
+      hasRealWeather: true,
     },
   };
 }

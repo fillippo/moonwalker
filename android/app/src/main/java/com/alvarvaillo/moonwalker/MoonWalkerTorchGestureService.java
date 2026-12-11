@@ -44,8 +44,11 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static final long MIN_REVERSAL_GAP_MS = 75L;
     private static final long MAX_REVERSAL_GAP_MS = 550L;
     private static final long TOGGLE_COOLDOWN_MS = 1150L;
-    /** Límite de seguridad de WakeLock (8 horas, renovado en cada interacción) */
-    private static final long WAKELOCK_TIMEOUT_MS = 8L * 60L * 60L * 1000L;
+    /** Frecuencia optimizada (~28,5 Hz = 35 ms): detecta el giro igual de rápido con ~40% menos despertares CPU */
+    private static final int SENSOR_SAMPLING_PERIOD_US = 35_000;
+    /** Auto-apagado de seguridad tras 6 horas sin usar el gesto (evita drenaje de batería por despiste) */
+    private static final long IDLE_AUTO_STOP_MS = 6L * 60L * 60L * 1000L;
+    private static final long WAKELOCK_TIMEOUT_MS = IDLE_AUTO_STOP_MS + 60_000L;
 
     private SensorManager sensorManager;
     private Sensor activeSensor;
@@ -98,6 +101,22 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             registerActiveSensorListener();
         }
     };
+
+    private final Runnable idleStopTask = new Runnable() {
+        @Override
+        public void run() {
+            if (torchEnabledState) {
+                setTorchSafe(cameraManager, rearFlashCameraId, false, torchBrightnessPercent);
+            }
+            releaseWakeLockSafe();
+            stopSelf();
+        }
+    };
+
+    private void scheduleIdleAutoStop() {
+        mainHandler.removeCallbacks(idleStopTask);
+        mainHandler.postDelayed(idleStopTask, IDLE_AUTO_STOP_MS);
+    }
 
     @Override
     public void onCreate() {
@@ -152,12 +171,12 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         if (sensorManager == null || activeSensor == null) return;
         try {
             sensorManager.unregisterListener(this);
-            // maxReportLatencyUs = 0 evita que Android acumule eventos en el FIFO cuando la pantalla está apagada
-            sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME, 0);
+            // ~28,5 Hz con maxReportLatencyUs = 0: latencia mínima sin despertar la CPU a 50 Hz
+            sensorManager.registerListener(this, activeSensor, SENSOR_SAMPLING_PERIOD_US, 0);
         } catch (Exception ignored) {
             // Fallback estándar
             try {
-                sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME);
+                sensorManager.registerListener(this, activeSensor, SENSOR_SAMPLING_PERIOD_US);
             } catch (Exception ignored2) {
                 // ignore
             }
@@ -196,6 +215,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
         acquireWakeLockSafe();
         registerActiveSensorListener();
+        scheduleIdleAutoStop();
         serviceRunning = true;
 
         Notification notification = buildSilentNotification();
@@ -230,6 +250,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     @Override
     public void onDestroy() {
         mainHandler.removeCallbacks(reRegisterSensorTask);
+        mainHandler.removeCallbacks(idleStopTask);
         if (screenReceiverRegistered) {
             try {
                 unregisterReceiver(screenOffReceiver);
@@ -300,6 +321,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 reversalCount = 0;
                 cooldownUntilMs = now + TOGGLE_COOLDOWN_MS;
                 acquireWakeLockSafe();
+                scheduleIdleAutoStop();
                 boolean nextState = !torchEnabledState;
                 if (setTorchSafe(cameraManager, rearFlashCameraId, nextState, torchBrightnessPercent)) {
                     torchEnabledState = nextState;
