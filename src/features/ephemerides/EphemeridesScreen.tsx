@@ -3,7 +3,7 @@ import { CalendarPlus, ChevronRight, Crown, Lock, Search, Share2, Sparkles, Sun 
 import { Capacitor } from '@capacitor/core';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
-import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
+import { openNativeCalendarEvent, shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
@@ -11,7 +11,7 @@ import {
   type EphemerisFilterKind,
   type UpcomingEphemerisHit,
 } from '@/core/utils/celestialEvents';
-import { buildMoonWalkerDeepLink, buildWebcalEphemeridesUrl } from '@/core/utils/deepLink';
+import { buildWebcalEphemeridesUrl } from '@/core/utils/deepLink';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
@@ -39,19 +39,23 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   }>({ filter: 'all', horizon: 5 });
   const [webcalToast, setWebcalToast] = useState(false);
 
-  const handleDownloadSingleIcs = (hit: UpcomingEphemerisHit) => {
+  const handleDownloadSingleIcs = async (hit: UpcomingEphemerisHit) => {
+    const title = `✨ ${hit.label} — MoonWalker`;
+    const description = `${hit.label} (${hit.detail}) · ${location.name}`;
+    const openedNative = await openNativeCalendarEvent({
+      title,
+      description,
+      location: location.name,
+      startUtcMs: hit.utcMs,
+      endUtcMs: hit.utcMs + 60 * 60_000,
+      chooserTitle: title,
+    });
+    if (openedNative) return;
+
     const start = new Date(hit.utcMs);
     const end = new Date(hit.utcMs + 60 * 60_000);
     const toIcs = (d: Date) =>
       `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}T${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}00Z`;
-    const link = buildMoonWalkerDeepLink({
-      latitude: location.latitude,
-      longitude: location.longitude,
-      name: location.name,
-      region: location.region,
-      dateIso: hit.dateIso,
-      utcMs: hit.utcMs,
-    });
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -61,8 +65,8 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
       `DTSTAMP:${toIcs(new Date())}`,
       `DTSTART:${toIcs(start)}`,
       `DTEND:${toIcs(end)}`,
-      `SUMMARY:${hit.label} — MoonWalker`,
-      `DESCRIPTION:${hit.label} (${hit.detail})\\n${link}`,
+      `SUMMARY:${title}`,
+      `DESCRIPTION:${description}`,
       `LOCATION:${location.name}`,
       'END:VEVENT',
       'END:VCALENDAR',
@@ -79,15 +83,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   };
 
   const handleShareEphemeris = async (hit: UpcomingEphemerisHit) => {
-    const link = buildMoonWalkerDeepLink({
-      latitude: location.latitude,
-      longitude: location.longitude,
-      name: location.name,
-      region: location.region,
-      dateIso: hit.dateIso,
-      utcMs: hit.utcMs,
-    });
-    const text = `✨ ${hit.label} · ${location.name} (${formatFullDate(hit.utcMs)} · ${formatLocalTime(hit.utcMs, lang)})\n${link}`;
+    const text = `✨ ${hit.label} · ${location.name} (${formatFullDate(hit.utcMs)} · ${formatLocalTime(hit.utcMs, lang)}) — MoonWalker`;
     if (Capacitor.isNativePlatform()) {
       await shareNativeWalkCard({ title: `MoonWalker · ${hit.label}`, text });
       return;

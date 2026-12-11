@@ -1,7 +1,7 @@
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import type { AppLanguage } from '@/core/i18n/translations';
-import { buildMoonWalkerDeepLink } from '@/core/utils/deepLink';
-import { formatLocalTime } from '@/core/utils/timeUtils';
+import { openNativeCalendarEvent } from '@/core/native/moonWalkerNative';
+import { formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
 import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
 
 export function formatTemperature(tempC: number, unit: UserSettings['temperatureUnit']): string {
@@ -64,12 +64,20 @@ function escapeIcsValue(raw: string): string {
     .replace(/;/g, '\\;');
 }
 
+export interface CalendarEventPayload {
+  readonly title: string;
+  readonly description: string;
+  readonly locationText: string;
+  readonly startUtcMs: number;
+  readonly endUtcMs: number;
+  readonly icsContent: string;
+}
+
 /**
- * Construye un evento RFC 5545 (.ics) enriquecido con rango horario personalizado,
- * doble aviso (VALARM día anterior + mismo día), enlace original de Wikiloc/Komoot
- * y enlace profundo interactivo a MoonWalker.
+ * Construye los datos limpios de calendario (y su versión RFC 5545 .ics) sin exponer
+ * nunca URLs técnicas de workers.dev: solo incluye el enlace original de la ruta (Wikiloc/Komoot) si existe.
  */
-export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string {
+export function buildCustomWalkCalendarPayload(options: CustomWalkIcsOptions): CalendarEventPayload {
   const lang = options.lang ?? getActiveLanguage();
   const t = getTranslations(lang);
   const startUtcMs = options.startUtcMs;
@@ -79,18 +87,8 @@ export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string
   const displayName = options.routeName?.trim() || options.location.name;
   const sourceSuffix = options.routeSourceLabel ? ` (${options.routeSourceLabel})` : '';
   const scorePart = typeof options.averageScore === 'number' ? ` · Score ${options.averageScore}/100` : '';
-  const summary = `🥾 ${displayName}${sourceSuffix} — MoonWalker${scorePart}`;
-
-  const d = new Date(startUtcMs);
-  const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const mwDeepLink = buildMoonWalkerDeepLink({
-    latitude: options.location.latitude,
-    longitude: options.location.longitude,
-    name: displayName,
-    region: options.location.region,
-    dateIso,
-    utcMs: startUtcMs,
-  });
+  const title = `🥾 ${displayName}${sourceSuffix} — MoonWalker${scorePart}`;
+  const locationText = `${displayName} (${options.location.latitude.toFixed(4)}, ${options.location.longitude.toFixed(4)})`;
 
   const descLines: string[] = [];
   if (typeof options.averageScore === 'number') {
@@ -111,7 +109,16 @@ export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string
   if (options.routeUrl) {
     descLines.push(`🔗 ${options.routeSourceLabel ?? 'Ruta'}: ${options.routeUrl}`);
   }
-  descLines.push(`🔭 MoonWalker: ${mwDeepLink}`);
+  const reminderNotes: string[] = [];
+  if (options.alarmDayBefore) reminderNotes.push('24 h');
+  if (typeof options.alarmSameDayMinutes === 'number' && options.alarmSameDayMinutes > 0) {
+    reminderNotes.push(formatDurationMinutes(options.alarmSameDayMinutes));
+  }
+  if (reminderNotes.length > 0) {
+    descLines.push(`⏰ ${reminderNotes.join(' + ')}`);
+  }
+
+  const description = descLines.join('\n');
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -123,11 +130,14 @@ export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string
     `DTSTAMP:${toIcsUtcStamp(Date.now())}`,
     `DTSTART:${toIcsUtcStamp(startUtcMs)}`,
     `DTEND:${toIcsUtcStamp(endUtcMs)}`,
-    `SUMMARY:${escapeIcsValue(summary)}`,
-    `LOCATION:${escapeIcsValue(`${displayName} (${options.location.latitude.toFixed(4)}, ${options.location.longitude.toFixed(4)})`)}`,
-    `DESCRIPTION:${escapeIcsValue(descLines.join('\n'))}`,
-    `URL:${options.routeUrl || mwDeepLink}`,
+    `SUMMARY:${escapeIcsValue(title)}`,
+    `LOCATION:${escapeIcsValue(locationText)}`,
+    `DESCRIPTION:${escapeIcsValue(description)}`,
   ];
+
+  if (options.routeUrl) {
+    lines.push(`URL:${options.routeUrl}`);
+  }
 
   if (options.alarmDayBefore) {
     lines.push(
@@ -150,12 +160,42 @@ export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string
   }
 
   lines.push('END:VEVENT', 'END:VCALENDAR', '');
-  return lines.join('\r\n');
+  return {
+    title,
+    description,
+    locationText,
+    startUtcMs,
+    endUtcMs,
+    icsContent: lines.join('\r\n'),
+  };
 }
 
-export function downloadCustomWalkIcs(options: CustomWalkIcsOptions): void {
-  const ics = buildCustomWalkIcsContent(options);
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string {
+  return buildCustomWalkCalendarPayload(options).icsContent;
+}
+
+/**
+ * En Android abre directamente el selector nativo de calendarios del sistema (Google Calendar,
+ * Mi Calendar, Samsung, Outlook...) con el evento pre-relleno. En Web/PC descarga el archivo .ics.
+ */
+export async function saveWalkToCalendar(
+  options: CustomWalkIcsOptions,
+): Promise<'native' | 'downloaded'> {
+  const payload = buildCustomWalkCalendarPayload(options);
+
+  const openedNative = await openNativeCalendarEvent({
+    title: payload.title,
+    description: payload.description,
+    location: payload.locationText,
+    startUtcMs: payload.startUtcMs,
+    endUtcMs: payload.endUtcMs,
+    chooserTitle: payload.title,
+  });
+  if (openedNative) {
+    return 'native';
+  }
+
+  const blob = new Blob([payload.icsContent], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -169,6 +209,11 @@ export function downloadCustomWalkIcs(options: CustomWalkIcsOptions): void {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return 'downloaded';
+}
+
+export function downloadCustomWalkIcs(options: CustomWalkIcsOptions): void {
+  void saveWalkToCalendar(options);
 }
 
 /**

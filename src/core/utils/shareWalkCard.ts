@@ -9,7 +9,6 @@ import { getTranslations } from '@/core/i18n/activeLanguage';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
-import { buildMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { formatTemperature } from '@/core/utils/formatters';
 import {
   formatAltitudeDeg,
@@ -748,27 +747,14 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
   const t = getTranslations(lang);
   const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
-  const shareTitle = `MoonWalker · ${location.name}`;
-  const defaultText = `🌕 MoonWalker · ${location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
-  const startDate = new Date(windowData.startUtcMs);
-  const dateIso = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
-  const deepLink = buildMoonWalkerDeepLink({
-    latitude: location.latitude,
-    longitude: location.longitude,
-    name: location.name,
-    region: location.region,
-    dateIso,
-    utcMs: windowData.startUtcMs,
-  });
+  const shareTitle = `MoonWalker · ${params.linkedRoute?.name || location.name}`;
+  const defaultText = `🌕 MoonWalker · ${params.linkedRoute?.name || location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
   const baseText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
-  const linkParts: string[] = [];
-  if (params.linkedRoute?.sourceUrl && !baseText.includes(params.linkedRoute.sourceUrl)) {
-    linkParts.push(`🥾 ${params.linkedRoute.sourceLabel}: ${params.linkedRoute.sourceUrl}`);
-  }
-  if (!baseText.includes(deepLink)) {
-    linkParts.push(`🔭 MoonWalker: ${deepLink}`);
-  }
-  const shareText = linkParts.length > 0 ? `${baseText}\n${linkParts.join('\n')}` : baseText;
+  // Nunca incluir enlaces web internos (workers.dev): solo adjuntar el enlace original de Wikiloc/Komoot si hay ruta vinculada
+  const shareText =
+    params.linkedRoute?.sourceUrl && !baseText.includes(params.linkedRoute.sourceUrl)
+      ? `${baseText}\n🥾 ${params.linkedRoute.sourceLabel}: ${params.linkedRoute.sourceUrl}`
+      : baseText;
 
   const blob = await renderShareWalkCardBlob(params);
 

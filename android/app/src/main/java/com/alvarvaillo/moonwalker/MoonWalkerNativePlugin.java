@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.CalendarContract;
 import android.provider.Settings;
 import android.util.Base64;
 import androidx.core.app.ActivityCompat;
@@ -277,6 +278,44 @@ public class MoonWalkerNativePlugin extends Plugin {
             ret.put("shared", true);
         } catch (Exception e) {
             ret.put("shared", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openCalendarEvent(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String title = call.getString("title", "MoonWalker");
+        String description = call.getString("description", "");
+        String location = call.getString("location", "");
+        String chooserTitle = call.getString("chooserTitle", title);
+        Double startD = call.getDouble("startUtcMs");
+        Double endD = call.getDouble("endUtcMs");
+        long startMs = startD != null ? startD.longValue() : System.currentTimeMillis();
+        long endMs = endD != null ? endD.longValue() : (startMs + 2L * 60L * 60L * 1000L);
+
+        try {
+            Intent insertIntent = new Intent(Intent.ACTION_INSERT)
+                .setData(CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs)
+                .putExtra(CalendarContract.Events.TITLE, title)
+                .putExtra(CalendarContract.Events.DESCRIPTION, description)
+                .putExtra(CalendarContract.Events.EVENT_LOCATION, location);
+
+            Intent chooser = Intent.createChooser(insertIntent, chooserTitle);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(chooser);
+            ret.put("opened", true);
+        } catch (Exception e) {
+            ret.put("opened", false);
         }
         call.resolve(ret);
     }

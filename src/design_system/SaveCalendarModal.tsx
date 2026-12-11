@@ -4,7 +4,7 @@ import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import { downloadCustomWalkIcs, triggerSubtleHaptic } from '@/core/utils/formatters';
+import { saveWalkToCalendar, triggerSubtleHaptic } from '@/core/utils/formatters';
 import {
   formatDurationMinutes,
   formatLocalShortDate,
@@ -93,8 +93,9 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
   const durationOptions = Array.from(new Set([...DURATION_CHIPS, initialDuration])).sort((a, b) => a - b);
 
-  const handleConfirm = () => {
-    downloadCustomWalkIcs({
+  const handleConfirm = async () => {
+    triggerSubtleHaptic();
+    const result = await saveWalkToCalendar({
       location,
       startUtcMs: chosenStartUtcMs,
       durationMinutes,
@@ -110,7 +111,10 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
       distanceKm: linkedRoute?.distanceKm,
       elevationGainM: linkedRoute?.elevationGainM,
     });
-    triggerSubtleHaptic();
+    if (result === 'native') {
+      onClose();
+      return;
+    }
     setSavedFeedback(true);
     setTimeout(() => {
       setSavedFeedback(false);
@@ -448,7 +452,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
         <button
           type="button"
-          onClick={handleConfirm}
+          onClick={() => void handleConfirm()}
           style={{
             width: '100%',
             minHeight: '42px',

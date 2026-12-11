@@ -110,6 +110,7 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     expect(ics).toContain('TRIGGER:-P1D');
     expect(ics).toContain('TRIGGER:-PT120M');
     expect(ics).toContain('URL:https://es.wikiloc.com/rutas-senderismo/matagalls-12345678');
-    expect(ics).toContain('moonwalker.alvarvaillo.workers.dev');
+    // Nunca exponer enlaces técnicos de workers.dev en eventos de calendario
+    expect(ics).not.toContain('workers.dev');
   });
 });

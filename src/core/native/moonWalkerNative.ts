@@ -37,6 +37,14 @@ interface MoonWalkerNativePluginAPI {
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
   loadAppConfig(): Promise<{ json: string }>;
   shareCard(options: { title: string; text: string; imageBase64?: string }): Promise<{ shared: boolean }>;
+  openCalendarEvent(options: {
+    title: string;
+    description: string;
+    location: string;
+    startUtcMs: number;
+    endUtcMs: number;
+    chooserTitle?: string;
+  }): Promise<{ opened: boolean }>;
   setTorchGestureEnabled(options: { enabled: boolean; brightnessPercent?: number }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
   setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
   toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
@@ -173,6 +181,23 @@ export async function shareNativeWalkCard(options: {
   try {
     const res = await MoonWalkerNative.shareCard(options);
     return Boolean(res?.shared);
+  } catch {
+    return false;
+  }
+}
+
+export async function openNativeCalendarEvent(options: {
+  title: string;
+  description: string;
+  location: string;
+  startUtcMs: number;
+  endUtcMs: number;
+  chooserTitle?: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.openCalendarEvent(options);
+    return Boolean(res?.opened);
   } catch {
     return false;
   }
