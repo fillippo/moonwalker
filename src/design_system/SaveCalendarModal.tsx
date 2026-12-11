@@ -63,7 +63,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
     return Math.max(30, Math.min(480, Math.round(candidate / 15) * 15));
   }, [linkedRoute?.estimatedDurationMinutes, defaultDurationMinutes, optimalWindow?.durationMinutes]);
 
-  const [startMode, setStartMode] = useState<'optimal' | 'simulator'>('optimal');
+  const [startMode, setStartMode] = useState<'optimal' | 'simulator' | null>(null);
   const [durationMinutes, setDurationMinutes] = useState<number>(initialDuration);
   const [alarmDayBefore, setAlarmDayBefore] = useState<boolean>(true);
   const [alarmSameDayMinutes, setAlarmSameDayMinutes] = useState<number | null>(120);
@@ -71,7 +71,9 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setStartMode(hasDistinctSimulatorStart ? 'simulator' : 'optimal');
+    // Si la posición del simulador difiere de la Ventana Óptima, no preseleccionamos ninguna
+    // para obligar al usuario a elegir explícitamente con cuál quiere crear el evento.
+    setStartMode(hasDistinctSimulatorStart ? null : 'optimal');
     setDurationMinutes(initialDuration);
     setSavedFeedback(false);
   }, [open, hasDistinctSimulatorStart, initialDuration]);
@@ -87,6 +89,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
   if (!open) return null;
 
+  const needsStartChoice = hasDistinctSimulatorStart && startMode === null;
   const chosenStartUtcMs =
     startMode === 'simulator' && simulatorUtcMs !== null ? simulatorUtcMs : optimalStartUtcMs;
   const chosenEndUtcMs = chosenStartUtcMs + durationMinutes * 60_000;
@@ -94,6 +97,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
   const durationOptions = Array.from(new Set([...DURATION_CHIPS, initialDuration])).sort((a, b) => a - b);
 
   const handleConfirm = async () => {
+    if (needsStartChoice) return;
     triggerSubtleHaptic();
     const result = await saveWalkToCalendar({
       location,
@@ -169,7 +173,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
               className="mw-tabular"
               style={{
                 fontSize: '12px',
-                color: 'var(--mw-gold)',
+                color: needsStartChoice ? 'var(--mw-text-secondary)' : 'var(--mw-gold)',
                 fontWeight: 700,
                 marginTop: '3px',
                 overflow: 'hidden',
@@ -177,8 +181,16 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              {linkedRoute?.name || location.name} · {formatLocalShortDate(chosenStartUtcMs, lang)} ·{' '}
-              {formatLocalTime(chosenStartUtcMs, lang)}–{formatLocalTime(chosenEndUtcMs, lang)}
+              {needsStartChoice ? (
+                <>
+                  {linkedRoute?.name || location.name} · {v17.calPickStartPrompt}
+                </>
+              ) : (
+                <>
+                  {linkedRoute?.name || location.name} · {formatLocalShortDate(chosenStartUtcMs, lang)} ·{' '}
+                  {formatLocalTime(chosenStartUtcMs, lang)}–{formatLocalTime(chosenEndUtcMs, lang)}
+                </>
+              )}
             </div>
           </div>
           <button
@@ -207,19 +219,40 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
           <div>
             <div
               style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                color: 'var(--mw-text-secondary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
                 marginBottom: '6px',
               }}
             >
-              {v17.calStartSection}
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: needsStartChoice ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                }}
+              >
+                {v17.calStartSection}
+              </span>
+              {needsStartChoice && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    color: 'var(--mw-gold)',
+                  }}
+                >
+                  {v17.calPickStartPrompt}
+                </span>
+              )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
               <button
                 type="button"
+                aria-pressed={startMode === 'optimal'}
                 onClick={() => setStartMode('optimal')}
                 style={{
                   padding: '8px 9px',
@@ -227,7 +260,9 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
                   border:
                     startMode === 'optimal'
                       ? '1.5px solid var(--mw-gold)'
-                      : '1px solid var(--mw-border)',
+                      : needsStartChoice
+                        ? '1px dashed var(--mw-border-hero)'
+                        : '1px solid var(--mw-border)',
                   background:
                     startMode === 'optimal' ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
                   color: startMode === 'optimal' ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
@@ -249,6 +284,7 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
               <button
                 type="button"
+                aria-pressed={startMode === 'simulator'}
                 onClick={() => setStartMode('simulator')}
                 style={{
                   padding: '8px 9px',
@@ -256,7 +292,9 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
                   border:
                     startMode === 'simulator'
                       ? '1.5px solid var(--mw-gold)'
-                      : '1px solid var(--mw-border)',
+                      : needsStartChoice
+                        ? '1px dashed var(--mw-border-hero)'
+                        : '1px solid var(--mw-border)',
                   background:
                     startMode === 'simulator' ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
                   color: startMode === 'simulator' ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
@@ -452,25 +490,37 @@ export const SaveCalendarModal: React.FC<SaveCalendarModalProps> = ({
 
         <button
           type="button"
+          disabled={needsStartChoice}
           onClick={() => void handleConfirm()}
           style={{
             width: '100%',
             minHeight: '42px',
             borderRadius: '13px',
-            border: 'none',
-            background: 'var(--mw-gold)',
-            color: nightVision ? '#0B0102' : '#081229',
+            border: needsStartChoice ? '1px solid var(--mw-border)' : 'none',
+            background: needsStartChoice ? 'var(--mw-surface-subtle)' : 'var(--mw-gold)',
+            color: needsStartChoice
+              ? 'var(--mw-text-secondary)'
+              : nightVision
+                ? '#0B0102'
+                : '#081229',
+            opacity: needsStartChoice ? 0.72 : 1,
             fontSize: '13.5px',
             fontWeight: 800,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '7px',
-            cursor: 'pointer',
+            cursor: needsStartChoice ? 'not-allowed' : 'pointer',
           }}
         >
           {savedFeedback ? <Check size={16} /> : <CalendarPlus size={16} />}
-          <span>{savedFeedback ? v17.calSavedToast : v17.calSaveBtn}</span>
+          <span>
+            {savedFeedback
+              ? v17.calSavedToast
+              : needsStartChoice
+                ? v17.calPickStartPrompt
+                : v17.calSaveBtn}
+          </span>
         </button>
       </div>
     </div>

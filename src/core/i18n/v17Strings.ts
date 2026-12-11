@@ -29,6 +29,7 @@ export interface V17Strings {
   readonly calStartSection: string;
   readonly calStartOptimal: string;
   readonly calStartSimulator: string;
+  readonly calPickStartPrompt: string;
   readonly calDurationSection: string;
   readonly calRemindersSection: string;
   readonly calReminderDayBefore: string;
@@ -70,6 +71,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Hora de inicio',
     calStartOptimal: 'Ventana Óptima',
     calStartSimulator: 'Posición simulador',
+    calPickStartPrompt: 'Elige hora de inicio',
     calDurationSection: 'Duración de la actividad',
     calRemindersSection: 'Avisos de la excursión',
     calReminderDayBefore: 'Aviso el día anterior (24 h antes)',
@@ -123,6 +125,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Hora d’inici',
     calStartOptimal: 'Finestra Òptima',
     calStartSimulator: 'Posició simulador',
+    calPickStartPrompt: 'Tria hora d’inici',
     calDurationSection: 'Durada de l’activitat',
     calRemindersSection: 'Avisos de l’excursió',
     calReminderDayBefore: 'Avís el dia anterior (24 h abans)',
@@ -176,6 +179,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Start time',
     calStartOptimal: 'Optimal Window',
     calStartSimulator: 'Simulator position',
+    calPickStartPrompt: 'Choose start time',
     calDurationSection: 'Activity duration',
     calRemindersSection: 'Hike reminders',
     calReminderDayBefore: 'Day-before reminder (24h prior)',
@@ -229,6 +233,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Heure de départ',
     calStartOptimal: 'Fenêtre Optimale',
     calStartSimulator: 'Position simulateur',
+    calPickStartPrompt: 'Choisir l’heure de départ',
     calDurationSection: 'Durée de la sortie',
     calRemindersSection: 'Rappels de la sortie',
     calReminderDayBefore: 'Rappel la veille (24 h avant)',
@@ -282,6 +287,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Startzeit',
     calStartOptimal: 'Optimales Fenster',
     calStartSimulator: 'Simulator-Position',
+    calPickStartPrompt: 'Startzeit wählen',
     calDurationSection: 'Dauer der Tour',
     calRemindersSection: 'Erinnerungen',
     calReminderDayBefore: 'Am Vortag erinnern (24 Std. vorher)',
@@ -335,6 +341,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: 'Starttid',
     calStartOptimal: 'Optimalt vindu',
     calStartSimulator: 'Simulatorposisjon',
+    calPickStartPrompt: 'Velg starttid',
     calDurationSection: 'Varighet',
     calRemindersSection: 'Påminnelser',
     calReminderDayBefore: 'Dagen før (24 t før)',
@@ -388,6 +395,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: '出发时间',
     calStartOptimal: '最佳窗口起点',
     calStartSimulator: '模拟器当前时间',
+    calPickStartPrompt: '请选择出发时间',
     calDurationSection: '徒步时长',
     calRemindersSection: '行程提醒',
     calReminderDayBefore: '前一天提醒（提前24小时）',
@@ -441,6 +449,7 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
     calStartSection: '開始時刻',
     calStartOptimal: '最適ウィンドウ',
     calStartSimulator: 'シミュレーター時刻',
+    calPickStartPrompt: '開始時刻を選択',
     calDurationSection: '行動時間',
     calRemindersSection: 'リマインダー通知',
     calReminderDayBefore: '前日に通知（24時間前）',
