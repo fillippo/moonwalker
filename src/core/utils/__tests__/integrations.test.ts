@@ -5,7 +5,12 @@ import {
   parseMoonWalkerDeepLink,
 } from '@/core/utils/deepLink';
 import { parseSharedRouteText } from '@/core/utils/externalRouteResolver';
-import { buildCustomWalkIcsContent } from '@/core/utils/formatters';
+import {
+  buildCustomWalkIcsContent,
+  calculateFeelsLikeC,
+  formatWindWithDirection,
+  windDirectionArrowChar,
+} from '@/core/utils/formatters';
 import { parseGpxXml } from '@/core/utils/gpxParser';
 
 describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => {
@@ -112,5 +117,22 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     expect(ics).toContain('URL:https://es.wikiloc.com/rutas-senderismo/matagalls-12345678');
     // Nunca exponer enlaces técnicos de workers.dev en eventos de calendario
     expect(ics).not.toContain('workers.dev');
+  });
+
+  it('calcula sensación térmica (Wind Chill / Steadman) y flecha de dirección del viento', () => {
+    // 5 °C con 20 km/h (5.56 m/s) -> sensación térmica sensiblemente menor (~1.4 °C)
+    const coldFeels = calculateFeelsLikeC(5.0, 5.56, 75);
+    expect(coldFeels).toBeLessThan(3.0);
+    expect(coldFeels).toBeGreaterThan(-1.0);
+
+    // Norte (0°) sopla hacia el Sur (↓); Este (90°) hacia el Oeste (←); Sur (180°) hacia el Norte (↑)
+    expect(windDirectionArrowChar(0)).toBe('↓');
+    expect(windDirectionArrowChar(90)).toBe('←');
+    expect(windDirectionArrowChar(180)).toBe('↑');
+    expect(windDirectionArrowChar(270)).toBe('→');
+
+    const formatted = formatWindWithDirection(3.5, 'kmh', 45, 'es');
+    expect(formatted).toContain('↙');
+    expect(formatted).toContain('NE');
   });
 });

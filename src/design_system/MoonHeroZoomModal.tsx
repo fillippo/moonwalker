@@ -11,12 +11,17 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type {
   LunarEclipseVisualState,
   SolarEclipseVisualState,
 } from '@/core/utils/celestialEvents';
-import { formatTemperature, formatWindSpeed } from '@/core/utils/formatters';
+import {
+  calculateFeelsLikeC,
+  formatTemperature,
+  formatWindWithDirection,
+} from '@/core/utils/formatters';
 import {
   formatAltitudeDeg,
   formatAzimuth,
@@ -55,6 +60,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   onClose,
 }) => {
   const { lang, t, v12 } = useI18n();
+  const v17 = getV17Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   useEffect(() => {
@@ -434,14 +440,40 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             </div>
           </div>
 
-          {/* 3. Temperatura & Viento */}
+          {/* 3. Temperatura (y sensación térmica) & Viento con flecha */}
           <div style={cellStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
               <Thermometer size={13} color="var(--mw-gold)" />
               <span>{t.home.tempWind}</span>
             </div>
-            <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
-              {hasRealWeather ? formatTemperature(weather.temperatureC, temperatureUnit) : '—'}
+            <div
+              className="mw-display mw-tabular"
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                gap: '5px',
+                flexWrap: 'wrap',
+                fontSize: '20px',
+                fontWeight: 800,
+                color: 'var(--mw-text-primary)',
+                lineHeight: 1.15,
+              }}
+            >
+              <span>{hasRealWeather ? formatTemperature(weather.temperatureC, temperatureUnit) : '—'}</span>
+              {hasRealWeather && (
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-text-secondary)' }}>
+                  {v17.feelsLikeShort}{' '}
+                  {formatTemperature(
+                    weather.feelsLikeC ??
+                      calculateFeelsLikeC(
+                        weather.temperatureC,
+                        weather.windSpeedMs,
+                        weather.relativeHumidityPercent,
+                      ),
+                    temperatureUnit,
+                  )}
+                </span>
+              )}
             </div>
             <div
               className="mw-tabular"
@@ -454,7 +486,15 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               }}
             >
               <Wind size={11} />
-              <span>{hasRealWeather ? formatWindSpeed(weather.windSpeedMs, windUnit) : '—'}</span>
+              <span>
+                {hasRealWeather
+                  ? `${formatWindWithDirection(weather.windSpeedMs, windUnit, weather.windFromDirectionDeg, lang)}${
+                      typeof weather.relativeHumidityPercent === 'number'
+                        ? ` · ${weather.relativeHumidityPercent}%`
+                        : ''
+                    }`
+                  : '—'}
+              </span>
             </div>
           </div>
 

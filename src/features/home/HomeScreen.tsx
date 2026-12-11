@@ -32,6 +32,7 @@ import {
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import {
   formatCacheAgeBadge,
   moonNightRepository,
@@ -56,10 +57,13 @@ import {
   getSolarEclipseStateAt,
 } from '@/core/utils/celestialEvents';
 import {
+  calculateFeelsLikeC,
   downloadOptimalWindowIcs,
   formatTemperature,
   formatWindSpeed,
+  formatWindWithDirection,
   triggerSubtleHaptic,
+  windDirectionArrowChar,
 } from '@/core/utils/formatters';
 import {
   applyTerrainCorrection,
@@ -130,6 +134,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenCalendarModal,
 }) => {
   const { lang, t, v12, tour } = useI18n();
+  const v17 = getV17Strings(lang);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
@@ -1276,11 +1281,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const openTempWindZoom = () => {
     const hasRealWeatherNow = current.weather.hasRealWeather !== false;
+    const feelsC =
+      current.weather.feelsLikeC ??
+      calculateFeelsLikeC(
+        current.weather.temperatureC,
+        current.weather.windSpeedMs,
+        current.weather.relativeHumidityPercent,
+      );
+    const windStr = formatWindWithDirection(
+      current.weather.windSpeedMs,
+      settings.windUnit,
+      current.weather.windFromDirectionDeg,
+      lang,
+    );
+    const windWithDeg =
+      typeof current.weather.windFromDirectionDeg === 'number'
+        ? `${windStr} (${current.weather.windFromDirectionDeg}°)`
+        : windStr;
+
     openZoom({
       title: t.home.tempWind,
       badge: hasRealWeatherNow ? formatLocalTime(current.timestampUtcMs, lang) : v12.noWeatherDataShort,
       primaryValue: hasRealWeatherNow
-        ? `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`
+        ? `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${windStr}`
         : '— · —',
       rows: [
         {
@@ -1291,15 +1314,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           highlight: true,
         },
         {
-          label: t.settings.wind,
-          value: hasRealWeatherNow
-            ? formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)
-            : '—',
+          label: v17.feelsLikeLabel,
+          value: hasRealWeatherNow ? formatTemperature(feelsC, settings.temperatureUnit) : '—',
         },
         {
-          label: t.common.sunWord,
-          value: t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg)),
+          label: t.settings.wind,
+          value: hasRealWeatherNow ? windWithDeg : '—',
         },
+        ...(hasRealWeatherNow && typeof current.weather.relativeHumidityPercent === 'number'
+          ? [
+              {
+                label: v17.humidityLabel,
+                value: `${current.weather.relativeHumidityPercent}%`,
+              },
+            ]
+          : []),
       ],
       bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
     });
@@ -3711,17 +3740,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
+            style={{ fontSize: simpleMetrics ? '17px' : '15.5px', fontWeight: 700, marginTop: '6px' }}
           >
             {current.weather.hasRealWeather === false
               ? '— · —'
-              : `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}`}
+              : `${formatTemperature(current.weather.temperatureC, settings.temperatureUnit)} · ${formatWindSpeed(current.weather.windSpeedMs, settings.windUnit)}${
+                  typeof current.weather.windFromDirectionDeg === 'number'
+                    ? ` ${windDirectionArrowChar(current.weather.windFromDirectionDeg)}`
+                    : ''
+                }`}
           </div>
           {!simpleMetrics && (
-          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+          <div
+            className="mw-tabular"
+            style={{
+              fontSize: '11px',
+              color: 'var(--mw-text-muted)',
+              marginTop: '2px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {current.weather.hasRealWeather === false
               ? v12.noWeatherDataShort
-              : `${t.settings.temperature} · ${t.settings.wind}`}
+              : [
+                  `${v17.feelsLikeShort} ${formatTemperature(
+                    current.weather.feelsLikeC ??
+                      calculateFeelsLikeC(
+                        current.weather.temperatureC,
+                        current.weather.windSpeedMs,
+                        current.weather.relativeHumidityPercent,
+                      ),
+                    settings.temperatureUnit,
+                  )}`,
+                  typeof current.weather.relativeHumidityPercent === 'number'
+                    ? `${current.weather.relativeHumidityPercent}% ${v17.humidityShort}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </div>
           )}
         </GlassCard>

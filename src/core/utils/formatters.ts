@@ -1,8 +1,61 @@
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import type { AppLanguage } from '@/core/i18n/translations';
 import { openNativeCalendarEvent } from '@/core/native/moonWalkerNative';
-import { formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
+import { azimuthToCardinal, formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
 import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
+
+/**
+ * Calcula la sensación térmica (°C) combinando Wind Chill (WMO, T <= 10 °C y viento >= 4.8 km/h)
+ * y temperatura aparente de Steadman para temperaturas templadas/cálidas con humedad.
+ */
+export function calculateFeelsLikeC(
+  tempC: number,
+  windSpeedMs: number,
+  humidityPercent = 60,
+): number {
+  const windKmh = Math.max(0, windSpeedMs * 3.6);
+  if (tempC <= 10 && windKmh >= 4.8) {
+    const v016 = Math.pow(windKmh, 0.16);
+    const wc = 13.12 + 0.6215 * tempC - 11.37 * v016 + 0.3965 * tempC * v016;
+    return Number(wc.toFixed(1));
+  }
+  if (tempC >= 20) {
+    const rh = Math.max(0, Math.min(100, humidityPercent));
+    const vaporPressure = (rh / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
+    const apparent = tempC + 0.33 * vaporPressure - 0.7 * Math.max(0, windSpeedMs) - 4.0;
+    return Number(apparent.toFixed(1));
+  }
+  // Rango intermedio (10..20 °C): leve enfriamiento por brisa
+  const breezeCool = windKmh >= 10 ? Math.min(3.5, (windKmh - 8) * 0.08) : 0;
+  return Number((tempC - breezeCool).toFixed(1));
+}
+
+/**
+ * Flecha Unicode que indica el sentido real del viento soplando DESDE `windFromDeg`:
+ * 0° (Norte) → ↓ (sopla de Norte a Sur), 90° (Este) → ←, 180° (Sur) → ↑, 270° (Oeste) → →.
+ */
+export function windDirectionArrowChar(windFromDeg?: number): string {
+  if (typeof windFromDeg !== 'number' || !Number.isFinite(windFromDeg)) return '';
+  const norm = ((windFromDeg % 360) + 360) % 360;
+  const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'] as const;
+  return arrows[Math.round(norm / 45) % 8];
+}
+
+/** Formatea velocidad + flecha de dirección + cardinal de procedencia (ej. "14 km/h ↙ NE") */
+export function formatWindWithDirection(
+  windMs: number,
+  unit: UserSettings['windUnit'],
+  windFromDeg?: number,
+  lang: AppLanguage = getActiveLanguage(),
+): string {
+  const base = formatWindSpeed(windMs, unit);
+  if (typeof windFromDeg !== 'number' || !Number.isFinite(windFromDeg)) {
+    return base;
+  }
+  const arrow = windDirectionArrowChar(windFromDeg);
+  const cardinal = azimuthToCardinal(windFromDeg, 8, lang);
+  return `${base} ${arrow} ${cardinal}`;
+}
 
 export function formatTemperature(tempC: number, unit: UserSettings['temperatureUnit']): string {
   if (unit === 'F') {

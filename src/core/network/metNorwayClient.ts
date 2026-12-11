@@ -8,6 +8,7 @@
 
 import { WeatherServiceFailure } from '@/core/errors/failures';
 import { fetchJsonWithRetry, type FetchJsonOptions } from '@/core/network/httpClient';
+import { calculateFeelsLikeC } from '@/core/utils/formatters';
 import type { WeatherData, WeatherSeverity } from '@/domain/models';
 
 const PRODUCTION_WEATHER_PROXY_URL = 'https://moonwalker.alvarvaillo.workers.dev/api/weather';
@@ -18,6 +19,7 @@ export interface MetNorwayInstantDetails {
   fog_area_fraction?: number;
   relative_humidity?: number;
   wind_speed?: number;
+  wind_from_direction?: number;
 }
 
 export interface MetNorwayIntervalBlock {
@@ -236,6 +238,15 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
     );
     const temperatureC = Number((instant.air_temperature ?? 10).toFixed(1));
     const windSpeedMs = Number(Math.max(0, instant.wind_speed ?? 0).toFixed(1));
+    const relativeHumidityPercent =
+      typeof instant.relative_humidity === 'number' && Number.isFinite(instant.relative_humidity)
+        ? Math.max(0, Math.min(100, Math.round(instant.relative_humidity)))
+        : undefined;
+    const windFromDirectionDeg =
+      typeof instant.wind_from_direction === 'number' && Number.isFinite(instant.wind_from_direction)
+        ? Math.round(((instant.wind_from_direction % 360) + 360) % 360)
+        : undefined;
+    const feelsLikeC = calculateFeelsLikeC(temperatureC, windSpeedMs, relativeHumidityPercent);
 
     // Tasa horaria de precipitación (mm/h): si solo hay bloque de 6h (días 3–9), normalizar dividiendo por 6
     let rawPrecipMm = 0;
@@ -278,13 +289,17 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       cloudsPercent,
       visibilityMeters,
       temperatureC,
+      feelsLikeC,
+      relativeHumidityPercent,
       windSpeedMs,
+      windFromDirectionDeg,
       precipitationProbabilityPercent,
       precipitationMm,
       weatherCode,
       severity,
       isSevereWeather,
       isInterpolated: false,
+      hasRealWeather: true,
     });
   }
 

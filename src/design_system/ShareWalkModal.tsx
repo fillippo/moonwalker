@@ -111,6 +111,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const windUnit = useMoonWalkerStore((s) => s.settings.windUnit);
 
   const [mode, setMode] = useState<'optimal' | 'custom'>(optimalWindow ? 'optimal' : 'custom');
   const [aspectRatio, setAspectRatio] = useState<'4:5' | '9:16'>('4:5');
@@ -233,6 +234,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       phaseName: activeSelection.phaseName,
       temperatureC: activeSelection.tempC,
       temperatureUnit,
+      windUnit,
       lang,
       cardHeading: activeSelection.cardHeading,
       isCustomProposal: activeSelection.isCustomProposal,
@@ -252,7 +254,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, activeSelection, location, temperatureUnit, lang, aspectRatio, isPro, linkedRoute]);
+  }, [open, activeSelection, location, temperatureUnit, windUnit, lang, aspectRatio, isPro, linkedRoute]);
 
   if (!open || !activeSelection) return null;
 
@@ -266,6 +268,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         phaseName: activeSelection.phaseName,
         temperatureC: activeSelection.tempC,
         temperatureUnit,
+        windUnit,
         lang,
         cardHeading: activeSelection.cardHeading,
         customMessage: message,

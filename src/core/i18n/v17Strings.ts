@@ -45,6 +45,13 @@ export interface V17Strings {
   readonly helpModalSubtitle: string;
   readonly helpSections: readonly ConnectivityHelpSection[];
   readonly helpCloseBtn: string;
+
+  // Sensación térmica, humedad y dirección del viento
+  readonly feelsLikeLabel: string;
+  readonly feelsLikeShort: string;
+  readonly humidityLabel: string;
+  readonly humidityShort: string;
+  readonly windFromLabel: string;
 }
 
 export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
@@ -95,6 +102,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Entendido',
+    feelsLikeLabel: 'Sensación térmica',
+    feelsLikeShort: 'ST',
+    humidityLabel: 'Humedad',
+    humidityShort: 'hum.',
+    windFromLabel: 'Viento desde',
   },
   ca: {
     linkedPillPrefix: 'Ruta',
@@ -143,6 +155,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Entesos',
+    feelsLikeLabel: 'Sensació tèrmica',
+    feelsLikeShort: 'ST',
+    humidityLabel: 'Humitat',
+    humidityShort: 'hum.',
+    windFromLabel: 'Vent des del',
   },
   en: {
     linkedPillPrefix: 'Route',
@@ -191,6 +208,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Got it',
+    feelsLikeLabel: 'Feels like',
+    feelsLikeShort: 'Feels',
+    humidityLabel: 'Humidity',
+    humidityShort: 'hum.',
+    windFromLabel: 'Wind from',
   },
   fr: {
     linkedPillPrefix: 'Trace',
@@ -239,6 +261,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Compris',
+    feelsLikeLabel: 'Ressenti',
+    feelsLikeShort: 'Ress.',
+    humidityLabel: 'Humidité',
+    humidityShort: 'hum.',
+    windFromLabel: 'Vent du',
   },
   de: {
     linkedPillPrefix: 'Route',
@@ -287,6 +314,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Verstanden',
+    feelsLikeLabel: 'Gefühlt',
+    feelsLikeShort: 'Gef.',
+    humidityLabel: 'Luftfeuchtigkeit',
+    humidityShort: 'Feuchte',
+    windFromLabel: 'Wind aus',
   },
   no: {
     linkedPillPrefix: 'Rute',
@@ -335,6 +367,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: 'Forstått',
+    feelsLikeLabel: 'Føles som',
+    feelsLikeShort: 'Føles',
+    humidityLabel: 'Luftfuktighet',
+    humidityShort: 'fukt.',
+    windFromLabel: 'Vind fra',
   },
   zh: {
     linkedPillPrefix: '路线',
@@ -383,6 +420,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: '知道了',
+    feelsLikeLabel: '体感温度',
+    feelsLikeShort: '体感',
+    humidityLabel: '湿度',
+    humidityShort: '湿度',
+    windFromLabel: '风向来自',
   },
   ja: {
     linkedPillPrefix: 'ルート',
@@ -431,6 +473,11 @@ export const V17_STRINGS: Record<AppLanguage, V17Strings> = {
       },
     ],
     helpCloseBtn: '閉じる',
+    feelsLikeLabel: '体感温度',
+    feelsLikeShort: '体感',
+    humidityLabel: '湿度',
+    humidityShort: '湿度',
+    windFromLabel: '風向',
   },
 };
 

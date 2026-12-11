@@ -6,10 +6,17 @@
  * las alertas de clima severo entre horas adyacentes.
  */
 
+import { calculateFeelsLikeC } from '@/core/utils/formatters';
 import type { WeatherData } from '@/domain/models';
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+/** Interpolación angular por arco más corto (0..360°) para dirección del viento */
+function lerpAngleDeg(a: number, b: number, t: number): number {
+  const diff = ((((b - a) % 360) + 540) % 360) - 180;
+  return Math.round((((a + diff * t) % 360) + 360) % 360);
 }
 
 /**
@@ -112,14 +119,29 @@ export function interpolateWeatherAt(
   const alpha = Math.max(0, Math.min(1, (targetUtcMs - p0.timestampUtcMs) / span));
   const nearest = alpha < 0.5 ? p0 : p1;
 
+  const temperatureC = Number(lerp(p0.temperatureC, p1.temperatureC, alpha).toFixed(1));
+  const windSpeedMs = Number(lerp(p0.windSpeedMs, p1.windSpeedMs, alpha).toFixed(1));
+  const relativeHumidityPercent =
+    typeof p0.relativeHumidityPercent === 'number' && typeof p1.relativeHumidityPercent === 'number'
+      ? Math.round(lerp(p0.relativeHumidityPercent, p1.relativeHumidityPercent, alpha))
+      : p0.relativeHumidityPercent ?? p1.relativeHumidityPercent;
+  const windFromDirectionDeg =
+    typeof p0.windFromDirectionDeg === 'number' && typeof p1.windFromDirectionDeg === 'number'
+      ? lerpAngleDeg(p0.windFromDirectionDeg, p1.windFromDirectionDeg, alpha)
+      : p0.windFromDirectionDeg ?? p1.windFromDirectionDeg;
+  const feelsLikeC = calculateFeelsLikeC(temperatureC, windSpeedMs, relativeHumidityPercent);
+
   return {
     withinForecastRange: true,
     weather: {
       timestampUtcMs: targetUtcMs,
       cloudsPercent: Math.round(lerp(p0.cloudsPercent, p1.cloudsPercent, alpha)),
       visibilityMeters: Math.round(lerp(p0.visibilityMeters, p1.visibilityMeters, alpha)),
-      temperatureC: Number(lerp(p0.temperatureC, p1.temperatureC, alpha).toFixed(1)),
-      windSpeedMs: Number(lerp(p0.windSpeedMs, p1.windSpeedMs, alpha).toFixed(1)),
+      temperatureC,
+      feelsLikeC,
+      relativeHumidityPercent,
+      windSpeedMs,
+      windFromDirectionDeg,
       precipitationProbabilityPercent: Math.round(
         lerp(p0.precipitationProbabilityPercent, p1.precipitationProbabilityPercent, alpha),
       ),

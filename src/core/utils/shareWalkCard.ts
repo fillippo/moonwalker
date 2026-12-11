@@ -6,16 +6,31 @@
 
 import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
+import { getV12Strings } from '@/core/i18n/v12Strings';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
-import { formatTemperature } from '@/core/utils/formatters';
 import {
+  calculateFeelsLikeC,
+  formatTemperature,
+  formatWindSpeed,
+  formatWindWithDirection,
+} from '@/core/utils/formatters';
+import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
+import {
+  azimuthToCardinal,
   formatAltitudeDeg,
   formatDurationMinutes,
   formatLocalShortDate,
   formatLocalTime,
 } from '@/core/utils/timeUtils';
+import {
+  buildCloudLayerCanvas,
+  getProceduralLunarAlbedo,
+  MOON_CLOUD_H,
+  MOON_CLOUD_W,
+} from '@/design_system/RealisticMoonWidget';
 import type {
   HourlyMoonEvaluation,
   OptimalWindow,
@@ -31,6 +46,7 @@ export interface ShareWalkCardParams {
   readonly phaseName: string;
   readonly temperatureC: number;
   readonly temperatureUnit: UserSettings['temperatureUnit'];
+  readonly windUnit?: UserSettings['windUnit'];
   readonly lang: AppLanguage;
   /** Título personalizado en la tarjeta (ej. "PROPUESTA DE SALIDA" vs "VENTANA ÓPTIMA LUNAR") */
   readonly cardHeading?: string;
@@ -97,6 +113,7 @@ function drawRealisticMoonForCard(
     phase: number;
     visualTiltRad: number;
     altitudeDeg: number;
+    sunAltitudeDeg: number;
     cloudsPercent: number;
     precipitationProbabilityPercent: number;
     precipitationMm: number;
@@ -111,6 +128,7 @@ function drawRealisticMoonForCard(
     phase,
     visualTiltRad,
     altitudeDeg,
+    sunAltitudeDeg,
     cloudsPercent,
     precipitationProbabilityPercent,
     precipitationMm,
@@ -121,9 +139,15 @@ function drawRealisticMoonForCard(
     photoAlbedo,
   } = options;
 
+  const effectiveAlbedo = photoAlbedo ?? getProceduralLunarAlbedo();
   const normPhase = ((phase % 1) + 1) % 1;
   const illum = 0.5 * (1 - Math.cos(normPhase * Math.PI * 2));
   const cov = Math.max(0, Math.min(1, cloudsPercent / 100));
+  const daylightFactor = smoothstep(-4, 10, sunAltitudeDeg);
+  const twilightFactor = Math.max(
+    0,
+    Math.min(1, smoothstep(-15, -3, sunAltitudeDeg) * (1 - smoothstep(0, 8, sunAltitudeDeg))),
+  );
   const isBelowHorizon = altitudeDeg <= 0;
   const eclipse = getLunarEclipseStateAt(midUtcMs);
   const isBloodHalo = eclipse.stage === 'total' || eclipse.umbraCoverage >= 0.45;
@@ -175,16 +199,16 @@ function drawRealisticMoonForCard(
         const rad = Math.sqrt(r2);
         const nz = Math.sqrt(Math.max(0, 1 - r2));
         const edgeAlpha = 1 - smoothstep(0.975, 1.0, rad);
-        const srcAlpha = photoAlbedo ? photoAlbedo[idx + 3] / 255 : 1;
+        const srcAlpha = effectiveAlbedo[idx + 3] / 255;
         const dot = nx * sx + nz * sz;
         const penumbra = smoothstep(-0.075, 0.11, dot);
         const diffuse = dot > 0 ? Math.pow(dot, 0.42) : 0;
         const litFactor = penumbra * (0.28 + 0.72 * diffuse);
         const darkFactor = (1 - litFactor) * 0.085;
 
-        const baseR = photoAlbedo ? photoAlbedo[idx] : 226;
-        const baseG = photoAlbedo ? photoAlbedo[idx + 1] : 220;
-        const baseB = photoAlbedo ? photoAlbedo[idx + 2] : 206;
+        const baseR = effectiveAlbedo[idx];
+        const baseG = effectiveAlbedo[idx + 1];
+        const baseB = effectiveAlbedo[idx + 2];
 
         out[idx] = Math.min(255, Math.round(baseR * (litFactor * 1.04 + darkFactor * 0.8)));
         out[idx + 1] = Math.min(255, Math.round(baseG * (litFactor * 1.01 + darkFactor * 0.9)));
@@ -246,44 +270,72 @@ function drawRealisticMoonForCard(
   ctx.stroke();
   ctx.restore();
 
-  // 3. Capa atmosférica real de la franja (Nubes, Niebla, Lluvia o Nieve)
+  // 3. Capa atmosférica real volumétrica (mismo motor de nubes orgánicas que RealisticMoonWidget)
   const hasClouds = cloudsPercent >= 12;
   const isSnow = severity === 'snow' || (temperatureC < 0 && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45));
   const hasRain = !isSnow && (severity === 'rain' || severity === 'storm' || precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45);
   const isFog = severity === 'fog' || visibilityMeters < 4_500;
 
   if (hasClouds || hasRain || isSnow || isFog) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Nubes suaves superpuestas proporcionales a cloudsPercent
+    // Nubes volumétricas reales en un lienzo temporal suavemente difuminado en bordes (cero óvalos planos)
     if (hasClouds) {
-      const puffs = Math.max(3, Math.round(cov * 11));
-      for (let i = 0; i < puffs; i += 1) {
-        const px = cx + (((i * 97) % 240) - 120) * (r / 120);
-        const py = cy + (((i * 67) % 190) - 85) * (r / 120);
-        const prx = r * (0.48 + ((i * 29) % 35) / 100);
-        const pry = prx * 0.44;
-        const cGrad = ctx.createRadialGradient(px, py - pry * 0.2, prx * 0.12, px, py, prx);
-        const op = Math.min(0.84, 0.20 + cov * 0.58);
-        cGrad.addColorStop(0, `rgba(48, 66, 102, ${op})`);
-        cGrad.addColorStop(0.6, `rgba(22, 34, 64, ${op * 0.85})`);
-        cGrad.addColorStop(1, 'rgba(11, 21, 44, 0)');
-        ctx.fillStyle = cGrad;
-        ctx.beginPath();
-        ctx.ellipse(px, py, prx, pry, 0, 0, Math.PI * 2);
-        ctx.fill();
+      const cloudCanvas = document.createElement('canvas');
+      cloudCanvas.width = MOON_CLOUD_W;
+      cloudCanvas.height = MOON_CLOUD_H;
+      buildCloudLayerCanvas(
+        cloudCanvas,
+        cloudsPercent,
+        illum,
+        severity === 'storm',
+        false,
+        daylightFactor,
+        twilightFactor,
+      );
+
+      const boxW = Math.round(r * 3.1);
+      const boxH = Math.round(r * 2.5);
+      const veilCanvas = document.createElement('canvas');
+      veilCanvas.width = boxW;
+      veilCanvas.height = boxH;
+      const vCtx = veilCanvas.getContext('2d');
+      if (vCtx) {
+        vCtx.globalAlpha = Math.min(0.88, 0.40 + cov * 0.46);
+        vCtx.drawImage(cloudCanvas, -boxW * 0.12, boxH * 0.04, boxW * 1.24, boxH * 0.88);
+        if (cloudsPercent >= 30) {
+          vCtx.globalAlpha = Math.min(0.62, cov * 0.56);
+          vCtx.drawImage(cloudCanvas, boxW * 0.04, boxH * 0.16, boxW * 1.12, boxH * 0.78);
+        }
+        // Máscara radial suave para que las nubes se fundan con el cielo nocturno sin ningún corte duro
+        vCtx.globalCompositeOperation = 'destination-in';
+        const feather = vCtx.createRadialGradient(
+          boxW / 2,
+          boxH / 2,
+          r * 0.45,
+          boxW / 2,
+          boxH / 2,
+          boxW * 0.48,
+        );
+        feather.addColorStop(0, 'rgba(0,0,0,1)');
+        feather.addColorStop(0.68, 'rgba(0,0,0,0.85)');
+        feather.addColorStop(1, 'rgba(0,0,0,0)');
+        vCtx.fillStyle = feather;
+        vCtx.fillRect(0, 0, boxW, boxH);
+
+        ctx.drawImage(veilCanvas, cx - boxW / 2, cy - boxH / 2);
       }
     }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.42, 0, Math.PI * 2);
+    ctx.clip();
 
     // Niebla/bruma baja
     if (isFog) {
       const fGrad = ctx.createLinearGradient(cx, cy - r * 0.4, cx, cy + r * 1.25);
-      fGrad.addColorStop(0, 'rgba(176, 198, 224, 0.05)');
-      fGrad.addColorStop(0.6, 'rgba(154, 178, 210, 0.34)');
-      fGrad.addColorStop(1, 'rgba(122, 150, 188, 0.54)');
+      fGrad.addColorStop(0, 'rgba(176, 198, 224, 0.04)');
+      fGrad.addColorStop(0.6, 'rgba(154, 178, 210, 0.28)');
+      fGrad.addColorStop(1, 'rgba(122, 150, 188, 0.46)');
       ctx.fillStyle = fGrad;
       ctx.fillRect(cx - r * 1.5, cy - r * 1.5, r * 3, r * 3);
     }
@@ -530,87 +582,239 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.textAlign = 'center';
   ctx.fillText('MOONWALKER', W / 2, 74);
 
-  // Luna realista HD con inclinación, nubes, lluvia/nieve, niebla y eclipse de la franja elegida
+  // Luna fotorrealista HD con inclinación, nubes volumétricas, lluvia/nieve, niebla y eclipse
+  const hasRealWeather = representativeEval ? representativeEval.weather.hasRealWeather !== false : true;
   const midUtcMs = (windowData.startUtcMs + windowData.endUtcMs) / 2;
-  drawRealisticMoonForCard(ctx, W / 2, 268, 128, {
+  drawRealisticMoonForCard(ctx, W / 2, 232, 118, {
     phase: representativeEval?.moon.phase ?? phase,
     visualTiltRad: representativeEval?.moon.position.visualTiltRad ?? 0,
     altitudeDeg: representativeEval?.moon.position.altitudeDeg ?? 30,
-    cloudsPercent: windowData.averageCloudsPercent,
-    precipitationProbabilityPercent: representativeEval?.weather.precipitationProbabilityPercent ?? 0,
-    precipitationMm: representativeEval?.weather.precipitationMm ?? 0,
+    sunAltitudeDeg: sunAlt,
+    cloudsPercent: hasRealWeather ? windowData.averageCloudsPercent : 0,
+    precipitationProbabilityPercent: hasRealWeather ? (representativeEval?.weather.precipitationProbabilityPercent ?? 0) : 0,
+    precipitationMm: hasRealWeather ? (representativeEval?.weather.precipitationMm ?? 0) : 0,
     temperatureC,
-    visibilityMeters: representativeEval?.weather.visibilityMeters ?? 14_000,
-    severity: representativeEval?.weather.severity ?? 'clear',
+    visibilityMeters: hasRealWeather ? (representativeEval?.weather.visibilityMeters ?? 16_000) : 18_000,
+    severity: hasRealWeather ? (representativeEval?.weather.severity ?? 'clear') : 'clear',
     midUtcMs,
     photoAlbedo,
   });
 
-  // Fase, altitud representativa y lugar/fecha
+  // Fase y altitud representativa
   const altTag = representativeEval
     ? ` · ${formatAltitudeDeg(representativeEval.moon.position.altitudeDeg)}`
     : '';
   ctx.fillStyle = '#F6F8FC';
-  ctx.font = '700 33px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${phaseName}${altTag}`, W / 2, 452);
+  ctx.font = '700 31px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${phaseName}${altTag}`, W / 2, 394);
 
-  const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
-  ctx.fillStyle = '#A8B5C8';
-  ctx.font = '500 27px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${location.name} · ${dateStr}`, W / 2, 496);
+  // Píldora destacada de Fecha + Ubicación (muy visible de un vistazo)
+  const dateStr = formatLocalShortDate(windowData.startUtcMs, lang).toUpperCase();
+  const locDateLabel = `${dateStr}   ·   ${location.name}`;
+  ctx.font = '800 28px system-ui, -apple-system, sans-serif';
+  const locPillW = Math.min(W - 140, Math.max(440, ctx.measureText(locDateLabel).width + 64));
+  drawRoundedRect(ctx, W / 2 - locPillW / 2, 418, locPillW, 54, 27);
+  ctx.fillStyle = 'rgba(247, 210, 106, 0.15)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(247, 210, 106, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#F7D26A';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(locDateLabel.slice(0, 44), W / 2, 445);
+  ctx.textBaseline = 'alphabetic';
 
   // Tarjeta principal de la franja seleccionada (Ventana Óptima o Propuesta del usuario)
   const accentColor = isCustomProposal ? '#7DD3FC' : '#F7D26A';
   const borderAccent = isCustomProposal ? 'rgba(56, 189, 248, 0.50)' : 'rgba(247, 210, 106, 0.45)';
   const badgeBg = isCustomProposal ? 'rgba(56, 189, 248, 0.16)' : 'rgba(247, 210, 106, 0.16)';
 
-  drawRoundedRect(ctx, 76, 540, W - 152, 650, 36);
-  ctx.fillStyle = 'rgba(16, 28, 54, 0.92)';
+  drawRoundedRect(ctx, 70, 494, W - 140, 728, 36);
+  ctx.fillStyle = 'rgba(14, 25, 48, 0.94)';
   ctx.fill();
   ctx.strokeStyle = borderAccent;
   ctx.lineWidth = 3;
   ctx.stroke();
 
   ctx.fillStyle = accentColor;
-  ctx.font = '800 25px system-ui, -apple-system, sans-serif';
-  ctx.fillText((params.cardHeading ?? t.optimalWindow.title).toUpperCase(), W / 2, 598);
+  ctx.font = '800 23px system-ui, -apple-system, sans-serif';
+  ctx.fillText((params.cardHeading ?? t.optimalWindow.title).toUpperCase(), W / 2, 542);
 
+  // Rango horario protagonista
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)} – ${formatLocalTime(windowData.endUtcMs, lang)}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 80px system-ui, -apple-system, sans-serif';
-  ctx.fillText(rangeText, W / 2, 698);
+  ctx.font = '800 84px system-ui, -apple-system, sans-serif';
+  ctx.fillText(rangeText, W / 2, 634);
 
-  // Píldora de Score medio real y duración
-  const scoreBadge = `★ ${windowData.averageScore}/100  ·  ${formatDurationMinutes(windowData.durationMinutes)}`;
-  drawRoundedRect(ctx, W / 2 - 245, 736, 490, 64, 32);
+  // Píldora de Score, duración y condiciones reales
+  const v12 = getV12Strings(lang);
+  const v17 = getV17Strings(lang);
+  const windUnit = params.windUnit ?? 'kmh';
+  const narrativeBadge = representativeEval
+    ? buildMomentNarrative(representativeEval, { temperatureUnit, windUnit }, lang).badge
+    : '';
+  const scoreBadge = narrativeBadge
+    ? `★ ${windowData.averageScore}/100  ·  ${formatDurationMinutes(windowData.durationMinutes)}  ·  ${narrativeBadge}`
+    : `★ ${windowData.averageScore}/100  ·  ${formatDurationMinutes(windowData.durationMinutes)}`;
+  ctx.font = '700 25px system-ui, -apple-system, sans-serif';
+  const sbW = Math.min(W - 210, Math.max(460, ctx.measureText(scoreBadge).width + 58));
+  drawRoundedRect(ctx, W / 2 - sbW / 2, 662, sbW, 52, 26);
   ctx.fillStyle = badgeBg;
   ctx.fill();
   ctx.strokeStyle = borderAccent;
   ctx.lineWidth = 2;
   ctx.stroke();
-
   ctx.fillStyle = accentColor;
-  ctx.font = '700 31px system-ui, -apple-system, sans-serif';
-  ctx.fillText(scoreBadge, W / 2, 779);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(scoreBadge.slice(0, 56), W / 2, 688);
+  ctx.textBaseline = 'alphabetic';
 
-  // Fila de 3 métricas medias de la franja
+  // Matriz 2x2 de métricas reales detalladas (Luz/Nubes, Temp+ST, Viento+Flecha, Humedad)
+  const gridX = 108;
+  const gridY = 736;
+  const gridGap = 16;
+  const tileW = (W - 216 - gridGap) / 2;
+  const tileH = 74;
+
+  const repWeather = representativeEval?.weather;
+  const feelsC =
+    repWeather?.feelsLikeC ??
+    calculateFeelsLikeC(
+      temperatureC,
+      repWeather?.windSpeedMs ?? 0,
+      repWeather?.relativeHumidityPercent,
+    );
   const tempStr = formatTemperature(temperatureC, temperatureUnit);
-  const metricsLine = `${windowData.averageIlluminationPercent}% ${t.common.lightShort}   ·   ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}   ·   ${tempStr}`;
-  ctx.fillStyle = '#DCE5F5';
-  ctx.font = '600 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText(metricsLine, W / 2, 864);
+  const feelsStr = formatTemperature(feelsC, temperatureUnit);
+  const windSpeedStr = repWeather ? formatWindSpeed(repWeather.windSpeedMs, windUnit) : '—';
+  const windDirDeg = repWeather?.windFromDirectionDeg;
+  const windCardinal =
+    typeof windDirDeg === 'number' ? azimuthToCardinal(windDirDeg, 8, lang) : '';
+  const humidityStr =
+    typeof repWeather?.relativeHumidityPercent === 'number'
+      ? `${repWeather.relativeHumidityPercent}%`
+      : '—';
+
+  const drawStatTile = (
+    x: number,
+    y: number,
+    label: string,
+    value: string,
+    arrowDeg?: number,
+  ) => {
+    drawRoundedRect(ctx, x, y, tileW, tileH, 16);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9BA9C2';
+    ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label.toUpperCase(), x + 18, y + 26);
+
+    ctx.fillStyle = '#F6F8FC';
+    ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+    ctx.fillText(value, x + 18, y + 57);
+
+    // Flecha vectorial real de procedencia del viento (rotada exactamente a windFromDirectionDeg)
+    if (typeof arrowDeg === 'number' && Number.isFinite(arrowDeg)) {
+      const ax = x + tileW - 36;
+      const ay = y + tileH / 2 + 2;
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate((arrowDeg * Math.PI) / 180);
+      // Círculo suave + flecha apuntando hacia donde sopla el viento (0°=N -> apunta Sur)
+      ctx.fillStyle = 'rgba(247, 210, 106, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#F7D26A';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(0, 10);
+      ctx.stroke();
+      ctx.fillStyle = '#F7D26A';
+      ctx.beginPath();
+      ctx.moveTo(0, 13);
+      ctx.lineTo(-7, 3);
+      ctx.lineTo(7, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+  };
+
+  if (hasRealWeather) {
+    drawStatTile(
+      gridX,
+      gridY,
+      `${t.common.lightShort} / ${t.common.cloudsShort}`,
+      `${windowData.averageIlluminationPercent}%  ·  ${windowData.averageCloudsPercent}%`,
+    );
+    drawStatTile(
+      gridX + tileW + gridGap,
+      gridY,
+      `${t.settings.temperature} · ${v17.feelsLikeShort}`,
+      `${tempStr} (${v17.feelsLikeShort} ${feelsStr})`,
+    );
+    drawStatTile(
+      gridX,
+      gridY + tileH + 12,
+      t.settings.wind,
+      windCardinal ? `${windSpeedStr} · ${windCardinal}` : windSpeedStr,
+      windDirDeg,
+    );
+    drawStatTile(
+      gridX + tileW + gridGap,
+      gridY + tileH + 12,
+      v17.humidityLabel,
+      `${humidityStr}${
+        repWeather && repWeather.precipitationProbabilityPercent >= 20
+          ? `  ·  💧 ${repWeather.precipitationProbabilityPercent}%`
+          : ''
+      }`,
+    );
+  } else {
+    drawStatTile(
+      gridX,
+      gridY,
+      t.common.lightShort,
+      `${windowData.averageIlluminationPercent}%`,
+    );
+    drawStatTile(
+      gridX + tileW + gridGap,
+      gridY,
+      t.home.cloudsRain,
+      v12.noWeatherDataShort,
+    );
+  }
 
   const linkedRoute = params.linkedRoute ?? null;
   const hasElevationProfile = Boolean(linkedRoute?.elevationProfile && linkedRoute.elevationProfile.length >= 4);
+  const arcTopY = hasRealWeather ? 912 : 836;
+  const arcAvailableH = linkedRoute
+    ? hasRealWeather
+      ? hasElevationProfile
+        ? 172
+        : 204
+      : 224
+    : hasRealWeather
+      ? 282
+      : 344;
 
   // Mini Arco Lunar destacando exactamente la franja elegida dentro de la noche
   if (arcEvaluations && arcEvaluations.length >= 2) {
     drawMiniArcStrip(
       ctx,
-      118,
-      904,
-      W - 236,
-      linkedRoute ? (hasElevationProfile ? 148 : 182) : 244,
+      108,
+      arcTopY,
+      W - 216,
+      arcAvailableH,
       arcEvaluations,
       windowData,
       isCustomProposal,
@@ -620,10 +824,10 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
 
   // Bloque enriquecido de Ruta vinculada (Wikiloc/Komoot/GPX) + perfil topográfico real
   if (linkedRoute) {
-    const stripY = hasElevationProfile ? 1066 : 1102;
-    const stripH = hasElevationProfile ? 102 : 66;
-    const stripX = 118;
-    const stripW = W - 236;
+    const stripY = arcTopY + arcAvailableH + 14;
+    const stripH = hasElevationProfile ? 102 : 68;
+    const stripX = 108;
+    const stripW = W - 216;
 
     drawRoundedRect(ctx, stripX, stripY, stripW, stripH, 20);
     ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
@@ -748,7 +952,16 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
   const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
   const shareTitle = `MoonWalker · ${params.linkedRoute?.name || location.name}`;
-  const defaultText = `🌕 MoonWalker · ${params.linkedRoute?.name || location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort} · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort}`;
+  const repW = params.representativeEval?.weather;
+  const hasRealW = repW ? repW.hasRealWeather !== false : true;
+  const v17 = getV17Strings(lang);
+  const weatherLine = hasRealW && repW
+    ? ` · ${windowData.averageCloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(params.temperatureC, params.temperatureUnit)} (${v17.feelsLikeShort} ${formatTemperature(
+        repW.feelsLikeC ?? calculateFeelsLikeC(params.temperatureC, repW.windSpeedMs, repW.relativeHumidityPercent),
+        params.temperatureUnit,
+      )}) · ${formatWindWithDirection(repW.windSpeedMs, params.windUnit ?? 'kmh', repW.windFromDirectionDeg, lang)}`
+    : '';
+  const defaultText = `🌕 MoonWalker · ${params.linkedRoute?.name || location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort}${weatherLine}`;
   const baseText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
   // Nunca incluir enlaces web internos (workers.dev): solo adjuntar el enlace original de Wikiloc/Komoot si hay ruta vinculada
   const shareText =

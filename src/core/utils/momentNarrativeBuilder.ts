@@ -8,8 +8,13 @@
 
 import { getActiveLanguage } from '@/core/i18n/activeLanguage';
 import { getV12Strings } from '@/core/i18n/v12Strings';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import type { AppLanguage } from '@/core/i18n/translations';
-import { formatTemperature, formatWindSpeed } from '@/core/utils/formatters';
+import {
+  calculateFeelsLikeC,
+  formatTemperature,
+  formatWindWithDirection,
+} from '@/core/utils/formatters';
 import { azimuthToCardinal, formatLocalTime } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, UserSettings } from '@/domain/models';
 
@@ -644,8 +649,21 @@ export function buildMomentNarrative(
   const altRounded = Math.round(moon.position.altitudeDeg);
   const cardinal = azimuthToCardinal(moon.position.azimuthDeg, 8, lang);
   const windKmh = weather.windSpeedMs * 3.6;
-  const tempStr = formatTemperature(weather.temperatureC, units.temperatureUnit);
-  const windStr = formatWindSpeed(weather.windSpeedMs, units.windUnit);
+  const v17 = getV17Strings(lang);
+  const feelsC =
+    weather.feelsLikeC ??
+    calculateFeelsLikeC(weather.temperatureC, weather.windSpeedMs, weather.relativeHumidityPercent);
+  const baseTempStr = formatTemperature(weather.temperatureC, units.temperatureUnit);
+  const tempStr =
+    Math.abs(feelsC - weather.temperatureC) >= 1.2
+      ? `${baseTempStr}, ${v17.feelsLikeShort} ${formatTemperature(feelsC, units.temperatureUnit)}`
+      : baseTempStr;
+  const windStr = formatWindWithDirection(
+    weather.windSpeedMs,
+    units.windUnit,
+    weather.windFromDirectionDeg,
+    lang,
+  );
   const visKm = (weather.visibilityMeters / 1000).toFixed(1);
 
   const isDaylight = breakdown.vetoReason === 'daylight_twilight';

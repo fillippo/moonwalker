@@ -96,8 +96,14 @@ export interface WeatherData {
   readonly visibilityMeters: number;
   /** Temperatura del aire en °C */
   readonly temperatureC: number;
+  /** Sensación térmica aparente en °C (Wind Chill / Steadman a partir de T, viento y humedad) */
+  readonly feelsLikeC?: number;
+  /** Humedad relativa del aire (0 a 100 %) */
+  readonly relativeHumidityPercent?: number;
   /** Velocidad del viento en m/s */
   readonly windSpeedMs: number;
+  /** Dirección meteorológica desde la que sopla el viento (0°=N, 90°=E, 180°=S, 270°=O) */
+  readonly windFromDirectionDeg?: number;
   /** Probabilidad de precipitación (0 a 100 %) */
   readonly precipitationProbabilityPercent: number;
   /** Precipitación estimada en mm/h */

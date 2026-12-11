@@ -54,8 +54,10 @@ export interface RealisticMoonWidgetProps {
 }
 
 const TEXTURE_RES = 256;
-const CLOUD_W = 256;
-const CLOUD_H = 128;
+export const MOON_CLOUD_W = 256;
+export const MOON_CLOUD_H = 128;
+const CLOUD_W = MOON_CLOUD_W;
+const CLOUD_H = MOON_CLOUD_H;
 
 let cachedProceduralAlbedo: Uint8ClampedArray | null = null;
 let cachedCloudDensity: Float32Array | null = null;
@@ -375,7 +377,7 @@ function getSeamlessCloudDensity(): Float32Array {
   return field;
 }
 
-function getProceduralLunarAlbedo(): Uint8ClampedArray {
+export function getProceduralLunarAlbedo(): Uint8ClampedArray {
   if (cachedProceduralAlbedo) return cachedProceduralAlbedo;
 
   const data = new Uint8ClampedArray(TEXTURE_RES * TEXTURE_RES * 4);
@@ -477,7 +479,7 @@ function extractImageAlbedo(img: HTMLImageElement): Uint8ClampedArray {
   return ctx.getImageData(0, 0, TEXTURE_RES, TEXTURE_RES).data;
 }
 
-function buildCloudLayerCanvas(
+export function buildCloudLayerCanvas(
   targetCanvas: HTMLCanvasElement,
   cloudsPercent: number,
   illumination: number,

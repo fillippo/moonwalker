@@ -14,13 +14,15 @@ import {
 } from 'lucide-react';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import type { OperationalNightForecast } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
+  calculateFeelsLikeC,
   downloadOptimalWindowIcs,
   formatTemperature,
-  formatWindSpeed,
+  formatWindWithDirection,
   triggerSubtleHaptic,
 } from '@/core/utils/formatters';
 import { parseGpxXml, type ParsedGpxRoute } from '@/core/utils/gpxParser';
@@ -53,6 +55,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   onOpenCalendarModal,
 }) => {
   const { lang, t, v12 } = useI18n();
+  const v17 = getV17Strings(lang);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
@@ -160,11 +163,15 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
     : plannedWindow?.durationMinutes ?? 120;
   const sliderDurationValue = Math.max(30, Math.min(480, Math.round(durationMinutes / 15) * 15));
 
-  const { startIndex, minTempC, maxWindMs } = useMemo(() => {
-    if (!plannedWindow) return { startIndex: 0, minTempC: 10, maxWindMs: 0 };
+  const { startIndex, minTempC, minFeelsLikeC, maxWindMs, maxWindDirDeg } = useMemo(() => {
+    if (!plannedWindow) {
+      return { startIndex: 0, minTempC: 10, minFeelsLikeC: 10, maxWindMs: 0, maxWindDirDeg: undefined };
+    }
     let idx = 0;
     let minT = Infinity;
+    let minFL = Infinity;
     let maxW = 0;
+    let maxWDir: number | undefined;
     forecast.evaluations.forEach((ev, i) => {
       if (ev.timestampUtcMs === plannedWindow.startUtcMs) idx = i;
       if (
@@ -172,13 +179,26 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         ev.timestampUtcMs <= plannedWindow.endUtcMs
       ) {
         if (ev.weather.temperatureC < minT) minT = ev.weather.temperatureC;
-        if (ev.weather.windSpeedMs > maxW) maxW = ev.weather.windSpeedMs;
+        const fl =
+          ev.weather.feelsLikeC ??
+          calculateFeelsLikeC(
+            ev.weather.temperatureC,
+            ev.weather.windSpeedMs,
+            ev.weather.relativeHumidityPercent,
+          );
+        if (fl < minFL) minFL = fl;
+        if (ev.weather.windSpeedMs >= maxW) {
+          maxW = ev.weather.windSpeedMs;
+          maxWDir = ev.weather.windFromDirectionDeg;
+        }
       }
     });
     return {
       startIndex: idx,
       minTempC: Number.isFinite(minT) ? minT : 10,
+      minFeelsLikeC: Number.isFinite(minFL) ? minFL : 10,
       maxWindMs: maxW,
+      maxWindDirDeg: maxWDir,
     };
   }, [forecast.evaluations, plannedWindow]);
 
@@ -429,8 +449,17 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                 {forecast.hasRealWeatherForNight ? (
                   <>
                     <span>{t.planner.clouds(plannedWindow.averageCloudsPercent)}</span>
-                    <span>{t.planner.minTemp(formatTemperature(minTempC, settings.temperatureUnit))}</span>
-                    <span>{t.planner.gustWind(formatWindSpeed(maxWindMs, settings.windUnit))}</span>
+                    <span>
+                      {t.planner.minTemp(formatTemperature(minTempC, settings.temperatureUnit))}
+                      {Math.abs(minFeelsLikeC - minTempC) >= 0.8
+                        ? ` (${v17.feelsLikeShort} ${formatTemperature(minFeelsLikeC, settings.temperatureUnit)})`
+                        : ''}
+                    </span>
+                    <span>
+                      {t.planner.gustWind(
+                        formatWindWithDirection(maxWindMs, settings.windUnit, maxWindDirDeg, lang),
+                      )}
+                    </span>
                   </>
                 ) : (
                   <span>{v12.noWeatherDataShort}</span>
