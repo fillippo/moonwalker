@@ -33,3 +33,9 @@ export type { ProBadgeProps } from './ProBadge';
 
 export { ProPaywallModal } from './ProPaywallModal';
 export { WelcomeTourOverlay } from './WelcomeTourOverlay';
+export { LinkedRouteBanner } from './LinkedRouteBanner';
+export type { LinkedRouteBannerProps } from './LinkedRouteBanner';
+export { SaveCalendarModal } from './SaveCalendarModal';
+export type { SaveCalendarModalProps } from './SaveCalendarModal';
+export { ConnectivityHelpModal } from './ConnectivityHelpModal';
+export type { ConnectivityHelpModalProps } from './ConnectivityHelpModal';

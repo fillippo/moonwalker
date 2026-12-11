@@ -26,6 +26,12 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/gpx+xml" />
             </intent-filter>
+            <!-- Compartir rutas desde Wikiloc, Komoot, AllTrails, Google Maps, Strava o WhatsApp sin .gpx -->
+            <intent-filter android:label="MoonWalker · Programar ruta lunar">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <provider

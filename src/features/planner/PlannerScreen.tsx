@@ -42,11 +42,16 @@ import type { SavedLocation } from '@/domain/models';
 export interface PlannerScreenProps {
   location: SavedLocation;
   forecast: OperationalNightForecast;
+  onOpenCalendarModal?: () => void;
 }
 
 const DURATION_PRESETS = [60, 120, 240, 360, 480] as const;
 
-export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast }) => {
+export const PlannerScreen: React.FC<PlannerScreenProps> = ({
+  location,
+  forecast,
+  onOpenCalendarModal,
+}) => {
   const { lang, t, v12 } = useI18n();
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
@@ -54,6 +59,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const addLocation = useMoonWalkerStore((s) => s.addLocation);
   const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
+  const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const pendingExternalGpx = useMoonWalkerStore((s) => s.pendingExternalGpx);
   const setPendingExternalGpx = useMoonWalkerStore((s) => s.setPendingExternalGpx);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -84,6 +90,20 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
         latitude: parsed.centerLat,
         longitude: parsed.centerLon,
       };
+      setLinkedRoute({
+        id: gpxLoc.id,
+        name: parsed.name,
+        sourceApp: 'gpx',
+        sourceLabel: 'GPX',
+        latitude: parsed.centerLat,
+        longitude: parsed.centerLon,
+        distanceKm: parsed.distanceKm,
+        elevationGainM: parsed.elevationGainM,
+        maxElevationM: parsed.maxElevationM,
+        minElevationM: parsed.minElevationM,
+        estimatedDurationMinutes: parsed.estimatedDurationMinutes,
+        elevationProfile: parsed.elevationProfile,
+      });
       if (isPro) {
         addLocation(gpxLoc, true);
         setPlannedDurationMinutes(parsed.estimatedDurationMinutes);
@@ -92,7 +112,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
         replaceActiveLocation(gpxLoc);
       }
     },
-    [addLocation, isPro, replaceActiveLocation, setPlannedDurationMinutes],
+    [addLocation, isPro, replaceActiveLocation, setLinkedRoute, setPlannedDurationMinutes],
   );
 
   // Consumir .gpx abierto desde otra app de Android (Wikiloc, WhatsApp, Archivos → "Abrir con MoonWalker")
@@ -184,6 +204,10 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({ location, forecast
   const handleReminderIcs = () => {
     if (!isPro) {
       openPaywall('alerts');
+      return;
+    }
+    if (onOpenCalendarModal) {
+      onOpenCalendarModal();
       return;
     }
     if (!plannedWindow) return;

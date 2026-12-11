@@ -16,6 +16,8 @@ export interface ParsedGpxRoute {
   readonly elevationLossM: number;
   readonly maxElevationM: number | null;
   readonly minElevationM: number | null;
+  /** Perfil de elevación muestreado (hasta 64 cotas en metros) para dibujar silueta en tarjetas */
+  readonly elevationProfile: readonly number[];
   /** Duración estimada de marcha nocturna en minutos (redondeada a pasos de 15 min, 30..480) */
   readonly estimatedDurationMinutes: number;
 }
@@ -131,6 +133,24 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     }
   }
 
+  // Perfil de elevación muestreado a un máximo de 64 puntos para dibujo fluido en Canvas/SVG
+  const rawElevations = points.map((p) => p.ele).filter((e): e is number => e !== null);
+  const elevationProfile: number[] = [];
+  if (rawElevations.length >= 2) {
+    const maxSamples = 64;
+    if (rawElevations.length <= maxSamples) {
+      rawElevations.forEach((e) => elevationProfile.push(Math.round(e)));
+    } else {
+      for (let s = 0; s < maxSamples; s += 1) {
+        const idx = Math.min(
+          rawElevations.length - 1,
+          Math.round((s / (maxSamples - 1)) * (rawElevations.length - 1)),
+        );
+        elevationProfile.push(Math.round(rawElevations[idx]));
+      }
+    }
+  }
+
   // Regla Naismith adaptada a senderismo nocturno (ritmo prudente ~3,8 km/h + 1h por cada 500 m de desnivel+)
   const rawHours = distanceKm / 3.8 + elevationGainM / 500;
   const rawMinutes = Math.max(30, Math.min(480, Math.round((rawHours * 60) / 15) * 15));
@@ -148,6 +168,7 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     elevationLossM: Math.round(elevationLossM),
     maxElevationM: Number.isFinite(maxEle) ? Math.round(maxEle) : null,
     minElevationM: Number.isFinite(minEle) ? Math.round(minEle) : null,
+    elevationProfile,
     estimatedDurationMinutes: rawMinutes,
   };
 }

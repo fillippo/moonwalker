@@ -105,6 +105,7 @@ export interface HomeScreenProps {
   horizonProfile?: TerrainHorizonProfile | null;
   isRefreshing: boolean;
   onRefresh: () => void;
+  onOpenCalendarModal?: () => void;
 }
 
 /** Ventana visible simultánea en el gráfico: 24h = 96 intervalos = 97 puntos */
@@ -126,9 +127,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   horizonProfile = null,
   isRefreshing,
   onRefresh,
+  onOpenCalendarModal,
 }) => {
   const { lang, t, v12, tour } = useI18n();
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
+  const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
   const clearJumpToUtcMs = useMoonWalkerStore((s) => s.clearJumpToUtcMs);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
@@ -899,6 +902,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     weatherResult.hourly,
     safeIdx,
   ]);
+
+  // Sincronizar instante actual del simulador en el store global (para el modal inteligente de calendario)
+  useEffect(() => {
+    setSimulatorSelectedUtcMs(current.timestampUtcMs);
+  }, [current.timestampUtcMs, setSimulatorSelectedUtcMs]);
 
   // Azimut exacto de salida y puesta para los marcadores del borde de la brújula
   const { riseAzimuth, setAzimuth } = useMemo(() => {
@@ -1920,7 +1928,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     openPaywall('alerts');
                     return;
                   }
-                  downloadOptimalWindowIcs(location, activeWindow, lang);
+                  if (onOpenCalendarModal) {
+                    onOpenCalendarModal();
+                  } else {
+                    downloadOptimalWindowIcs(location, activeWindow, lang);
+                  }
                 }}
                 title={t.planner.reminderBtn}
                 style={{

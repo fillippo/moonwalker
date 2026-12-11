@@ -4,6 +4,8 @@ import {
   buildWebcalEphemeridesUrl,
   parseMoonWalkerDeepLink,
 } from '@/core/utils/deepLink';
+import { parseSharedRouteText } from '@/core/utils/externalRouteResolver';
+import { buildCustomWalkIcsContent } from '@/core/utils/formatters';
 import { parseGpxXml } from '@/core/utils/gpxParser';
 
 describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => {
@@ -66,7 +68,48 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     expect(route!.distanceKm).toBeGreaterThan(5);
     expect(route!.elevationGainM).toBeGreaterThanOrEqual(590);
     expect(route!.maxElevationM).toBe(1697);
+    expect(route!.elevationProfile.length).toBe(5);
     expect(route!.estimatedDurationMinutes).toBeGreaterThanOrEqual(120);
     expect(route!.estimatedDurationMinutes % 15).toBe(0);
+  });
+
+  it('parsea enlaces compartidos desde Wikiloc y Google Maps sin requerir .gpx', () => {
+    const wikiloc = parseSharedRouteText(
+      '¡Mira esta ruta en Wikiloc! Ascensión al Matagalls https://es.wikiloc.com/rutas-senderismo/matagalls-12345678',
+    );
+    expect(wikiloc.sourceApp).toBe('wikiloc');
+    expect(wikiloc.sourceLabel).toBe('Wikiloc');
+    expect(wikiloc.url).toBe('https://es.wikiloc.com/rutas-senderismo/matagalls-12345678');
+    expect(wikiloc.cleanTitle).toBe('Ascensión al Matagalls');
+
+    const maps = parseSharedRouteText('https://www.google.com/maps/@41.7731,2.3822,15z');
+    expect(maps.sourceApp).toBe('maps');
+    expect(maps.inlineCoords?.lat).toBeCloseTo(41.7731, 3);
+    expect(maps.inlineCoords?.lon).toBeCloseTo(2.3822, 3);
+  });
+
+  it('genera .ics enriquecido con doble aviso (día anterior + mismo día) y enlace a Wikiloc', () => {
+    const ics = buildCustomWalkIcsContent({
+      location: { id: 'm', name: 'Montseny', region: 'ES', latitude: 41.7731, longitude: 2.3822 },
+      startUtcMs: Date.UTC(2026, 11, 24, 21, 0, 0),
+      durationMinutes: 180,
+      averageScore: 95,
+      illuminationPercent: 98,
+      cloudsPercent: 5,
+      lang: 'es',
+      alarmDayBefore: true,
+      alarmSameDayMinutes: 120,
+      routeName: 'Matagalls Nocturna',
+      routeSourceLabel: 'Wikiloc',
+      routeUrl: 'https://es.wikiloc.com/rutas-senderismo/matagalls-12345678',
+      distanceKm: 11.4,
+      elevationGainM: 620,
+    });
+
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('TRIGGER:-P1D');
+    expect(ics).toContain('TRIGGER:-PT120M');
+    expect(ics).toContain('URL:https://es.wikiloc.com/rutas-senderismo/matagalls-12345678');
+    expect(ics).toContain('moonwalker.alvarvaillo.workers.dev');
   });
 });

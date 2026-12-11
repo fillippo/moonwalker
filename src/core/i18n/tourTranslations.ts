@@ -105,7 +105,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestaña Ruta · Planificador',
-        body: 'Elige la duración exacta de tu salida (de 30 min a 8 h) y MoonWalker recalcula automáticamente la mejor franja horaria adaptada a tu caminata.',
+        body: 'Elige la duración exacta de tu salida (de 30 min a 8 h) y MoonWalker recalcula la mejor franja. También puedes compartir cualquier ruta desde Wikiloc o Komoot (o importar un .gpx) para buscar su mejor noche lunar.',
         proHint: 'Pro: duraciones personalizadas de 30 min a 8 h',
       },
       {
@@ -190,7 +190,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestanya Ruta · Planificador',
-        body: "Tria la durada exacta de la sortida (de 30 min a 8 h) i MoonWalker recalcula automàticament la millor franja horària adaptada a la teva caminada.",
+        body: "Tria la durada exacta de la sortida (de 30 min a 8 h) i MoonWalker recalcula la millor franja. També pots compartir una ruta des de Wikiloc o Komoot (o importar un .gpx) per triar la millor nit lunar.",
         proHint: 'Pro: durades personalitzades de 30 min a 8 h',
       },
       {
@@ -275,7 +275,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Route Tab · Walk Planner',
-        body: 'Pick your exact outing duration (30 min to 8 h) and MoonWalker automatically recalculates the best window tailored to your walk.',
+        body: 'Pick your exact outing duration (30 min to 8 h) to recalculate the best window. You can also share any trail directly from Wikiloc or Komoot (or import a .gpx) to find its best moonlit night.',
         proHint: 'Pro: custom durations from 30 min to 8 h',
       },
       {
@@ -360,7 +360,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Onglet Sortie · Planificateur',
-        body: "Choisissez la durée exacte de votre balade (30 min à 8 h) et MoonWalker recalcule automatiquement le meilleur créneau adapté.",
+        body: "Choisissez la durée exacte de votre balade (30 min à 8 h) pour recalculer le meilleur créneau. Vous pouvez aussi partager une trace depuis Wikiloc ou Komoot (ou importer un .gpx) pour trouver sa meilleure nuit.",
         proHint: 'Pro : durées personnalisées 30 min à 8 h',
       },
       {
@@ -445,7 +445,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Tab Route · Tourenplaner',
-        body: 'Wähle deine gewünschte Dauer (30 Min. bis 8 Std.) und MoonWalker berechnet das beste Zeitfenster exakt für deine Wanderung.',
+        body: 'Wähle deine gewünschte Dauer (30 Min. bis 8 Std.) für das beste Zeitfenster. Du kannst auch jede Tour direkt aus Wikiloc oder Komoot teilen (oder ein .gpx importieren), um die beste Mondnacht zu finden.',
         proHint: 'Pro: individuelle Dauer von 30 Min. bis 8 Std.',
       },
       {
@@ -530,7 +530,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Rute-fane · Turplanlegger',
-        body: 'Velg ønsket varighet (30 min til 8 t), så beregner MoonWalker det beste tidsvinduet tilpasset turen din.',
+        body: 'Velg ønsket varighet (30 min til 8 t) for beste tidsvindu. Du kan også dele ruter direkte fra Wikiloc eller Komoot (eller importere .gpx) for å finne den beste månenatten.',
         proHint: 'Pro: egendefinert varighet 30 min–8 t',
       },
       {
@@ -615,7 +615,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '路线标签 · 行程规划',
-        body: '自由设定出行时长（30 分钟至 8 小时），自动重新计算最契合你行程的最佳窗口。',
+        body: '自由设定出行时长（30 分钟至 8 小时）重新计算最佳窗口；也可直接从 Wikiloc 或 Komoot 分享路线（或导入 .gpx）筛选最佳月夜。',
         proHint: 'Pro：30 分钟至 8 小时自定义时长',
       },
       {
@@ -700,7 +700,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'ルートタブ · 計画ツール',
-        body: '行動時間（30分〜8時間）を選ぶだけで、そのルートに最適な時間帯を自動再計算します。',
+        body: '行動時間（30分〜8時間）に合わせて最適時間帯を再計算。WikilocやKomootからルートを直接共有（または.gpx取込）して最適な月夜を探せます。',
         proHint: 'Pro：30分〜8時間のカスタム時間',
       },
       {

@@ -4,11 +4,13 @@ import {
   Bell,
   BookMarked,
   Bug,
+  ChevronRight,
   Crown,
   EyeOff,
   Flashlight,
   Focus,
   Globe,
+  Link2,
   Moon,
   Mountain,
   RotateCcw,
@@ -25,6 +27,7 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -41,7 +44,7 @@ import { formatTemperature } from '@/core/utils/formatters';
 import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { GlassCard, ProBadge } from '@/design_system';
+import { ConnectivityHelpModal, GlassCard, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 export interface SettingsScreenProps {
@@ -85,6 +88,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     'requested' | 'unsupported' | 'web' | null
   >(null);
   const [torchWebFeedback, setTorchWebFeedback] = useState(false);
+  const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
+  const v17 = getV17Strings(lang);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -1341,6 +1346,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </GlassCard>
 
+      {/* Ayuda de conectividad e integraciones (desplegable popup multiidioma con scroll) */}
+      <GlassCard padding="md" onClick={() => setConnectivityHelpOpen(true)}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Link2 size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
+                {v17.helpRowTitle}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: '12px',
+                lineHeight: 1.4,
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              {v17.helpRowDesc}
+            </p>
+          </div>
+          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+        </div>
+      </GlassCard>
+
       {/* Privacidad y Caché */}
       <GlassCard variant="subtle" padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -1391,6 +1428,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span>{cacheClearedMsg ? t.settings.cacheCleared : t.settings.clearCacheBtn}</span>
         </button>
       </GlassCard>
+
+      <ConnectivityHelpModal
+        open={connectivityHelpOpen}
+        onClose={() => setConnectivityHelpOpen(false)}
+      />
     </div>
   );
 };

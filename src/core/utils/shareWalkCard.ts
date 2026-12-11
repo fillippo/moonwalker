@@ -7,6 +7,7 @@
 import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
+import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
 import { buildMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { formatTemperature } from '@/core/utils/formatters';
@@ -44,6 +45,8 @@ export interface ShareWalkCardParams {
   readonly arcEvaluations?: readonly HourlyMoonEvaluation[];
   /** Relación de aspecto de la tarjeta PNG: '4:5' (Feed/WhatsApp) o '9:16' (Stories · Pro) */
   readonly aspectRatio?: '4:5' | '9:16';
+  /** Ruta externa vinculada activa (Wikiloc/Komoot/GPX) para enriquecer tarjeta con perfil y enlace */
+  readonly linkedRoute?: LinkedRouteSession | null;
 }
 
 const MOON_TEX_RES = 256;
@@ -598,6 +601,9 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.font = '600 28px system-ui, -apple-system, sans-serif';
   ctx.fillText(metricsLine, W / 2, 864);
 
+  const linkedRoute = params.linkedRoute ?? null;
+  const hasElevationProfile = Boolean(linkedRoute?.elevationProfile && linkedRoute.elevationProfile.length >= 4);
+
   // Mini Arco Lunar destacando exactamente la franja elegida dentro de la noche
   if (arcEvaluations && arcEvaluations.length >= 2) {
     drawMiniArcStrip(
@@ -605,12 +611,98 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
       118,
       904,
       W - 236,
-      244,
+      linkedRoute ? (hasElevationProfile ? 148 : 182) : 244,
       arcEvaluations,
       windowData,
       isCustomProposal,
       lang,
     );
+  }
+
+  // Bloque enriquecido de Ruta vinculada (Wikiloc/Komoot/GPX) + perfil topográfico real
+  if (linkedRoute) {
+    const stripY = hasElevationProfile ? 1066 : 1102;
+    const stripH = hasElevationProfile ? 102 : 66;
+    const stripX = 118;
+    const stripW = W - 236;
+
+    drawRoundedRect(ctx, stripX, stripY, stripW, stripH, 20);
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Sello origen (WIKILOC / KOMOOT / GPX)
+    const srcTag = linkedRoute.sourceLabel.toUpperCase();
+    ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+    const tagW = Math.max(96, ctx.measureText(srcTag).width + 26);
+    drawRoundedRect(ctx, stripX + 16, stripY + 14, tagW, 32, 16);
+    ctx.fillStyle = '#DC2626';
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(srcTag, stripX + 16 + tagW / 2, stripY + 30);
+
+    // Nombre y métricas de la ruta
+    const statsParts = [
+      linkedRoute.distanceKm !== undefined ? `${linkedRoute.distanceKm} km` : null,
+      linkedRoute.elevationGainM !== undefined ? `+${linkedRoute.elevationGainM} m` : null,
+      linkedRoute.maxElevationM ? `▲ ${linkedRoute.maxElevationM} m` : null,
+    ].filter(Boolean);
+    const routeText = statsParts.length > 0
+      ? `${linkedRoute.name}  ·  ${statsParts.join(' · ')}`
+      : linkedRoute.name;
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(routeText.slice(0, 52), stripX + 28 + tagW, stripY + 30);
+
+    // Silueta topográfica real si hay perfil de elevación .gpx
+    if (hasElevationProfile && linkedRoute.elevationProfile) {
+      const pts = linkedRoute.elevationProfile;
+      const minE = Math.min(...pts);
+      const maxE = Math.max(...pts);
+      const spanE = Math.max(10, maxE - minE);
+      const px0 = stripX + 18;
+      const pw = stripW - 36;
+      const pyBottom = stripY + stripH - 10;
+      const ph = 38;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(px0, pyBottom);
+      pts.forEach((ele, idx) => {
+        const x = px0 + (idx / (pts.length - 1)) * pw;
+        const y = pyBottom - ((ele - minE) / spanE) * ph;
+        ctx.lineTo(x, y);
+      });
+      ctx.lineTo(px0 + pw, pyBottom);
+      ctx.closePath();
+      const profGrad = ctx.createLinearGradient(0, pyBottom - ph, 0, pyBottom);
+      profGrad.addColorStop(0, 'rgba(247, 210, 106, 0.42)');
+      profGrad.addColorStop(1, 'rgba(247, 210, 106, 0.03)');
+      ctx.fillStyle = profGrad;
+      ctx.fill();
+
+      ctx.beginPath();
+      pts.forEach((ele, idx) => {
+        const x = px0 + (idx / (pts.length - 1)) * pw;
+        const y = pyBottom - ((ele - minE) / spanE) * ph;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#F7D26A';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
   }
 
   // Pie de marca elegante (sin enlaces de desarrollo ni repositorios)
@@ -669,7 +761,14 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
     utcMs: windowData.startUtcMs,
   });
   const baseText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
-  const shareText = baseText.includes(deepLink) ? baseText : `${baseText}\n${deepLink}`;
+  const linkParts: string[] = [];
+  if (params.linkedRoute?.sourceUrl && !baseText.includes(params.linkedRoute.sourceUrl)) {
+    linkParts.push(`🥾 ${params.linkedRoute.sourceLabel}: ${params.linkedRoute.sourceUrl}`);
+  }
+  if (!baseText.includes(deepLink)) {
+    linkParts.push(`🔭 MoonWalker: ${deepLink}`);
+  }
+  const shareText = linkParts.length > 0 ? `${baseText}\n${linkParts.join('\n')}` : baseText;
 
   const blob = await renderShareWalkCardBlob(params);
 

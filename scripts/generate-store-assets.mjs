@@ -56,9 +56,13 @@ function parseArg(flag) {
 const ICON_SRC = parseArg('--icon');
 const BANNER_SRC = parseArg('--banner');
 const LANGS_ARG = parseArg('--langs');
+const SLIDES_ARG = parseArg('--slides');
 const TARGET_LANGS = LANGS_ARG
   ? LANGS_ARG.split(',').map((s) => s.trim()).filter(Boolean)
   : ['es', 'ca', 'en', 'fr', 'de'];
+const TARGET_SLIDE_IDXS = SLIDES_ARG
+  ? new Set(SLIDES_ARG.split(',').map((s) => Number(s.trim())).filter(Number.isFinite))
+  : null;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -74,6 +78,7 @@ const MIME = {
 };
 
 const FULL_MOON_URL = `/?date=${FULL_MOON_DATE_ISO}&t=${FULL_MOON_UTC_MS}`;
+const LINKED_ROUTE_URL = `/?date=${FULL_MOON_DATE_ISO}&t=${FULL_MOON_UTC_MS}&linkedRoute=Matagalls%20Nocturna&linkedSource=Wikiloc&linkedKm=11.4&linkedGain=620&linkedDur=180`;
 const ECLIPSE_MALAGA_URL = `/?lat=36.7213&lon=-4.4214&name=M%C3%A1laga&date=${ECLIPSE_DATE_ISO}&t=${ECLIPSE_UTC_MS}`;
 
 const SLIDES = {
@@ -116,14 +121,14 @@ const SLIDES = {
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: 'IMPORTADOR .GPX · SEGURIDAD GPS',
-      title: 'Planifica rutas de Wikiloc y Komoot',
-      subtitle: 'Importa tus tracks .gpx, estima duración nocturna y comparte tu GPS por WhatsApp',
+      badge: 'WIKILOC · KOMOOT · .GPX · CALENDARIO',
+      title: 'Comparte tu ruta y clava la noche',
+      subtitle: 'Modo Ruta vinculada sin .gpx, doble aviso en calendario y perfil de elevación',
       tabIndex: 1,
-      scrollY: 225,
+      scrollY: 0,
       nightVision: false,
       proPreview: true,
-      frameUrl: FULL_MOON_URL,
+      frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
@@ -230,14 +235,14 @@ const SLIDES = {
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: 'IMPORTADOR .GPX · SEGURETAT GPS',
-      title: 'Planifica rutes de Wikiloc i Komoot',
-      subtitle: 'Importa tracks .gpx, estima durada nocturna i comparteix el GPS per WhatsApp',
+      badge: 'WIKILOC · KOMOOT · .GPX · CALENDARI',
+      title: 'Comparteix la ruta i clava la nit',
+      subtitle: 'Mode Ruta vinculada sense .gpx, doble avís al calendari i perfil d’elevació',
       tabIndex: 1,
-      scrollY: 225,
+      scrollY: 0,
       nightVision: false,
       proPreview: true,
-      frameUrl: FULL_MOON_URL,
+      frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
@@ -344,14 +349,14 @@ const SLIDES = {
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: '.GPX IMPORTER · GPS SAFETY SHARE',
-      title: 'Plan Wikiloc, Komoot & AllTrails hikes',
-      subtitle: 'Import .gpx tracks for night duration estimates & share live GPS via WhatsApp',
+      badge: 'WIKILOC · KOMOOT · .GPX · CALENDAR',
+      title: 'Share any trail & nail the night',
+      subtitle: 'Linked Route mode with no .gpx needed, dual calendar alerts & trail link',
       tabIndex: 1,
-      scrollY: 225,
+      scrollY: 0,
       nightVision: false,
       proPreview: true,
-      frameUrl: FULL_MOON_URL,
+      frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
@@ -458,14 +463,14 @@ const SLIDES = {
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: 'IMPORT .GPX · SÉCURITÉ GPS',
-      title: 'Planifiez vos traces Wikiloc et Komoot',
-      subtitle: 'Importez vos fichiers .gpx et partagez votre position GPS sur WhatsApp',
+      badge: 'WIKILOC · KOMOOT · .GPX · AGENDA',
+      title: 'Partagez votre trace, visez la nuit',
+      subtitle: 'Mode Trace liée sans .gpx, double rappel agenda et profil altimétrique',
       tabIndex: 1,
-      scrollY: 225,
+      scrollY: 0,
       nightVision: false,
       proPreview: true,
-      frameUrl: FULL_MOON_URL,
+      frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
@@ -572,14 +577,14 @@ const SLIDES = {
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: '.GPX-IMPORT · GPS-SICHERHEIT',
-      title: 'Plane Komoot- & Wikiloc-Nachttouren',
-      subtitle: 'Importiere .gpx-Tracks, schätze Gehzeiten & teile deinen GPS-Standort per WhatsApp',
+      badge: 'WIKILOC · KOMOOT · .GPX · KALENDER',
+      title: 'Route teilen & perfekte Nacht finden',
+      subtitle: 'Verknüpfte Route ohne .gpx, doppelte Erinnerung & Höhenprofil zum Teilen',
       tabIndex: 1,
-      scrollY: 225,
+      scrollY: 0,
       nightVision: false,
       proPreview: true,
-      frameUrl: FULL_MOON_URL,
+      frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
@@ -1442,34 +1447,39 @@ async function main() {
       console.log('OK icon:', iconOut);
     }
 
-    // 2. Feature Graphics 1024x500 en los idiomas solicitados
-    for (const lang of TARGET_LANGS) {
-      if (!FEATURE_COPY[lang]) continue;
-      const featOut = path.join(OUT_DIR, `feature_graphic_1024x500_${lang}.png`);
-      await capturePng(
-        browserPath,
-        `${baseUrl}/_feature.html?lang=${lang}`,
-        featOut,
-        1024,
-        500,
-        tmpProfile,
-        1800,
-      );
-      console.log('OK feature:', featOut);
+    // 2. Feature Graphics 1024x500 en los idiomas solicitados (omitir si solo se regeneran slides específicos)
+    if (!TARGET_SLIDE_IDXS) {
+      for (const lang of TARGET_LANGS) {
+        if (!FEATURE_COPY[lang]) continue;
+        const featOut = path.join(OUT_DIR, `feature_graphic_1024x500_${lang}.png`);
+        await capturePng(
+          browserPath,
+          `${baseUrl}/_feature.html?lang=${lang}`,
+          featOut,
+          1024,
+          500,
+          tmpProfile,
+          1800,
+        );
+        console.log('OK feature:', featOut);
+      }
     }
 
-    // 3. 8 capturas promocionales 1080x1920 por idioma (limpiando viejos PNGs del idioma)
+    // 3. Capturas promocionales 1080x1920 por idioma
     for (const lang of TARGET_LANGS) {
       const list = SLIDES[lang];
       if (!list) continue;
       const langDir = path.join(OUT_DIR, 'screenshots', lang);
       fs.mkdirSync(langDir, { recursive: true });
-      for (const oldFile of fs.readdirSync(langDir)) {
-        if (oldFile.endsWith('.png')) {
-          fs.unlinkSync(path.join(langDir, oldFile));
+      if (!TARGET_SLIDE_IDXS) {
+        for (const oldFile of fs.readdirSync(langDir)) {
+          if (oldFile.endsWith('.png')) {
+            fs.unlinkSync(path.join(langDir, oldFile));
+          }
         }
       }
       for (let idx = 0; idx < list.length; idx += 1) {
+        if (TARGET_SLIDE_IDXS && !TARGET_SLIDE_IDXS.has(idx)) continue;
         const slide = list[idx];
         const outFile = path.join(langDir, slide.file);
         const budget = slide.type === 'comparison' ? 1600 : 4800;

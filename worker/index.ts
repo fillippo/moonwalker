@@ -550,6 +550,180 @@ async function handleEphemeridesIcs(
   return response;
 }
 
+function isSafePublicHttpUrl(raw: string): URL | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+      host.includes(':')
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractCoordsFromUrlString(urlStr: string): { lat: number; lon: number } | null {
+  // Google Maps @lat,lon o !3dLAT!4dLON o ?q=lat,lon o ll=lat,lon
+  const patterns = [
+    /@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/,
+    /!3d(-?\d{1,2}\.\d{3,})!4d(-?\d{1,3}\.\d{3,})/,
+    /[?&](?:q|ll|center|destination)=(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/,
+    /geo:(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/,
+  ];
+  for (const re of patterns) {
+    const m = urlStr.match(re);
+    if (m) {
+      const lat = Number(m[1]);
+      const lon = Number(m[2]);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        return { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) };
+      }
+    }
+  }
+  return null;
+}
+
+function decodeHtmlText(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function handleResolveRoute(request: Request, url: URL): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const targetRaw = url.searchParams.get('url') ?? '';
+  const safeTarget = isSafePublicHttpUrl(targetRaw);
+  if (!safeTarget) {
+    return jsonError(400, 'Invalid or disallowed route URL');
+  }
+
+  let finalUrl = safeTarget.toString();
+  let coords = extractCoordsFromUrlString(finalUrl);
+  let title: string | null = null;
+  let description: string | null = null;
+  let distanceKm: number | null = null;
+  let elevationGainM: number | null = null;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(finalUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+      },
+    });
+    clearTimeout(timer);
+
+    if (res.url) {
+      finalUrl = res.url;
+      coords = coords ?? extractCoordsFromUrlString(finalUrl);
+    }
+
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html')) {
+        const html = (await res.text()).slice(0, 120_000);
+
+        const ogTitle =
+          html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ??
+          html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)?.[1] ??
+          html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1];
+        if (ogTitle) title = decodeHtmlText(ogTitle).slice(0, 96);
+
+        const ogDesc =
+          html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)?.[1] ??
+          html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1];
+        if (ogDesc) description = decodeHtmlText(ogDesc).slice(0, 260);
+
+        if (!coords) {
+          const latMeta =
+            html.match(/<meta[^>]+(?:property|name)=["'](?:place:location:latitude|og:latitude|geo\.position)["'][^>]+content=["']([^"']+)["']/i)?.[1];
+          const lonMeta =
+            html.match(/<meta[^>]+(?:property|name)=["'](?:place:location:longitude|og:longitude)["'][^>]+content=["']([^"']+)["']/i)?.[1];
+          if (latMeta && lonMeta) {
+            const la = Number(latMeta);
+            const lo = Number(lonMeta);
+            if (Number.isFinite(la) && Number.isFinite(lo)) {
+              coords = { lat: Number(la.toFixed(5)), lon: Number(lo.toFixed(5)) };
+            }
+          }
+        }
+
+        if (!coords) {
+          const jsonLat = html.match(/"latitude"\s*:\s*"?(-?\d{1,2}\.\d{3,})"?/i)?.[1];
+          const jsonLon = html.match(/"longitude"\s*:\s*"?(-?\d{1,3}\.\d{3,})"?/i)?.[1];
+          if (jsonLat && jsonLon) {
+            const la = Number(jsonLat);
+            const lo = Number(jsonLon);
+            if (Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) {
+              coords = { lat: Number(la.toFixed(5)), lon: Number(lo.toFixed(5)) };
+            }
+          }
+        }
+
+        const metaText = `${title ?? ''} ${description ?? ''}`;
+        const kmMatch = metaText.match(/(\d+(?:[.,]\d+)?)\s*km\b/i);
+        if (kmMatch) {
+          const km = Number(kmMatch[1].replace(',', '.'));
+          if (Number.isFinite(km) && km > 0 && km < 500) distanceKm = Number(km.toFixed(1));
+        }
+        const gainMatch = metaText.match(/(?:\+|desnivel\s*(?:positivo)?\s*:?\s*|elevation\s*(?:gain)?\s*:?\s*)(\d{2,4})\s*m\b/i);
+        if (gainMatch) {
+          const g = Number(gainMatch[1]);
+          if (Number.isFinite(g) && g > 0 && g < 9000) elevationGainM = Math.round(g);
+        }
+      }
+    }
+  } catch {
+    // Fallback limpio: devolvemos al menos la URL final y las coordenadas si ya estaban en la URL
+  }
+
+  return new Response(
+    JSON.stringify({
+      finalUrl,
+      title,
+      description,
+      lat: coords?.lat ?? null,
+      lon: coords?.lon ?? null,
+      distanceKm,
+      elevationGainM,
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+        ...CORS_HEADERS,
+      },
+    },
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -565,6 +739,9 @@ export default {
     }
     if (url.pathname === '/api/ephemerides.ics') {
       return handleEphemeridesIcs(request, url, ctx);
+    }
+    if (url.pathname === '/api/resolve-route') {
+      return handleResolveRoute(request, url);
     }
 
     return env.ASSETS.fetch(request);

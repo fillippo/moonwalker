@@ -1,5 +1,6 @@
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import type { AppLanguage } from '@/core/i18n/translations';
+import { buildMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
 
@@ -38,6 +39,138 @@ function toIcsUtcStamp(utcMs: number): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 }
 
+export interface CustomWalkIcsOptions {
+  readonly location: SavedLocation;
+  readonly startUtcMs: number;
+  readonly durationMinutes: number;
+  readonly averageScore?: number;
+  readonly illuminationPercent?: number;
+  readonly cloudsPercent?: number | null;
+  readonly lang?: AppLanguage;
+  readonly alarmDayBefore?: boolean;
+  readonly alarmSameDayMinutes?: number | null;
+  readonly routeName?: string;
+  readonly routeSourceLabel?: string;
+  readonly routeUrl?: string;
+  readonly distanceKm?: number;
+  readonly elevationGainM?: number;
+}
+
+function escapeIcsValue(raw: string): string {
+  return raw
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+/**
+ * Construye un evento RFC 5545 (.ics) enriquecido con rango horario personalizado,
+ * doble aviso (VALARM día anterior + mismo día), enlace original de Wikiloc/Komoot
+ * y enlace profundo interactivo a MoonWalker.
+ */
+export function buildCustomWalkIcsContent(options: CustomWalkIcsOptions): string {
+  const lang = options.lang ?? getActiveLanguage();
+  const t = getTranslations(lang);
+  const startUtcMs = options.startUtcMs;
+  const endUtcMs = startUtcMs + Math.max(15, options.durationMinutes) * 60_000;
+  const uid = `moonwalker-${startUtcMs}-${Math.round(options.location.latitude * 100)}@moonwalker.app`;
+
+  const displayName = options.routeName?.trim() || options.location.name;
+  const sourceSuffix = options.routeSourceLabel ? ` (${options.routeSourceLabel})` : '';
+  const scorePart = typeof options.averageScore === 'number' ? ` · Score ${options.averageScore}/100` : '';
+  const summary = `🥾 ${displayName}${sourceSuffix} — MoonWalker${scorePart}`;
+
+  const d = new Date(startUtcMs);
+  const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const mwDeepLink = buildMoonWalkerDeepLink({
+    latitude: options.location.latitude,
+    longitude: options.location.longitude,
+    name: displayName,
+    region: options.location.region,
+    dateIso,
+    utcMs: startUtcMs,
+  });
+
+  const descLines: string[] = [];
+  if (typeof options.averageScore === 'number') {
+    const lightPart =
+      typeof options.illuminationPercent === 'number'
+        ? ` · ${options.illuminationPercent}% ${t.common.lightShort}`
+        : '';
+    const cloudsPart =
+      typeof options.cloudsPercent === 'number'
+        ? ` · ${options.cloudsPercent}% ${t.common.cloudsShort}`
+        : '';
+    descLines.push(`🌙 MoonWalker Score ${options.averageScore}/100${lightPart}${cloudsPart}`);
+  }
+  if (typeof options.distanceKm === 'number' && options.distanceKm > 0) {
+    const gainPart = typeof options.elevationGainM === 'number' ? ` · +${options.elevationGainM} m` : '';
+    descLines.push(`🥾 ${options.distanceKm} km${gainPart}`);
+  }
+  if (options.routeUrl) {
+    descLines.push(`🔗 ${options.routeSourceLabel ?? 'Ruta'}: ${options.routeUrl}`);
+  }
+  descLines.push(`🔭 MoonWalker: ${mwDeepLink}`);
+
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    `PRODID:-//MoonWalker//Optimal Moon Window//${lang.toUpperCase()}`,
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${toIcsUtcStamp(Date.now())}`,
+    `DTSTART:${toIcsUtcStamp(startUtcMs)}`,
+    `DTEND:${toIcsUtcStamp(endUtcMs)}`,
+    `SUMMARY:${escapeIcsValue(summary)}`,
+    `LOCATION:${escapeIcsValue(`${displayName} (${options.location.latitude.toFixed(4)}, ${options.location.longitude.toFixed(4)})`)}`,
+    `DESCRIPTION:${escapeIcsValue(descLines.join('\n'))}`,
+    `URL:${options.routeUrl || mwDeepLink}`,
+  ];
+
+  if (options.alarmDayBefore) {
+    lines.push(
+      'BEGIN:VALARM',
+      'TRIGGER:-P1D',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeIcsValue(`🌙 ${displayName} (${formatLocalTime(startUtcMs, lang)})`)}`,
+      'END:VALARM',
+    );
+  }
+
+  if (typeof options.alarmSameDayMinutes === 'number' && options.alarmSameDayMinutes > 0) {
+    lines.push(
+      'BEGIN:VALARM',
+      `TRIGGER:-PT${Math.round(options.alarmSameDayMinutes)}M`,
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeIcsValue(`🥾 ${displayName} · ${formatLocalTime(startUtcMs, lang)}`)}`,
+      'END:VALARM',
+    );
+  }
+
+  lines.push('END:VEVENT', 'END:VCALENDAR', '');
+  return lines.join('\r\n');
+}
+
+export function downloadCustomWalkIcs(options: CustomWalkIcsOptions): void {
+  const ics = buildCustomWalkIcsContent(options);
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const slug = (options.routeName || options.location.id || 'salida')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+  a.download = `moonwalker-${slug || 'ruta'}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Genera y descarga un evento de calendario `.ics` con alarma automática
  * 1 hora antes del inicio de la Ventana Óptima Lunar™ (compatible con iOS, Android y PC).
@@ -47,39 +180,15 @@ export function downloadOptimalWindowIcs(
   windowData: OptimalWindow,
   lang: AppLanguage = getActiveLanguage(),
 ): void {
-  const t = getTranslations(lang);
-  const uid = `moonwalker-${windowData.startUtcMs}@moonwalker.app`;
-  const summary = `MoonWalker · ${location.name} (${t.optimalWindow.avgScore(windowData.averageScore)})`;
-  const description = `${windowData.summaryText}\\n${t.planner.avgLight(windowData.averageIlluminationPercent)} · ${t.planner.clouds(windowData.averageCloudsPercent)}`;
-
-  const ics = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    `PRODID:-//MoonWalker//Optimal Moon Window//${lang.toUpperCase()}`,
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${toIcsUtcStamp(Date.now())}`,
-    `DTSTART:${toIcsUtcStamp(windowData.startUtcMs)}`,
-    `DTEND:${toIcsUtcStamp(windowData.endUtcMs)}`,
-    `SUMMARY:${summary}`,
-    `LOCATION:${location.name}${location.region ? `, ${location.region}` : ''}`,
-    `DESCRIPTION:${description}`,
-    'BEGIN:VALARM',
-    'TRIGGER:-PT60M',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${t.optimalWindow.title} · ${location.name} (${formatLocalTime(windowData.startUtcMs, lang)}).`,
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n');
-
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `moonwalker-${location.id}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCustomWalkIcs({
+    location,
+    startUtcMs: windowData.startUtcMs,
+    durationMinutes: windowData.durationMinutes,
+    averageScore: windowData.averageScore,
+    illuminationPercent: windowData.averageIlluminationPercent,
+    cloudsPercent: windowData.averageCloudsPercent,
+    lang,
+    alarmDayBefore: false,
+    alarmSameDayMinutes: 60,
+  });
 }

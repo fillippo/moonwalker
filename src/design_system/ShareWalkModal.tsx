@@ -3,6 +3,7 @@ import { Clock, Lock, Share2, Sparkles, X } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
   renderShareWalkCardBlob,
@@ -109,6 +110,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
 
   const [mode, setMode] = useState<'optimal' | 'custom'>(optimalWindow ? 'optimal' : 'custom');
   const [aspectRatio, setAspectRatio] = useState<'4:5' | '9:16'>('4:5');
@@ -237,6 +239,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       representativeEval: activeSelection.representativeEval,
       arcEvaluations: activeSelection.arcEvaluations,
       aspectRatio: isPro ? aspectRatio : '4:5',
+      linkedRoute,
     };
 
     void renderShareWalkCardBlob(params).then((blob) => {
@@ -249,7 +252,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, activeSelection, location, temperatureUnit, lang, aspectRatio, isPro]);
+  }, [open, activeSelection, location, temperatureUnit, lang, aspectRatio, isPro, linkedRoute]);
 
   if (!open || !activeSelection) return null;
 
@@ -270,6 +273,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         representativeEval: activeSelection.representativeEval,
         arcEvaluations: activeSelection.arcEvaluations,
         aspectRatio: isPro ? aspectRatio : '4:5',
+        linkedRoute,
       });
       onShared?.();
       onClose();

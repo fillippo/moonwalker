@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         dispatchRedModeIfRequested(getIntent());
         dispatchIncomingGpxIfPresent(getIntent());
+        dispatchIncomingSharedTextIfPresent(getIntent());
     }
 
     @Override
@@ -32,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
         dispatchRedModeIfRequested(intent);
         dispatchIncomingGpxIfPresent(intent);
+        dispatchIncomingSharedTextIfPresent(intent);
     }
 
     private void dispatchRedModeIfRequested(Intent intent) {
@@ -103,6 +105,47 @@ public class MainActivity extends BridgeActivity {
                 // Ignorar ficheros inaccesibles o inválidos
             }
         }).start();
+    }
+
+    private void dispatchIncomingSharedTextIfPresent(Intent intent) {
+        if (intent == null) return;
+        if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
+        String mime = intent.getType();
+        if (mime == null || !mime.startsWith("text/")) return;
+
+        String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+        if (sharedText == null || sharedText.trim().isEmpty()) return;
+
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        intent.removeExtra(Intent.EXTRA_SUBJECT);
+
+        String textB64 = Base64.encodeToString(
+            sharedText.trim().getBytes(StandardCharsets.UTF_8),
+            Base64.NO_WRAP
+        );
+        String subjB64 = Base64.encodeToString(
+            (sharedSubject != null ? sharedSubject.trim() : "").getBytes(StandardCharsets.UTF_8),
+            Base64.NO_WRAP
+        );
+
+        String js =
+            "(function(){"
+                + "try{"
+                + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
+                + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
+                + "return new TextDecoder('utf-8').decode(a);};"
+                + "var p={text:dec('" + textB64 + "'),subject:dec('" + subjB64 + "')};"
+                + "window.__mwPendingSharedRoute=p;"
+                + "window.dispatchEvent(new CustomEvent('mw-open-shared-route',{detail:p}));"
+                + "}catch(e){}"
+                + "})();";
+
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().evaluateJavascript(js, null);
+            }
+        }, 650L);
     }
 
     private String resolveDisplayName(Uri uri) {

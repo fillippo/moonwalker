@@ -29,6 +29,7 @@ import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
+import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { formatTemperature } from '@/core/utils/formatters';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
@@ -38,7 +39,12 @@ import {
   type TerrainHorizonProfile,
 } from '@/core/utils/horizonProfile';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { ProPaywallModal, WelcomeTourOverlay } from '@/design_system';
+import {
+  LinkedRouteBanner,
+  ProPaywallModal,
+  SaveCalendarModal,
+  WelcomeTourOverlay,
+} from '@/design_system';
 import { EphemeridesScreen } from '@/features/ephemerides';
 import { FavoritesScreen } from '@/features/favorites';
 import { ForecastScreen } from '@/features/forecast';
@@ -79,7 +85,10 @@ export const App: React.FC = () => {
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const simulatorSelectedUtcMs = useMoonWalkerStore((s) => s.simulatorSelectedUtcMs);
   const location = useMoonWalkerStore(getSelectedLocation);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
 
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
@@ -107,9 +116,10 @@ export const App: React.FC = () => {
       useEntitlementsStore.getState().setDebugBuild(isDebug);
     });
 
-    // Procesar enlace profundo entrante (?lat=&lon=&name=&date=&t=&red=1)
+    // Procesar enlace profundo entrante (?lat=&lon=&name=&date=&t=&red=1) y posible ruta vinculada (?linkedRoute=...)
     if (typeof window !== 'undefined' && window.location.search) {
-      const parsed = parseMoonWalkerDeepLink(window.location.search);
+      const initialSearch = window.location.search;
+      const parsed = parseMoonWalkerDeepLink(initialSearch);
       if (parsed) {
         const mw = useMoonWalkerStore.getState();
         if (parsed.location) {
@@ -134,6 +144,41 @@ export const App: React.FC = () => {
             useVisionModeStore.getState().setNightVision(true);
           }
         }
+      }
+
+      // Soporte opcional de parámetros de ruta vinculada (?linkedRoute=...&linkedSource=...)
+      try {
+        const sp = new URLSearchParams(initialSearch);
+        const lrName = sp.get('linkedRoute');
+        if (lrName) {
+          const mw = useMoonWalkerStore.getState();
+          const curLoc = getSelectedLocation(mw);
+          const km = Number(sp.get('linkedKm'));
+          const gain = Number(sp.get('linkedGain'));
+          const dur = Number(sp.get('linkedDur'));
+          const srcLabel = sp.get('linkedSource') || 'Wikiloc';
+          mw.setLinkedRoute({
+            id: `url_${Date.now()}`,
+            name: lrName.slice(0, 64),
+            sourceApp: srcLabel.toLowerCase().includes('komoot')
+              ? 'komoot'
+              : srcLabel.toLowerCase().includes('gpx')
+                ? 'gpx'
+                : 'wikiloc',
+            sourceLabel: srcLabel.slice(0, 20),
+            sourceUrl: sp.get('linkedUrl') || 'https://es.wikiloc.com/',
+            latitude: curLoc.latitude,
+            longitude: curLoc.longitude,
+            distanceKm: Number.isFinite(km) && km > 0 ? km : undefined,
+            elevationGainM: Number.isFinite(gain) && gain > 0 ? gain : undefined,
+            estimatedDurationMinutes: Number.isFinite(dur) && dur >= 30 ? dur : undefined,
+          });
+        }
+      } catch {
+        // ignore
+      }
+
+      if (parsed || initialSearch.includes('linkedRoute=')) {
         try {
           window.history.replaceState({}, '', window.location.pathname);
         } catch {
@@ -169,19 +214,64 @@ export const App: React.FC = () => {
       const detail = (ev as CustomEvent<{ name?: string; xml?: string }>).detail;
       handleIncomingGpx(detail);
     };
-    const winWithGpx = window as unknown as { __mwPendingGpx?: { name?: string; xml?: string } };
-    if (winWithGpx.__mwPendingGpx) {
-      const pending = winWithGpx.__mwPendingGpx;
-      delete winWithGpx.__mwPendingGpx;
+    const handleIncomingSharedRoute = (payload: { text?: string; subject?: string } | null | undefined) => {
+      if (!payload || typeof payload.text !== 'string' || !payload.text.trim()) return;
+      const mw = useMoonWalkerStore.getState();
+      if (!mw.onboardingCompleted) {
+        mw.completeOnboarding();
+      }
+      const fallbackLoc = getSelectedLocation(mw);
+      void resolveSharedExternalRoute(payload.text, payload.subject, fallbackLoc).then((session) => {
+        const latestMw = useMoonWalkerStore.getState();
+        latestMw.setLinkedRoute(session);
+        const routeLoc = {
+          id: `route_${session.latitude.toFixed(3)}_${session.longitude.toFixed(3)}`,
+          name: session.name,
+          region:
+            session.distanceKm !== undefined
+              ? `${session.sourceLabel} · ${session.distanceKm} km${session.elevationGainM ? ` · +${session.elevationGainM} m` : ''}`
+              : session.sourceLabel,
+          latitude: session.latitude,
+          longitude: session.longitude,
+        };
+        if (useEntitlementsStore.getState().isPro) {
+          latestMw.addLocation(routeLoc, true);
+          if (session.estimatedDurationMinutes) {
+            latestMw.setPlannedDurationMinutes(session.estimatedDurationMinutes);
+          }
+        } else {
+          latestMw.replaceActiveLocation(routeLoc);
+        }
+        latestMw.setActiveTab('home');
+      });
+    };
+    const onNativeSharedRoute = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ text?: string; subject?: string }>).detail;
+      handleIncomingSharedRoute(detail);
+    };
+    const winWithExtras = window as unknown as {
+      __mwPendingGpx?: { name?: string; xml?: string };
+      __mwPendingSharedRoute?: { text?: string; subject?: string };
+    };
+    if (winWithExtras.__mwPendingGpx) {
+      const pending = winWithExtras.__mwPendingGpx;
+      delete winWithExtras.__mwPendingGpx;
       handleIncomingGpx(pending);
+    }
+    if (winWithExtras.__mwPendingSharedRoute) {
+      const pending = winWithExtras.__mwPendingSharedRoute;
+      delete winWithExtras.__mwPendingSharedRoute;
+      handleIncomingSharedRoute(pending);
     }
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('mw-open-red-mode', onNativeRedTile);
     window.addEventListener('mw-open-gpx', onNativeOpenGpx);
+    window.addEventListener('mw-open-shared-route', onNativeSharedRoute);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('mw-open-red-mode', onNativeRedTile);
       window.removeEventListener('mw-open-gpx', onNativeOpenGpx);
+      window.removeEventListener('mw-open-shared-route', onNativeSharedRoute);
     };
   }, [syncDayRollover]);
 
@@ -460,6 +550,14 @@ export const App: React.FC = () => {
     v12,
   ]);
 
+  const handleOpenCalendarModal = useCallback(() => {
+    if (!isPro) {
+      openPaywall('alerts');
+      return;
+    }
+    setCalendarModalOpen(true);
+  }, [isPro, openPaywall]);
+
   if (!onboardingCompleted) {
     return <OnboardingView />;
   }
@@ -467,6 +565,7 @@ export const App: React.FC = () => {
   return (
     <div className="mw-app-shell">
       <main className="mw-app-main">
+        <LinkedRouteBanner onOpenCalendarModal={handleOpenCalendarModal} />
         {activeTab === 'home' && (
           <HomeScreen
             location={location}
@@ -475,9 +574,16 @@ export const App: React.FC = () => {
             horizonProfile={horizonProfile}
             isRefreshing={isRefreshing}
             onRefresh={() => void loadWeather(true)}
+            onOpenCalendarModal={handleOpenCalendarModal}
           />
         )}
-        {activeTab === 'planner' && <PlannerScreen location={location} forecast={forecast} />}
+        {activeTab === 'planner' && (
+          <PlannerScreen
+            location={location}
+            forecast={forecast}
+            onOpenCalendarModal={handleOpenCalendarModal}
+          />
+        )}
         {activeTab === 'forecast' && (
           <ForecastScreen location={location} weatherResult={weatherResult} />
         )}
@@ -509,6 +615,18 @@ export const App: React.FC = () => {
           })}
         </div>
       </nav>
+
+      {/* Modal global inteligente Guardar en calendario (Inicio Óptima vs Simulador + Doble aviso + Enlace ruta) */}
+      <SaveCalendarModal
+        open={calendarModalOpen}
+        location={location}
+        optimalWindow={forecast.optimalWindow}
+        simulatorUtcMs={simulatorSelectedUtcMs}
+        defaultDurationMinutes={plannedDurationMinutes}
+        hasRealWeather={forecast.hasRealWeatherForNight}
+        linkedRoute={linkedRoute}
+        onClose={() => setCalendarModalOpen(false)}
+      />
 
       {/* Modal global de suscripción / compra única MoonWalker Pro */}
       <ProPaywallModal />

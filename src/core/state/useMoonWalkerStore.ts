@@ -19,6 +19,37 @@ import type { SavedLocation, UserSettings } from '@/domain/models';
 
 export type AppTab = 'home' | 'planner' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
 
+export type ExternalRouteSourceApp =
+  | 'wikiloc'
+  | 'komoot'
+  | 'alltrails'
+  | 'maps'
+  | 'strava'
+  | 'gpx'
+  | 'external';
+
+/**
+ * Sesión activa de "Modo Ruta vinculada" (al compartir una ruta desde Wikiloc, Komoot,
+ * AllTrails, Google Maps o cargar un .gpx). Muestra la píldora roja viva hasta que el usuario pulsa ✕.
+ */
+export interface LinkedRouteSession {
+  readonly id: string;
+  readonly name: string;
+  readonly sourceApp: ExternalRouteSourceApp;
+  readonly sourceLabel: string;
+  readonly sourceUrl?: string;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly distanceKm?: number;
+  readonly elevationGainM?: number;
+  readonly maxElevationM?: number | null;
+  readonly minElevationM?: number | null;
+  readonly estimatedDurationMinutes?: number;
+  readonly elevationProfile?: readonly number[];
+  /** true si las coordenadas se infirieron por geocodificación del título y conviene ofrecer ajuste rápido */
+  readonly locationNeedsConfirm?: boolean;
+}
+
 export interface HomeCollapsedBlocks {
   readonly optimal: boolean;
   readonly compassWeather: boolean;
@@ -204,9 +235,19 @@ interface MoonWalkerState extends PersistedSlice {
   welcomeTourOpen: boolean;
   /** Archivo .gpx recibido desde un intent externo de Android ("Abrir con MoonWalker") */
   pendingExternalGpx: { name: string; xml: string } | null;
+  /** Texto/URL compartido desde otra app (Wikiloc, Komoot, Maps -> "Compartir con MoonWalker") */
+  pendingSharedRouteText: { text: string; subject?: string } | null;
+  /** Modo Ruta vinculada activo (muestra la píldora roja viva y permite programar fechas + calendario) */
+  linkedRoute: LinkedRouteSession | null;
+  /** Instante UTC actualmente seleccionado en el simulador de Inicio (para el modal de calendario) */
+  simulatorSelectedUtcMs: number | null;
 
   setActiveTab: (tab: AppTab) => void;
   setPendingExternalGpx: (payload: { name: string; xml: string } | null) => void;
+  setPendingSharedRouteText: (payload: { text: string; subject?: string } | null) => void;
+  setLinkedRoute: (route: LinkedRouteSession | null) => void;
+  clearLinkedRoute: () => void;
+  setSimulatorSelectedUtcMs: (utcMs: number | null) => void;
   startWelcomeTour: () => void;
   finishWelcomeTour: (dontShowOnStartup?: boolean) => void;
   completeOnboarding: () => void;
@@ -249,9 +290,16 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     jumpToUtcMs: null,
     welcomeTourOpen: false,
     pendingExternalGpx: null,
+    pendingSharedRouteText: null,
+    linkedRoute: null,
+    simulatorSelectedUtcMs: null,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
     setPendingExternalGpx: (payload) => set({ pendingExternalGpx: payload }),
+    setPendingSharedRouteText: (payload) => set({ pendingSharedRouteText: payload }),
+    setLinkedRoute: (route) => set({ linkedRoute: route }),
+    clearLinkedRoute: () => set({ linkedRoute: null }),
+    setSimulatorSelectedUtcMs: (utcMs) => set({ simulatorSelectedUtcMs: utcMs }),
 
     startWelcomeTour: () => {
       set({ activeTab: 'home', welcomeTourOpen: true });
