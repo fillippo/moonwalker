@@ -97,16 +97,29 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const chipBg = nightVision ? 'rgba(224, 72, 62, 0.16)' : 'rgba(255, 255, 255, 0.18)';
 
   return (
-    <div style={{ marginBottom: '10px' }}>
-      <input
-        ref={gpxAttachRef}
-        type="file"
-        accept=".gpx,application/gpx+xml,text/xml"
-        onChange={(e) => void handleAttachGpx(e)}
-        style={{ display: 'none' }}
-      />
+    <>
+      {/* Espaciador superior para que la píldora fija nunca tape la cabecera al estar arriba del todo */}
+      <div style={{ height: '48px', marginBottom: '6px' }} aria-hidden="true" />
 
-      {/* Píldora principal rojo vivo */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 'min(calc(100% - 24px), 528px)',
+          zIndex: 65,
+        }}
+      >
+        <input
+          ref={gpxAttachRef}
+          type="file"
+          accept=".gpx,application/gpx+xml,text/xml"
+          onChange={(e) => void handleAttachGpx(e)}
+          style={{ display: 'none' }}
+        />
+
+        {/* Píldora principal rojo vivo fija en la parte superior */}
       <div
         style={{
           borderRadius: expanded ? '16px 16px 0 0' : '9999px',
@@ -391,6 +404,7 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 };
