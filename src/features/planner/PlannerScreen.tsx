@@ -15,6 +15,7 @@ import {
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV18Strings } from '@/core/i18n/v18Strings';
 import type { OperationalNightForecast } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
@@ -27,6 +28,7 @@ import {
 } from '@/core/utils/formatters';
 import { parseGpxXml, type ParsedGpxRoute } from '@/core/utils/gpxParser';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import { buildProRouteReport, type SegmentSkyState } from '@/core/utils/routeReportBuilder';
 import {
   formatDurationMinutes,
   formatLocalShortDate,
@@ -56,6 +58,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
 }) => {
   const { lang, t, v12 } = useI18n();
   const v17 = getV17Strings(lang);
+  const v18 = getV18Strings(lang);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
@@ -201,6 +204,28 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
       maxWindDirDeg: maxWDir,
     };
   }, [forecast.evaluations, plannedWindow]);
+
+  const proReport = useMemo(() => {
+    if (!isPro || !plannedWindow) return null;
+    return buildProRouteReport({
+      evaluations: forecast.evaluations,
+      startUtcMs: plannedWindow.startUtcMs,
+      endUtcMs: plannedWindow.endUtcMs,
+      temperatureUnit: settings.temperatureUnit,
+      windUnit: settings.windUnit,
+      lang,
+    });
+  }, [isPro, plannedWindow, forecast.evaluations, settings.temperatureUnit, settings.windUnit, lang]);
+
+  const skyEmoji = (sky: SegmentSkyState): string => {
+    if (sky === 'storm') return '⛈';
+    if (sky === 'snow') return '❄️';
+    if (sky === 'rain') return '🌧';
+    if (sky === 'fog') return '🌫';
+    if (sky === 'cloudy') return '☁️';
+    if (sky === 'partly') return '⛅';
+    return '✨';
+  };
 
   const handleChangeDuration = (val: number) => {
     if (!isPro) {
@@ -531,6 +556,109 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         </GlassCard>
       )}
 
+      {/* Informe breve por 3 tercios + Experiencia media ponderada (exclusivo Pro) */}
+      {plannedWindow && (
+        isPro && proReport ? (
+          <GlassCard padding="md">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                marginBottom: '8px',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                <Sparkles size={13} />
+                {v18.reportTitle}
+              </span>
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  padding: '2px 9px',
+                  borderRadius: '9999px',
+                  background: 'var(--mw-gold-soft)',
+                  border: '1px solid var(--mw-border-hero)',
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                {v18.reportExpLabel}: {proReport.experienceScore}/100 · {proReport.stabilityLabel}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '9px' }}>
+              {proReport.segments.map((seg) => (
+                <div
+                  key={seg.id}
+                  className="mw-tabular"
+                  style={{
+                    padding: '7px 8px',
+                    borderRadius: '11px',
+                    background: 'var(--mw-surface-subtle)',
+                    border: '1px solid var(--mw-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--mw-text-muted)', textTransform: 'uppercase' }}>
+                    {seg.label}
+                  </span>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--mw-text-primary)' }}>
+                    {skyEmoji(seg.skyState)} {seg.avgScore}/100
+                  </span>
+                  <span style={{ fontSize: '10.5px', color: 'var(--mw-text-secondary)' }}>
+                    {proReport.hasRealWeather
+                      ? seg.avgFogPercent >= 35
+                        ? `${v18.obsFog} ${seg.avgFogPercent}%`
+                        : `${v18.obsClouds} ${seg.avgCloudsPercent}%`
+                      : `${formatLocalTime(seg.startUtcMs, lang)}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p
+              style={{
+                margin: 0,
+                fontSize: '12.5px',
+                lineHeight: 1.45,
+                color: 'var(--mw-text-primary)',
+              }}
+            >
+              {proReport.briefText}
+            </p>
+            {!proReport.hasRealWeather && (
+              <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '4px' }}>
+                {v18.reportAstroOnlyNote}
+              </div>
+            )}
+          </GlassCard>
+        ) : !isPro ? (
+          <GlassCard padding="sm" onClick={() => openPaywall('planner')}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.35 }}>
+                <Lock size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <span>{v18.reportProLockHint}</span>
+              </div>
+              <ProBadge />
+            </div>
+          </GlassCard>
+        ) : null
+      )}
+
       {/* Visualización del tramo elegido sobre el arco lunar */}
       <GlassCard padding="md">
         <div
@@ -662,6 +790,17 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           </div>
         </GlassCard>
       )}
+
+      <div
+        style={{
+          fontSize: '10.5px',
+          color: 'var(--mw-text-muted)',
+          textAlign: 'center',
+          padding: '2px 8px 4px',
+        }}
+      >
+        {v18.reportMicroFooter}
+      </div>
     </div>
   );
 };

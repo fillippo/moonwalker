@@ -119,12 +119,18 @@ export function interpolateWeatherAt(
   const alpha = Math.max(0, Math.min(1, (targetUtcMs - p0.timestampUtcMs) / span));
   const nearest = alpha < 0.5 ? p0 : p1;
 
+  const lerpOptPercent = (a: number | undefined, b: number | undefined): number | undefined =>
+    typeof a === 'number' && typeof b === 'number'
+      ? Math.max(0, Math.min(100, Math.round(lerp(a, b, alpha))))
+      : a ?? b;
+
   const temperatureC = Number(lerp(p0.temperatureC, p1.temperatureC, alpha).toFixed(1));
   const windSpeedMs = Number(lerp(p0.windSpeedMs, p1.windSpeedMs, alpha).toFixed(1));
-  const relativeHumidityPercent =
-    typeof p0.relativeHumidityPercent === 'number' && typeof p1.relativeHumidityPercent === 'number'
-      ? Math.round(lerp(p0.relativeHumidityPercent, p1.relativeHumidityPercent, alpha))
-      : p0.relativeHumidityPercent ?? p1.relativeHumidityPercent;
+  const relativeHumidityPercent = lerpOptPercent(p0.relativeHumidityPercent, p1.relativeHumidityPercent);
+  const cloudLowPercent = lerpOptPercent(p0.cloudLowPercent, p1.cloudLowPercent);
+  const cloudMediumPercent = lerpOptPercent(p0.cloudMediumPercent, p1.cloudMediumPercent);
+  const cloudHighPercent = lerpOptPercent(p0.cloudHighPercent, p1.cloudHighPercent);
+  const fogPercent = lerpOptPercent(p0.fogPercent, p1.fogPercent);
   const windFromDirectionDeg =
     typeof p0.windFromDirectionDeg === 'number' && typeof p1.windFromDirectionDeg === 'number'
       ? lerpAngleDeg(p0.windFromDirectionDeg, p1.windFromDirectionDeg, alpha)
@@ -136,6 +142,10 @@ export function interpolateWeatherAt(
     weather: {
       timestampUtcMs: targetUtcMs,
       cloudsPercent: Math.round(lerp(p0.cloudsPercent, p1.cloudsPercent, alpha)),
+      cloudLowPercent,
+      cloudMediumPercent,
+      cloudHighPercent,
+      fogPercent,
       visibilityMeters: Math.round(lerp(p0.visibilityMeters, p1.visibilityMeters, alpha)),
       temperatureC,
       feelsLikeC,

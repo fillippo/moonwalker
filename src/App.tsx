@@ -42,6 +42,8 @@ import { formatLocalTime } from '@/core/utils/timeUtils';
 import {
   LinkedRouteBanner,
   ProPaywallModal,
+  SAFETY_DISCLAIMER_VERSION,
+  SafetyDisclaimerModal,
   SaveCalendarModal,
   WelcomeTourOverlay,
 } from '@/design_system';
@@ -82,9 +84,12 @@ export const App: React.FC = () => {
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
+  const acceptSafetyDisclaimer = useMoonWalkerStore((s) => s.acceptSafetyDisclaimer);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const needsSafetyAcceptance =
+    settings.safetyDisclaimerAcceptedVersion !== SAFETY_DISCLAIMER_VERSION;
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const simulatorSelectedUtcMs = useMoonWalkerStore((s) => s.simulatorSelectedUtcMs);
   const location = useMoonWalkerStore(getSelectedLocation);
@@ -278,12 +283,14 @@ export const App: React.FC = () => {
   // Autoarranque del tour interactivo al abrir la app (una vez por sesión) mientras el usuario no marque "No volver a mostrar al inicio"
   useEffect(() => {
     if (tourAutoPromptedThisSession) return;
+    if (needsSafetyAcceptance) return;
     if (!onboardingCompleted || settings.welcomeTourCompleted || welcomeTourOpen) return;
     if (activeTab !== 'home') return;
     const timer = setTimeout(() => {
       const st = useMoonWalkerStore.getState();
       if (
         !tourAutoPromptedThisSession &&
+        st.settings.safetyDisclaimerAcceptedVersion === SAFETY_DISCLAIMER_VERSION &&
         st.onboardingCompleted &&
         !st.settings.welcomeTourCompleted &&
         !st.welcomeTourOpen
@@ -293,7 +300,14 @@ export const App: React.FC = () => {
       }
     }, 650);
     return () => clearTimeout(timer);
-  }, [onboardingCompleted, settings.welcomeTourCompleted, welcomeTourOpen, activeTab, startWelcomeTour]);
+  }, [
+    needsSafetyAcceptance,
+    onboardingCompleted,
+    settings.welcomeTourCompleted,
+    welcomeTourOpen,
+    activeTab,
+    startWelcomeTour,
+  ]);
 
   // Cargar perfil real de relieve DEM 30m (caché 30 días) cuando el modo Auto está activo en Pro
   useEffect(() => {
@@ -559,7 +573,16 @@ export const App: React.FC = () => {
   }, [isPro, openPaywall]);
 
   if (!onboardingCompleted) {
-    return <OnboardingView />;
+    return (
+      <>
+        <OnboardingView />
+        <SafetyDisclaimerModal
+          open={needsSafetyAcceptance}
+          mode="gate"
+          onAccept={() => acceptSafetyDisclaimer(SAFETY_DISCLAIMER_VERSION)}
+        />
+      </>
+    );
   }
 
   return (
@@ -633,6 +656,13 @@ export const App: React.FC = () => {
 
       {/* Tour interactivo multiidioma de bienvenida */}
       <WelcomeTourOverlay />
+
+      {/* Aviso legal y seguridad nocturna obligatorio la primera vez (también para actualizaciones) */}
+      <SafetyDisclaimerModal
+        open={needsSafetyAcceptance}
+        mode="gate"
+        onAccept={() => acceptSafetyDisclaimer(SAFETY_DISCLAIMER_VERSION)}
+      />
     </div>
   );
 };

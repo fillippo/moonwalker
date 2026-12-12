@@ -69,7 +69,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Bienvenido a MoonWalker',
-        body: 'El ojo humano tiene una gran capacidad de visión nocturna: con buena luz de Luna a menudo puedes caminar con poco o ningún frontal. MoonWalker te orienta hora a hora sobre la claridad lunar y el cielo real de tu ubicación para planificar tus salidas.',
+        body: 'El ojo humano tiene una gran capacidad de visión nocturna y MoonWalker te orienta hora a hora sobre la claridad lunar y el cielo real. Conoce siempre el terreno, valora peligros con baja visibilidad (barrancos, pendientes, niebla) y lleva frontal de respaldo.',
       },
       {
         title: 'Tu ubicación y Modo Sencillo',
@@ -154,7 +154,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Benvingut a MoonWalker',
-        body: "L'ull humà té una gran capacitat de visió nocturna: amb bona llum de Lluna sovint pots caminar amb poc o cap frontal. MoonWalker t'orienta hora a hora sobre la claredat lunar i el cel real de la teva ubicació per planificar les sortides.",
+        body: "L'ull humà té una gran capacitat de visió nocturna i MoonWalker t'orienta hora a hora sobre la claredat lunar i el cel real. Coneix sempre el terreny, valora perills amb baixa visibilitat (barrancs, pendents, boira) i porta frontal de recanvi.",
       },
       {
         title: 'La teva ubicació i Mode Senzill',
@@ -239,7 +239,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Welcome to MoonWalker',
-        body: 'Human eyes have remarkable natural night vision: under enough moonlight you can often hike and navigate with little or no headlamp. MoonWalker gives hour-by-hour moonlight and sky guidance at your location.',
+        body: 'Human eyes have remarkable natural night vision, and MoonWalker gives hour-by-hour moonlight and sky guidance. Always know your route, watch for low-visibility hazards (cliffs, steep slopes, fog), and carry a backup headlamp.',
       },
       {
         title: 'Your Location & Easy Mode',
@@ -324,7 +324,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Bienvenue dans MoonWalker',
-        body: "L'œil humain possède une excellente vision nocturne : avec assez de lumière lunaire, on peut souvent marcher avec peu ou pas de lampe frontale. MoonWalker vous guide heure par heure selon la vraie clarté lunaire et la météo de votre lieu.",
+        body: "L'œil humain possède une excellente vision nocturne et MoonWalker vous guide heure par heure selon la clarté lunaire et la météo. Connaissez toujours le terrain, évaluez les dangers (ravins, pentes, brouillard) et emportez une frontale.",
       },
       {
         title: 'Votre lieu et Mode Simple',
@@ -409,7 +409,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Willkommen bei MoonWalker',
-        body: 'Das menschliche Auge hat ein erstaunliches Nachtsehen: Bei genügend Mondlicht kannst du oft mit wenig oder ganz ohne Stirnlampe wandern. MoonWalker zeigt dir Stunde für Stunde Mondlicht und Wetter an deinem Ort.',
+        body: 'Das menschliche Auge hat ein starkes Nachtsehen und MoonWalker liefert stündliche Mondlicht- und Wetterorientierung. Kenne stets das Gelände, beachte Gefahren (Abhänge, Steigungen, Nebel) und führe immer eine Stirnlampe mit.',
       },
       {
         title: 'Standort & Einfacher Modus',
@@ -494,7 +494,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'Velkommen til MoonWalker',
-        body: 'Menneskeøyet har imponerende nattsyn: med nok månelys kan du ofte gå tur med lite eller ingen hodelykt. MoonWalker gir deg time-for-time oversikt over ekte månelys og himmelforhold der du er.',
+        body: 'Menneskeøyet har sterkt nattsyn, og MoonWalker gir deg time-for-time oversikt over månelys og himmelforhold. Kjenn alltid terrenget, vurder farer ved lav sikt (stup, bratte skråninger, tåke) og ta alltid med hodelykt.',
       },
       {
         title: 'Stedet ditt og Enkel modus',
@@ -579,7 +579,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: '欢迎使用 MoonWalker',
-        body: '人眼天生具备出色的暗视觉能力：在充足的月光下，你常常几乎不需要甚至完全不用头灯就能看清山路。MoonWalker 按小时预测你所在位置的自然月光与实时天气，助你规划夜行。',
+        body: '人眼具备出色的暗视觉能力，MoonWalker 按小时提供月光与天气参考。夜行前请务必熟悉地形并评估低能见度风险（悬崖、陡坡、大雾），始终随身携带备用头灯。',
       },
       {
         title: '切换位置与简洁模式',
@@ -664,7 +664,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
     steps: [
       {
         title: 'MoonWalkerへようこそ',
-        body: '人の目には優れた暗視能力があり、十分な月明かりがあればヘッドライトをほとんど使わず歩けることも少なくありません。MoonWalkerは現在地の月明かりと空の状況を1時間ごとに案内します。',
+        body: '人の目には優れた暗視能力があり、MoonWalkerは月明かりと空の状況を1時間ごとに案内します。必ず地形を把握し、低視界の危険（崖・急斜面・霧）に注意して予備のヘッドランプを携行してください。',
       },
       {
         title: '地点切替とシンプルモード',

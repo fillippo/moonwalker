@@ -39,3 +39,5 @@ export { SaveCalendarModal } from './SaveCalendarModal';
 export type { SaveCalendarModalProps } from './SaveCalendarModal';
 export { ConnectivityHelpModal } from './ConnectivityHelpModal';
 export type { ConnectivityHelpModalProps } from './ConnectivityHelpModal';
+export { SafetyDisclaimerModal, SAFETY_DISCLAIMER_VERSION } from './SafetyDisclaimerModal';
+export type { SafetyDisclaimerModalProps } from './SafetyDisclaimerModal';

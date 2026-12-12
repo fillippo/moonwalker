@@ -81,8 +81,8 @@ export const AstronomyConstants = {
   OPTIMAL_WINDOW_MIN_SCORE: 65,
   /** Duración mínima en minutos del bloque alternativo si ningún tramo alcanza 65 */
   OPTIMAL_WINDOW_FALLBACK_MINUTES: 60,
-  /** TTL de caché meteorológica geoespacial en milisegundos (6 horas) */
-  WEATHER_CACHE_TTL_MS: 6 * 60 * 60 * 1000,
+  /** TTL de caché meteorológica geoespacial con conexión en milisegundos (45 min; se conserva respaldo offline si no hay red) */
+  WEATHER_CACHE_TTL_MS: 45 * 60 * 1000,
   /** Pesos exactos de la fórmula Moon Walking Score 2.0 */
   SCORE_WEIGHTS: {
     ILLUMINATION: 0.45,

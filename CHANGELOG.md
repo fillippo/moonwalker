@@ -8,6 +8,15 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.0.9] — 2026-12-12 (Build 12)
+### Novedades y mejoras
+- **Desglose real de obstáculos atmosféricos y capas simultáneas en la Luna:** extracción e interpolación de `cloudLow`, `cloudMedium`, `cloudHigh` (cirros) y `fog` de MET Norway descontando la niebla de las nubes bajas para no duplicarla. Ponderación óptica más realista para cirros altos, badge destacado de **Niebla (~km)** bajo la Luna y renderizado por **capas simultáneas** (cirros, nubes densas, velo de niebla con corona difusa y lluvia/nieve).
+- **Caché meteorológica más fresca con conexión (45 min):** reduce el TTL conectado de 6 h a 45 min conservando el respaldo offline sin caducar en montaña.
+- **Informe breve por 3 tercios + Experiencia media ponderada (Pro):** divide la salida en `Inicio · Tramo central · Final`, pondera la experiencia (70 % media + 30 % peor tercio), redacta un resumen breve de 1–2 frases en `Ruta` y lo integra en la tarjeta PNG y texto al compartir.
+- **Protección legal y aviso de seguridad nocturna (8 idiomas):** aceptación explícita inicial con casilla obligatoria, acceso permanente en Ajustes, refuerzo del Paso 1 del Tour y micro-pie orientativo en `Ruta` y tarjetas compartidas.
+
+---
+
 ## [1.0.6] — 2026-12-10 (Build 7)
 ### Novedades y mejoras
 - **Nueva pestaña `Efemérides` en la barra inferior (junto a `7d / Mes`):** buscador compacto plurianual (2, 5 o 10 años) para encontrar próximos eclipses solares y lunares visibles en tu ubicación (como el eclipse solar del 2 de agosto de 2027), superlunas, lluvias de estrellas y solsticios/equinoccios, con salto en 1 toque al instante exacto del máximo. En el plan Básico permite ejecutar cualquier consulta mostrando el **1.er resultado abierto** y los siguientes **bloqueados sin mostrar fecha ni hora** (desbloqueables con Pro).

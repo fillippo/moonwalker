@@ -101,6 +101,10 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly collapsedHomeBlocks: HomeCollapsedBlocks;
   /** Modo simplificado (lectura rápida nocturna) configurable por tarjeta de Inicio */
   readonly simplifiedHomeCards: HomeSimplifiedCards;
+  /** Versión del aviso legal y de seguridad nocturna aceptada explícitamente por el usuario */
+  readonly safetyDisclaimerAcceptedVersion?: string | null;
+  /** Timestamp UTC en que el usuario aceptó el aviso legal y de seguridad */
+  readonly safetyDisclaimerAcceptedAtUtcMs?: number | null;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -137,6 +141,8 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   welcomeTourCompleted: false,
   collapsedHomeBlocks: DEFAULT_COLLAPSED_HOME_BLOCKS,
   simplifiedHomeCards: DEFAULT_SIMPLIFIED_HOME_CARDS,
+  safetyDisclaimerAcceptedVersion: null,
+  safetyDisclaimerAcceptedAtUtcMs: null,
 };
 
 function getTodayIsoLocal(): string {
@@ -250,6 +256,7 @@ interface MoonWalkerState extends PersistedSlice {
   setSimulatorSelectedUtcMs: (utcMs: number | null) => void;
   startWelcomeTour: () => void;
   finishWelcomeTour: (dontShowOnStartup?: boolean) => void;
+  acceptSafetyDisclaimer: (version: string) => void;
   completeOnboarding: () => void;
   completeOnboardingWithLocation: (location: SavedLocation) => void;
   selectLocation: (locationId: string) => void;
@@ -480,6 +487,17 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
             ...prev,
             [card]: !prev[card],
           },
+        },
+      }));
+      save();
+    },
+
+    acceptSafetyDisclaimer: (version) => {
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          safetyDisclaimerAcceptedVersion: version,
+          safetyDisclaimerAcceptedAtUtcMs: Date.now(),
         },
       }));
       save();

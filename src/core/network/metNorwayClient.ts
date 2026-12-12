@@ -16,6 +16,9 @@ const PRODUCTION_WEATHER_PROXY_URL = 'https://moonwalker.alvarvaillo.workers.dev
 export interface MetNorwayInstantDetails {
   air_temperature?: number;
   cloud_area_fraction?: number;
+  cloud_area_fraction_low?: number;
+  cloud_area_fraction_medium?: number;
+  cloud_area_fraction_high?: number;
   fog_area_fraction?: number;
   relative_humidity?: number;
   wind_speed?: number;
@@ -236,6 +239,14 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       0,
       Math.min(100, Math.round(instant.cloud_area_fraction ?? 20)),
     );
+    const clampLayer = (val: number | undefined): number | undefined =>
+      typeof val === 'number' && Number.isFinite(val)
+        ? Math.max(0, Math.min(100, Math.round(val)))
+        : undefined;
+    const cloudLowPercent = clampLayer(instant.cloud_area_fraction_low);
+    const cloudMediumPercent = clampLayer(instant.cloud_area_fraction_medium);
+    const cloudHighPercent = clampLayer(instant.cloud_area_fraction_high);
+    const fogPercent = clampLayer(instant.fog_area_fraction);
     const temperatureC = Number((instant.air_temperature ?? 10).toFixed(1));
     const windSpeedMs = Number(Math.max(0, instant.wind_speed ?? 0).toFixed(1));
     const relativeHumidityPercent =
@@ -287,6 +298,10 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
     points.push({
       timestampUtcMs,
       cloudsPercent,
+      cloudLowPercent,
+      cloudMediumPercent,
+      cloudHighPercent,
+      fogPercent,
       visibilityMeters,
       temperatureC,
       feelsLikeC,

@@ -10,6 +10,7 @@ import {
   shareMoonWalkInvite,
   type ShareWalkCardParams,
 } from '@/core/utils/shareWalkCard';
+import { buildProRouteReport } from '@/core/utils/routeReportBuilder';
 import {
   formatDurationMinutes,
   formatLocalShortDate,
@@ -207,6 +208,19 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
     v12.shareCardProposalTitle,
   ]);
 
+  // Informe breve por 3 tercios (exclusivo Pro, incluido en la tarjeta y mensaje compartido)
+  const proRouteReport = useMemo(() => {
+    if (!isPro || !activeSelection) return null;
+    return buildProRouteReport({
+      evaluations,
+      startUtcMs: activeSelection.windowData.startUtcMs,
+      endUtcMs: activeSelection.windowData.endUtcMs,
+      temperatureUnit,
+      windUnit,
+      lang,
+    });
+  }, [isPro, activeSelection, evaluations, temperatureUnit, windUnit, lang]);
+
   // Actualizar el mensaje predeterminado cada vez que cambia el modo o la duración
   useEffect(() => {
     if (!open || !activeSelection) return;
@@ -214,12 +228,13 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
     const dateStr = formatLocalShortDate(w.startUtcMs, lang);
     const rangeStr = `${formatLocalTime(w.startUtcMs, lang)}–${formatLocalTime(w.endUtcMs, lang)}`;
     const durStr = formatDurationMinutes(w.durationMinutes);
-    const nextMsg =
+    const baseMsg =
       effectiveMode === 'optimal'
         ? v12.shareDefaultOptimalMsg(location.name, dateStr, rangeStr, durStr, w.averageScore)
         : v12.shareDefaultCustomMsg(location.name, dateStr, rangeStr, durStr, w.averageScore);
+    const nextMsg = proRouteReport ? `${baseMsg}\n📋 ${proRouteReport.cardBriefLine}` : baseMsg;
     setMessage(nextMsg);
-  }, [open, activeSelection, effectiveMode, lang, location.name, v12]);
+  }, [open, activeSelection, effectiveMode, lang, location.name, v12, proRouteReport]);
 
   // Generar vista previa viva de la tarjeta PNG (exactamente igual a la que se compartirá)
   useEffect(() => {
@@ -242,6 +257,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       arcEvaluations: activeSelection.arcEvaluations,
       aspectRatio: isPro ? aspectRatio : '4:5',
       linkedRoute,
+      proRouteReport,
     };
 
     void renderShareWalkCardBlob(params).then((blob) => {
@@ -254,7 +270,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, activeSelection, location, temperatureUnit, windUnit, lang, aspectRatio, isPro, linkedRoute]);
+  }, [open, activeSelection, location, temperatureUnit, windUnit, lang, aspectRatio, isPro, linkedRoute, proRouteReport]);
 
   if (!open || !activeSelection) return null;
 
@@ -277,6 +293,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         arcEvaluations: activeSelection.arcEvaluations,
         aspectRatio: isPro ? aspectRatio : '4:5',
         linkedRoute,
+        proRouteReport,
       });
       onShared?.();
       onClose();

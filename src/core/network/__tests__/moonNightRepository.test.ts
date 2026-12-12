@@ -69,7 +69,7 @@ describe('GeospatialWeatherCache & MoonNightRepository (Offline-First)', () => {
     expect(expired!.isFresh).toBe(false);
   });
 
-  it('MoonNightRepository evita llamadas de red si la caché de 6h está fresca', async () => {
+  it('MoonNightRepository evita llamadas de red si la caché de 45 min está fresca y refresca al expirar', async () => {
     const storage = createMemoryStorage();
     const cache = new GeospatialWeatherCache({ storage });
     const t0 = Date.UTC(2025, 0, 15, 18, 0, 0);
@@ -81,12 +81,19 @@ describe('GeospatialWeatherCache & MoonNightRepository (Offline-First)', () => {
     expect(first.source).toBe('live');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Segunda consulta a la 1h -> sirve desde caché sin llamar a red
+    // Segunda consulta a los 25 min -> sirve desde caché sin llamar a red
     const second = await repo.getWeatherHourlySeries(41.7731, 2.3822, {
-      nowUtcMs: t0 + 3_600_000,
+      nowUtcMs: t0 + 25 * 60_000,
     });
     expect(second.source).toBe('cache');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Tercera consulta a la 1h (tras TTL de 45 min) -> refresca desde red con conexión
+    const third = await repo.getWeatherHourlySeries(41.7731, 2.3822, {
+      nowUtcMs: t0 + 60 * 60_000,
+    });
+    expect(third.source).toBe('live');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('cae a stale_cache si falla la red tras expirar el TTL, o a offline_fallback si no hay caché', async () => {

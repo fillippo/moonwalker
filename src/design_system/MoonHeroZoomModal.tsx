@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV18Strings } from '@/core/i18n/v18Strings';
+import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type {
   LunarEclipseVisualState,
@@ -61,6 +63,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
 }) => {
   const { lang, t, v12 } = useI18n();
   const v17 = getV17Strings(lang);
+  const v18 = getV18Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   useEffect(() => {
@@ -76,6 +79,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
 
   const { moon, weather } = evaluation;
   const hasRealWeather = weather.hasRealWeather !== false;
+  const atm = decomposeAtmosphereObstruction(weather);
   const isSnow = hasRealWeather && (weather.severity === 'snow' || weather.temperatureC < 0);
   const precipWord = isSnow ? t.common.snowWord : t.common.rainWord;
   const airClarityText = !hasRealWeather
@@ -257,6 +261,10 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               altitudeDeg={moon.position.altitudeDeg}
               sunAltitudeDeg={moon.sunAltitudeDeg}
               cloudsPercent={hasRealWeather ? weather.cloudsPercent : 0}
+              cloudLowPercent={hasRealWeather ? weather.cloudLowPercent : 0}
+              cloudMediumPercent={hasRealWeather ? weather.cloudMediumPercent : 0}
+              cloudHighPercent={hasRealWeather ? weather.cloudHighPercent : 0}
+              fogPercent={hasRealWeather ? weather.fogPercent : 0}
               precipitationProbabilityPercent={hasRealWeather ? weather.precipitationProbabilityPercent : 0}
               precipitationMm={hasRealWeather ? weather.precipitationMm : 0}
               windSpeedMs={hasRealWeather ? weather.windSpeedMs : 0}
@@ -407,14 +415,28 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Nubes & Lluvia / Nieve */}
+          {/* 2. Nubes / Cirros / Niebla & Lluvia / Nieve desglosados */}
           <div style={cellStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
               <Cloud size={13} color="var(--mw-silver)" />
               <span>{t.home.cloudsRain}</span>
             </div>
-            <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-text-primary)', lineHeight: 1.15 }}>
-              {hasRealWeather ? `${weather.cloudsPercent}%` : '—'}
+            <div
+              className="mw-display mw-tabular"
+              style={{
+                fontSize: hasRealWeather && atm.fogPercent >= 20 && atm.nonFogCloudsPercent >= 10 ? '15.5px' : '19px',
+                fontWeight: 800,
+                color: 'var(--mw-text-primary)',
+                lineHeight: 1.2,
+              }}
+            >
+              {!hasRealWeather
+                ? '—'
+                : atm.fogPercent >= 20 && atm.nonFogCloudsPercent >= 10
+                  ? `${atm.nonFogCloudsPercent}% ${atm.isCirrusDominant ? v18.obsCirrus.toLowerCase() : v18.obsClouds.toLowerCase()} · ${atm.fogPercent}% ${v18.obsFog.toLowerCase()}`
+                  : atm.fogPercent >= 20
+                    ? `${atm.fogPercent}% ${v18.obsFog}`
+                    : `${atm.nonFogCloudsPercent}% ${atm.isCirrusDominant ? v18.obsCirrus : v18.obsClouds}`}
             </div>
             <div
               className="mw-tabular"

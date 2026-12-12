@@ -1,30 +1,36 @@
 <es-ES>
-- Nueva pestaña Efemérides con buscador sencillo de próximos eclipses solares y lunares locales (incl. 2 ago 2027), superlunas, lluvias y solsticios (1.er resultado gratis; lista completa Pro).
-- Visor lunar hiperrealista: estrellas siempre detrás de la Luna opaca, crepúsculo atmosférico fiel y simulación en vivo del Sol tras la Luna en eclipses.
-- Avisos diarios de efemérides (hoy/mañana), linterna por giro reforzada con pantalla apagada, Ajustes simplificados y Tour de 13 pasos.
+- Desglose real de obstáculos atmosféricos: separa nubes, cirros, niebla (con alcance en km) y lluvia/nieve sin contar la niebla doble, y los dibuja en capas simultáneas en la Luna.
+- Caché meteorológica más fresca (45 min con conexión, manteniendo el respaldo offline).
+- Nuevo Informe breve por tramos (Inicio · Tramo central · Final) con experiencia media ponderada en Ruta y al compartir tarjeta (Pro).
+- Aviso legal y de seguridad nocturna en el inicio, Ajustes y tarjetas.
 </es-ES>
 <ca>
-- Nova pestanya Efemèrides amb cercador senzill de pròxims eclipsis solars i lunars locals (incl. 2 ago 2027), superllunes, pluges i solsticis (1r resultat gratis; llista completa Pro).
-- Visor lunar hiperrealista: estrelles sempre darrere la Lluna opaca, crepuscle fidel a l'atmosfera i simulació del Sol rere la Lluna en eclipsis.
-- Avisos diaris d'efemèrides (avui/demà), llanterna per gir reforçada amb pantalla apagada, Ajustos simplificats i Tour de 13 passos.
+- Desglossament real d'obstacles atmosfèrics: separa núvols, cirrus, boira (amb visibilitat en km) i pluja/neu sense duplicar la boira, amb capes simultànies a la Lluna.
+- Memòria cau meteorològica més fresca (45 min amb connexió, mantenint suport offline).
+- Nou Informe breu per trams (Inici · Tram central · Final) amb experiència mitjana ponderada a Ruta i en compartir targeta (Pro).
+- Avís legal i de seguretat nocturna a l'inici, Ajustos i targetes.
 </ca>
 <de-DE>
-- Neuer Tab „Events“ zum schnellen Suchen kommender Sonnen- & Mondfinsternisse (inkl. 2. Aug 2027), Supermonde, Meteore & Sonnenwenden (1. Treffer frei; volle Liste Pro).
-- Hyperrealistisches Mond-Visier: Sterne strikt hinter dem opaken Mond, echte Dämmerung & Live-Simulation von Sonnenfinsternissen.
-- Tägliche Ephemeriden-Hinweise, verbesserte Handgelenk-Lampe bei ausgeschaltetem Bildschirm, schlankere Einstellungen & 13-Schritte-Tour.
+- Echte Aufschlüsselung atmosphärischer Hindernisse: trennt Wolken, Zirren, Nebel (km) und Regen/Schnee ohne Doppelzählung und rendert alle Schichten gleichzeitig am Mond.
+- Frischere Wetterdaten (45-Min-Cache bei Verbindung, Offline-Fallback bleibt erhalten).
+- Neuer Pro-Tourenbericht in 3 Abschnitten (Start · Mitte · Ende) mit gewichteter Erfahrung auf Route & Share-Karten.
+- Rechtlicher Sicherheitshinweis für Nachttouren beim Start und in Einstellungen.
 </de-DE>
 <en-GB>
-- New Events tab with a compact finder for upcoming local solar & lunar eclipses (incl. 2 Aug 2027), supermoons, meteor showers & solstices (1st result free; full list Pro).
-- Hyper-realistic Moon viewer: stars strictly behind the opaque Moon, true twilight atmosphere & live Sun-behind-Moon eclipse simulation.
-- Daily today/tomorrow ephemeris notifications, wake-lock wrist-twist torch reliability, simplified Settings & 13-step Welcome Tour.
+- Real atmospheric layer breakdown: separates clouds, high cirrus, fog (with km range) & rain/snow without double-counting fog, rendered as simultaneous layers over the Moon.
+- Fresher weather updates (45-min cache when online, keeping full offline fallback).
+- New Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience score in Route and on share cards.
+- Night outdoor safety & legal disclaimer at first launch, in Settings, and on cards.
 </en-GB>
 <en-US>
-- New Events tab with a compact finder for upcoming local solar & lunar eclipses (incl. Aug 2, 2027), supermoons, meteor showers & solstices (1st result free; full list Pro).
-- Hyper-realistic Moon viewer: stars strictly behind the opaque Moon, true twilight atmosphere & live Sun-behind-Moon eclipse simulation.
-- Daily today/tomorrow ephemeris notifications, wake-lock wrist-twist flashlight reliability, simplified Settings & 13-step Welcome Tour.
+- Real atmospheric layer breakdown: separates clouds, high cirrus, fog (with km range) & rain/snow without double-counting fog, rendered as simultaneous layers over the Moon.
+- Fresher weather updates (45-min cache when online, keeping full offline fallback).
+- New Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience score in Route and on share cards.
+- Night outdoor safety & legal disclaimer at first launch, in Settings, and on cards.
 </en-US>
 <fr-FR>
-- Nouvel onglet Éphém. pour rechercher les prochaines éclipses solaires et lunaires locales (dont 2 août 2027), super lunes, météores et solstices (1er résultat gratuit ; liste complète Pro).
-- Viseur lunaire hyperréaliste : étoiles derrière la Lune opaque, crépuscule réaliste et simulation du Soleil derrière la Lune en éclipse.
-- Alertes d'éphémérides (aujourd'hui/demain), torche au poignet fiabilisée écran éteint, Réglages simplifiés et Tour en 13 étapes.
+- Détail réel des obstacles atmosphériques : distingue nuages, cirrus, brouillard (en km) et pluie/neige sans double comptage, en couches simultanées sur la Lune.
+- Prévisions plus fraîches (cache 45 min en ligne, mode hors ligne conservé).
+- Nouveau bilan Pro en 3 tronçons (Début · Milieu · Fin) avec expérience pondérée dans Parcours et sur la carte partagée.
+- Avis légal et sécurité nocturne au démarrage, dans Réglages et sur les cartes.
 </fr-FR>

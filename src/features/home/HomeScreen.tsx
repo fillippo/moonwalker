@@ -33,6 +33,7 @@ import { AstronomyConstants } from '@/core/constants/appConstants';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV18Strings } from '@/core/i18n/v18Strings';
 import {
   formatCacheAgeBadge,
   moonNightRepository,
@@ -71,7 +72,10 @@ import {
   type TerrainHorizonProfile,
 } from '@/core/utils/horizonProfile';
 import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
-import { calculateMoonWalkingScore } from '@/core/utils/moonScoreCalculator';
+import {
+  calculateMoonWalkingScore,
+  decomposeAtmosphereObstruction,
+} from '@/core/utils/moonScoreCalculator';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import {
   formatAltitudeDeg,
@@ -135,6 +139,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const { lang, t, v12, tour } = useI18n();
   const v17 = getV17Strings(lang);
+  const v18 = getV18Strings(lang);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
@@ -1250,31 +1255,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const precipLabel = isSnow ? t.common.snowWord : t.common.rainWord;
     const pop = current.weather.precipitationProbabilityPercent;
     const mm = current.weather.precipitationMm;
+    const atm = decomposeAtmosphereObstruction(current.weather);
+    const cloudLabel = atm.isCirrusDominant ? v18.obsCirrus : v18.obsClouds;
+    const fogKm = (current.weather.visibilityMeters / 1000).toFixed(1);
+    const zoomRows: Array<{ label: string; value: string; highlight?: boolean }> = [
+      {
+        label: cloudLabel,
+        value: hasRealWeatherNow ? `${atm.nonFogCloudsPercent}%` : '—',
+        highlight: !atm.isFogDominant,
+      },
+    ];
+    if (hasRealWeatherNow && (atm.fogPercent >= 10 || current.weather.visibilityMeters < 4000)) {
+      zoomRows.push({
+        label: v18.obsFog,
+        value: `${atm.fogPercent}% (~${fogKm} km)`,
+        highlight: atm.isFogDominant,
+      });
+    }
+    if (hasRealWeatherNow && atm.cirrusPercent >= 15 && !atm.isCirrusDominant) {
+      zoomRows.push({
+        label: v18.obsCirrus,
+        value: `${atm.cirrusPercent}%`,
+      });
+    }
+    zoomRows.push(
+      {
+        label: precipLabel,
+        value: !hasRealWeatherNow ? '—' : mm >= 0.1 ? `${pop}% · ${mm.toFixed(1)} mm/h` : `${pop}%`,
+      },
+      {
+        label: v12.airClarityLabel,
+        value: !hasRealWeatherNow
+          ? '—'
+          : current.weather.visibilityMeters < 4000
+            ? `${v12.airClarityFog} (~${fogKm} km)`
+            : current.weather.visibilityMeters < 10_000
+              ? `${v12.airClarityHaze} (~${fogKm} km)`
+              : `${v12.airClarityClear} (~${fogKm} km)`,
+      },
+    );
+    const primaryParts: string[] = [];
+    if (hasRealWeatherNow) {
+      if (atm.nonFogCloudsPercent >= 10 || atm.fogPercent < 20) {
+        primaryParts.push(`${atm.nonFogCloudsPercent}% ${cloudLabel.toLowerCase()}`);
+      }
+      if (atm.fogPercent >= 15) {
+        primaryParts.push(`${atm.fogPercent}% ${v18.obsFog.toLowerCase()}`);
+      }
+      if (pop >= 25 || mm >= 0.1) {
+        primaryParts.push(`${pop}% ${precipLabel.toLowerCase()}`);
+      }
+    }
     openZoom({
       title: t.home.cloudsRain,
       badge: hasRealWeatherNow ? t.home.interpolatedOpenMeteo : v12.noWeatherDataShort,
-      primaryValue: hasRealWeatherNow ? `${current.weather.cloudsPercent}% · ${pop}%` : '—',
-      rows: [
-        {
-          label: capitalizeWord(t.common.cloudsShort),
-          value: hasRealWeatherNow ? `${current.weather.cloudsPercent}%` : '—',
-          highlight: true,
-        },
-        {
-          label: precipLabel,
-          value: !hasRealWeatherNow ? '—' : mm >= 0.1 ? `${pop}% · ${mm.toFixed(1)} mm/h` : `${pop}%`,
-        },
-        {
-          label: v12.airClarityLabel,
-          value: !hasRealWeatherNow
-            ? '—'
-            : current.weather.visibilityMeters < 4000
-              ? `${v12.airClarityFog} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`
-              : current.weather.visibilityMeters < 10_000
-                ? `${v12.airClarityHaze} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`
-                : `${v12.airClarityClear} (~${(current.weather.visibilityMeters / 1000).toFixed(1)} km)`,
-        },
-      ],
+      primaryValue: hasRealWeatherNow ? primaryParts.join(' · ') || `0% ${v18.obsClouds.toLowerCase()}` : '—',
+      rows: zoomRows,
       bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
     });
   };
@@ -2270,6 +2306,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 altitudeDeg={current.moon.position.altitudeDeg}
                 sunAltitudeDeg={current.moon.sunAltitudeDeg}
                 cloudsPercent={current.weather.hasRealWeather === false ? 0 : current.weather.cloudsPercent}
+                cloudLowPercent={current.weather.hasRealWeather === false ? 0 : current.weather.cloudLowPercent}
+                cloudMediumPercent={current.weather.hasRealWeather === false ? 0 : current.weather.cloudMediumPercent}
+                cloudHighPercent={current.weather.hasRealWeather === false ? 0 : current.weather.cloudHighPercent}
+                fogPercent={current.weather.hasRealWeather === false ? 0 : current.weather.fogPercent}
                 precipitationProbabilityPercent={current.weather.hasRealWeather === false ? 0 : current.weather.precipitationProbabilityPercent}
                 precipitationMm={current.weather.hasRealWeather === false ? 0 : current.weather.precipitationMm}
                 windSpeedMs={current.weather.hasRealWeather === false ? 0 : current.weather.windSpeedMs}
@@ -2304,50 +2344,104 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
               <ZoomIn size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
             </span>
-            <span
-              className="mw-tabular"
-              style={{
-                fontSize: simpleSimulator ? '12.5px' : '11px',
-                fontWeight: simpleSimulator ? 600 : 400,
-                color: 'var(--mw-text-secondary)',
-                marginTop: '1px',
-                maxWidth: '100%',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {simpleSimulator ? (
+            {(() => {
+              const atm = decomposeAtmosphereObstruction(current.weather);
+              const hasRealNow = current.weather.hasRealWeather !== false;
+              const isSnowNow =
+                current.weather.severity === 'snow' || current.weather.temperatureC < 0;
+              const hasPrecipNow =
+                hasRealNow &&
+                (current.weather.precipitationMm >= 0.1 ||
+                  current.weather.precipitationProbabilityPercent >= 45);
+              const hasFogHighlight =
+                hasRealNow && (atm.fogPercent >= 25 || current.weather.visibilityMeters < 4000);
+              const obsParts: string[] = [];
+              if (hasRealNow) {
+                if (atm.nonFogCloudsPercent >= 10 || (!hasFogHighlight && !hasPrecipNow)) {
+                  const lbl = atm.isCirrusDominant
+                    ? v18.obsCirrus.toLowerCase()
+                    : t.common.cloudsShort;
+                  obsParts.push(`${atm.nonFogCloudsPercent}% ${lbl}`);
+                }
+                if (hasFogHighlight) {
+                  obsParts.push(
+                    atm.fogPercent >= 15
+                      ? `${atm.fogPercent}% ${v18.obsFog.toLowerCase()}`
+                      : v18.obsFog,
+                  );
+                }
+                if (hasPrecipNow) {
+                  obsParts.push(
+                    current.weather.precipitationMm >= 0.1
+                      ? `${isSnowNow ? v18.obsSnow : v18.obsRain} ${current.weather.precipitationMm.toFixed(1)}mm`
+                      : `${current.weather.precipitationProbabilityPercent}% ${(isSnowNow ? v18.obsSnow : v18.obsRain).toLowerCase()}`,
+                  );
+                }
+              }
+              return (
                 <>
-                  {current.moon.illuminationPercent}% · ☁{' '}
-                  {current.weather.hasRealWeather === false ? '—' : `${current.weather.cloudsPercent}%`}
+                  <span
+                    className="mw-tabular"
+                    style={{
+                      fontSize: simpleSimulator ? '12.5px' : '11px',
+                      fontWeight: simpleSimulator ? 600 : 400,
+                      color: 'var(--mw-text-secondary)',
+                      marginTop: '1px',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {simpleSimulator ? (
+                      <>
+                        {current.moon.illuminationPercent}% ·{' '}
+                        {!hasRealNow
+                          ? '—'
+                          : atm.isFogDominant
+                            ? `🌫 ${atm.fogPercent}%`
+                            : `☁ ${atm.nonFogCloudsPercent}%`}
+                      </>
+                    ) : !hasRealNow ? (
+                      <>
+                        {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+                        {v12.noWeatherDataShort}
+                      </>
+                    ) : (
+                      <>
+                        {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+                        {obsParts.join(' · ')}
+                      </>
+                    )}
+                  </span>
+                  {hasFogHighlight && !simpleSimulator && (
+                    <span
+                      className="mw-tabular"
+                      style={{
+                        marginTop: '3px',
+                        padding: '1px 7px',
+                        borderRadius: '9999px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        background: nightVision
+                          ? 'rgba(224, 72, 62, 0.16)'
+                          : 'rgba(148, 163, 184, 0.18)',
+                        border: nightVision
+                          ? '1px solid rgba(224, 72, 62, 0.35)'
+                          : '1px solid rgba(148, 163, 184, 0.32)',
+                        color: nightVision ? 'var(--mw-gold)' : '#CBD5E1',
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      🌫 {v18.obsFog} · ~{(current.weather.visibilityMeters / 1000).toFixed(1)} km
+                    </span>
+                  )}
                 </>
-              ) : current.weather.hasRealWeather === false ? (
-                <>
-                  {current.moon.illuminationPercent}% {t.common.lightShort} · {v12.noWeatherDataShort}
-                </>
-              ) : (
-                <>
-                  {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
-                  {current.weather.cloudsPercent}% {t.common.cloudsShort}
-                  {current.weather.precipitationMm >= 0.1
-                    ? ` · ${
-                        current.weather.severity === 'snow' || current.weather.temperatureC < 0
-                          ? t.common.snowWord
-                          : t.common.rainWord
-                      } ${current.weather.precipitationMm.toFixed(1)}mm`
-                    : current.weather.precipitationProbabilityPercent >= 45
-                      ? ` · ${current.weather.precipitationProbabilityPercent}% ${
-                          current.weather.severity === 'snow' || current.weather.temperatureC < 0
-                            ? t.common.snowWord.toLowerCase()
-                            : t.common.rainShort
-                        }`
-                      : current.weather.severity === 'fog'
-                        ? ` · ${t.common.fogWord}`
-                        : ''}
-                </>
-              )}
-            </span>
+              );
+            })()}
           </button>
 
           <button
@@ -3702,21 +3796,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </span>
             <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
           </div>
-          <div
-            className="mw-display mw-tabular"
-            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
-          >
-            {current.weather.hasRealWeather === false
-              ? '—'
-              : `${current.weather.cloudsPercent}% · ${current.weather.precipitationProbabilityPercent}%`}
-          </div>
-          {!simpleMetrics && (
-          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {current.weather.hasRealWeather === false
-              ? v12.noWeatherDataShort
-              : t.home.interpolatedOpenMeteo}
-          </div>
-          )}
+          {(() => {
+            const hasReal = current.weather.hasRealWeather !== false;
+            const atm = decomposeAtmosphereObstruction(current.weather);
+            const pop = current.weather.precipitationProbabilityPercent;
+            const obsSub: string[] = [];
+            if (hasReal) {
+              if (atm.nonFogCloudsPercent >= 10 || atm.fogPercent < 20) {
+                obsSub.push(
+                  `${atm.isCirrusDominant ? v18.obsCirrus : v18.obsClouds} ${atm.nonFogCloudsPercent}%`,
+                );
+              }
+              if (atm.fogPercent >= 15) {
+                obsSub.push(`${v18.obsFog} ${atm.fogPercent}%`);
+              }
+            }
+            return (
+              <>
+                <div
+                  className="mw-display mw-tabular"
+                  style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
+                >
+                  {!hasReal
+                    ? '—'
+                    : atm.isFogDominant
+                      ? `🌫 ${atm.fogPercent}% · ${pop}%`
+                      : `${atm.nonFogCloudsPercent}% · ${pop}%`}
+                </div>
+                {!simpleMetrics && (
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      color: 'var(--mw-text-muted)',
+                      marginTop: '2px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {!hasReal ? v12.noWeatherDataShort : obsSub.join(' · ') || t.home.interpolatedOpenMeteo}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </GlassCard>
 
         <GlassCard padding="sm" onClick={openTempWindZoom}>

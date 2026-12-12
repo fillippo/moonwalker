@@ -21,8 +21,13 @@ export interface RealisticMoonWidgetProps {
   altitudeDeg?: number;
   /** Altitud solar actual en grados (para simular cielo nocturno estrellado, crepúsculo o cielo diurno azul/gris) */
   sunAltitudeDeg?: number;
-  /** Porcentaje de nubosidad actual (0 a 100 %) */
+  /** Porcentaje de nubosidad total (0 a 100 %) */
   cloudsPercent?: number;
+  /** Capas atmosféricas simultáneas (MET Norway complete) para render realista sin duplicar niebla en nubes */
+  cloudLowPercent?: number;
+  cloudMediumPercent?: number;
+  cloudHighPercent?: number;
+  fogPercent?: number;
   /** Probabilidad de precipitación (0 a 100 %) */
   precipitationProbabilityPercent?: number;
   /** Precipitación en mm/h */
@@ -716,6 +721,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   altitudeDeg = 30,
   sunAltitudeDeg = -25,
   cloudsPercent = 0,
+  cloudLowPercent,
+  cloudMediumPercent,
+  cloudHighPercent,
+  fogPercent,
   precipitationProbabilityPercent = 0,
   precipitationMm = 0,
   windSpeedMs = 2,
@@ -784,12 +793,33 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       weatherSeverity,
       temperatureC,
     );
-    const fogFactor =
+    const hasLayerData =
+      typeof cloudLowPercent === 'number' ||
+      typeof cloudMediumPercent === 'number' ||
+      typeof cloudHighPercent === 'number' ||
+      typeof fogPercent === 'number';
+    const rawFogPct = Math.max(0, Math.min(100, fogPercent ?? 0));
+    const fogFromVis =
       weatherSeverity === 'fog'
         ? Math.max(0.45, Math.min(0.88, 1 - visibilityMeters / 6_000))
         : visibilityMeters < 5_000
           ? Math.max(0, Math.min(0.55, ((5_000 - visibilityMeters) / 5_000) * 0.55))
           : 0;
+    const fogFromProp = rawFogPct >= 10 ? Math.min(0.92, (rawFogPct / 100) * 0.9) : 0;
+    const fogFactor = Math.max(fogFromVis, fogFromProp);
+
+    const cirrusPct = Math.max(0, Math.min(100, cloudHighPercent ?? 0));
+    const cirrusFactor = cirrusPct >= 12 ? cirrusPct / 100 : 0;
+
+    // Descontar la niebla de la nube baja para que la niebla pura se pinte como velo lechoso + halo,
+    // y si coexisten niebla + nubes + lluvia se compongan todas las capas simultáneamente.
+    const denseCloudsPct = hasLayerData
+      ? (() => {
+          const lowNoFog = Math.max(0, (cloudLowPercent ?? 0) - rawFogPct);
+          const med = Math.max(0, Math.min(100, cloudMediumPercent ?? 0));
+          return Math.max(0, Math.min(100, 100 * (1 - (1 - lowNoFog / 100) * (1 - med / 100))));
+        })()
+      : clampedClouds;
 
     if (canvas.width !== Math.round(totalW * dpr) || canvas.height !== Math.round(totalH * dpr)) {
       canvas.width = Math.round(totalW * dpr);
@@ -910,11 +940,13 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       }
     }
 
-    // 2. Capa de nubes + búferes auxiliares
+    // 2. Capas atmosféricas simultáneas (cirros altos + nubes medias/bajas + niebla + precipitación)
     const effectiveClouds =
-      precip.kind !== 'none' ? Math.max(clampedClouds, 38) : clampedClouds;
+      precip.kind !== 'none' ? Math.max(denseCloudsPct, 38) : denseCloudsPct;
     const hasClouds = effectiveClouds >= 5;
-    const hasAtmosphereOverlay = hasClouds || precip.kind !== 'none' || fogFactor > 0.05;
+    const hasCirrus = cirrusFactor >= 0.12;
+    const hasAtmosphereOverlay =
+      hasClouds || hasCirrus || precip.kind !== 'none' || fogFactor > 0.05;
 
     if (hasClouds) {
       if (!cloudLayerRef.current) {
@@ -987,9 +1019,14 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       const radius = size / 2;
       const isBelowHorizon = altitudeDeg <= 0;
       const cov = effectiveClouds / 100;
+      const skyCloudsForPalette = Math.max(
+        effectiveClouds,
+        Math.round(fogFactor * 88),
+        Math.round(cirrusFactor * 36),
+      );
       const sky = resolveSkyPalette(
         sunAltitudeDeg,
-        effectiveClouds,
+        skyCloudsForPalette,
         precip.isStorm,
         nightVision,
         solarObscuration,
@@ -1337,6 +1374,66 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           aCtx.clearRect(0, 0, totalW, totalH);
 
+          // Capa 3A: Cirros altos (velos finos, translúcidos y estirados con leve halo de cristales de hielo)
+          if (hasCirrus) {
+            const cirrusDrift = (tSec * cloudDriftSpeed * 0.35) % (totalW * 1.4);
+            const bandCount = Math.max(3, Math.round(3 + cirrusFactor * 4));
+            aCtx.save();
+            for (let i = 0; i < bandCount; i += 1) {
+              const fracY = 0.16 + (i / Math.max(1, bandCount - 1)) * 0.68;
+              const yBand = totalH * fracY + Math.sin(i * 2.1) * 4;
+              const bandH = Math.max(4, totalH * (0.045 + (i % 2) * 0.025));
+              const alphaBase =
+                cirrusFactor * (nightVision ? 0.14 : daylightFactor > 0.35 ? 0.28 : 0.19) *
+                (0.75 + 0.25 * Math.sin(i * 1.7));
+              const xShift = ((cirrusDrift * (0.7 + (i % 3) * 0.22) + i * 37) % (totalW * 1.3)) - totalW * 0.25;
+              const wispW = totalW * (0.85 + (i % 2) * 0.35);
+              const wispGrad = aCtx.createLinearGradient(xShift, yBand, xShift + wispW, yBand);
+              const rgb = nightVision
+                ? '165, 44, 42'
+                : daylightFactor > 0.35
+                  ? '242, 247, 255'
+                  : '198, 214, 240';
+              wispGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+              wispGrad.addColorStop(0.28, `rgba(${rgb}, ${alphaBase.toFixed(3)})`);
+              wispGrad.addColorStop(0.55, `rgba(${rgb}, ${(alphaBase * 0.85).toFixed(3)})`);
+              wispGrad.addColorStop(0.82, `rgba(${rgb}, ${(alphaBase * 0.4).toFixed(3)})`);
+              wispGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+              aCtx.fillStyle = wispGrad;
+              aCtx.beginPath();
+              aCtx.ellipse(
+                xShift + wispW * 0.5,
+                yBand,
+                wispW * 0.5,
+                bandH * 0.65,
+                -0.06,
+                0,
+                Math.PI * 2,
+              );
+              aCtx.fill();
+            }
+            // Sutil halo circular de cirros alrededor de la Luna iluminada
+            if (illumination > 0.18 && !isSolarEclipseActive) {
+              const haloR = radius * 1.58;
+              const haloAlpha = cirrusFactor * illumination * (nightVision ? 0.12 : 0.18);
+              const haloGrad = aCtx.createRadialGradient(cx, cy, radius * 1.15, cx, cy, haloR);
+              haloGrad.addColorStop(0, 'rgba(255,255,255,0)');
+              haloGrad.addColorStop(
+                0.62,
+                nightVision
+                  ? `rgba(195, 58, 52, ${haloAlpha.toFixed(3)})`
+                  : `rgba(226, 236, 252, ${haloAlpha.toFixed(3)})`,
+              );
+              haloGrad.addColorStop(1, 'rgba(255,255,255,0)');
+              aCtx.fillStyle = haloGrad;
+              aCtx.beginPath();
+              aCtx.arc(cx, cy, haloR, 0, Math.PI * 2);
+              aCtx.fill();
+            }
+            aCtx.restore();
+          }
+
+          // Capa 3B: Nubes medias y bajas densas
           if (hasClouds && cloudLayerRef.current) {
             const tileW = Math.max(totalW * 1.35, size * 1.9);
             const tileH = Math.max(totalH * 0.92, size * 1.08);
@@ -1379,19 +1476,52 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             }
           }
 
+          // Capa 3C: Niebla / bruma superficial (velo lechoso homogéneo + bandas bajas suaves)
           if (fogFactor > 0.05) {
             const mistGrad = aCtx.createLinearGradient(0, 0, 0, totalH);
             if (nightVision) {
-              mistGrad.addColorStop(0, `rgba(60, 12, 14, ${fogFactor * 0.16})`);
-              mistGrad.addColorStop(1, `rgba(92, 18, 22, ${fogFactor * 0.45})`);
+              mistGrad.addColorStop(0, `rgba(62, 12, 14, ${(fogFactor * 0.24).toFixed(3)})`);
+              mistGrad.addColorStop(0.55, `rgba(78, 15, 18, ${(fogFactor * 0.44).toFixed(3)})`);
+              mistGrad.addColorStop(1, `rgba(98, 19, 23, ${(fogFactor * 0.58).toFixed(3)})`);
             } else {
-              mistGrad.addColorStop(0, `rgba(176, 196, 224, ${fogFactor * 0.14})`);
-              mistGrad.addColorStop(0.65, `rgba(148, 174, 210, ${fogFactor * 0.36})`);
-              mistGrad.addColorStop(1, `rgba(120, 148, 188, ${fogFactor * 0.50})`);
+              const fogTopRgb = mixRgb([146, 166, 198], [198, 206, 216], daylightFactor);
+              const fogMidRgb = mixRgb([138, 162, 196], [208, 215, 224], daylightFactor);
+              const fogBotRgb = mixRgb([124, 150, 188], [218, 224, 232], daylightFactor);
+              mistGrad.addColorStop(
+                0,
+                `rgba(${fogTopRgb[0]}, ${fogTopRgb[1]}, ${fogTopRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.42 : 0.26)).toFixed(3)})`,
+              );
+              mistGrad.addColorStop(
+                0.58,
+                `rgba(${fogMidRgb[0]}, ${fogMidRgb[1]}, ${fogMidRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.58 : 0.44)).toFixed(3)})`,
+              );
+              mistGrad.addColorStop(
+                1,
+                `rgba(${fogBotRgb[0]}, ${fogBotRgb[1]}, ${fogBotRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.68 : 0.56)).toFixed(3)})`,
+              );
             }
             aCtx.globalAlpha = 1;
             aCtx.fillStyle = mistGrad;
             aCtx.fillRect(0, 0, totalW, totalH);
+
+            // Halo lechoso difuso extra sobre la Luna cuando la niebla envuelve el astro
+            if (illumination > 0.08 && !isSolarEclipseActive) {
+              const fogHaloR = radius * (1.42 + fogFactor * 0.45);
+              const fogHaloAlpha = fogFactor * (0.14 + illumination * 0.24);
+              const fhGrad = aCtx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, fogHaloR);
+              if (nightVision) {
+                fhGrad.addColorStop(0, `rgba(175, 42, 38, ${(fogHaloAlpha * 0.55).toFixed(3)})`);
+                fhGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+              } else {
+                fhGrad.addColorStop(0, `rgba(232, 238, 248, ${fogHaloAlpha.toFixed(3)})`);
+                fhGrad.addColorStop(0.55, `rgba(196, 210, 232, ${(fogHaloAlpha * 0.48).toFixed(3)})`);
+                fhGrad.addColorStop(1, 'rgba(180, 198, 224, 0)');
+              }
+              aCtx.fillStyle = fhGrad;
+              aCtx.beginPath();
+              aCtx.arc(cx, cy, fogHaloR, 0, Math.PI * 2);
+              aCtx.fill();
+            }
           }
 
           if (stormPulse > 0.01) {
@@ -1487,6 +1617,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       animateAtmosphere &&
       size >= 80 &&
       (hasClouds ||
+        hasCirrus ||
         precip.kind !== 'none' ||
         isSolarEclipseActive ||
         (starSkyFactor > 0.2 && effectiveClouds < 65));
@@ -1536,6 +1667,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     altitudeDeg,
     sunAltitudeDeg,
     cloudsPercent,
+    cloudLowPercent,
+    cloudMediumPercent,
+    cloudHighPercent,
+    fogPercent,
     precipitationProbabilityPercent,
     precipitationMm,
     windSpeedMs,

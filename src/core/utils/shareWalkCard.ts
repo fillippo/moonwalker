@@ -8,6 +8,7 @@ import type { AppLanguage } from '@/core/i18n/translations';
 import { getTranslations } from '@/core/i18n/activeLanguage';
 import { getV12Strings } from '@/core/i18n/v12Strings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV18Strings } from '@/core/i18n/v18Strings';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
@@ -18,6 +19,8 @@ import {
   formatWindWithDirection,
 } from '@/core/utils/formatters';
 import { buildMomentNarrative } from '@/core/utils/momentNarrativeBuilder';
+import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
+import type { ProRouteReport } from '@/core/utils/routeReportBuilder';
 import {
   azimuthToCardinal,
   formatAltitudeDeg,
@@ -62,6 +65,8 @@ export interface ShareWalkCardParams {
   readonly aspectRatio?: '4:5' | '9:16';
   /** Ruta externa vinculada activa (Wikiloc/Komoot/GPX) para enriquecer tarjeta con perfil y enlace */
   readonly linkedRoute?: LinkedRouteSession | null;
+  /** Informe breve por 3 tercios + experiencia media ponderada (exclusivo Pro) */
+  readonly proRouteReport?: ProRouteReport | null;
 }
 
 const MOON_TEX_RES = 256;
@@ -649,6 +654,7 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   // Píldora de Score, duración y condiciones reales
   const v12 = getV12Strings(lang);
   const v17 = getV17Strings(lang);
+  const v18 = getV18Strings(lang);
   const windUnit = params.windUnit ?? 'kmh';
   const narrativeBadge = representativeEval
     ? buildMomentNarrative(representativeEval, { temperatureUnit, windUnit }, lang).badge
@@ -750,12 +756,20 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   };
 
   if (hasRealWeather) {
-    drawStatTile(
-      gridX,
-      gridY,
-      `${t.common.lightShort} / ${t.common.cloudsShort}`,
-      `${windowData.averageIlluminationPercent}%  ·  ${windowData.averageCloudsPercent}%`,
-    );
+    const repAtm = repWeather ? decomposeAtmosphereObstruction(repWeather) : null;
+    const obsLabel =
+      repAtm && repAtm.isFogDominant
+        ? `${t.common.lightShort} / ${v18.obsFog}`
+        : repAtm && repAtm.isCirrusDominant
+          ? `${t.common.lightShort} / ${v18.obsCirrus}`
+          : `${t.common.lightShort} / ${t.common.cloudsShort}`;
+    const obsValue =
+      repAtm && repAtm.fogPercent >= 25 && repAtm.nonFogCloudsPercent >= 10
+        ? `${windowData.averageIlluminationPercent}% · ☁${repAtm.nonFogCloudsPercent}% 🌫${repAtm.fogPercent}%`
+        : repAtm && repAtm.isFogDominant
+          ? `${windowData.averageIlluminationPercent}%  ·  🌫 ${repAtm.fogPercent}%`
+          : `${windowData.averageIlluminationPercent}%  ·  ${repAtm ? repAtm.nonFogCloudsPercent : windowData.averageCloudsPercent}%`;
+    drawStatTile(gridX, gridY, obsLabel, obsValue);
     drawStatTile(
       gridX + tileW + gridGap,
       gridY,
@@ -795,17 +809,17 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   }
 
   const linkedRoute = params.linkedRoute ?? null;
+  const proReport = params.proRouteReport ?? null;
   const hasElevationProfile = Boolean(linkedRoute?.elevationProfile && linkedRoute.elevationProfile.length >= 4);
   const arcTopY = hasRealWeather ? 912 : 836;
-  const arcAvailableH = linkedRoute
-    ? hasRealWeather
-      ? hasElevationProfile
-        ? 172
-        : 204
-      : 224
-    : hasRealWeather
-      ? 282
-      : 344;
+  const reportBlockH = proReport ? 86 : 0;
+  const routeBlockH = linkedRoute ? (hasElevationProfile ? 102 : 68) : 0;
+  const bottomLimitY = 1204;
+  const gapsH = (proReport ? 12 : 0) + (linkedRoute ? 12 : 0);
+  const arcAvailableH = Math.max(
+    118,
+    Math.min(hasRealWeather ? 282 : 344, bottomLimitY - arcTopY - reportBlockH - routeBlockH - gapsH),
+  );
 
   // Mini Arco Lunar destacando exactamente la franja elegida dentro de la noche
   if (arcEvaluations && arcEvaluations.length >= 2) {
@@ -822,10 +836,56 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
     );
   }
 
+  let nextStripY = arcTopY + arcAvailableH + 12;
+
+  // Bloque Pro: Mini-informe por 3 tercios + Experiencia media ponderada
+  if (proReport) {
+    const repX = 108;
+    const repW = W - 216;
+    drawRoundedRect(ctx, repX, nextStripY, repW, reportBlockH, 18);
+    ctx.fillStyle = 'rgba(247, 210, 106, 0.09)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(247, 210, 106, 0.34)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#F7D26A';
+    ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+    const headerStr = `★ ${v18.reportExpLabel.toUpperCase()}: ${proReport.experienceScore}/100 (${proReport.stabilityLabel.toUpperCase()})`;
+    ctx.fillText(headerStr, repX + 18, nextStripY + 26);
+
+    // Envolver el texto breve en máximo 2 líneas limpias
+    ctx.fillStyle = '#E8EEF8';
+    ctx.font = '600 19px system-ui, -apple-system, sans-serif';
+    const maxLineW = repW - 36;
+    const words = proReport.briefText.split(/\s+/);
+    const lines: string[] = [];
+    let currentLine = '';
+    for (const word of words) {
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxLineW) {
+        currentLine = candidate;
+      } else {
+        if (currentLine) lines.push(currentLine);
+        currentLine = word;
+        if (lines.length === 1) break;
+      }
+    }
+    if (currentLine && lines.length < 2) lines.push(currentLine);
+    lines.slice(0, 2).forEach((ln, idx) => {
+      ctx.fillText(ln, repX + 18, nextStripY + 52 + idx * 23);
+    });
+
+    ctx.textAlign = 'center';
+    nextStripY += reportBlockH + 12;
+  }
+
   // Bloque enriquecido de Ruta vinculada (Wikiloc/Komoot/GPX) + perfil topográfico real
   if (linkedRoute) {
-    const stripY = arcTopY + arcAvailableH + 14;
-    const stripH = hasElevationProfile ? 102 : 68;
+    const stripY = nextStripY;
+    const stripH = routeBlockH;
     const stripX = 108;
     const stripW = W - 216;
 
@@ -920,10 +980,13 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
     ja: 'MoonWalker · 月見ハイクガイド',
   };
   ctx.fillStyle = '#9BA9C2';
-  ctx.font = '600 25px system-ui, -apple-system, sans-serif';
+  ctx.font = '600 24px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1272);
+  ctx.fillText(CARD_SIGNATURE[lang] ?? CARD_SIGNATURE.en, W / 2, 1266);
+  ctx.fillStyle = 'rgba(155, 169, 194, 0.72)';
+  ctx.font = '500 18px system-ui, -apple-system, sans-serif';
+  ctx.fillText(v18.reportMicroFooter, W / 2, 1300);
   if (isStory) {
     ctx.restore();
   }

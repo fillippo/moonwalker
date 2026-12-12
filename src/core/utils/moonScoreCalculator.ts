@@ -177,6 +177,121 @@ export function calculateDaytimeMoonVisibility(
   };
 }
 
+export interface AtmosphereObstructionBreakdown {
+  /** Niebla superficial real (0..100 %), desacoplada de las nubes */
+  readonly fogPercent: number;
+  /** Cirros / nubes altas translúcidas (0..100 %) */
+  readonly cirrusPercent: number;
+  /** Nubes medias (0..100 %) */
+  readonly mediumCloudsPercent: number;
+  /** Nubes bajas reales descontando la niebla (0..100 %) */
+  readonly lowCloudsWithoutFogPercent: number;
+  /** Nubes densas combinadas (bajas sin niebla + medias, 0..100 %) */
+  readonly denseCloudsPercent: number;
+  /** Cobertura nubosa real sin contar la niebla (0..100 %) */
+  readonly nonFogCloudsPercent: number;
+  /** Obstrucción óptica efectiva sobre la claridad lunar (cirros pesan ~40 %, nubes bajas ~95 %, niebla ~90 %) */
+  readonly effectiveOpticalObstructionPercent: number;
+  /** true si los cirros altos son la capa nubosa principal sin nubes densas ni niebla */
+  readonly isCirrusDominant: boolean;
+  /** true si la niebla domina claramente la obstrucción */
+  readonly isFogDominant: boolean;
+  /** true si existen datos detallados por capas (MET Norway complete) */
+  readonly hasLayerData: boolean;
+}
+
+/**
+ * Desglosa los fenómenos atmosféricos en capas simultáneas sin contar dos veces
+ * la niebla dentro de la nubosidad baja (en MET Norway/ECMWF `cloud_low` incluye `fog`).
+ */
+export function decomposeAtmosphereObstruction(
+  weather: WeatherData,
+): AtmosphereObstructionBreakdown {
+  const hasLayerData =
+    typeof weather.cloudLowPercent === 'number' ||
+    typeof weather.cloudMediumPercent === 'number' ||
+    typeof weather.cloudHighPercent === 'number' ||
+    typeof weather.fogPercent === 'number';
+
+  const inferredFog =
+    weather.severity === 'fog' || weather.visibilityMeters < 3_500
+      ? Math.round(clamp((1 - weather.visibilityMeters / 4_000) * 100, 15, 100))
+      : 0;
+  const fogPercent = Math.round(clamp(weather.fogPercent ?? inferredFog, 0, 100));
+
+  if (!hasLayerData) {
+    const total = Math.round(clamp(weather.cloudsPercent, 0, 100));
+    const nonFog = Math.max(0, total - Math.round(fogPercent * 0.85));
+    return {
+      fogPercent,
+      cirrusPercent: 0,
+      mediumCloudsPercent: 0,
+      lowCloudsWithoutFogPercent: nonFog,
+      denseCloudsPercent: nonFog,
+      nonFogCloudsPercent: nonFog,
+      effectiveOpticalObstructionPercent: total,
+      isCirrusDominant: false,
+      isFogDominant: fogPercent >= 35 && nonFog < 25,
+      hasLayerData: false,
+    };
+  }
+
+  const rawLow = clamp(weather.cloudLowPercent ?? 0, 0, 100);
+  const med = Math.round(clamp(weather.cloudMediumPercent ?? 0, 0, 100));
+  const high = Math.round(clamp(weather.cloudHighPercent ?? 0, 0, 100));
+
+  // Descontar la fracción de niebla de la nube baja para no contabilizar el mismo estrato dos veces
+  const lowWithoutFog = Math.round(Math.max(0, rawLow - fogPercent));
+  const denseCloudsPercent = Math.round(
+    clamp(100 * (1 - (1 - lowWithoutFog / 100) * (1 - med / 100)), 0, 100),
+  );
+  const nonFogCloudsPercent = Math.round(
+    clamp(
+      100 * (1 - (1 - lowWithoutFog / 100) * (1 - med / 100) * (1 - high / 100)),
+      0,
+      100,
+    ),
+  );
+
+  // Transmitancia óptica combinada para luz lunar:
+  // - Cirros altos (high): ~40 % opacidad óptica (dejan pasar buena parte de la luz)
+  // - Nubes medias (med): ~78 % opacidad
+  // - Nubes bajas sin niebla (lowWithoutFog): ~95 % opacidad
+  // - Niebla (fog): ~90 % opacidad
+  const tHigh = 1 - (high / 100) * 0.4;
+  const tMed = 1 - (med / 100) * 0.78;
+  const tLow = 1 - (lowWithoutFog / 100) * 0.95;
+  const tFog = 1 - (fogPercent / 100) * 0.9;
+  const opticalRaw = Math.round(clamp(100 * (1 - tHigh * tMed * tLow * tFog), 0, 100));
+  // Respetar el máximo razonable respecto al total del modelo salvo si hay niebla densa
+  const effectiveOpticalObstructionPercent = Math.round(
+    clamp(
+      fogPercent >= 35
+        ? Math.max(opticalRaw, Math.round(fogPercent * 0.85))
+        : Math.min(Math.max(weather.cloudsPercent, opticalRaw), opticalRaw),
+      0,
+      100,
+    ),
+  );
+
+  const isCirrusDominant =
+    high >= 30 && lowWithoutFog < 20 && med < 20 && fogPercent < 25;
+  const isFogDominant = fogPercent >= 35 && denseCloudsPercent < 25;
+
+  return {
+    fogPercent,
+    cirrusPercent: high,
+    mediumCloudsPercent: med,
+    lowCloudsWithoutFogPercent: lowWithoutFog,
+    denseCloudsPercent,
+    nonFogCloudsPercent,
+    effectiveOpticalObstructionPercent,
+    isCirrusDominant,
+    isFogDominant,
+    hasLayerData: true,
+  };
+}
+
 /**
  * Evalúa el Moon Walking Score 2.0 para un instante concreto de la Noche Operativa.
  */
@@ -189,7 +304,12 @@ export function calculateMoonWalkingScore(
     options?.twilightThresholdDeg ?? AstronomyConstants.NAUTICAL_TWILIGHT_DEG;
 
   const I = clamp(moon.illuminationPercent, 0, 100);
-  const C = clamp(weather.cloudsPercent, 0, 100);
+  const atm = decomposeAtmosphereObstruction(weather);
+  const C = clamp(
+    atm.hasLayerData ? atm.effectiveOpticalObstructionPercent : weather.cloudsPercent,
+    0,
+    100,
+  );
   const vNorm = normalizeVisibility(weather.visibilityMeters);
   const aNorm = normalizeAltitude(moon.position.altitudeDeg);
 

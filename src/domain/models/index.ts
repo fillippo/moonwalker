@@ -90,8 +90,16 @@ export interface MoonData {
  */
 export interface WeatherData {
   readonly timestampUtcMs: number;
-  /** Cobertura nubosa total (0 a 100 %) */
+  /** Cobertura nubosa total reportada por el modelo (0 a 100 %) */
   readonly cloudsPercent: number;
+  /** Capa de nubes bajas (0 a 100 %; en MET Norway puede incluir niebla/estratos bajos) */
+  readonly cloudLowPercent?: number;
+  /** Capa de nubes medias (0 a 100 %) */
+  readonly cloudMediumPercent?: number;
+  /** Capa de nubes altas / cirros (0 a 100 %; menor opacidad óptica que nubes bajas) */
+  readonly cloudHighPercent?: number;
+  /** Fracción de niebla superficial reportada por el modelo (0 a 100 %) */
+  readonly fogPercent?: number;
   /** Visibilidad horizontal en metros (0 a 24000+) */
   readonly visibilityMeters: number;
   /** Temperatura del aire en °C */

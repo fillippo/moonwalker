@@ -14,6 +14,7 @@ import {
   Moon,
   Mountain,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -28,6 +29,7 @@ import {
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV18Strings } from '@/core/i18n/v18Strings';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -44,7 +46,7 @@ import { formatTemperature } from '@/core/utils/formatters';
 import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
 import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { ConnectivityHelpModal, GlassCard, ProBadge } from '@/design_system';
+import { ConnectivityHelpModal, GlassCard, ProBadge, SafetyDisclaimerModal } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 export interface SettingsScreenProps {
@@ -89,7 +91,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   >(null);
   const [torchWebFeedback, setTorchWebFeedback] = useState(false);
   const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const v17 = getV17Strings(lang);
+  const v18 = getV18Strings(lang);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -1378,6 +1382,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
+      {/* Aviso legal y seguridad nocturna permanente */}
+      <GlassCard padding="md" onClick={() => setSafetyModalOpen(true)}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ShieldAlert size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
+                {v18.safetySettingsTitle}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: '12px',
+                lineHeight: 1.4,
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              {v18.safetySettingsDesc}
+            </p>
+          </div>
+          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+        </div>
+      </GlassCard>
+
       {/* Privacidad y Caché */}
       <GlassCard variant="subtle" padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -1432,6 +1468,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <ConnectivityHelpModal
         open={connectivityHelpOpen}
         onClose={() => setConnectivityHelpOpen(false)}
+      />
+
+      <SafetyDisclaimerModal
+        open={safetyModalOpen}
+        mode="info"
+        onClose={() => setSafetyModalOpen(false)}
       />
     </div>
   );
