@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppColors, NightVisionColors } from '@/core/constants/appConstants';
 import { useI18n } from '@/core/i18n';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
   formatAltitudeDeg,
-  formatAzimuth,
   formatLocalTime,
   formatShortDateWithOffset,
 } from '@/core/utils/timeUtils';
-import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
+import type { HourlyMoonEvaluation, OptimalWindow, UserSettings } from '@/domain/models';
 
 export interface MoonArcVisualizerProps {
   /** Serie temporal completa (24h estándar o buffer extendido ej. 72h para scroll horizontal) */
@@ -27,6 +27,8 @@ export interface MoonArcVisualizerProps {
   onSelectIndex?: (globalIndex: number) => void;
   /** Altura del lienzo en px */
   height?: number;
+  /** Unidad de temperatura opcional (por defecto toma la configurada por el usuario) */
+  temperatureUnit?: UserSettings['temperatureUnit'];
 }
 
 const PADDING = {
@@ -139,9 +141,12 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   onPanViewStart,
   onSelectIndex,
   height = 224,
+  temperatureUnit: temperatureUnitProp,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const storeTempUnit = useMoonWalkerStore((s) => s.settings.temperatureUnit);
+  const temperatureUnit = temperatureUnitProp ?? storeTempUnit;
 
   const isDraggingRef = useRef(false);
   const didPanRef = useRef(false);
@@ -814,39 +819,43 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      const trendArrow =
-        current.moon.position.trend === 'rising'
-          ? '↗'
-          : current.moon.position.trend === 'setting'
-            ? '↘'
-            : '★';
-
       const timeStr = formatLocalTime(current.timestampUtcMs, lang);
       const dateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, nowUtcMs);
       const dateStr = dateMeta.label;
-      const telemetryStr = ` · ${formatAltitudeDeg(curAlt)} · ${formatAzimuth(current.moon.position.azimuthDeg, lang)} ${trendArrow}`;
+      const hasRealWeatherNow = current.weather.hasRealWeather !== false;
+      const tempVal =
+        temperatureUnit === 'F'
+          ? Math.round((current.weather.temperatureC * 9) / 5 + 32)
+          : Math.round(current.weather.temperatureC);
+      const tempStr = hasRealWeatherNow
+        ? `${tempVal} ${temperatureUnit === 'F' ? '°F' : '°C'}`
+        : '—';
+      const altStr = ` · ${formatAltitudeDeg(curAlt)} · `;
 
-      // Píldora HUD ampliada: hora en negrita extra grande + fecha (hoy en azul "Ahora", otros días con (+N)) + telemetría
+      // Píldora HUD equilibrada: hora en negrita grande + fecha + altitud + temperatura en el mismo cuerpo que la hora
       const isNarrow = width < 360;
-      const timeFont = `800 ${isNarrow ? 16.5 : 18}px Inter, sans-serif`;
+      const timeFont = `800 ${isNarrow ? 16 : 17.5}px Inter, sans-serif`;
       const dateFont = `700 ${isNarrow ? 11.5 : 12.5}px Inter, sans-serif`;
       const metaFont = `600 ${isNarrow ? 10.5 : 11.5}px Inter, sans-serif`;
 
       ctx.font = timeFont;
       const timeW = ctx.measureText(timeStr).width;
+      const tempW = ctx.measureText(tempStr).width;
       const gapAfterTime = 7;
       ctx.font = dateFont;
       const dateW = ctx.measureText(dateStr).width;
       ctx.font = metaFont;
-      const metaW = ctx.measureText(telemetryStr).width;
+      const altW = ctx.measureText(altStr).width;
+      const compactSepW = ctx.measureText(' · ').width;
 
-      const showDateInPill = timeW + gapAfterTime + dateW + metaW + 26 <= width - 8;
+      const fullContentW = timeW + gapAfterTime + dateW + altW + tempW;
+      const showDateInPill = fullContentW + 24 <= width - 8;
       const contentW = showDateInPill
-        ? timeW + gapAfterTime + dateW + metaW
-        : timeW + metaW;
+        ? fullContentW
+        : timeW + altW + tempW;
 
-      const pillW = Math.min(width - 8, contentW + 24);
-      const pillH = 36;
+      const pillW = Math.min(width - 8, contentW + 22);
+      const pillH = 35;
       const pillX = Math.max(4, Math.min(width - pillW - 4, curX - pillW / 2));
       const pillY = 2;
 
@@ -902,10 +911,22 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         cursorX += dateW;
       }
 
-      // 3) Altitud + Azimut + Tendencia
+      // 3) Altitud lunar
       ctx.font = metaFont;
-      ctx.fillStyle = nightVision ? palette.cloudGray : palette.cloudGray;
-      ctx.fillText(telemetryStr, cursorX, centerY + 0.5);
+      ctx.fillStyle = palette.cloudGray;
+      ctx.fillText(altStr, cursorX, centerY + 0.5);
+      cursorX += showDateInPill ? altW : Math.max(altW, compactSepW);
+
+      // 4) Temperatura destacada con el mismo cuerpo y peso que la hora
+      ctx.font = timeFont;
+      ctx.fillStyle = !hasRealWeatherNow
+        ? palette.cloudGray
+        : nightVision
+          ? palette.accentGold
+          : aboveHorizon
+            ? '#FFFFFF'
+            : palette.starlight;
+      ctx.fillText(tempStr, cursorX, centerY);
     }
 
     ctx.restore();
@@ -918,6 +939,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     maxStart,
     canPan,
     width,
+    temperatureUnit,
     height,
     nightVision,
     nowUtcMs,

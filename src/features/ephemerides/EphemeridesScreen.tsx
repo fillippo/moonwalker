@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarPlus, ChevronRight, Crown, Lock, Search, Share2, Sparkles, Sun } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarPlus, ChevronRight, Crown, Info, Lock, Search, Share2, Sparkles, Sun, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
 import { openNativeCalendarEvent, shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
@@ -23,8 +24,39 @@ export interface EphemeridesScreenProps {
 
 const HORIZON_OPTIONS: readonly (2 | 5 | 10)[] = [2, 5, 10];
 
+/** Icono compacto de onda sinusoidal con horizonte para representar el Simulador */
+const SimulatorWaveIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    aria-hidden="true"
+  >
+    <line
+      x1="2"
+      y1="10.5"
+      x2="18"
+      y2="10.5"
+      stroke="currentColor"
+      strokeOpacity="0.4"
+      strokeWidth="1.2"
+      strokeDasharray="2 2"
+    />
+    <path
+      d="M2.2 13.5 C 5.2 2.5, 9.2 2.5, 11.4 10.5 C 13.4 17.2, 16.4 16.8, 18.0 9.5"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      fill="none"
+    />
+    <circle cx="7.4" cy="5.8" r="1.9" fill="currentColor" />
+  </svg>
+);
+
 export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }) => {
-  const { lang, localeTag, v12 } = useI18n();
+  const { lang, localeTag, t, v12 } = useI18n();
+  const detailStrings = getEphemerisDetailStrings(lang);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
@@ -38,6 +70,16 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
     horizon: 2 | 5 | 10;
   }>({ filter: 'all', horizon: 5 });
   const [webcalToast, setWebcalToast] = useState(false);
+  const [detailHit, setDetailHit] = useState<UpcomingEphemerisHit | null>(null);
+
+  useEffect(() => {
+    if (!detailHit) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailHit(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detailHit]);
 
   const handleDownloadSingleIcs = async (hit: UpcomingEphemerisHit) => {
     const title = `✨ ${hit.label} — MoonWalker`;
@@ -162,7 +204,19 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   const lockedCount = !isPro && results.length > 1 ? results.length - 1 : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        height:
+          'calc(100dvh - 108px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+        minHeight: '380px',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Cabecera y buscador fijos arriba */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
       <header
         style={{
           display: 'flex',
@@ -341,7 +395,18 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
         </button>
       )}
 
-      {/* Lista de resultados */}
+      {/* Lista scrollable independiente de resultados */}
+      </div>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          paddingBottom: '12px',
+          paddingRight: '2px',
+        }}
+      >
       {results.length === 0 ? (
         <GlassCard padding="md">
           <div style={{ fontSize: '13px', color: 'var(--mw-text-secondary)', textAlign: 'center' }}>
@@ -430,7 +495,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                 padding="sm"
                 onClick={() => {
                   triggerSubtleHaptic();
-                  openDateInSimulator(hit.dateIso, hit.utcMs);
+                  setDetailHit(hit);
                 }}
               >
                 <div
@@ -508,20 +573,20 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                     </div>
                   </div>
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '4px' }}>
                     <button
                       type="button"
-                      aria-label={v12.ephemDownloadIcsAria}
-                      title={v12.ephemDownloadIcsAria}
+                      aria-label={detailStrings.btnSchedule}
+                      title={detailStrings.btnSchedule}
                       onClick={(e) => {
                         e.stopPropagation();
                         triggerSubtleHaptic();
-                        handleDownloadSingleIcs(hit);
+                        void handleDownloadSingleIcs(hit);
                       }}
                       style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: '9px',
+                        width: 34,
+                        height: 34,
+                        borderRadius: '10px',
                         border: '1px solid var(--mw-border)',
                         background: 'var(--mw-surface-subtle)',
                         color: 'var(--mw-text-secondary)',
@@ -530,21 +595,21 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         cursor: 'pointer',
                       }}
                     >
-                      <CalendarPlus size={13} />
+                      <CalendarPlus size={15} />
                     </button>
                     <button
                       type="button"
-                      aria-label={v12.ephemShareAria}
-                      title={v12.ephemShareAria}
+                      aria-label={detailStrings.btnShare}
+                      title={detailStrings.btnShare}
                       onClick={(e) => {
                         e.stopPropagation();
                         triggerSubtleHaptic();
                         void handleShareEphemeris(hit);
                       }}
                       style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: '9px',
+                        width: 34,
+                        height: 34,
+                        borderRadius: '10px',
                         border: '1px solid var(--mw-border)',
                         background: 'var(--mw-surface-subtle)',
                         color: 'var(--mw-text-secondary)',
@@ -553,31 +618,344 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         cursor: 'pointer',
                       }}
                     >
-                      <Share2 size={12} />
+                      <Share2 size={15} />
                     </button>
-                    <span
+                    <button
+                      type="button"
+                      aria-label={detailStrings.btnSimulate}
+                      title={detailStrings.btnSimulate}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerSubtleHaptic();
+                        openDateInSimulator(hit.dateIso, hit.utcMs);
+                      }}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px',
-                        padding: '5px 9px',
+                        width: 34,
+                        height: 34,
                         borderRadius: '10px',
                         background: 'var(--mw-gold-soft)',
                         border: '1px solid var(--mw-border-hero)',
                         color: 'var(--mw-gold)',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
+                        display: 'grid',
+                        placeItems: 'center',
+                        cursor: 'pointer',
                       }}
                     >
-                      <span>{v12.ephemJumpBtn}</span>
-                      <ChevronRight size={12} />
-                    </span>
+                      <SimulatorWaveIcon size={17} />
+                    </button>
                   </div>
                 </div>
               </GlassCard>
             );
           })}
+        </div>
+      )}
+      </div>
+
+      {/* Tarjeta emergente de detalle de la efeméride al pulsar la fila */}
+      {detailHit && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={detailHit.label}
+          onClick={() => setDetailHit(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 85,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px 14px',
+            background: nightVision ? 'rgba(0, 0, 0, 0.92)' : 'rgba(3, 8, 22, 0.82)',
+            backdropFilter: 'blur(9px)',
+            WebkitBackdropFilter: 'blur(9px)',
+            cursor: 'pointer',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '86vh',
+              overflowY: 'auto',
+              borderRadius: '24px',
+              padding: '18px 16px 15px',
+              background: nightVision
+                ? '#070102'
+                : 'linear-gradient(160deg, rgba(20, 32, 62, 0.98) 0%, rgba(10, 18, 38, 0.99) 100%)',
+              border: `1.5px solid ${nightVision ? 'var(--mw-border-hero)' : `${detailHit.color}66`}`,
+              boxShadow: nightVision
+                ? '0 0 0 1px rgba(224, 72, 62, 0.25)'
+                : '0 24px 64px rgba(0, 0, 0, 0.76)',
+              cursor: 'default',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              animation: 'mwZoomIn 170ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            {/* Cabecera del modal */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '12px',
+                    background: nightVision ? 'var(--mw-gold-soft)' : `${detailHit.color}22`,
+                    border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${detailHit.color}66`}`,
+                    color: nightVision ? 'var(--mw-gold)' : detailHit.color,
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {detailHit.kind === 'solar_eclipse' ? <Sun size={19} /> : <Sparkles size={18} />}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <h2
+                    className="mw-display"
+                    style={{
+                      margin: 0,
+                      fontSize: '17px',
+                      fontWeight: 800,
+                      color: 'var(--mw-text-primary)',
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {detailHit.label}
+                  </h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    <span
+                      className="mw-tabular"
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        background: nightVision ? 'var(--mw-gold-soft)' : `${detailHit.color}20`,
+                        border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${detailHit.color}55`}`,
+                        color: nightVision ? 'var(--mw-gold)' : detailHit.color,
+                      }}
+                    >
+                      {v12.ephemInDays(detailHit.daysFromNow)}
+                    </span>
+                    <span style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
+                      {location.name}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDetailHit(null)}
+                aria-label={t.common.tapOutsideToClose}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Datos concretos del evento */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <div
+                style={{
+                  padding: '9px 11px',
+                  borderRadius: '13px',
+                  background: 'var(--mw-surface-subtle)',
+                  border: '1px solid var(--mw-border)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  gap: '10px',
+                }}
+              >
+                <span style={{ fontSize: '12px', color: 'var(--mw-text-secondary)' }}>
+                  {detailStrings.dateTimeLabel}
+                </span>
+                <strong className="mw-tabular" style={{ fontSize: '13.5px', color: 'var(--mw-gold)', textAlign: 'right' }}>
+                  {formatFullDate(detailHit.utcMs)} · {formatLocalTime(detailHit.utcMs, lang)}
+                </strong>
+              </div>
+
+              {detailHit.detail && (
+                <div
+                  style={{
+                    padding: '9px 11px',
+                    borderRadius: '13px',
+                    background: 'var(--mw-surface-subtle)',
+                    border: '1px solid var(--mw-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
+                    {detailStrings.detailsLabel}
+                  </span>
+                  <strong className="mw-tabular" style={{ fontSize: '13px', color: 'var(--mw-text-primary)' }}>
+                    {detailHit.detail}
+                  </strong>
+                </div>
+              )}
+
+              <div
+                style={{
+                  padding: '9px 11px',
+                  borderRadius: '13px',
+                  background: 'var(--mw-surface-subtle)',
+                  border: '1px solid var(--mw-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                <span style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
+                  {detailStrings.visibilityLabel}
+                </span>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--mw-text-primary)' }}>
+                  {detailHit.visibleLocally === false
+                    ? detailStrings.notVisibleLocallyText
+                    : detailStrings.visibleLocallyText}
+                </span>
+              </div>
+            </div>
+
+            {/* Explicación divulgativa de ese tipo de efeméride */}
+            <div
+              style={{
+                padding: '11px 12px',
+                borderRadius: '14px',
+                background: nightVision ? 'rgba(20, 3, 4, 0.92)' : 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid var(--mw-border)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '5px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                <Info size={13} />
+                <span>{detailStrings.whatItMeansTitle}</span>
+              </div>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  lineHeight: 1.5,
+                  color: 'var(--mw-text-primary)',
+                }}
+              >
+                {detailStrings.kindDescriptions[detailHit.kind]}
+              </p>
+            </div>
+
+            {/* 3 botones con texto: Agendar · Compartir · Simular > */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.15fr', gap: '8px', marginTop: '2px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  void handleDownloadSingleIcs(detailHit);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  padding: '10px 8px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <CalendarPlus size={14} />
+                <span>{detailStrings.btnSchedule}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  void handleShareEphemeris(detailHit);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  padding: '10px 8px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Share2 size={14} />
+                <span>{detailStrings.btnShare}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  const target = detailHit;
+                  setDetailHit(null);
+                  openDateInSimulator(target.dateIso, target.utcMs);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  padding: '10px 10px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold)',
+                  color: nightVision ? '#0B0102' : '#081229',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <SimulatorWaveIcon size={15} />
+                <span>{detailStrings.btnSimulate}</span>
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

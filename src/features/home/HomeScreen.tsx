@@ -1556,7 +1556,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {/* BLOQUE 0: Cabecera + Estado + Ventana Óptima Lunar™ */}
       <section
         ref={blockTopRef}
@@ -2228,21 +2228,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       )}
       </section>
 
-      {/* BLOQUE 1 (VISTA INICIAL): Luna + Score (altura 100% fija) + Simulador Horario & Slider sin cortes */}
+      {/* BLOQUE 1 (VISTA INICIAL): Luna + Score + Simulador Horario equilibrados para encajar con Brújula sin cortes */}
       <section
         ref={blockSimRef}
-        style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '8px', scrollMarginTop: '6px' }}
       >
       {/* 2. MARCO DE LA LUNA + SCORE RING (geometría bloqueada para 0 saltos al mover el slider) */}
       <div data-tour="moon-score">
-      <GlassCard padding="sm">
+      <GlassCard padding="sm" style={{ padding: '10px 12px' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '8px',
-            marginBottom: '6px',
+            marginBottom: '4px',
             color: 'var(--mw-text-secondary)',
           }}
         >
@@ -2369,7 +2369,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 weatherSeverity={current.weather.hasRealWeather === false ? 'clear' : current.weather.severity}
                 eclipseState={currentEclipseState}
                 solarEclipseState={currentSolarEclipseState}
-                size={98}
+                size={88}
               />
             </div>
             <span
@@ -2538,8 +2538,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 mode="solar_eclipse"
                 unitLabel={v12.solarEclipseObscUnit}
                 customLabel={v12.solarEclipsePill}
-                size={112}
-                strokeWidth={9}
+                size={102}
+                strokeWidth={8.5}
               />
             ) : current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
               <ScoreRing
@@ -2550,11 +2550,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ? t.daytime.twilightPill
                     : t.daytime.daytimePill
                 }
-                size={112}
-                strokeWidth={9}
+                size={102}
+                strokeWidth={8.5}
               />
             ) : (
-              <ScoreRing score={current.score} size={112} strokeWidth={9} />
+              <ScoreRing score={current.score} size={102} strokeWidth={8.5} />
             )}
             <ZoomIn
               size={11}
@@ -2572,11 +2572,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Franja de estado fija de 1 sola línea + botón conmutador rápido Óptima ↔ Ahora (0px de salto) */}
         <div
           style={{
-            marginTop: '8px',
+            marginTop: '6px',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            height: '27px',
+            height: '26px',
           }}
         >
           <button
@@ -2659,14 +2659,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* 3. SIMULADOR HORARIO + ARCO CELESTE DESLIZABLE (bloque compacto limpio sin cortes) */}
       <div data-tour="simulator">
-      <GlassCard padding="sm">
+      <GlassCard padding="sm" style={{ padding: '9px 12px 10px' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '6px',
-            marginBottom: '6px',
+            marginBottom: '4px',
             flexWrap: 'nowrap',
           }}
         >
@@ -2770,20 +2770,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           viewCount={VISIBLE_COUNT}
           onPanViewStart={handlePanViewStart}
           onSelectIndex={handleManualScrub}
-          height={196}
+          height={166}
+          temperatureUnit={settings.temperatureUnit}
         />
 
-        <div style={{ marginTop: '6px' }}>
+        <div style={{ marginTop: '3px' }}>
           <div
             style={{
               display: 'flex',
               justifyContent: simpleSimulator ? 'center' : 'space-between',
               alignItems: 'center',
               gap: '8px',
-              minHeight: '20px',
-              fontSize: '11px',
+              minHeight: '16px',
+              fontSize: '10.5px',
               color: 'var(--mw-text-secondary)',
-              marginBottom: '1px',
+              marginBottom: '0px',
             }}
           >
             {!simpleSimulator && (
@@ -2880,7 +2881,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div
                 style={{
                   position: 'relative',
-                  height: '36px',
+                  height: '30px',
                   display: 'flex',
                   alignItems: 'center',
                 }}
@@ -3037,7 +3038,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <section
         ref={blockCompassRef}
         data-tour="compass-block"
-        style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '8px', scrollMarginTop: '6px' }}
       >
       {collapsedCompass ? (
         <GlassCard
@@ -3100,14 +3101,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </GlassCard>
       ) : (
-      <GlassCard padding="md">
+      <GlassCard padding="sm" style={{ padding: '10px 12px' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '8px',
-            marginBottom: '8px',
+            marginBottom: '4px',
           }}
         >
           <span
@@ -3233,7 +3234,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px',
+                gap: '6px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3243,14 +3244,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   deviceHeadingDeg={effectiveHeadingDeg}
                   moonriseAzimuthDeg={riseAzimuth}
                   moonsetAzimuthDeg={setAzimuth}
-                  size={isAzimuthAligned ? 94 : 102}
+                  size={isAzimuthAligned ? 80 : 84}
                 />
 
                 {isAzimuthAligned && (
                   <ElevationInclinometer
                     targetAltitudeDeg={moonAlt}
                     devicePitchDeg={effectivePitchDeg}
-                    height={94}
+                    height={80}
                   />
                 )}
 
@@ -3297,8 +3298,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    padding: '8px 12px',
-                    borderRadius: '12px',
+                    padding: '6px 10px',
+                    borderRadius: '11px',
                     border: '1px solid var(--mw-border-hero)',
                     background: 'var(--mw-gold-soft)',
                     color: 'var(--mw-gold)',
