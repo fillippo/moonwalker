@@ -42,6 +42,17 @@ export interface NaturalNightLightBreakdown {
   /** Iluminancia natural total en el suelo (mlx) */
   readonly totalMlx: number;
 
+  /**
+   * Luminosidad expresada en la escala unificada donde 100 % = 1 Luna Llena óptima (250 mlx).
+   * - Luna llena óptima despejada + estrellas despejadas ≈ 100,4 % (100 % luna + 0,4 % ★)
+   * - Luna bajo el horizonte despejada = 0,4 % (0 % luna + 0,4 % ★)
+   * - Luna bajo el horizonte cubierta/niebla ≈ 0,1 %
+   */
+  readonly moonOptimalRefPercent: number;
+  readonly starlightOptimalRefPercent: number;
+  readonly twilightOptimalRefPercent: number;
+  readonly totalOptimalRefPercent: number;
+
   /** Porcentaje físico de aporte de cada fuente sobre el total natural (suman 100 %) */
   readonly moonSharePercent: number;
   readonly starlightSharePercent: number;
@@ -59,6 +70,7 @@ export interface NaturalNightLightBreakdown {
 }
 
 const FULL_MOON_ZENITH_MLX = 267; // ~0.267 lx en Luna llena media al cenit y cielo despejado
+const FULL_MOON_OPTIMAL_REF_MLX = 250; // Referencia 100 % lunar (Luna llena óptima en cielo despejado ≈ 0,25 lx)
 const MEAN_MOON_DISTANCE_KM = 384_400;
 const CLEAR_SKY_STARLIGHT_MLX = 1.0; // Estrellas + Vía Láctea + airglow + luz zodiacal (~0.001 lx)
 const EXTINCTION_MAG_PER_AIRMASS = 0.172;
@@ -211,6 +223,17 @@ export function calculateNaturalNightLight(
   }
 
   const totalMlx = moonMlx + starlightMlx + twilightMlx;
+  const moonOptimalRefPercent = roundTo((moonMlx / FULL_MOON_OPTIMAL_REF_MLX) * 100, 1);
+  const starlightOptimalRefPercent = roundTo(
+    (starlightMlx / FULL_MOON_OPTIMAL_REF_MLX) * 100,
+    2,
+  );
+  const twilightOptimalRefPercent = roundTo(
+    (twilightMlx / FULL_MOON_OPTIMAL_REF_MLX) * 100,
+    1,
+  );
+  const totalOptimalRefPercent = roundTo((totalMlx / FULL_MOON_OPTIMAL_REF_MLX) * 100, 1);
+
   const [moonSharePercent, starlightSharePercent, twilightSharePercent] = normalizeThreeShares(
     moonMlx,
     starlightMlx,
@@ -245,6 +268,10 @@ export function calculateNaturalNightLight(
     starlightMlx: roundTo(starlightMlx, 2),
     twilightMlx: roundTo(twilightMlx, 2),
     totalMlx: roundTo(totalMlx, totalMlx >= 10 ? 1 : 2),
+    moonOptimalRefPercent,
+    starlightOptimalRefPercent,
+    twilightOptimalRefPercent,
+    totalOptimalRefPercent,
     moonSharePercent,
     starlightSharePercent,
     twilightSharePercent,
@@ -263,4 +290,16 @@ export function formatNightIlluminance(mlx: number): string {
   if (mlx >= 10) return `${mlx.toFixed(1)} mlx`;
   if (mlx >= 1) return `${mlx.toFixed(1)} mlx`;
   return `${mlx.toFixed(2)} mlx`;
+}
+
+/**
+ * Formatea el porcentaje de luminosidad natural respecto a 1 Luna Llena óptima (= 100 %).
+ * Conserva 1 decimal para que el aporte estelar (+0,4 % despejado) sea siempre visible
+ * tanto bajo el horizonte (ej. "0.4%") como sumado en noches de Luna llena (ej. "100.4%").
+ */
+export function formatOptimalLightPercent(pct: number): string {
+  if (pct <= 0) return '0%';
+  if (pct < 0.05) return '<0.1%';
+  const rounded = Math.round(pct * 10) / 10;
+  return `${rounded.toFixed(1)}%`;
 }

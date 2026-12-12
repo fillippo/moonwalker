@@ -76,7 +76,10 @@ import {
   calculateMoonWalkingScore,
   decomposeAtmosphereObstruction,
 } from '@/core/utils/moonScoreCalculator';
-import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
+import {
+  calculateNaturalNightLight,
+  formatOptimalLightPercent,
+} from '@/core/utils/naturalNightLight';
 import {
   calculateOptimalWindow,
   findBestWindowForDuration,
@@ -2395,6 +2398,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {(() => {
               const atm = decomposeAtmosphereObstruction(current.weather);
               const hasRealNow = current.weather.hasRealWeather !== false;
+              const natLightNow = calculateNaturalNightLight(
+                current.moon,
+                current.weather,
+                settings.twilightThresholdDeg,
+              );
+              const moonBelowNow = current.moon.position.altitudeDeg <= 0;
+              const lightDisplayStr = !natLightNow.isDayOrBrightTwilight
+                ? formatOptimalLightPercent(natLightNow.totalOptimalRefPercent)
+                : moonBelowNow
+                  ? '0%'
+                  : `${current.moon.illuminationPercent}%`;
               const isSnowNow =
                 current.weather.severity === 'snow' || current.weather.temperatureC < 0;
               const hasPrecipNow =
@@ -2443,7 +2457,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     {simpleSimulator ? (
                       <>
-                        {current.moon.illuminationPercent}% ·{' '}
+                        {lightDisplayStr} ·{' '}
                         {!hasRealNow
                           ? '—'
                           : atm.isFogDominant
@@ -2452,12 +2466,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </>
                     ) : !hasRealNow ? (
                       <>
-                        {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+                        {lightDisplayStr} {t.common.lightShort} ·{' '}
                         {v12.noWeatherDataShort}
                       </>
                     ) : (
                       <>
-                        {current.moon.illuminationPercent}% {t.common.lightShort} ·{' '}
+                        {lightDisplayStr} {t.common.lightShort} ·{' '}
                         {obsParts.join(' · ')}
                       </>
                     )}

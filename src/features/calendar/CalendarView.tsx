@@ -309,7 +309,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               key={dateIso}
               type="button"
               onClick={() => handleSelectDate(dateIso)}
-              title={`${dayNumber} · Score ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}${events.length > 0 ? ` · ${events.map((e) => e.label).join(', ')}` : ''}`}
+              title={`${dayNumber} · ${t.home.scoreBreakdown} ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}${events.length > 0 ? ` · ${events.map((e) => e.label).join(', ')}` : ''}`}
               style={{
                 padding: '5px 2px',
                 borderRadius: '11px',
@@ -339,7 +339,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </span>
               <RealisticMoonWidget
                 phase={summary.phase}
-                cloudsPercent={summary.averageCloudsPercent}
+                cloudsPercent={0}
                 animateAtmosphere={false}
                 showGlow={false}
                 size={18}

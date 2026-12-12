@@ -313,11 +313,19 @@ export function calculateMoonWalkingScore(
   const vNorm = normalizeVisibility(weather.visibilityMeters);
   const aNorm = normalizeAltitude(moon.position.altitudeDeg);
 
+  // Acoplamiento físico con la transparencia real del cielo:
+  // Si nubes densas o niebla tapan el cielo (C -> 100 %), la fase lunar, la altura y la visibilidad
+  // horizontal no pueden seguir sumando puntos completos como si el cielo estuviera despejado.
+  // Los cirros altos translúcidos ya entran ponderados (~40 %) dentro de `C`.
+  const cloudFrac = clamp(C / 100, 0, 1);
+  const skyTransmittanceGate = 1 - 0.9 * Math.pow(cloudFrac, 1.35);
+  const visibilitySkyGate = 0.25 + 0.75 * skyTransmittanceGate;
+
   const w = AstronomyConstants.SCORE_WEIGHTS;
-  const illuminationComponent = Number((w.ILLUMINATION * I).toFixed(2));
+  const illuminationComponent = Number((w.ILLUMINATION * I * skyTransmittanceGate).toFixed(2));
   const clearSkyComponent = Number((w.CLEAR_SKY * (100 - C)).toFixed(2));
-  const visibilityComponent = Number((w.VISIBILITY * vNorm).toFixed(2));
-  const altitudeComponent = Number((w.ALTITUDE * aNorm).toFixed(2));
+  const visibilityComponent = Number((w.VISIBILITY * vNorm * visibilitySkyGate).toFixed(2));
+  const altitudeComponent = Number((w.ALTITUDE * aNorm * skyTransmittanceGate).toFixed(2));
 
   // Penalización progresiva de confort/seguridad en caminata nocturna:
   // 1) Lluvia moderada (PoP 30%..60% hasta -12 pts) o precipitación real (>0.1 mm/h hasta -25 pts)
@@ -362,12 +370,20 @@ export function calculateMoonWalkingScore(
     rawScore = 0;
     vetoReason = 'moon_below_horizon';
   }
-  // Veto 3 (Hard Cap): Probabilidad de precipitación > 60% o clima severo
+  // Veto 3 (Hard Cap): Precipitación activa (lluvia/nieve/tormenta), PoP > 60% o clima severo
   else if (
     weather.precipitationProbabilityPercent > AstronomyConstants.SEVERE_POP_THRESHOLD_PERCENT ||
-    weather.isSevereWeather
+    weather.isSevereWeather ||
+    weather.severity === 'rain' ||
+    weather.severity === 'snow' ||
+    weather.severity === 'storm' ||
+    weather.precipitationMm >= 0.2
   ) {
-    rawScore = Math.min(rawScore, AstronomyConstants.SEVERE_WEATHER_SCORE_CAP);
+    const cap =
+      weather.severity === 'storm' || weather.precipitationMm >= 4
+        ? 10
+        : AstronomyConstants.SEVERE_WEATHER_SCORE_CAP;
+    rawScore = Math.min(rawScore, cap);
     vetoReason = 'severe_precipitation_or_weather';
   }
 

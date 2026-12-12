@@ -5,6 +5,7 @@ import { getV19Strings } from '@/core/i18n/v19Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
   formatNightIlluminance,
+  formatOptimalLightPercent,
   type HeadlampSupportLevel,
   type NaturalNightLightBreakdown,
 } from '@/core/utils/naturalNightLight';
@@ -123,8 +124,13 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
             padding: '2px 8px',
           }}
         >
-          ~{formatNightIlluminance(light.totalMlx)}
+          {formatOptimalLightPercent(light.totalOptimalRefPercent)} · ~{formatNightIlluminance(light.totalMlx)}
         </span>
+      </div>
+
+      {/* Referencia explícita de la escala unificada 100 % = Luna llena óptima */}
+      <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '-5px' }}>
+        {v19.nightLightFullMoonScaleNote}
       </div>
 
       {/* Barra apilada de reparto físico por fuente */}
@@ -194,7 +200,7 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
             <span>{v19.nightLightMoonSource}</span>
           </span>
           <span className="mw-tabular" style={{ fontWeight: 700, color: 'var(--mw-text-primary)', textAlign: 'right' }}>
-            {light.moonSharePercent}%{' '}
+            {moonBelowHorizon ? '0%' : formatOptimalLightPercent(light.moonOptimalRefPercent)}{' '}
             <span style={{ fontWeight: 500, fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
               ·{' '}
               {moonBelowHorizon
@@ -229,7 +235,7 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
             <span>{v19.nightLightStarSource}</span>
           </span>
           <span className="mw-tabular" style={{ fontWeight: 700, color: 'var(--mw-text-primary)', textAlign: 'right' }}>
-            {light.starlightSharePercent}%{' '}
+            +{formatOptimalLightPercent(light.starlightOptimalRefPercent)}{' '}
             <span style={{ fontWeight: 500, fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
               ·{' '}
               {light.isAstroOnly
@@ -263,7 +269,7 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
               <span>{v19.nightLightTwilightSource}</span>
             </span>
             <span className="mw-tabular" style={{ fontWeight: 700, color: 'var(--mw-text-primary)', textAlign: 'right' }}>
-              {light.twilightSharePercent}%{' '}
+              +{formatOptimalLightPercent(light.twilightOptimalRefPercent)}{' '}
               <span style={{ fontWeight: 500, fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
                 · {formatNightIlluminance(light.twilightMlx)}
               </span>

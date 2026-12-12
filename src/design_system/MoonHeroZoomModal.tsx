@@ -19,6 +19,7 @@ import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator
 import {
   calculateNaturalNightLight,
   formatNightIlluminance,
+  formatOptimalLightPercent,
 } from '@/core/utils/naturalNightLight';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type {
@@ -414,12 +415,16 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               <span>{capitalizeWord(t.common.lightShort)}</span>
             </div>
             <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-gold)', lineHeight: 1.15 }}>
-              {moon.illuminationPercent}%
+              {!naturalLight.isDayOrBrightTwilight
+                ? formatOptimalLightPercent(naturalLight.totalOptimalRefPercent)
+                : moon.position.altitudeDeg <= 0
+                  ? '0%'
+                  : `${moon.illuminationPercent}%`}
             </div>
             <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
               {evaluation.daytimeVisibility && moon.position.altitudeDeg > 0
                 ? `${evaluation.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`
-                : `${t.home.scoreBreakdown} ${evaluation.score}/100`}
+                : `${v19.nightLightDiskPhaseShort} ${moon.illuminationPercent}% · ${evaluation.score}/100`}
             </div>
           </div>
 
@@ -568,14 +573,24 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               }}
             >
               <span style={{ color: 'var(--mw-text-secondary)', fontWeight: 600 }}>
-                {v19.nightLightMoonSource} <strong style={{ color: 'var(--mw-gold)' }}>{naturalLight.moonSharePercent}%</strong>
+                {v19.nightLightMoonSource}{' '}
+                <strong style={{ color: 'var(--mw-gold)' }}>
+                  {moon.position.altitudeDeg <= 0
+                    ? '0%'
+                    : formatOptimalLightPercent(naturalLight.moonOptimalRefPercent)}
+                </strong>
                 {' · '}
-                {v19.nightLightStarSource} <strong style={{ color: 'var(--mw-text-primary)' }}>{naturalLight.starlightSharePercent}%</strong>
+                {v19.nightLightStarSource}{' '}
+                <strong style={{ color: 'var(--mw-text-primary)' }}>
+                  +{formatOptimalLightPercent(naturalLight.starlightOptimalRefPercent)}
+                </strong>
                 {naturalLight.twilightSharePercent > 0 && (
                   <>
                     {' · '}
                     {v19.nightLightTwilightSource}{' '}
-                    <strong style={{ color: 'var(--mw-text-primary)' }}>{naturalLight.twilightSharePercent}%</strong>
+                    <strong style={{ color: 'var(--mw-text-primary)' }}>
+                      +{formatOptimalLightPercent(naturalLight.twilightOptimalRefPercent)}
+                    </strong>
                   </>
                 )}
               </span>

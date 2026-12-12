@@ -18,6 +18,8 @@ export interface V19Strings {
   readonly nightLightAuxTitle: string;
   readonly nightLightNoPollutionNote: string;
   readonly nightLightMoonBelowShort: string;
+  readonly nightLightFullMoonScaleNote: string;
+  readonly nightLightDiskPhaseShort: string;
   readonly headlampBadges: Record<HeadlampSupportLevel, string>;
   readonly headlampGuidance: Record<HeadlampSupportLevel, string>;
 }
@@ -36,6 +38,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Estimación de luz natural (sin contaminación lumínica artificial ni reflejo urbano en nubes).',
     nightLightMoonBelowShort: 'bajo el horizonte',
+    nightLightFullMoonScaleNote: '100% = Luna llena óptima despejada (+ hasta 0,4% estrellas)',
+    nightLightDiskPhaseShort: 'Disco',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatorio',
@@ -64,6 +68,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Estimació de llum natural (sense contaminació lumínica artificial ni reflex urbà als núvols).',
     nightLightMoonBelowShort: 'sota l’horitzó',
+    nightLightFullMoonScaleNote: '100% = Lluna plena òptima serena (+ fins a 0,4% estrelles)',
+    nightLightDiskPhaseShort: 'Disc',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatori',
@@ -92,6 +98,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Natural light estimate only (excludes artificial light pollution or urban cloud glow).',
     nightLightMoonBelowShort: 'below horizon',
+    nightLightFullMoonScaleNote: '100% = optimal clear Full Moon (+ up to 0.4% stars)',
+    nightLightDiskPhaseShort: 'Disk',
     headlampBadges: {
       essential_dark: 'Headlamp essential',
       mandatory_starlight: 'Headlamp required',
@@ -120,6 +128,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Estimation de lumière naturelle (hors pollution lumineuse artificielle ou reflet urbain sur les nuages).',
     nightLightMoonBelowShort: 'sous l’horizon',
+    nightLightFullMoonScaleNote: '100% = Pleine Lune optimale claire (+ jusqu’à 0,4% étoiles)',
+    nightLightDiskPhaseShort: 'Disque',
     headlampBadges: {
       essential_dark: 'Frontale indispensable',
       mandatory_starlight: 'Frontale obligatoire',
@@ -148,6 +158,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Nur natürliches Licht (ohne künstliche Lichtverschmutzung oder städtische Wolkenreflexion).',
     nightLightMoonBelowShort: 'unter Horizont',
+    nightLightFullMoonScaleNote: '100% = optimaler klarer Vollmond (+ bis zu 0,4% Sterne)',
+    nightLightDiskPhaseShort: 'Scheibe',
     headlampBadges: {
       essential_dark: 'Stirnlampe zwingend',
       mandatory_starlight: 'Stirnlampe nötig',
@@ -176,6 +188,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightNoPollutionNote:
       'Kun naturlig lys (uten kunstig lysforurensning eller byrefleksjon i skyer).',
     nightLightMoonBelowShort: 'under horisonten',
+    nightLightFullMoonScaleNote: '100% = optimal klar fullmåne (+ opptil 0,4% stjerner)',
+    nightLightDiskPhaseShort: 'Skive',
     headlampBadges: {
       essential_dark: 'Hodelykt helt nødvendig',
       mandatory_starlight: 'Hodelykt påkrevd',
@@ -203,6 +217,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightAuxTitle: '辅助照明（头灯）',
     nightLightNoPollutionNote: '仅估算自然光（不含人工光污染或城市灯光在云层的反射）。',
     nightLightMoonBelowShort: '地平线以下',
+    nightLightFullMoonScaleNote: '100% = 最佳晴空满月（+ 最高 0.4% 星光）',
+    nightLightDiskPhaseShort: '月面',
     headlampBadges: {
       essential_dark: '必须全程开灯',
       mandatory_starlight: '需要开启头灯',
@@ -230,6 +246,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightAuxTitle: '補助照明（ヘッドライト）',
     nightLightNoPollutionNote: '自然光のみの推定です（人工光害や雲への都市光反射は含みません）。',
     nightLightMoonBelowShort: '地平線下',
+    nightLightFullMoonScaleNote: '100% = 最適な快晴満月（＋最大0.4% 星明かり）',
+    nightLightDiskPhaseShort: '月面',
     headlampBadges: {
       essential_dark: 'ライト常時必須',
       mandatory_starlight: 'ライト点灯必須',

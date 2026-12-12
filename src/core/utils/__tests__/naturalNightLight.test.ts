@@ -3,6 +3,7 @@ import { V19_STRINGS } from '@/core/i18n/v19Strings';
 import {
   calculateNaturalNightLight,
   formatNightIlluminance,
+  formatOptimalLightPercent,
 } from '@/core/utils/naturalNightLight';
 import type { MoonData, MoonPosition, WeatherData } from '@/domain/models';
 
@@ -77,6 +78,16 @@ describe('calculateNaturalNightLight (fotometría nocturna natural)', () => {
     expect(res.moonSharePercent + res.starlightSharePercent + res.twilightSharePercent).toBe(100);
     expect(res.headlampLevel).toBe('minimal_open_terrain');
     expect(res.perceivedBrightnessPercent).toBeGreaterThan(95);
+    // Escala unificada 100 % = Luna llena óptima (+ 0,4 % estrellas despejadas)
+    expect(res.starlightOptimalRefPercent).toBeCloseTo(0.4, 2);
+    expect(res.totalOptimalRefPercent).toBeGreaterThan(90);
+    // Superluna en cenit despejada supera el 100 % al sumar estrellas (100 + n %)
+    const zenithFull = calculateNaturalNightLight(
+      makeMoon({ position: makePosition({ altitudeDeg: 90, distanceKm: 384_400 }) }),
+      makeWeather(),
+    );
+    expect(zenithFull.totalOptimalRefPercent).toBeGreaterThan(100);
+    expect(formatOptimalLightPercent(zenithFull.totalOptimalRefPercent)).toMatch(/^10\d\.\d%$/);
   });
 
   it('Cuarto creciente (50 %): la iluminancia cae a ~8-12 % de la llena (no 50 %)', () => {
@@ -126,6 +137,10 @@ describe('calculateNaturalNightLight (fotometría nocturna natural)', () => {
     expect(clearNight.starlightMlx).toBeCloseTo(1.0, 2);
     expect(clearNight.starlightWeatherTransmissionPercent).toBe(100);
     expect(clearNight.headlampLevel).toBe('mandatory_starlight');
+    // Bajo el horizonte despejado: 0 % luna + 0,4 % estrellas = 0,4 %
+    expect(clearNight.moonOptimalRefPercent).toBe(0);
+    expect(clearNight.starlightOptimalRefPercent).toBeCloseTo(0.4, 2);
+    expect(formatOptimalLightPercent(clearNight.totalOptimalRefPercent)).toBe('0.4%');
 
     const foggyNight = calculateNaturalNightLight(
       belowMoon,

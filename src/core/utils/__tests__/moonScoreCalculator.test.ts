@@ -77,19 +77,43 @@ describe('MoonScoreCalculator (Moon Walking Score 2.0)', () => {
     expect(result.breakdown.vetoReason).toBe('none');
   });
 
-  it('aplica exactamente los pesos (0.45*I + 0.30*(100-C) + 0.15*V_norm + 0.10*A_norm)', () => {
-    // 0.45*80 (36) + 0.30*(100-20) (24) + 0.15*50 (7.5) + 0.10*50 (5) = 72.5 -> 73
-    const result = calculateMoonWalkingScore(
+  it('acopla iluminación, visibilidad y altura a la transparencia real del cielo (sin inflar noches cubiertas)', () => {
+    // 20 % nubes -> skyTransmittanceGate = 0.1 + 0.9 * 0.8^0.65 ≈ 0.8785
+    const partlyClear = calculateMoonWalkingScore(
       makeMoon({ illuminationPercent: 80, altitudeDeg: 30, sunAltitudeDeg: -20 }),
       makeWeather({ cloudsPercent: 20, visibilityMeters: 5_000 }),
     );
+    expect(partlyClear.score).toBeGreaterThanOrEqual(65);
+    expect(partlyClear.score).toBeLessThanOrEqual(72);
+    expect(partlyClear.category).toBe('good');
 
-    expect(result.score).toBe(73);
-    expect(result.category).toBe('good');
-    expect(result.breakdown.illuminationComponent).toBe(36);
-    expect(result.breakdown.clearSkyComponent).toBe(24);
-    expect(result.breakdown.visibilityComponent).toBe(7.5);
-    expect(result.breakdown.altitudeComponent).toBe(5);
+    // Caso real Jue 17 dic: Cuarto Creciente (57 %), 98 % nubes densas + lluvia activa -> MUY MALA (jamás ACEPTABLE)
+    const rainyOvercast = calculateMoonWalkingScore(
+      makeMoon({ illuminationPercent: 57, altitudeDeg: 35, sunAltitudeDeg: -25 }),
+      makeWeather({
+        cloudsPercent: 98,
+        cloudLowPercent: 95,
+        visibilityMeters: 12_000,
+        precipitationProbabilityPercent: 45,
+        precipitationMm: 0.5,
+        severity: 'rain',
+      }),
+    );
+    expect(rainyOvercast.score).toBeLessThanOrEqual(15);
+    expect(rainyOvercast.category).toBe('very_poor');
+    expect(rainyOvercast.breakdown.vetoReason).toBe('severe_precipitation_or_weather');
+
+    // Luna llena 100 % tras un muro de 99 % nubes bajas (sin lluvia) -> también MUY MALA (<= 18)
+    const solidOvercastFull = calculateMoonWalkingScore(
+      makeMoon({ illuminationPercent: 100, altitudeDeg: 55, sunAltitudeDeg: -25 }),
+      makeWeather({
+        cloudsPercent: 99,
+        cloudLowPercent: 99,
+        visibilityMeters: 15_000,
+      }),
+    );
+    expect(solidOvercastFull.score).toBeLessThanOrEqual(18);
+    expect(solidOvercastFull.category).toBe('very_poor');
   });
 
   it('veta con Score = 0 durante el día o crepúsculo náutico (Sol > -12°)', () => {

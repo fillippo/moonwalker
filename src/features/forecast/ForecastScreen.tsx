@@ -419,7 +419,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     {bestNight.dayOffset === 0
                       ? t.forecast.tonight
                       : formatLocalShortDate(bestNight.bounds.startUtcMs, lang)}{' '}
-                    · Score {bestNight.averageWindowScore}/100
+                    · {t.home.scoreBreakdown} {bestNight.averageWindowScore}/100
                   </div>
                 </div>
                 <ChevronRight size={16} color="var(--mw-gold)" />
@@ -451,7 +451,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <RealisticMoonWidget
                         phase={day.phase}
-                        cloudsPercent={day.hasRealWeather ? day.averageCloudsPercent : 0}
+                        cloudsPercent={0}
                         animateAtmosphere={false}
                         size={42}
                         showGlow={false}
