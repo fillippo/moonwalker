@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.KeyEvent;
 import android.view.View;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -74,6 +75,20 @@ public class MainActivity extends BridgeActivity {
         dispatchRedModeIfRequested(intent);
         dispatchIncomingGpxIfPresent(intent);
         dispatchIncomingSharedTextIfPresent(intent);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (MoonWalkerTorchGestureService.handleForegroundVolumeKey(this, 1)) {
+                return true;
+            }
+        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (MoonWalkerTorchGestureService.handleForegroundVolumeKey(this, -1)) {
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     private void dispatchRedModeIfRequested(Intent intent) {
