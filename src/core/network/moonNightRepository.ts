@@ -19,7 +19,10 @@ import {
   type OperationalNightEvents,
 } from '@/core/utils/astronomyEngine';
 import { calculateMoonWalkingScore } from '@/core/utils/moonScoreCalculator';
-import { calculateOptimalWindow } from '@/core/utils/optimalWindowCalculator';
+import {
+  calculateOptimalWindow,
+  getFutureMinStartUtcMs,
+} from '@/core/utils/optimalWindowCalculator';
 import {
   getOperationalNightBounds,
   type OperationalNightBounds,
@@ -183,7 +186,14 @@ export class MoonNightRepository {
       return calculateMoonWalkingScore(moon, weather, { twilightThresholdDeg });
     });
 
-    const optimalWindow = calculateOptimalWindow(evaluations);
+    const minStartUtcMs = autoAlignToActiveNight
+      ? getFutureMinStartUtcMs(referenceDate.getTime())
+      : undefined;
+    const optimalWindow = calculateOptimalWindow(
+      evaluations,
+      AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
+      minStartUtcMs,
+    );
 
     return {
       bounds,

@@ -2,12 +2,18 @@ package com.alvarvaillo.moonwalker;
 
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -22,9 +28,43 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MoonWalkerNativePlugin.class);
         super.onCreate(savedInstanceState);
+        applySafeSystemBarInsets();
         dispatchRedModeIfRequested(getIntent());
         dispatchIncomingGpxIfPresent(getIntent());
         dispatchIncomingSharedTextIfPresent(getIntent());
+    }
+
+    /**
+     * En Android 15+ (targetSdk 35/36) el modo edge-to-edge es obligatorio y la barra de estado
+     * se vuelve transparente sobre el WebView. Aplicamos padding real de statusBars/cutout y
+     * navigationBars al contenedor raíz para que el contenido al hacer scroll nunca pise la
+     * hora ni los iconos del sistema.
+     */
+    private void applySafeSystemBarInsets() {
+        try {
+            View decorView = getWindow().getDecorView();
+            decorView.setBackgroundColor(Color.parseColor("#081229"));
+            WindowInsetsControllerCompat controller =
+                new WindowInsetsControllerCompat(getWindow(), decorView);
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+
+            View content = findViewById(android.R.id.content);
+            if (content != null) {
+                content.setBackgroundColor(Color.parseColor("#081229"));
+                ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
+                    Insets bars = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+                    );
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    return WindowInsetsCompat.CONSUMED;
+                });
+                ViewCompat.requestApplyInsets(content);
+            }
+        } catch (Exception ignored) {
+            // Mantener arranque estable en cualquier versión de Android
+        }
     }
 
     @Override

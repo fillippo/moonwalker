@@ -31,7 +31,10 @@ import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { formatTemperature } from '@/core/utils/formatters';
-import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import {
+  findBestWindowForDuration,
+  getFutureMinStartUtcMs,
+} from '@/core/utils/optimalWindowCalculator';
 import {
   applyTerrainCorrection,
   fetchTerrainHorizonProfile,
@@ -439,7 +442,13 @@ export const App: React.FC = () => {
     });
 
     if (effectiveTerrainMode === 'flat') return base;
-    const corrected = applyTerrainCorrection(base.evaluations, effectiveTerrainMode, horizonProfile);
+    const minStartUtcMs = viewingToday ? getFutureMinStartUtcMs(refDate.getTime()) : undefined;
+    const corrected = applyTerrainCorrection(
+      base.evaluations,
+      effectiveTerrainMode,
+      horizonProfile,
+      minStartUtcMs,
+    );
     return {
       ...base,
       evaluations: corrected.evaluations,
@@ -460,9 +469,17 @@ export const App: React.FC = () => {
   // Respeta exactamente la duración de ruta elegida (ej. 2h) al igual que la pantalla principal
   useEffect(() => {
     if (!onboardingCompleted) return;
+    const widgetMinStartUtcMs = isTodayIso(selectedDateIso)
+      ? getFutureMinStartUtcMs(Date.now())
+      : undefined;
     const opt =
       isPro && plannedDurationMinutes !== null
-        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
+        ? findBestWindowForDuration(
+            forecast.evaluations,
+            plannedDurationMinutes,
+            true,
+            widgetMinStartUtcMs,
+          )
         : forecast.optimalWindow;
     const mid =
       (opt
@@ -587,6 +604,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="mw-app-shell">
+      <div className="mw-top-safe-shield" aria-hidden="true" />
       <main className="mw-app-main">
         <LinkedRouteBanner onOpenCalendarModal={handleOpenCalendarModal} />
         {activeTab === 'home' && (

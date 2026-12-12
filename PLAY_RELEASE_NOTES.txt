@@ -1,36 +1,36 @@
 <es-ES>
-- Desglose real de obstáculos atmosféricos: separa nubes, cirros, niebla (con alcance en km) y lluvia/nieve sin contar la niebla doble, y los dibuja en capas simultáneas en la Luna.
-- Caché meteorológica más fresca (45 min con conexión, manteniendo el respaldo offline).
-- Nuevo Informe breve por tramos (Inicio · Tramo central · Final) con experiencia media ponderada en Ruta y al compartir tarjeta (Pro).
-- Aviso legal y de seguridad nocturna en el inicio, Ajustes y tarjetas.
+- Capas atmosféricas simultáneas en la Luna (nubes, cirros, niebla en km y lluvia/nieve) y caché meteo de 45 min.
+- Desglose físico de luminosidad nocturna natural (Luna, estrellas y crepúsculo en mlx) con guía de frontal.
+- Informe Pro en 3 tramos (Inicio · Mitad · Final) con experiencia ponderada en Ruta y tarjeta compartida.
+- Aviso de seguridad nocturna, ventanas óptimas siempre futuras, barra superior sin solapes y traducción de «Puntuación».
 </es-ES>
 <ca>
-- Desglossament real d'obstacles atmosfèrics: separa núvols, cirrus, boira (amb visibilitat en km) i pluja/neu sense duplicar la boira, amb capes simultànies a la Lluna.
-- Memòria cau meteorològica més fresca (45 min amb connexió, mantenint suport offline).
-- Nou Informe breu per trams (Inici · Tram central · Final) amb experiència mitjana ponderada a Ruta i en compartir targeta (Pro).
-- Avís legal i de seguretat nocturna a l'inici, Ajustos i targetes.
+- Capes atmosfèriques simultànies a la Lluna (núvols, cirrus, boira en km i pluja/neu) i cau meteo de 45 min.
+- Desglossament físic de lluminositat nocturna natural (Lluna, estrelles i crepuscle en mlx) amb guia de frontal.
+- Informe Pro en 3 trams (Inici · Meitat · Final) amb experiència ponderada a Ruta i targeta compartida.
+- Avís de seguretat nocturna, finestres òptimes sempre futures, barra superior sense solapaments i traducció de «Puntuació».
 </ca>
 <de-DE>
-- Echte Aufschlüsselung atmosphärischer Hindernisse: trennt Wolken, Zirren, Nebel (km) und Regen/Schnee ohne Doppelzählung und rendert alle Schichten gleichzeitig am Mond.
-- Frischere Wetterdaten (45-Min-Cache bei Verbindung, Offline-Fallback bleibt erhalten).
-- Neuer Pro-Tourenbericht in 3 Abschnitten (Start · Mitte · Ende) mit gewichteter Erfahrung auf Route & Share-Karten.
-- Rechtlicher Sicherheitshinweis für Nachttouren beim Start und in Einstellungen.
+- Echte atmosphärische Schichten (Wolken, Zirren, Nebel in km, Regen/Schnee) gleichzeitig am Mond + 45-Min-Wettercache.
+- Neue Aufschlüsselung des natürlichen Nachtlichts (Mond, Sterne & Dämmerung in mlx) mit Stirnlampen-Empfehlung.
+- Pro-Tourenbericht in 3 Abschnitten (Start · Mitte · Ende) mit gewichteter Erfahrung auf Route & Share-Karten.
+- Nachtsicherheits-Hinweis, nur noch künftige Optimalfenster, Statusleiste ohne Überlappung & durchgängig lokalisierte „Wertung“.
 </de-DE>
 <en-GB>
-- Real atmospheric layer breakdown: separates clouds, high cirrus, fog (with km range) & rain/snow without double-counting fog, rendered as simultaneous layers over the Moon.
-- Fresher weather updates (45-min cache when online, keeping full offline fallback).
-- New Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience score in Route and on share cards.
-- Night outdoor safety & legal disclaimer at first launch, in Settings, and on cards.
+- Real multi-layer weather (clouds, high cirrus, fog km, rain/snow) rendered simultaneously over the Moon + 45-min weather cache.
+- New natural night light breakdown (Moon, stars & twilight in mlx) with practical headlamp support guidance.
+- Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience in Route & share cards.
+- Night safety disclaimer, future-only optimal windows (never past), fixed Android/iOS top status-bar overlap & full i18n polish.
 </en-GB>
 <en-US>
-- Real atmospheric layer breakdown: separates clouds, high cirrus, fog (with km range) & rain/snow without double-counting fog, rendered as simultaneous layers over the Moon.
-- Fresher weather updates (45-min cache when online, keeping full offline fallback).
-- New Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience score in Route and on share cards.
-- Night outdoor safety & legal disclaimer at first launch, in Settings, and on cards.
+- Real multi-layer weather (clouds, high cirrus, fog km, rain/snow) rendered simultaneously over the Moon + 45-min weather cache.
+- New natural night light breakdown (Moon, stars & twilight in mlx) with practical headlamp support guidance.
+- Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience in Route & share cards.
+- Night safety disclaimer, future-only optimal windows (never past), fixed Android/iOS top status-bar overlap & full i18n polish.
 </en-US>
 <fr-FR>
-- Détail réel des obstacles atmosphériques : distingue nuages, cirrus, brouillard (en km) et pluie/neige sans double comptage, en couches simultanées sur la Lune.
-- Prévisions plus fraîches (cache 45 min en ligne, mode hors ligne conservé).
-- Nouveau bilan Pro en 3 tronçons (Début · Milieu · Fin) avec expérience pondérée dans Parcours et sur la carte partagée.
-- Avis légal et sécurité nocturne au démarrage, dans Réglages et sur les cartes.
+- Couches météo simultanées sur la Lune (nuages, cirrus, brouillard en km, pluie/neige) + cache météo de 45 min.
+- Détail de luminosité nocturne naturelle (Lune, étoiles et crépuscule en mlx) avec conseil de lampe frontale.
+- Bilan Pro en 3 tronçons (Début · Milieu · Fin) avec expérience pondérée dans Parcours et carte partagée.
+- Avis de sécurité nocturne, créneaux optimaux toujours futurs, barre d'état sans chevauchement et traduction de « Note ».
 </fr-FR>

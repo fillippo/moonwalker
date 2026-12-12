@@ -14,6 +14,8 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 - **Caché meteorológica más fresca con conexión (45 min):** reduce el TTL conectado de 6 h a 45 min conservando el respaldo offline sin caducar en montaña.
 - **Informe breve por 3 tercios + Experiencia media ponderada (Pro):** divide la salida en `Inicio · Tramo central · Final`, pondera la experiencia (70 % media + 30 % peor tercio), redacta un resumen breve de 1–2 frases en `Ruta` y lo integra en la tarjeta PNG y texto al compartir.
 - **Protección legal y aviso de seguridad nocturna (8 idiomas):** aceptación explícita inicial con casilla obligatoria, acceso permanente en Ajustes, refuerzo del Paso 1 del Tour y micro-pie orientativo en `Ruta` y tarjetas compartidas.
+- **Fotometría nocturna natural y apoyo de luz auxiliar (frontal):** motor físico en mililux (`mlx`) que desglosa en tiempo real el porcentaje aportado por la **Luna**, las **estrellas y cielo nocturno** y el **crepúsculo astronómico** según la transmitancia meteorológica actual, con brillo percibido (ojo adaptado) y recomendación práctica de frontal en los modales de detalle (8 idiomas, compatible con Rojo OLED).
+- **Ventanas óptimas siempre futuras, barra superior sin solapes y traducción completa de «Puntuación»:** las recomendaciones de Ventana Óptima y el botón «Inicio Ventana» descartan inicios ya pasados (corte matinal a las 07:00 y filtro en vivo por bloque de 15 min), se corrige el solape edge-to-edge con la barra de estado del móvil en Android 15/16 e iOS/PWA, y se traduce completamente `Score` / `Moon Score` en todos los idiomas.
 
 ---
 

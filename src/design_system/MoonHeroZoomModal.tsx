@@ -4,6 +4,7 @@ import {
   Compass,
   Droplets,
   Eye,
+  Flashlight,
   Sparkles,
   SunMedium,
   Thermometer,
@@ -13,7 +14,12 @@ import {
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
+import { getV19Strings } from '@/core/i18n/v19Strings';
 import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
+import {
+  calculateNaturalNightLight,
+  formatNightIlluminance,
+} from '@/core/utils/naturalNightLight';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type {
   LunarEclipseVisualState,
@@ -64,6 +70,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   const { lang, t, v12 } = useI18n();
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
+  const v19 = getV19Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   useEffect(() => {
@@ -80,6 +87,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   const { moon, weather } = evaluation;
   const hasRealWeather = weather.hasRealWeather !== false;
   const atm = decomposeAtmosphereObstruction(weather);
+  const naturalLight = calculateNaturalNightLight(moon, weather);
   const isSnow = hasRealWeather && (weather.severity === 'snow' || weather.temperatureC < 0);
   const precipWord = isSnow ? t.common.snowWord : t.common.rainWord;
   const airClarityText = !hasRealWeather
@@ -411,7 +419,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
               {evaluation.daytimeVisibility && moon.position.altitudeDeg > 0
                 ? `${evaluation.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`
-                : `Score ${evaluation.score}/100`}
+                : `${t.home.scoreBreakdown} ${evaluation.score}/100`}
             </div>
           </div>
 
@@ -534,6 +542,67 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Franja nocturna compacta: reparto Luna / Estrellas + nivel de luz auxiliar */}
+        {!naturalLight.isDayOrBrightTwilight && (
+          <div
+            className="mw-tabular"
+            style={{
+              marginTop: '9px',
+              padding: '9px 11px',
+              borderRadius: '14px',
+              background: nightVision ? 'rgba(20, 3, 4, 0.92)' : 'rgba(255, 255, 255, 0.04)',
+              border: `1px solid ${nightVision ? 'rgba(224, 72, 62, 0.34)' : 'rgba(148, 163, 184, 0.22)'}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '5px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                fontSize: '11.5px',
+              }}
+            >
+              <span style={{ color: 'var(--mw-text-secondary)', fontWeight: 600 }}>
+                {v19.nightLightMoonSource} <strong style={{ color: 'var(--mw-gold)' }}>{naturalLight.moonSharePercent}%</strong>
+                {' · '}
+                {v19.nightLightStarSource} <strong style={{ color: 'var(--mw-text-primary)' }}>{naturalLight.starlightSharePercent}%</strong>
+                {naturalLight.twilightSharePercent > 0 && (
+                  <>
+                    {' · '}
+                    {v19.nightLightTwilightSource}{' '}
+                    <strong style={{ color: 'var(--mw-text-primary)' }}>{naturalLight.twilightSharePercent}%</strong>
+                  </>
+                )}
+              </span>
+              <span style={{ fontWeight: 700, color: 'var(--mw-gold)', flexShrink: 0 }}>
+                ~{formatNightIlluminance(naturalLight.totalMlx)}
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '11.5px',
+                color: 'var(--mw-text-primary)',
+                fontWeight: 600,
+              }}
+            >
+              <Flashlight size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span>{v19.headlampBadges[naturalLight.headlampLevel]}</span>
+              {hasRealWeather && (
+                <span style={{ color: 'var(--mw-text-secondary)', fontWeight: 500, marginLeft: 'auto', fontSize: '11px' }}>
+                  {v19.nightLightWeatherPass(naturalLight.starlightWeatherTransmissionPercent)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Franja inferior compacta: Salida, Puesta y Visibilidad horizontal */}
         <div

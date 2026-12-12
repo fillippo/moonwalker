@@ -30,7 +30,9 @@ export function getOperationalNightBounds(
   const localDay = referenceDate.getDate();
   const localHour = referenceDate.getHours();
 
-  const dayOffset = autoAlignToActiveNight && localHour < 12 ? -1 : 0;
+  // Antes de las 07:00 de la madrugada la noche en curso aún corresponde a la Noche Operativa
+  // que comenzó ayer; a partir de las 07:00 ya planificamos la noche que viene hoy.
+  const dayOffset = autoAlignToActiveNight && localHour < 7 ? -1 : 0;
 
   const startLocal = new Date(localYear, localMonth, localDay + dayOffset, 12, 0, 0, 0);
   const endLocal = new Date(localYear, localMonth, localDay + dayOffset + 1, 12, 0, 0, 0);

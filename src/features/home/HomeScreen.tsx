@@ -76,7 +76,12 @@ import {
   calculateMoonWalkingScore,
   decomposeAtmosphereObstruction,
 } from '@/core/utils/moonScoreCalculator';
-import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
+import {
+  calculateOptimalWindow,
+  findBestWindowForDuration,
+  getFutureMinStartUtcMs,
+} from '@/core/utils/optimalWindowCalculator';
 import {
   formatAltitudeDeg,
   formatAzimuth,
@@ -97,6 +102,7 @@ import {
   GlassCard,
   MoonArcVisualizer,
   MoonHeroZoomModal,
+  NaturalNightLightPanel,
   NightVisionToggle,
   RealisticMoonWidget,
   ScoreRing,
@@ -253,13 +259,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   // Si el usuario Pro fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella.
   // En plan Básico o en modo Auto, siempre se sincroniza exactamente con forecast.optimalWindow.
+  // Para la noche de hoy, jamás se aconsejan ventanas cuyo inicio ya haya pasado.
   const effectivePlannedDuration = isPro ? plannedDurationMinutes : null;
+  const futureSlotCutoffUtcMs = viewingToday ? getFutureMinStartUtcMs(liveNowUtcMs) : undefined;
   const activeWindow = useMemo(() => {
     if (effectivePlannedDuration !== null) {
-      return findBestWindowForDuration(forecast.evaluations, effectivePlannedDuration);
+      return findBestWindowForDuration(
+        forecast.evaluations,
+        effectivePlannedDuration,
+        true,
+        futureSlotCutoffUtcMs,
+      );
+    }
+    if (
+      typeof futureSlotCutoffUtcMs === 'number' &&
+      forecast.optimalWindow &&
+      forecast.optimalWindow.startUtcMs < futureSlotCutoffUtcMs
+    ) {
+      return calculateOptimalWindow(
+        forecast.evaluations,
+        AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
+        futureSlotCutoffUtcMs,
+      );
     }
     return forecast.optimalWindow;
-  }, [forecast.evaluations, forecast.optimalWindow, effectivePlannedDuration, lang]);
+  }, [
+    forecast.evaluations,
+    forecast.optimalWindow,
+    effectivePlannedDuration,
+    futureSlotCutoffUtcMs,
+    lang,
+  ]);
 
   const optimalStartIndex = useMemo(() => {
     if (!activeWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
@@ -1460,7 +1490,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
 
     const hasRealWeatherNow = current.weather.hasRealWeather !== false;
+    const atmNow = decomposeAtmosphereObstruction(current.weather);
+    const naturalLight = calculateNaturalNightLight(
+      current.moon,
+      current.weather,
+      settings.twilightThresholdDeg,
+    );
     const bd = current.breakdown;
+    const skyObsLabel =
+      atmNow.fogPercent >= 20 && atmNow.nonFogCloudsPercent >= 10
+        ? `${atmNow.nonFogCloudsPercent}% ${atmNow.isCirrusDominant ? v18.obsCirrus.toLowerCase() : v18.obsClouds.toLowerCase()} · ${atmNow.fogPercent}% ${v18.obsFog.toLowerCase()}`
+        : atmNow.fogPercent >= 20
+          ? `${atmNow.fogPercent}% ${v18.obsFog.toLowerCase()}`
+          : `${atmNow.nonFogCloudsPercent}% ${atmNow.isCirrusDominant ? v18.obsCirrus.toLowerCase() : t.common.cloudsShort}`;
     const rows = [
       {
         label: v12.scoreZoomLight,
@@ -1470,7 +1512,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {
         label: v12.scoreZoomClearSky,
         value: hasRealWeatherNow
-          ? `+${Math.round(bd.clearSkyComponent)} / 30 (${current.weather.cloudsPercent}% ${t.common.cloudsShort})`
+          ? `+${Math.round(bd.clearSkyComponent)} / 30 (${skyObsLabel})`
           : `+${Math.round(bd.clearSkyComponent)} / 30 (${v12.noWeatherDataShort})`,
       },
       {
@@ -1498,6 +1540,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       badge: vetoMessage ?? momentNarrative.badge,
       primaryValue: `${current.score} / 100`,
       rows,
+      customSection: (
+        <NaturalNightLightPanel
+          light={naturalLight}
+          moonBelowHorizon={current.moon.position.altitudeDeg <= 0}
+        />
+      ),
       bodyText: `${vetoMessage ? `${vetoMessage}. ` : ''}${
         hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
       }`,

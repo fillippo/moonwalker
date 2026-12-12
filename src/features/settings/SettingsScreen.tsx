@@ -40,11 +40,14 @@ import {
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
 import { useMoonLogStore } from '@/core/state/useMoonLogStore';
-import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatTemperature } from '@/core/utils/formatters';
 import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
-import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import {
+  findBestWindowForDuration,
+  getFutureMinStartUtcMs,
+} from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import { ConnectivityHelpModal, GlassCard, ProBadge, SafetyDisclaimerModal } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -61,6 +64,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const { lang, t, v12, setLanguage } = useI18n();
   const settings = useMoonWalkerStore((s) => s.settings);
+  const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const expandAllHomeBlocks = useMoonWalkerStore((s) => s.expandAllHomeBlocks);
@@ -177,9 +181,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const liveBarPreview = (() => {
+    const minStartUtcMs = isTodayIso(selectedDateIso)
+      ? getFutureMinStartUtcMs(Date.now())
+      : undefined;
     const opt =
       forecast && isPro && plannedDurationMinutes !== null
-        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes)
+        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes, true, minStartUtcMs)
         : forecast?.optimalWindow ?? null;
     const mid =
       (opt && forecast

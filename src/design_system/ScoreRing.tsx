@@ -99,8 +99,8 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
           }}
           aria-label={
             isDaytime
-              ? `Visibilidad diurna lunar ${clamped} por ciento`
-              : `Moon Score ${clamped} sobre 100, ${baseMeta.shortLabel}`
+              ? `${clamped}% ${t.daytime.visibleUnit}`
+              : `${t.home.scoreBreakdown} ${clamped}/100, ${baseMeta.shortLabel}`
           }
         >
           <defs>

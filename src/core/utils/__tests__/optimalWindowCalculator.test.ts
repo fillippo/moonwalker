@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { TRANSLATIONS } from '@/core/i18n/translations';
 import {
   calculateOptimalWindow,
   findBestWindowForDuration,
+  getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
+import { getOperationalNightBounds } from '@/core/utils/timeUtils';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import type { HourlyMoonEvaluation } from '@/domain/models';
 
@@ -126,5 +129,36 @@ describe('OptimalWindowCalculator (Ventana Óptima Lunar™ & Planificador)', ()
     expect(plan!.startUtcMs).toBe(BASE_UTC + 6 * STEP_MS);
     expect(plan!.endUtcMs).toBe(BASE_UTC + 14 * STEP_MS);
     expect(plan!.peakScore).toBe(95);
+  });
+
+  it('descarta ventanas ya pasadas cuando se pasa minStartUtcMs (nunca recomienda horas obsoletas)', () => {
+    // Bloque pasado (índices 1..5, scores 92..90) y bloque futuro (índices 9..12, scores 72..74)
+    const series = makeEvalSeries([0, 92, 94, 95, 92, 90, 20, 30, 40, 72, 75, 76, 74, 20, 0]);
+    const cutoff = getFutureMinStartUtcMs(BASE_UTC + 7 * STEP_MS + 5 * 60_000); // redondea a índice 7
+
+    const opt = calculateOptimalWindow(series, 65, cutoff);
+    expect(opt).not.toBeNull();
+    expect(opt!.startUtcMs).toBeGreaterThanOrEqual(cutoff);
+    expect(opt!.startUtcMs).toBe(BASE_UTC + 9 * STEP_MS);
+    expect(opt!.endUtcMs).toBe(BASE_UTC + 12 * STEP_MS);
+
+    const durPlan = findBestWindowForDuration(series, 60, true, cutoff);
+    expect(durPlan).not.toBeNull();
+    expect(durPlan!.startUtcMs).toBeGreaterThanOrEqual(cutoff);
+  });
+
+  it('getOperationalNightBounds alinea a esta noche a partir de las 07:00 y mantiene la noche activa de madrugada', () => {
+    const lateNight = new Date(2026, 11, 12, 2, 30, 0); // 02:30 -> noche del 11 al 12
+    const morning = new Date(2026, 11, 12, 10, 52, 0); // 10:52 -> ya planifica la noche del 12 al 13
+
+    expect(getOperationalNightBounds(lateNight, true).nightDateKey).toBe('2026-12-11');
+    expect(getOperationalNightBounds(morning, true).nightDateKey).toBe('2026-12-12');
+  });
+
+  it('traduce la palabra Score en todos los idiomas distintos del inglés', () => {
+    expect(TRANSLATIONS.en.home.scoreBreakdown).toBe('Score');
+    for (const lang of ['es', 'ca', 'fr', 'de', 'no', 'zh', 'ja'] as const) {
+      expect(TRANSLATIONS[lang].home.scoreBreakdown).not.toBe('Score');
+    }
   });
 });

@@ -131,12 +131,13 @@ export function applyTerrainCorrection(
   evaluations: readonly HourlyMoonEvaluation[],
   mode: TerrainMode,
   profile: TerrainHorizonProfile | null,
+  minStartUtcMs?: number,
 ): { evaluations: HourlyMoonEvaluation[]; optimalWindow: OptimalWindow | null } {
   const isNoOp = mode === 'flat' || (mode === 'auto' && (!profile || profile.maxHorizonDeg < 0.8));
   if (isNoOp) {
     return {
       evaluations: [...evaluations],
-      optimalWindow: calculateOptimalWindow(evaluations),
+      optimalWindow: calculateOptimalWindow(evaluations, undefined, minStartUtcMs),
     };
   }
 
@@ -165,6 +166,6 @@ export function applyTerrainCorrection(
 
   return {
     evaluations: adjusted,
-    optimalWindow: calculateOptimalWindow(adjusted),
+    optimalWindow: calculateOptimalWindow(adjusted, undefined, minStartUtcMs),
   };
 }

@@ -82,12 +82,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: alertas y recordatorios de calendario (.ics)',
       },
       {
-        title: 'Luna viva, clima real y Moon Score',
-        body: 'La Luna muestra fase, inclinación y cielo real (nubes, niebla, lluvia, nieve o eclipses). El Score (0–100) combina claridad lunar, nubosidad, visibilidad y altura. Alterna Óptima ↔ Ahora en 1 toque.',
+        title: 'Luna viva, clima real y puntuación lunar',
+        body: 'La Luna muestra fase, inclinación y cielo real (nubes, niebla, lluvia, nieve o eclipses). La puntuación (0–100) combina claridad lunar, nubosidad, visibilidad y altura. Alterna Óptima ↔ Ahora en 1 toque.',
       },
       {
         title: 'Toca las tarjetas para hacer Zoom',
-        body: 'Casi todas las tarjetas con lupa (🔍) se amplían al tocarlas: pulsa la Luna para ver su ficha protagonista, el Score para entender la física del porcentaje o cualquier métrica para leerla cómoda de noche.',
+        body: 'Casi todas las tarjetas con lupa (🔍) se amplían al tocarlas: pulsa la Luna para ver su ficha protagonista, la puntuación para entender la física del porcentaje o cualquier métrica para leerla cómoda de noche.',
       },
       {
         title: 'Slider del día y rayita de medianoche',
@@ -120,7 +120,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestaña Lugares · Comparativa en vivo',
-        body: 'Guarda tus rutas, montes o miradores favoritos y compara al instante qué ubicación tiene hoy el mejor Moon Score.',
+        body: 'Guarda tus rutas, montes o miradores favoritos y compara al instante qué ubicación tiene hoy la mejor puntuación lunar.',
         proHint: 'Pro: ubicaciones guardadas ilimitadas',
       },
       {
@@ -167,12 +167,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: alertes i recordatoris de calendari (.ics)',
       },
       {
-        title: 'Lluna viva, clima real i Moon Score',
-        body: "La Lluna mostra fase, inclinació i cel real (núvols, boira, pluja, neu o eclipsis). El Score (0–100) combina llum lunar, núvols, visibilitat i alçada. Alterna Òptima ↔ Ara amb 1 toc.",
+        title: 'Lluna viva, clima real i puntuació lunar',
+        body: "La Lluna mostra fase, inclinació i cel real (núvols, boira, pluja, neu o eclipsis). La puntuació (0–100) combina llum lunar, núvols, visibilitat i alçada. Alterna Òptima ↔ Ara amb 1 toc.",
       },
       {
         title: 'Toca les targetes per fer Zoom',
-        body: "Gairebé totes les targetes amb lupa (🔍) s'amplien en tocar-les: prem la Lluna per veure'n la fitxa gran, el Score per entendre la física del percentatge o qualsevol mètrica de nit.",
+        body: "Gairebé totes les targetes amb lupa (🔍) s'amplien en tocar-les: prem la Lluna per veure'n la fitxa gran, la puntuació per entendre la física del percentatge o qualsevol mètrica de nit.",
       },
       {
         title: 'Slider del dia i ratlleta de mitjanit',
@@ -205,7 +205,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestanya Llocs · Comparativa en viu',
-        body: "Desa les teves rutes o miradors favorits i compara a l'instant quin lloc té avui el millor Moon Score.",
+        body: "Desa les teves rutes o miradors favorits i compara a l'instant quin lloc té avui la millor puntuació lunar.",
         proHint: 'Pro: ubicacions desades il·limitades',
       },
       {
@@ -337,12 +337,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro : rappels calendrier (.ics)',
       },
       {
-        title: 'Lune vivante, météo réelle et Score',
-        body: "La Lune affiche phase, inclinaison, nuages, brouillard, pluie/neige et éclipses. Le Score (0–100) croise lumière, ciel et visibilité. Alternez Optimale ↔ Maintenant en 1 clic.",
+        title: 'Lune vivante, météo réelle et note lunaire',
+        body: "La Lune affiche phase, inclinaison, nuages, brouillard, pluie/neige et éclipses. La note (0–100) croise lumière, ciel et visibilité. Alternez Optimale ↔ Maintenant en 1 clic.",
       },
       {
         title: 'Touchez les cartes pour zoomer',
-        body: "Presque toutes les cartes avec loupe (🔍) s'agrandissent : touchez la Lune pour sa fiche détaillée, le Score pour la physique du calcul ou toute métrique de nuit.",
+        body: "Presque toutes les cartes avec loupe (🔍) s'agrandissent : touchez la Lune pour sa fiche détaillée, la note pour la physique du calcul ou toute métrique de nuit.",
       },
       {
         title: 'Curseur du jour et repère de minuit',
@@ -375,7 +375,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Onglet Lieux · Comparateur en direct',
-        body: "Enregistrez vos sentiers ou sommets favoris et comparez immédiatement quel lieu offre le meilleur Moon Score ce soir.",
+        body: "Enregistrez vos sentiers ou sommets favoris et comparez immédiatement quel lieu offre la meilleure note lunaire ce soir.",
         proHint: 'Pro : lieux enregistrés illimités',
       },
       {
@@ -422,12 +422,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: Kalender-Erinnerungen (.ics)',
       },
       {
-        title: 'Live-Mond, Wetter & Moon Score',
-        body: 'Der Mond zeigt Phase, Neigung, Wolken, Nebel, Regen/Schnee und Finsternisse. Der Score (0–100) vereint Licht, Himmel, Sicht und Höhe. Optimal ↔ Jetzt wechselt sofort.',
+        title: 'Live-Mond, Wetter & Mond-Wertung',
+        body: 'Der Mond zeigt Phase, Neigung, Wolken, Nebel, Regen/Schnee und Finsternisse. Die Wertung (0–100) vereint Licht, Himmel, Sicht und Höhe. Optimal ↔ Jetzt wechselt sofort.',
       },
       {
         title: 'Tippe auf Karten zum Zoomen',
-        body: 'Fast jede Karte mit Lupe (🔍) lässt sich vergrößern: tippe auf den Mond für die Detailansicht, auf den Score für die Physik dahinter oder auf jede Kennzahl.',
+        body: 'Fast jede Karte mit Lupe (🔍) lässt sich vergrößern: tippe auf den Mond für die Detailansicht, auf die Wertung für die Physik dahinter oder auf jede Kennzahl.',
       },
       {
         title: 'Tages-Regler & Mitternachtsmarke',
@@ -460,7 +460,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Tab Orte · Live-Vergleich',
-        body: 'Speichere deine Lieblingsgipfel oder Aussichtspunkte und vergleiche sofort, wo heute der beste Moon Score herrscht.',
+        body: 'Speichere deine Lieblingsgipfel oder Aussichtspunkte und vergleiche sofort, wo heute die beste Mond-Wertung herrscht.',
         proHint: 'Pro: unbegrenzte gespeicherte Orte',
       },
       {
@@ -507,12 +507,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: kalendervarsler (.ics)',
       },
       {
-        title: 'Levende Måne, ekte vær og Score',
-        body: 'Månen viser fase, helning, skyer, tåke, regn/snø og formørkelser. Score (0–100) kombinerer månelys, skydekke, sikt og høyde. Veksle Optimal ↔ Nå med 1 trykk.',
+        title: 'Levende Måne, ekte vær og månepoeng',
+        body: 'Månen viser fase, helning, skyer, tåke, regn/snø og formørkelser. Poengene (0–100) kombinerer månelys, skydekke, sikt og høyde. Veksle Optimal ↔ Nå med 1 trykk.',
       },
       {
         title: 'Trykk på kort for å zoome',
-        body: 'Nesten alle kort med forstørrelsesglass (🔍) utvides: trykk på Månen for stor visning, på Score for fysikken bak tallet eller på et målekort om natten.',
+        body: 'Nesten alle kort med forstørrelsesglass (🔍) utvides: trykk på Månen for stor visning, på poengene for fysikken bak tallet eller på et målekort om natten.',
       },
       {
         title: 'Dagsglidebryter og midnattsmerke',
@@ -545,7 +545,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Steder-fane · Direkte sammenligning',
-        body: 'Lagre favorittstier og utsiktspunkter og se med ett blikk hvilket sted som har høyest Moon Score i kveld.',
+        body: 'Lagre favorittstier og utsiktspunkter og se med ett blikk hvilket sted som har høyest månepoeng i kveld.',
         proHint: 'Pro: ubegrenset antall lagrede steder',
       },
       {
@@ -592,7 +592,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro：日历提醒 (.ics)',
       },
       {
-        title: '实时月相、天气与 Moon Score',
+        title: '实时月相、天气与月光评分',
         body: '月球画面呈现月相、倾角、云量、雾、雨雪与月食；评分 (0–100) 综合亮度、云量、能见度与高度。一键切换“最佳时段 ↔ 当前”。',
       },
       {
@@ -630,7 +630,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '地点标签 · 实时对比',
-        body: '收藏常去的山路或观景点，一眼对比今晚哪里拥有最高 Moon Score。',
+        body: '收藏常去的山路或观景点，一眼对比今晚哪里拥有最高月光评分。',
         proHint: 'Pro：无限收藏地点',
       },
       {

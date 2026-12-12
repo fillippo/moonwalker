@@ -14,6 +14,7 @@ export interface ZoomDetailData {
   readonly accentColor?: string;
   readonly primaryValue?: string;
   readonly rows?: readonly ZoomDetailRow[];
+  readonly customSection?: React.ReactNode;
   readonly bodyText?: string;
   readonly chips?: readonly string[];
 }
@@ -212,6 +213,10 @@ export const ZoomDetailModal: React.FC<ZoomDetailModalProps> = ({
               </div>
             ))}
           </div>
+        )}
+
+        {detail.customSection && (
+          <div style={{ marginTop: '14px' }}>{detail.customSection}</div>
         )}
 
         {detail.bodyText && (

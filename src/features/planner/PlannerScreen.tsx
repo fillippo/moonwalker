@@ -17,7 +17,7 @@ import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import type { OperationalNightForecast } from '@/core/network';
-import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
   calculateFeelsLikeC,
@@ -27,7 +27,11 @@ import {
   triggerSubtleHaptic,
 } from '@/core/utils/formatters';
 import { parseGpxXml, type ParsedGpxRoute } from '@/core/utils/gpxParser';
-import { findBestWindowForDuration } from '@/core/utils/optimalWindowCalculator';
+import {
+  calculateOptimalWindow,
+  findBestWindowForDuration,
+  getFutureMinStartUtcMs,
+} from '@/core/utils/optimalWindowCalculator';
 import { buildProRouteReport, type SegmentSkyState } from '@/core/utils/routeReportBuilder';
 import {
   formatDurationMinutes,
@@ -154,12 +158,39 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   // - Si el usuario Pro eligió una duración personalizada, se aplica esa duración exacta.
   // - En plan Básico o en modo Auto (null), se muestra exactamente la misma Ventana Óptima automática que en Inicio.
   const hasCustomProDuration = isPro && plannedDurationMinutes !== null;
+  const viewingToday = isTodayIso(selectedDateIso);
+  const futureCutoffUtcMs = viewingToday ? getFutureMinStartUtcMs(Date.now()) : undefined;
   const plannedWindow = useMemo(() => {
     if (hasCustomProDuration && plannedDurationMinutes !== null) {
-      return findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes);
+      return findBestWindowForDuration(
+        forecast.evaluations,
+        plannedDurationMinutes,
+        true,
+        futureCutoffUtcMs,
+      );
     }
-    return forecast.optimalWindow ?? findBestWindowForDuration(forecast.evaluations, 120);
-  }, [forecast.evaluations, forecast.optimalWindow, hasCustomProDuration, plannedDurationMinutes, lang]);
+    if (
+      typeof futureCutoffUtcMs === 'number' &&
+      forecast.optimalWindow &&
+      forecast.optimalWindow.startUtcMs < futureCutoffUtcMs
+    ) {
+      return (
+        calculateOptimalWindow(forecast.evaluations, undefined, futureCutoffUtcMs) ??
+        findBestWindowForDuration(forecast.evaluations, 120, true, futureCutoffUtcMs)
+      );
+    }
+    return (
+      forecast.optimalWindow ??
+      findBestWindowForDuration(forecast.evaluations, 120, true, futureCutoffUtcMs)
+    );
+  }, [
+    forecast.evaluations,
+    forecast.optimalWindow,
+    hasCustomProDuration,
+    plannedDurationMinutes,
+    futureCutoffUtcMs,
+    lang,
+  ]);
 
   const durationMinutes = hasCustomProDuration && plannedDurationMinutes !== null
     ? plannedDurationMinutes

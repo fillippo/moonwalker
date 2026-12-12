@@ -139,7 +139,10 @@ export function buildCustomWalkCalendarPayload(options: CustomWalkIcsOptions): C
 
   const displayName = options.routeName?.trim() || options.location.name;
   const sourceSuffix = options.routeSourceLabel ? ` (${options.routeSourceLabel})` : '';
-  const scorePart = typeof options.averageScore === 'number' ? ` · Score ${options.averageScore}/100` : '';
+  const scorePart =
+    typeof options.averageScore === 'number'
+      ? ` · ${t.home.scoreBreakdown} ${options.averageScore}/100`
+      : '';
   const title = `🥾 ${displayName}${sourceSuffix} — MoonWalker${scorePart}`;
   const locationText = `${displayName} (${options.location.latitude.toFixed(4)}, ${options.location.longitude.toFixed(4)})`;
 
@@ -153,7 +156,9 @@ export function buildCustomWalkCalendarPayload(options: CustomWalkIcsOptions): C
       typeof options.cloudsPercent === 'number'
         ? ` · ${options.cloudsPercent}% ${t.common.cloudsShort}`
         : '';
-    descLines.push(`🌙 MoonWalker Score ${options.averageScore}/100${lightPart}${cloudsPart}`);
+    descLines.push(
+      `🌙 MoonWalker · ${t.home.scoreBreakdown} ${options.averageScore}/100${lightPart}${cloudsPart}`,
+    );
   }
   if (typeof options.distanceKm === 'number' && options.distanceKm > 0) {
     const gainPart = typeof options.elevationGainM === 'number' ? ` · +${options.elevationGainM} m` : '';

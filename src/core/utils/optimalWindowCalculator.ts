@@ -112,13 +112,32 @@ function buildOptimalWindowFromSlice(
 }
 
 /**
+ * Devuelve el umbral mínimo (UTC ms) para considerar una ventana como vigente/futura:
+ * redondea hacia abajo al bloque de 15 min actual para permitir una ventana que arranca
+ * justo en el cuarto de hora en curso, descartando cualquier inicio ya pasado.
+ */
+export function getFutureMinStartUtcMs(nowUtcMs: number = Date.now()): number {
+  const stepMs = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
+  return Math.floor(nowUtcMs / stepMs) * stepMs;
+}
+
+/**
  * Calcula la Ventana Óptima Lunar™ de la Noche Operativa.
+ * Si se indica `minStartUtcMs`, descarta todos los tramos ya pasados para no
+ * recomendar nunca una ventana obsoleta.
  */
 export function calculateOptimalWindow(
   evaluations: readonly HourlyMoonEvaluation[],
   minIdealScore: number = AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
+  minStartUtcMs?: number,
 ): OptimalWindow | null {
   if (evaluations.length === 0) return null;
+
+  const candidates =
+    typeof minStartUtcMs === 'number'
+      ? evaluations.filter((e) => e.timestampUtcMs >= minStartUtcMs)
+      : evaluations;
+  if (candidates.length === 0) return null;
 
   // Paso 1: Buscar todos los bloques continuos donde Score_h >= 65
   let bestIdeal: { startIdx: number; endIdx: number; length: number; avgScore: number } | null =
@@ -127,14 +146,14 @@ export function calculateOptimalWindow(
   let runStart: number | null = null;
   let runSum = 0;
 
-  for (let i = 0; i <= evaluations.length; i += 1) {
-    const inRun = i < evaluations.length && evaluations[i].score >= minIdealScore;
+  for (let i = 0; i <= candidates.length; i += 1) {
+    const inRun = i < candidates.length && candidates[i].score >= minIdealScore;
     if (inRun) {
       if (runStart === null) {
         runStart = i;
         runSum = 0;
       }
-      runSum += evaluations[i].score;
+      runSum += candidates[i].score;
     } else if (runStart !== null) {
       const endIdx = i - 1;
       const length = endIdx - runStart + 1;
@@ -154,7 +173,7 @@ export function calculateOptimalWindow(
 
   if (bestIdeal !== null) {
     return buildOptimalWindowFromSlice(
-      evaluations,
+      candidates,
       bestIdeal.startIdx,
       bestIdeal.endIdx,
       true,
@@ -163,7 +182,7 @@ export function calculateOptimalWindow(
 
   // Paso 2 (Fallback): Bloque continuo de al menos 60 minutos con el mayor promedio de Score
   return findBestWindowForDuration(
-    evaluations,
+    candidates,
     AstronomyConstants.OPTIMAL_WINDOW_FALLBACK_MINUTES,
     false,
   );
@@ -172,32 +191,40 @@ export function calculateOptimalWindow(
 /**
  * Planificador de Ruta: localiza el tramo horario exacto de duración `desiredDurationMinutes`
  * (ej. 30 min a 6h) con el mayor Score acumulado/medio dentro de la Noche Operativa.
+ * Si se indica `minStartUtcMs`, descarta inicios ya transcurridos.
  */
 export function findBestWindowForDuration(
   evaluations: readonly HourlyMoonEvaluation[],
   desiredDurationMinutes: number,
   markIdealIfThresholdMet = true,
+  minStartUtcMs?: number,
 ): OptimalWindow | null {
   if (evaluations.length === 0) return null;
 
+  const candidates =
+    typeof minStartUtcMs === 'number'
+      ? evaluations.filter((e) => e.timestampUtcMs >= minStartUtcMs)
+      : evaluations;
+  if (candidates.length === 0) return null;
+
   const stepMinutes =
-    evaluations.length >= 2
+    candidates.length >= 2
       ? Math.max(
           1,
-          Math.round((evaluations[1].timestampUtcMs - evaluations[0].timestampUtcMs) / 60_000),
+          Math.round((candidates[1].timestampUtcMs - candidates[0].timestampUtcMs) / 60_000),
         )
       : AstronomyConstants.TIME_STEP_MINUTES;
 
   const intervalsNeeded = Math.max(1, Math.round(desiredDurationMinutes / stepMinutes));
-  const pointsPerWindow = Math.min(evaluations.length, intervalsNeeded + 1);
+  const pointsPerWindow = Math.min(candidates.length, intervalsNeeded + 1);
 
-  if (evaluations.length <= pointsPerWindow) {
+  if (candidates.length <= pointsPerWindow) {
     const avg =
-      evaluations.reduce((acc, e) => acc + e.score, 0) / evaluations.length;
+      candidates.reduce((acc, e) => acc + e.score, 0) / candidates.length;
     return buildOptimalWindowFromSlice(
-      evaluations,
+      candidates,
       0,
-      evaluations.length - 1,
+      candidates.length - 1,
       markIdealIfThresholdMet && avg >= AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
     );
   }
@@ -205,22 +232,22 @@ export function findBestWindowForDuration(
   // Ventana deslizante O(n) con suma de prefijos
   let windowSum = 0;
   for (let i = 0; i < pointsPerWindow; i += 1) {
-    windowSum += evaluations[i].score;
+    windowSum += candidates[i].score;
   }
 
   let bestStart = 0;
   let bestSum = windowSum;
   // Preferir bloques nocturnos reales (con al menos algún punto > 0 o sol bajo) en caso de empate en 0
-  let bestNightPoints = evaluations
+  let bestNightPoints = candidates
     .slice(0, pointsPerWindow)
     .filter((e) => e.moon.sunAltitudeDeg <= AstronomyConstants.NAUTICAL_TWILIGHT_DEG).length;
 
-  for (let start = 1; start <= evaluations.length - pointsPerWindow; start += 1) {
-    windowSum = windowSum - evaluations[start - 1].score + evaluations[start + pointsPerWindow - 1].score;
+  for (let start = 1; start <= candidates.length - pointsPerWindow; start += 1) {
+    windowSum = windowSum - candidates[start - 1].score + candidates[start + pointsPerWindow - 1].score;
 
     const nightPoints =
       windowSum === 0 && bestSum === 0
-        ? evaluations
+        ? candidates
             .slice(start, start + pointsPerWindow)
             .filter((e) => e.moon.sunAltitudeDeg <= AstronomyConstants.NAUTICAL_TWILIGHT_DEG).length
         : bestNightPoints;
@@ -235,7 +262,7 @@ export function findBestWindowForDuration(
   const endIdx = bestStart + pointsPerWindow - 1;
   const avg = bestSum / pointsPerWindow;
   return buildOptimalWindowFromSlice(
-    evaluations,
+    candidates,
     bestStart,
     endIdx,
     markIdealIfThresholdMet && avg >= AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
