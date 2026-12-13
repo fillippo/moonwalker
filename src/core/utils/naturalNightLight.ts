@@ -26,8 +26,12 @@ export type HeadlampSupportLevel =
   | 'minimal_open_terrain';
 
 export interface NaturalNightLightBreakdown {
-  /** true cuando el Sol está por encima de -12° (domina la luz solar/crepuscular) */
+  /** true cuando el Sol está por encima de -12° (crepúsculo náutico/civil o día) */
   readonly isDayOrBrightTwilight: boolean;
+  /** true durante el crepúsculo náutico/civil (-12° < Sol <= 0°, transición amanecer/anochecer) */
+  readonly isTwilight: boolean;
+  /** true cuando el Sol ya está sobre el horizonte (Sol > 0°, luz diurna) */
+  readonly isDaytime: boolean;
   /** true cuando no hay previsión meteo real (>9 días); se asume cielo despejado teórico */
   readonly isAstroOnly: boolean;
 
@@ -184,6 +188,8 @@ export function calculateNaturalNightLight(
   twilightThresholdDeg = -12,
 ): NaturalNightLightBreakdown {
   const isAstroOnly = weather.hasRealWeather === false;
+  const isDaytime = moon.sunAltitudeDeg > 0;
+  const isTwilight = moon.sunAltitudeDeg > twilightThresholdDeg && !isDaytime;
   const isDayOrBrightTwilight = moon.sunAltitudeDeg > twilightThresholdDeg;
   const { starT, moonT } = computeWeatherTransmissions(weather);
 
@@ -214,11 +220,17 @@ export function calculateNaturalNightLight(
   // 2. Luz estelar + fondo natural del cielo (estrellas, Vía Láctea, airglow)
   const starlightMlx = CLEAR_SKY_STARLIGHT_MLX * starT;
 
-  // 3. Crepúsculo astronómico / náutico residual (-18° < Sol <= twilightThresholdDeg)
+  // 3. Crepúsculo astronómico (-18°..-12°), náutico (-12°..-6°) y civil (-6°..0°):
+  // Curva fotométrica continua sin saltos al cruzar -12° (~0,06 mlx en -18°, 8 mlx en -12°,
+  // ~90 mlx en -9°, ~250 mlx = 1 Luna llena hacia -7.7°, ~1.000 mlx en -6°), atenuada por
+  // la transmitancia hemisférica real (nubes, niebla y precipitación).
   let twilightMlx = 0;
-  if (!isDayOrBrightTwilight && moon.sunAltitudeDeg > -18) {
-    // De ~0.10 mlx a -18° hasta ~8.0 mlx a -12° (y hasta ~800 mlx en límite -6° si se usa modo civil)
-    const clearTwilight = clamp(8.0 * Math.pow(10, (moon.sunAltitudeDeg + 12) * 0.32), 0.05, 800);
+  if (moon.sunAltitudeDeg > -18 && moon.sunAltitudeDeg <= 0) {
+    const clearTwilight = clamp(
+      8.0 * Math.pow(10, (moon.sunAltitudeDeg + 12) * 0.35),
+      0.05,
+      150_000,
+    );
     twilightMlx = clearTwilight * starT;
   }
 
@@ -262,6 +274,8 @@ export function calculateNaturalNightLight(
 
   return {
     isDayOrBrightTwilight,
+    isTwilight,
+    isDaytime,
     isAstroOnly,
     moonMlx: roundTo(moonMlx, moonMlx >= 10 ? 1 : 2),
     moonClearSkyMlx: roundTo(moonClearSkyMlx, moonClearSkyMlx >= 10 ? 1 : 2),
@@ -286,6 +300,8 @@ export function calculateNaturalNightLight(
  * Formatea una iluminancia en mililux (mlx) o lux (lx) de forma legible para el usuario.
  */
 export function formatNightIlluminance(mlx: number): string {
+  if (mlx >= 10_000) return `${Math.round(mlx / 1000)} lx`;
+  if (mlx >= 1000) return `${(mlx / 1000).toFixed(1)} lx`;
   if (mlx >= 100) return `${Math.round(mlx)} mlx`;
   if (mlx >= 10) return `${mlx.toFixed(1)} mlx`;
   if (mlx >= 1) return `${mlx.toFixed(1)} mlx`;
@@ -302,4 +318,16 @@ export function formatOptimalLightPercent(pct: number): string {
   if (pct < 0.05) return '<0.1%';
   const rounded = Math.round(pct * 10) / 10;
   return `${rounded.toFixed(1)}%`;
+}
+
+/**
+ * Formatea el porcentaje de luz natural en el anillo durante la transición crepuscular
+ * (misma escala 100 % = 1 Luna llena óptima, con tope visual limpio en 100 %).
+ */
+export function formatTwilightLightPercent(pct: number): string {
+  if (pct <= 0) return '0%';
+  if (pct >= 100) return '100%';
+  if (pct < 0.05) return '<0.1%';
+  if (pct < 10) return `${(Math.round(pct * 10) / 10).toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
 }

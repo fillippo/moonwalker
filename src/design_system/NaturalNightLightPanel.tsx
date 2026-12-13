@@ -124,7 +124,10 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
             padding: '2px 8px',
           }}
         >
-          {formatOptimalLightPercent(light.totalOptimalRefPercent)} · ~{formatNightIlluminance(light.totalMlx)}
+          {light.isTwilight && light.totalOptimalRefPercent > 100
+            ? '>100%'
+            : formatOptimalLightPercent(light.totalOptimalRefPercent)}{' '}
+          · ~{formatNightIlluminance(light.totalMlx)}
         </span>
       </div>
 
@@ -269,7 +272,9 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
               <span>{v19.nightLightTwilightSource}</span>
             </span>
             <span className="mw-tabular" style={{ fontWeight: 700, color: 'var(--mw-text-primary)', textAlign: 'right' }}>
-              +{formatOptimalLightPercent(light.twilightOptimalRefPercent)}{' '}
+              {light.isTwilight && light.twilightOptimalRefPercent > 100
+                ? '>100%'
+                : `+${formatOptimalLightPercent(light.twilightOptimalRefPercent)}`}{' '}
               <span style={{ fontWeight: 500, fontSize: '11.5px', color: 'var(--mw-text-secondary)' }}>
                 · {formatNightIlluminance(light.twilightMlx)}
               </span>

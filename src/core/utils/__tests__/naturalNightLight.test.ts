@@ -4,6 +4,7 @@ import {
   calculateNaturalNightLight,
   formatNightIlluminance,
   formatOptimalLightPercent,
+  formatTwilightLightPercent,
 } from '@/core/utils/naturalNightLight';
 import type { MoonData, MoonPosition, WeatherData } from '@/domain/models';
 
@@ -191,6 +192,48 @@ describe('calculateNaturalNightLight (fotometría nocturna natural)', () => {
     ).toBe(100);
   });
 
+  it('Transición crepuscular continua (-18° → 0°): sin caída al cruzar -12° y frenada por niebla densa', () => {
+    const belowMoon = (sunAltitudeDeg: number) =>
+      makeMoon({
+        sunAltitudeDeg,
+        position: makePosition({ altitudeDeg: -35, azimuthDeg: 85, trend: 'rising' }),
+      });
+
+    const angles = [-18, -15, -12, -11.5, -10, -8.5, -6, -1];
+    const clearSeries = angles.map((deg) => calculateNaturalNightLight(belowMoon(deg), makeWeather()));
+    for (let i = 1; i < clearSeries.length; i++) {
+      expect(clearSeries[i].totalMlx).toBeGreaterThan(clearSeries[i - 1].totalMlx);
+    }
+
+    // -11.5° ya es crepúsculo (naranja), 0° sigue siendo crepúsculo y +2° es pleno día (gris)
+    expect(clearSeries[2].isTwilight).toBe(false); // -12° exacto = borde nocturno
+    expect(clearSeries[3].isTwilight).toBe(true); // -11.5° = crepúsculo
+    expect(clearSeries[3].isDaytime).toBe(false);
+    expect(clearSeries[6].totalOptimalRefPercent).toBeGreaterThan(100); // -6° civil supera Luna llena
+    expect(formatTwilightLightPercent(clearSeries[6].totalOptimalRefPercent)).toBe('100%');
+    expect(formatNightIlluminance(clearSeries[6].totalMlx)).toMatch(/lx$/);
+
+    const daytime = calculateNaturalNightLight(belowMoon(5), makeWeather());
+    expect(daytime.isDaytime).toBe(true);
+    expect(daytime.isTwilight).toBe(false);
+
+    // Niebla densa (95%) a -8.5° (Taradell) reduce drásticamente la claridad del alba frente a cielo despejado (Barcelona)
+    const clearDawn = calculateNaturalNightLight(belowMoon(-8.5), makeWeather());
+    const foggyDawn = calculateNaturalNightLight(
+      belowMoon(-8.5),
+      makeWeather({
+        cloudsPercent: 95,
+        cloudLowPercent: 95,
+        fogPercent: 95,
+        visibilityMeters: 500,
+        severity: 'fog',
+      }),
+    );
+    expect(clearDawn.totalOptimalRefPercent).toBeGreaterThan(40);
+    expect(foggyDawn.totalOptimalRefPercent).toBeLessThan(clearDawn.totalOptimalRefPercent * 0.25);
+    expect(formatTwilightLightPercent(foggyDawn.totalOptimalRefPercent)).toMatch(/^\d+(\.\d)?%$/);
+  });
+
   it('Sin datos meteo reales (>9 días): asume cielo despejado teórico y traducciones completas en 8 idiomas', () => {
     const astro = calculateNaturalNightLight(
       makeMoon(),
@@ -204,6 +247,12 @@ describe('calculateNaturalNightLight (fotometría nocturna natural)', () => {
     const langs = ['es', 'ca', 'en', 'fr', 'de', 'no', 'zh', 'ja'] as const;
     for (const lang of langs) {
       expect(V19_STRINGS[lang].nightLightSectionTitle.length).toBeGreaterThan(2);
+      expect(V19_STRINGS[lang].ringDawnPill.length).toBeGreaterThan(1);
+      expect(V19_STRINGS[lang].ringDuskPill.length).toBeGreaterThan(1);
+      expect(V19_STRINGS[lang].ringTwilightUnit.length).toBeGreaterThan(1);
+      expect(V19_STRINGS[lang].statusDawnRising.length).toBeGreaterThan(4);
+      expect(V19_STRINGS[lang].statusDuskFalling.length).toBeGreaterThan(4);
+      expect(V19_STRINGS[lang].statusDaytimeNoMoon.length).toBeGreaterThan(4);
       expect(V19_STRINGS[lang].headlampBadges.essential_dark.length).toBeGreaterThan(2);
       expect(V19_STRINGS[lang].headlampGuidance.minimal_open_terrain.length).toBeGreaterThan(5);
     }

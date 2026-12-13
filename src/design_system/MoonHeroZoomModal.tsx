@@ -20,6 +20,7 @@ import {
   calculateNaturalNightLight,
   formatNightIlluminance,
   formatOptimalLightPercent,
+  formatTwilightLightPercent,
 } from '@/core/utils/naturalNightLight';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type {
@@ -417,14 +418,18 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             <div className="mw-display mw-tabular" style={{ fontSize: '21px', fontWeight: 800, color: 'var(--mw-gold)', lineHeight: 1.15 }}>
               {!naturalLight.isDayOrBrightTwilight
                 ? formatOptimalLightPercent(naturalLight.totalOptimalRefPercent)
-                : moon.position.altitudeDeg <= 0
-                  ? '0%'
-                  : `${moon.illuminationPercent}%`}
+                : naturalLight.isTwilight && moon.position.altitudeDeg <= 0
+                  ? formatTwilightLightPercent(naturalLight.totalOptimalRefPercent)
+                  : moon.position.altitudeDeg <= 0
+                    ? '0%'
+                    : `${moon.illuminationPercent}%`}
             </div>
             <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
               {evaluation.daytimeVisibility && moon.position.altitudeDeg > 0
                 ? `${evaluation.daytimeVisibility.visibilityPercent}% ${t.daytime.visibleUnit}`
-                : `${v19.nightLightDiskPhaseShort} ${moon.illuminationPercent}% · ${evaluation.score}/100`}
+                : moon.position.altitudeDeg <= 0 && naturalLight.isDayOrBrightTwilight
+                  ? `${v19.nightLightDiskPhaseShort} ${moon.illuminationPercent}% · ${naturalLight.isTwilight ? t.daytime.twilightPill : t.daytime.daytimePill}`
+                  : `${v19.nightLightDiskPhaseShort} ${moon.illuminationPercent}% · ${evaluation.score}/100`}
             </div>
           </div>
 
@@ -548,8 +553,8 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
           </div>
         </div>
 
-        {/* Franja nocturna compacta: reparto Luna / Estrellas + nivel de luz auxiliar */}
-        {!naturalLight.isDayOrBrightTwilight && (
+        {/* Franja nocturna/crepuscular compacta: reparto Luna / Estrellas / Crepúsculo + nivel de luz auxiliar */}
+        {!naturalLight.isDaytime && (
           <div
             className="mw-tabular"
             style={{
@@ -589,7 +594,9 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
                     {' · '}
                     {v19.nightLightTwilightSource}{' '}
                     <strong style={{ color: 'var(--mw-text-primary)' }}>
-                      +{formatOptimalLightPercent(naturalLight.twilightOptimalRefPercent)}
+                      {naturalLight.isTwilight && naturalLight.twilightOptimalRefPercent > 100
+                        ? '>100%'
+                        : `+${formatOptimalLightPercent(naturalLight.twilightOptimalRefPercent)}`}
                     </strong>
                   </>
                 )}

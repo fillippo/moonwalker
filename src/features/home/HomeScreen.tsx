@@ -80,6 +80,7 @@ import {
 import {
   calculateNaturalNightLight,
   formatOptimalLightPercent,
+  formatTwilightLightPercent,
 } from '@/core/utils/naturalNightLight';
 import {
   calculateOptimalWindow,
@@ -1089,6 +1090,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       currentSolarEclipseState.stage === 'annular' ||
       currentSolarEclipseState.stage === 'total');
 
+  // Fotometría natural continua (Luna + estrellas + crepúsculo) y dirección solar (amanecer vs anochecer)
+  const currentNaturalLight = calculateNaturalNightLight(
+    current.moon,
+    current.weather,
+    settings.twilightThresholdDeg,
+  );
+  const nextSunAlt = extendedEvaluations[selectedIndex + 1]?.moon.sunAltitudeDeg;
+  const prevSunAlt = extendedEvaluations[selectedIndex - 1]?.moon.sunAltitudeDeg;
+  const isSunRisingNow =
+    typeof nextSunAlt === 'number'
+      ? nextSunAlt >= current.moon.sunAltitudeDeg
+      : typeof prevSunAlt === 'number'
+        ? current.moon.sunAltitudeDeg >= prevSunAlt
+        : true;
+  const isTwilightNoMoonNow =
+    current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isTwilight;
+  const isDaytimeNoMoonNow =
+    current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isDaytime;
+
   // Línea única fija (sin salto de altura) para el pie de la tarjeta Luna + Score
   const fixedStatusLine =
     isSolarEclipseVisibleNow
@@ -1105,9 +1125,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ? `🌑 ${v12.eclipsePenumbral}`
             : current.daytimeVisibility && current.moon.position.altitudeDeg > 0
               ? `${current.daytimeVisibility.label} (${current.daytimeVisibility.visibilityPercent}%)`
-              : isMoonBehindTerrain
-                ? v12.terrainBehindRidge(currentTerrainMaskDeg)
-                : vetoMessage ?? momentNarrative.badge;
+              : isTwilightNoMoonNow
+                ? isSunRisingNow
+                  ? v19.statusDawnRising
+                  : v19.statusDuskFalling
+                : isDaytimeNoMoonNow
+                  ? v19.statusDaytimeNoMoon
+                  : isMoonBehindTerrain
+                    ? v12.terrainBehindRidge(currentTerrainMaskDeg)
+                    : vetoMessage ?? momentNarrative.badge;
 
   const handleShareInvite = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1492,6 +1518,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ]
             : []),
         ],
+        customSection: dv.isTwilight ? (
+          <NaturalNightLightPanel light={currentNaturalLight} moonBelowHorizon={false} />
+        ) : undefined,
         bodyText: `${dv.description} ${v12.scoreZoomDayPhysicsNote}`,
       });
       return;
@@ -1499,11 +1528,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
     const hasRealWeatherNow = current.weather.hasRealWeather !== false;
     const atmNow = decomposeAtmosphereObstruction(current.weather);
-    const naturalLight = calculateNaturalNightLight(
-      current.moon,
-      current.weather,
-      settings.twilightThresholdDeg,
-    );
+    const naturalLight = currentNaturalLight;
     const bd = current.breakdown;
     const skyObsLabel =
       atmNow.fogPercent >= 20 && atmNow.nonFogCloudsPercent >= 10
@@ -1543,12 +1568,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         : []),
     ];
 
+    const isBelowMoonNight = current.moon.position.altitudeDeg <= 0 && !naturalLight.isDayOrBrightTwilight;
     openZoom({
-      title: v12.scoreZoomNightTitle,
-      badge: vetoMessage ?? momentNarrative.badge,
-      primaryValue: `${current.score} / 100`,
+      title: isDaytimeNoMoonNow ? v12.scoreZoomDayTitle : v12.scoreZoomNightTitle,
+      badge: isTwilightNoMoonNow
+        ? `${isSunRisingNow ? v19.ringDawnPill : v19.ringDuskPill} · ${t.common.sunWord} ${formatAltitudeDeg(current.moon.sunAltitudeDeg)}`
+        : isDaytimeNoMoonNow
+          ? `${t.daytime.daytimePill} · ${v19.ringBelowHorizonPill}`
+          : vetoMessage ?? momentNarrative.badge,
+      accentColor: isTwilightNoMoonNow
+        ? '#FB923C'
+        : isDaytimeNoMoonNow
+          ? '#94A3B8'
+          : isBelowMoonNight
+            ? '#38BDF8'
+            : undefined,
+      primaryValue: isTwilightNoMoonNow
+        ? `${formatTwilightLightPercent(naturalLight.totalOptimalRefPercent)} ${v19.ringTwilightUnit}`
+        : isDaytimeNoMoonNow
+          ? '—'
+          : isBelowMoonNight
+            ? `${formatOptimalLightPercent(naturalLight.totalOptimalRefPercent)} ${v19.ringStarlightUnit}`
+            : `${current.score} / 100`,
       rows,
-      customSection: (
+      customSection: isDaytimeNoMoonNow ? undefined : (
         <NaturalNightLightPanel
           light={naturalLight}
           moonBelowHorizon={current.moon.position.altitudeDeg <= 0}
@@ -2420,17 +2463,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {(() => {
               const atm = decomposeAtmosphereObstruction(current.weather);
               const hasRealNow = current.weather.hasRealWeather !== false;
-              const natLightNow = calculateNaturalNightLight(
-                current.moon,
-                current.weather,
-                settings.twilightThresholdDeg,
-              );
               const moonBelowNow = current.moon.position.altitudeDeg <= 0;
-              const lightDisplayStr = !natLightNow.isDayOrBrightTwilight
-                ? formatOptimalLightPercent(natLightNow.totalOptimalRefPercent)
-                : moonBelowNow
-                  ? '0%'
-                  : `${current.moon.illuminationPercent}%`;
+              const lightDisplayStr = !currentNaturalLight.isDayOrBrightTwilight
+                ? formatOptimalLightPercent(currentNaturalLight.totalOptimalRefPercent)
+                : isTwilightNoMoonNow
+                  ? formatTwilightLightPercent(currentNaturalLight.totalOptimalRefPercent)
+                  : moonBelowNow
+                    ? '0%'
+                    : `${current.moon.illuminationPercent}%`;
               const isSnowNow =
                 current.weather.severity === 'snow' || current.weather.temperatureC < 0;
               const hasPrecipNow =
@@ -2576,35 +2616,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 strokeWidth={8.5}
               />
             ) : current.moon.position.altitudeDeg <= 0 ? (
-              (() => {
-                const nl = calculateNaturalNightLight(
-                  current.moon,
-                  current.weather,
-                  settings.twilightThresholdDeg,
-                );
-                if (nl.isDayOrBrightTwilight) {
-                  return (
-                    <ScoreRing
-                      score={0}
-                      mode="below_horizon"
-                      customLabel={v19.ringBelowHorizonPill}
-                      size={102}
-                      strokeWidth={8.5}
-                    />
-                  );
-                }
-                return (
-                  <ScoreRing
-                    score={nl.starlightWeatherTransmissionPercent}
-                    mode="starlight"
-                    customValue={formatOptimalLightPercent(nl.totalOptimalRefPercent)}
-                    unitLabel={v19.ringStarlightUnit}
-                    customLabel={v19.ringStarlightPill}
-                    size={102}
-                    strokeWidth={8.5}
-                  />
-                );
-              })()
+              currentNaturalLight.isDaytime ? (
+                <ScoreRing
+                  score={0}
+                  mode="below_horizon"
+                  customLabel={t.daytime.daytimePill}
+                  size={102}
+                  strokeWidth={8.5}
+                />
+              ) : currentNaturalLight.isTwilight ? (
+                <ScoreRing
+                  score={Math.min(100, Math.round(currentNaturalLight.totalOptimalRefPercent))}
+                  mode="twilight_natural"
+                  customValue={formatTwilightLightPercent(currentNaturalLight.totalOptimalRefPercent)}
+                  unitLabel={v19.ringTwilightUnit}
+                  customLabel={isSunRisingNow ? v19.ringDawnPill : v19.ringDuskPill}
+                  size={102}
+                  strokeWidth={8.5}
+                />
+              ) : (
+                <ScoreRing
+                  score={currentNaturalLight.starlightWeatherTransmissionPercent}
+                  mode="starlight"
+                  customValue={formatOptimalLightPercent(currentNaturalLight.totalOptimalRefPercent)}
+                  unitLabel={v19.ringStarlightUnit}
+                  customLabel={v19.ringStarlightPill}
+                  size={102}
+                  strokeWidth={8.5}
+                />
+              )
             ) : (
               <ScoreRing score={current.score} size={102} strokeWidth={8.5} />
             )}

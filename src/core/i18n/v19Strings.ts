@@ -23,6 +23,12 @@ export interface V19Strings {
   readonly ringBelowHorizonPill: string;
   readonly ringStarlightUnit: string;
   readonly ringStarlightPill: string;
+  readonly ringTwilightUnit: string;
+  readonly ringDawnPill: string;
+  readonly ringDuskPill: string;
+  readonly statusDawnRising: string;
+  readonly statusDuskFalling: string;
+  readonly statusDaytimeNoMoon: string;
   readonly headlampBadges: Record<HeadlampSupportLevel, string>;
   readonly headlampGuidance: Record<HeadlampSupportLevel, string>;
 }
@@ -46,6 +52,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'SIN LUNA',
     ringStarlightUnit: '★ estrellas',
     ringStarlightPill: 'SOLO ESTRELLAS',
+    ringTwilightUnit: 'luz natural',
+    ringDawnPill: 'AMANECER',
+    ringDuskPill: 'ANOCHECER',
+    statusDawnRising: 'Amanecer · claridad en aumento',
+    statusDuskFalling: 'Anochecer · claridad en descenso',
+    statusDaytimeNoMoon: 'Luz diurna · Luna bajo el horizonte',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatorio',
@@ -79,6 +91,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'SENSE LLUNA',
     ringStarlightUnit: '★ estrelles',
     ringStarlightPill: 'NOMÉS ESTRELLES',
+    ringTwilightUnit: 'llum natural',
+    ringDawnPill: 'ALBA',
+    ringDuskPill: 'CAPVESPRE',
+    statusDawnRising: 'Alba · claredat en augment',
+    statusDuskFalling: 'Capvespre · claredat en descens',
+    statusDaytimeNoMoon: 'Llum diürna · Lluna sota l’horitzó',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatori',
@@ -112,6 +130,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'NO MOON',
     ringStarlightUnit: '★ starlight',
     ringStarlightPill: 'STARLIGHT ONLY',
+    ringTwilightUnit: 'natural light',
+    ringDawnPill: 'DAWN',
+    ringDuskPill: 'DUSK',
+    statusDawnRising: 'Dawn · natural light rising',
+    statusDuskFalling: 'Dusk · natural light fading',
+    statusDaytimeNoMoon: 'Daylight · Moon below horizon',
     headlampBadges: {
       essential_dark: 'Headlamp essential',
       mandatory_starlight: 'Headlamp required',
@@ -145,6 +169,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'SANS LUNE',
     ringStarlightUnit: '★ étoiles',
     ringStarlightPill: 'ÉTOILES SEULES',
+    ringTwilightUnit: 'lumière nat.',
+    ringDawnPill: 'AUBE',
+    ringDuskPill: 'CRÉPUSCULE',
+    statusDawnRising: 'Aube · clarté en hausse',
+    statusDuskFalling: 'Crépuscule · clarté en baisse',
+    statusDaytimeNoMoon: 'Jour · Lune sous l’horizon',
     headlampBadges: {
       essential_dark: 'Frontale indispensable',
       mandatory_starlight: 'Frontale obligatoire',
@@ -178,6 +208,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'OHNE MOND',
     ringStarlightUnit: '★ Sterne',
     ringStarlightPill: 'NUR STERNENLICHT',
+    ringTwilightUnit: 'Naturlicht',
+    ringDawnPill: 'MORGENDÄMMERUNG',
+    ringDuskPill: 'ABENDDÄMMERUNG',
+    statusDawnRising: 'Morgendämmerung · Licht nimmt zu',
+    statusDuskFalling: 'Abenddämmerung · Licht nimmt ab',
+    statusDaytimeNoMoon: 'Tageslicht · Mond unter Horizont',
     headlampBadges: {
       essential_dark: 'Stirnlampe zwingend',
       mandatory_starlight: 'Stirnlampe nötig',
@@ -211,6 +247,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: 'UTEN MÅNE',
     ringStarlightUnit: '★ stjerner',
     ringStarlightPill: 'KUN STJERNELYS',
+    ringTwilightUnit: 'naturlys',
+    ringDawnPill: 'DAGGRY',
+    ringDuskPill: 'SKUMRING',
+    statusDawnRising: 'Daggry · naturlig lys øker',
+    statusDuskFalling: 'Skumring · naturlig lys avtar',
+    statusDaytimeNoMoon: 'Dagslys · Månen under horisonten',
     headlampBadges: {
       essential_dark: 'Hodelykt helt nødvendig',
       mandatory_starlight: 'Hodelykt påkrevd',
@@ -243,6 +285,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: '无月光',
     ringStarlightUnit: '★ 星光',
     ringStarlightPill: '仅星光',
+    ringTwilightUnit: '自然光',
+    ringDawnPill: '黎明',
+    ringDuskPill: '黄昏',
+    statusDawnRising: '黎明 · 自然光增强中',
+    statusDuskFalling: '黄昏 · 自然光减弱中',
+    statusDaytimeNoMoon: '日光 · 月亮在地平线以下',
     headlampBadges: {
       essential_dark: '必须全程开灯',
       mandatory_starlight: '需要开启头灯',
@@ -275,6 +323,12 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     ringBelowHorizonPill: '月なし',
     ringStarlightUnit: '★ 星明かり',
     ringStarlightPill: '星明かりのみ',
+    ringTwilightUnit: '自然光',
+    ringDawnPill: '夜明け',
+    ringDuskPill: '夕暮れ',
+    statusDawnRising: '夜明け · 自然光が増加中',
+    statusDuskFalling: '夕暮れ · 自然光が減少中',
+    statusDaytimeNoMoon: '日中 · 月は地平線下',
     headlampBadges: {
       essential_dark: 'ライト常時必須',
       mandatory_starlight: 'ライト点灯必須',
