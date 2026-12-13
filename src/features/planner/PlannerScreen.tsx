@@ -596,7 +596,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '8px',
+                gap: '6px',
+                flexWrap: 'wrap',
                 marginBottom: '8px',
               }}
             >
@@ -608,6 +609,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                   fontSize: '12.5px',
                   fontWeight: 700,
                   color: 'var(--mw-gold)',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <Sparkles size={13} />
@@ -616,13 +618,14 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
               <span
                 className="mw-tabular"
                 style={{
-                  fontSize: '11.5px',
+                  fontSize: '11px',
                   fontWeight: 700,
                   padding: '2px 9px',
                   borderRadius: '9999px',
                   background: 'var(--mw-gold-soft)',
                   border: '1px solid var(--mw-border-hero)',
                   color: 'var(--mw-gold)',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {v18.reportExpLabel}: {proReport.experienceScore}/100 · {proReport.stabilityLabel}

@@ -115,13 +115,15 @@ export const NaturalNightLightPanel: React.FC<NaturalNightLightPanelProps> = ({
         <span
           className="mw-tabular"
           style={{
-            fontSize: '12px',
+            fontSize: '11.5px',
             fontWeight: 700,
             color: moonBarColor,
             background: nightVision ? 'rgba(120, 18, 18, 0.28)' : 'rgba(247, 210, 106, 0.12)',
             border: `1px solid ${nightVision ? 'rgba(224, 72, 62, 0.36)' : 'rgba(247, 210, 106, 0.28)'}`,
             borderRadius: '9999px',
             padding: '2px 8px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           {light.isTwilight && light.totalOptimalRefPercent > 100

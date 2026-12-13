@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppColors, NightVisionColors } from '@/core/constants/appConstants';
 import { useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { calculateFeelsLikeC } from '@/core/utils/formatters';
 import {
-  formatAltitudeDeg,
   formatLocalTime,
   formatShortDateWithOffset,
   getLocalDateKey,
@@ -30,6 +31,8 @@ export interface MoonArcVisualizerProps {
   height?: number;
   /** Unidad de temperatura opcional (por defecto toma la configurada por el usuario) */
   temperatureUnit?: UserSettings['temperatureUnit'];
+  /** Muestra sensación térmica (ST nº) junto a la temperatura en la burbuja HUD (desactivado en Modo Sencillo) */
+  showFeelsLike?: boolean;
 }
 
 const PADDING = {
@@ -143,6 +146,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   onSelectIndex,
   height = 224,
   temperatureUnit: temperatureUnitProp,
+  showFeelsLike = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -163,6 +167,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   const [width, setWidth] = useState(340);
   const [nowUtcMs, setNowUtcMs] = useState(() => Date.now());
   const { lang, t } = useI18n();
+  const v17 = getV17Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   const effectiveCount = Math.min(
@@ -824,36 +829,48 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       const dateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, nowUtcMs);
       const dateStr = dateMeta.label;
       const hasRealWeatherNow = current.weather.hasRealWeather !== false;
-      const tempVal =
-        temperatureUnit === 'F'
-          ? Math.round((current.weather.temperatureC * 9) / 5 + 32)
-          : Math.round(current.weather.temperatureC);
+      const toDisplayTemp = (c: number) =>
+        temperatureUnit === 'F' ? Math.round((c * 9) / 5 + 32) : Math.round(c);
+      const tempVal = toDisplayTemp(current.weather.temperatureC);
+      const rawFeelsC =
+        current.weather.feelsLikeC ??
+        calculateFeelsLikeC(
+          current.weather.temperatureC,
+          current.weather.windSpeedMs,
+          current.weather.relativeHumidityPercent,
+        );
+      const feelsVal = toDisplayTemp(rawFeelsC);
+      const hasDistinctFeels = showFeelsLike && hasRealWeatherNow && feelsVal !== tempVal;
+      const unitSym = temperatureUnit === 'F' ? '°F' : '°C';
       const tempStr = hasRealWeatherNow
-        ? `${tempVal} ${temperatureUnit === 'F' ? '°F' : '°C'}`
+        ? hasDistinctFeels
+          ? `${tempVal}${unitSym}`
+          : `${tempVal} ${unitSym}`
         : '—';
-      const altStr = ` · ${formatAltitudeDeg(curAlt)} · `;
+      const feelsStr = hasDistinctFeels ? ` (${v17.feelsLikeShort} ${feelsVal}°)` : '';
+      const sepStr = ' · ';
 
-      // Píldora HUD equilibrada: hora en negrita grande + fecha + altitud + temperatura en el mismo cuerpo que la hora
+      // Píldora HUD equilibrada (sin grados de altitud): hora + fecha + temperatura + (ST nº) en azul en el mismo cuerpo
       const isNarrow = width < 360;
-      const timeFont = `800 ${isNarrow ? 16 : 17.5}px Inter, sans-serif`;
-      const dateFont = `700 ${isNarrow ? 11.5 : 12.5}px Inter, sans-serif`;
+      const timeFont = `800 ${isNarrow ? 15.5 : 17}px Inter, sans-serif`;
+      const dateFont = `700 ${isNarrow ? 11 : 12.5}px Inter, sans-serif`;
       const metaFont = `600 ${isNarrow ? 10.5 : 11.5}px Inter, sans-serif`;
 
       ctx.font = timeFont;
       const timeW = ctx.measureText(timeStr).width;
       const tempW = ctx.measureText(tempStr).width;
+      const feelsW = feelsStr ? ctx.measureText(feelsStr).width : 0;
       const gapAfterTime = 7;
       ctx.font = dateFont;
       const dateW = ctx.measureText(dateStr).width;
       ctx.font = metaFont;
-      const altW = ctx.measureText(altStr).width;
-      const compactSepW = ctx.measureText(' · ').width;
+      const sepW = ctx.measureText(sepStr).width;
 
-      const fullContentW = timeW + gapAfterTime + dateW + altW + tempW;
+      const fullContentW = timeW + gapAfterTime + dateW + sepW + tempW + feelsW;
       const showDateInPill = fullContentW + 24 <= width - 8;
       const contentW = showDateInPill
         ? fullContentW
-        : timeW + altW + tempW;
+        : timeW + sepW + tempW + feelsW;
 
       const pillW = Math.min(width - 8, contentW + 22);
       const pillH = 35;
@@ -912,11 +929,11 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         cursorX += dateW;
       }
 
-      // 3) Altitud lunar
+      // 3) Separador discreto (sin grados de altitud para mantener la burbuja despejada)
       ctx.font = metaFont;
       ctx.fillStyle = palette.cloudGray;
-      ctx.fillText(altStr, cursorX, centerY + 0.5);
-      cursorX += showDateInPill ? altW : Math.max(altW, compactSepW);
+      ctx.fillText(sepStr, cursorX, centerY + 0.5);
+      cursorX += sepW;
 
       // 4) Temperatura destacada con el mismo cuerpo y peso que la hora
       ctx.font = timeFont;
@@ -928,6 +945,14 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
             ? '#FFFFFF'
             : palette.starlight;
       ctx.fillText(tempStr, cursorX, centerY);
+      cursorX += tempW;
+
+      // 5) Sensación térmica (ST nº) en el mismo tamaño, en azul celeste (rojo OLED en visión nocturna)
+      if (feelsStr) {
+        ctx.font = timeFont;
+        ctx.fillStyle = nightVision ? '#C43B35' : '#7DD3FC';
+        ctx.fillText(feelsStr, cursorX, centerY);
+      }
     }
 
     ctx.restore();
@@ -941,6 +966,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     canPan,
     width,
     temperatureUnit,
+    showFeelsLike,
+    v17.feelsLikeShort,
     height,
     nightVision,
     nowUtcMs,

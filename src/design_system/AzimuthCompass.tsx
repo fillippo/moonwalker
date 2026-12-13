@@ -19,6 +19,8 @@ export interface AzimuthCompassProps {
   moonsetAzimuthDeg?: number | null;
   /** Tamaño en px */
   size?: number;
+  /** Muestra la leyenda inferior bajo la esfera (por defecto true; false si ya se lista junto al dial) */
+  showCaption?: boolean;
 }
 
 const ALIGNMENT_TOLERANCE_DEG = 10;
@@ -36,6 +38,7 @@ export const AzimuthCompass: React.FC<AzimuthCompassProps> = ({
   moonriseAzimuthDeg = null,
   moonsetAzimuthDeg = null,
   size = 118,
+  showCaption = true,
 }) => {
   const { lang, t } = useI18n();
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -268,7 +271,8 @@ export const AzimuthCompass: React.FC<AzimuthCompassProps> = ({
         <circle cx={cx} cy={cy} r={3} fill={palette.moonSilver} />
       </svg>
 
-      {/* Leyenda clara de contraste: Luna vs Tu móvil */}
+      {/* Leyenda clara de contraste: Luna vs Tu móvil (solo si no se muestra ya al lado) */}
+      {showCaption && (
       <div
         className="mw-tabular"
         style={{
@@ -288,6 +292,7 @@ export const AzimuthCompass: React.FC<AzimuthCompassProps> = ({
           </span>
         )}
       </div>
+      )}
     </div>
   );
 };

@@ -1779,11 +1779,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{ animation: isRefreshing ? 'spin 1s linear infinite' : undefined }}
             />
           </button>
-          <NightVisionToggle />
+          <NightVisionToggle compact />
         </div>
       </header>
 
-      {/* Fila de estado offline / fecha seleccionada */}
+      {/* Fila de estado offline / fecha seleccionada (en Modo Sencillo solo aparece si no es hoy o sin red) */}
+      {(!anySimple || !viewingToday || forecast.dataSource === 'offline_fallback' || forecast.dataSource === 'stale_cache') && (
       <div
         style={{
           display: 'flex',
@@ -1858,6 +1859,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* 1. TARJETA PROTAGONISTA ARRIBA (< 3 SEGUNDOS): Ventana Óptima Lunar™ o Ruta personalizada (minimizable + simplificable) */}
       {activeWindow && (
@@ -2273,8 +2275,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </button>
       )}
 
-      {/* 2.3 Eventos celestes activos esta noche y Hora Dorada / Azul (configurables en Ajustes) */}
-      {(nightCelestialEvents.length > 0 ||
+      {/* 2.3 Eventos celestes activos esta noche y Hora Dorada / Azul (ocultos en Modo Sencillo para despejar) */}
+      {!anySimple && (nightCelestialEvents.length > 0 ||
         (goldenBlueHours && (goldenBlueHours.eveningGoldenStart || goldenBlueHours.eveningBlueStart))) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {nightCelestialEvents.map((ev) =>
@@ -2908,6 +2910,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onSelectIndex={handleManualScrub}
           height={166}
           temperatureUnit={settings.temperatureUnit}
+          showFeelsLike={!simpleSimulator}
         />
 
         <div style={{ marginTop: '3px' }}>
@@ -3112,7 +3115,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 />
               </div>
 
-              {(() => {
+              {!simpleSimulator && (() => {
                 const leftDate = formatShortDateWithOffset(
                   extendedEvaluations[safeViewStart].timestampUtcMs,
                   lang,
@@ -3381,6 +3384,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   moonriseAzimuthDeg={riseAzimuth}
                   moonsetAzimuthDeg={setAzimuth}
                   size={isAzimuthAligned ? 80 : 84}
+                  showCaption={false}
                 />
 
                 {isAzimuthAligned && (

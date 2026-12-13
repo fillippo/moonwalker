@@ -554,10 +554,13 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                       <div
                         className="mw-tabular"
                         style={{
-                          fontSize: '12px',
+                          fontSize: '11.5px',
                           fontWeight: 600,
                           color: 'var(--mw-text-secondary)',
                           marginTop: '2px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {formatFullDate(hit.utcMs)} · {formatLocalTime(hit.utcMs, lang)}
@@ -575,7 +578,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                     </div>
                   </div>
 
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '4px' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: '2px' }}>
                     <button
                       type="button"
                       aria-label={detailStrings.btnSchedule}
@@ -586,8 +589,8 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         void handleDownloadSingleIcs(hit);
                       }}
                       style={{
-                        width: 34,
-                        height: 34,
+                        width: 32,
+                        height: 32,
                         borderRadius: '10px',
                         border: '1px solid var(--mw-border)',
                         background: 'var(--mw-surface-subtle)',
@@ -597,7 +600,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         cursor: 'pointer',
                       }}
                     >
-                      <CalendarPlus size={15} />
+                      <CalendarPlus size={14} />
                     </button>
                     <button
                       type="button"
@@ -609,8 +612,8 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         void handleShareEphemeris(hit);
                       }}
                       style={{
-                        width: 34,
-                        height: 34,
+                        width: 32,
+                        height: 32,
                         borderRadius: '10px',
                         border: '1px solid var(--mw-border)',
                         background: 'var(--mw-surface-subtle)',
@@ -620,7 +623,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         cursor: 'pointer',
                       }}
                     >
-                      <Share2 size={15} />
+                      <Share2 size={14} />
                     </button>
                     <button
                       type="button"
@@ -632,8 +635,8 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         openDateInSimulator(hit.dateIso, hit.utcMs);
                       }}
                       style={{
-                        width: 34,
-                        height: 34,
+                        width: 32,
+                        height: 32,
                         borderRadius: '10px',
                         background: 'var(--mw-gold-soft)',
                         border: '1px solid var(--mw-border-hero)',
@@ -643,7 +646,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                         cursor: 'pointer',
                       }}
                     >
-                      <SimulatorWaveIcon size={17} />
+                      <SimulatorWaveIcon size={16} />
                     </button>
                   </div>
                 </div>

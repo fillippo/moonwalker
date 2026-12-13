@@ -6,6 +6,7 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getV17Strings } from '@/core/i18n/v17Strings';
 import {
   detectDebugBuild,
   phaseToMoonEmoji,
@@ -31,7 +32,7 @@ import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
-import { formatTemperature } from '@/core/utils/formatters';
+import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
 import { resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
   findBestWindowForDuration,
@@ -521,8 +522,24 @@ export const App: React.FC = () => {
       ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
       : '--:--';
     const riseSet = `↑ ${riseStr} ↓ ${setStr}`;
+    const v17Widget = getV17Strings(lang);
+    const midFeelsC =
+      mid.weather.feelsLikeC ??
+      calculateFeelsLikeC(
+        mid.weather.temperatureC,
+        mid.weather.windSpeedMs,
+        mid.weather.relativeHumidityPercent,
+      );
+    const toRoundedTemp = (c: number) =>
+      settings.temperatureUnit === 'F' ? Math.round((c * 9) / 5 + 32) : Math.round(c);
+    const widgetTempVal = toRoundedTemp(mid.weather.temperatureC);
+    const widgetFeelsVal = toRoundedTemp(midFeelsC);
+    const widgetTempStr =
+      widgetFeelsVal !== widgetTempVal
+        ? `${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)} (${v17Widget.feelsLikeShort} ${widgetFeelsVal}°)`
+        : formatTemperature(mid.weather.temperatureC, settings.temperatureUnit);
     const line1 = `${emoji} ${score}/100 · ${winRange} · ${riseSet}`;
-    const line2 = `${location.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`;
+    const line2 = `${location.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${widgetTempStr}`;
 
     void syncNativeWidgetsAndStatusBar({
       line1,
