@@ -9,36 +9,35 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 - **Título (29/30):**
   `MoonWalker: Caminatas Lunares`
 - **Descripción breve (79/80):**
-  `Camina bajo la Luna sin frontal: Moon Score, eclipses, rutas GPX y visión roja.`
+  `Luz natural lunar y cielo real para tus salidas nocturnas, eclipses y rutas.`
 - **Descripción completa:**
   ```text
-  El ojo humano tiene una sorprendente capacidad de visión nocturna: con buena luz de Luna y cielo despejado, puedes caminar por la montaña con poco o ningún frontal.
+  MoonWalker une dos grandes pilares: conocer la Luna y sus efemérides, y planificar tus salidas nocturnas sabiendo cuánta luz natural real tendrás y qué apoyo de frontal conviene en cada hora.
 
-  MoonWalker te dice en 3 segundos si merece la pena salir esta noche. Combinamos astronomía 100% offline, meteorología oficial (MET Norway) y relieve real de montaña para indicarte la hora exacta y cuánta claridad lunar real tendrás en tu ruta.
+  En 3 segundos sabrás si merece la pena salir esta noche. Combinamos astronomía 100% offline, meteorología oficial por capas (MET Norway), fotometría nocturna natural (Luna + estrellas + crepúsculo) y relieve real de montaña 30 m.
 
   ━━━ VERSIÓN BASE · GRATIS Y SIN ANUNCIOS ━━━
-  Una app completa desde el primer minuto, sin cuentas ni rastreadores:
+  Una app completa desde el primer minuto, sin cuentas ni rastreadores (adaptada a móviles, pantallas plegables Foldables y tablets):
 
-  • Moon Walking Score (0–100) y Ventana Óptima Lunar™: cruza luz lunar, nubes, visibilidad atmosférica, altitud, lluvia y viento en una sola decisión clara. Pulsa el anillo para ver toda la física del cálculo.
-  • Visor Lunar Hiperrealista 24h: contempla la fase, inclinación real y atmósfera viva (crepúsculo realista, cielo diurno azul o encapotado, estrellas detrás de la Luna, nubes, niebla, lluvia y nieve bajo cero).
-  • Eclipses solares y lunares en vivo: simula eclipses solares locales (incl. el gran eclipse del 2 de agosto de 2027) y eclipses lunares (Luna de Sangre) con el Sol y las estrellas en su posición física real.
-  • Buscador de Efemérides y alertas de hoy/mañana: consulta próximos eclipses, superlunas, lluvias de estrellas o solsticios (1.er resultado abierto gratis + descarga .ics).
-  • Importa tu ruta .gpx (Wikiloc, Komoot, AllTrails, Garmin): prueba gratis el análisis de distancia, desnivel, duración estimada y Ventana Óptima de hoy.
-  • Comparte tu quedada con enlace interactivo: tarjeta visual con Luna real + enlace que abre esa ubicación, fecha y hora en MoonWalker.
-  • Seguridad y navegación en montaña: botón «Cómo llegar» (Maps/OsmAnd) y envío de tu posición GPS en 1 toque, siempre gratis.
+  • Puntuación nocturna (0–100) y Ventana Óptima Lunar™: cruza luz lunar, nubes, cirros, niebla, visibilidad, lluvia y viento. Toca el anillo para ver el desglose real de luz natural (Luna + estrellas + amanecer/anochecer) y el nivel de frontal recomendado.
+  • Visor Lunar Hiperrealista 24h: fase, inclinación real y atmósfera por capas (crepúsculo fiel, cielo diurno azul o encapotado, estrellas tras la Luna, nubes, cirros, niebla, lluvia y nieve bajo cero) con hora local del destino.
+  • Eclipses solares y lunares en vivo: simula eclipses solares locales (incl. el gran eclipse del 2 de agosto de 2027) y Luna de Sangre con el Sol y las estrellas en su posición física real.
+  • Buscador de Efemérides con fichas explicativas y avisos hoy/mañana: consulta próximos eclipses, superlunas, lluvias de estrellas o solsticios (1.er resultado gratis + agendar/compartir/simular).
+  • Rutas externas (Wikiloc, Komoot, AllTrails, .gpx): comparte tu ruta y captura automáticamente su duración y ubicación para evaluar su mejor noche.
+  • Seguridad y navegación en montaña: aviso de prudencia nocturna, botón «Cómo llegar» (Maps/OsmAnd) y envío de tu posición GPS en 1 toque, siempre gratis.
   • Pruebas diarias gratuitas de Visión Nocturna Roja OLED (15 min/día), Brújula 3D, Calendario mensual (1 min/día) y arco deslizable de 5 días.
 
   ━━━ MOONWALKER PRO · DESDE 3,99 €/AÑO O 11,99 € PAGO ÚNICO ━━━
   Lleva tus salidas nocturnas al nivel de un guía de montaña:
 
+  ★ Informe evolutivo por tramos y tarjeta compartible: analiza cómo cambian luz, nubes, niebla y viento a lo largo de toda tu salida (30 min–8 h).
   ★ Relieve real automático (DEM 30 m): detecta si una cresta o montaña real oculta la Luna en tu valle o cima.
-  ★ Importador .gpx avanzado + Planificador 30 min–8 h: analiza tus tracks de Wikiloc/Komoot para cualquier fecha futura con relieve 30 m y duración exacta.
-  ★ Buscador de Efemérides completo (hasta 10 años) + Calendario vivo webcal://: suscríbete 1 vez y recibe automáticamente todos los eclipses y superlunas locales en Google Calendar o Apple Calendar.
-  ★ Visión Nocturna Roja OLED (#000) ilimitada + activación automática al anochecer (y acceso rápido desde la cortina de Android).
-  ★ Linterna rápida por doble giro de muñeca: enciende o apaga el LED agitando la muñeca incluso con la pantalla apagada + acceso rápido en la cortina de Android.
-  ★ Brújula 3D + Inclinómetro lunar ilimitados: apunta al cielo y localiza la Luna al instante.
-  ★ Pronóstico 7 días, Radar «Próxima Noche Mágica» (con filtro de fines de semana), Calendario mensual ilimitado, Arco deslizable de 5 días y modo En Vivo.
-  ★ Lugares ilimitados con comparativa en directo, Tarjetas Stories 9:16, Widgets Android (4×1 y 2×2) y barra fija silenciosa de 1 línea.
+  ★ Planificador 30 min–8 h + .gpx y rutas vinculadas para cualquier fecha futura con doble aviso en calendario.
+  ★ Buscador de Efemérides completo (hasta 10 años) + Calendario vivo webcal:// sincronizado con Google Calendar o Apple Calendar.
+  ★ Visión Nocturna Roja OLED (#000) ilimitada + activación automática al anochecer y acceso rápido Android.
+  ★ Linterna por doble giro de muñeca con pantalla apagada + regulación de intensidad en 5 niveles con Volumen +/−.
+  ★ Brújula 3D + Inclinómetro ilimitados, 7 días, Radar «Próxima Noche Mágica» (fines de semana), Calendario mensual ilimitado, Arco 5 días y modo En Vivo.
+  ★ Lugares ilimitados con comparativa en directo, Tarjetas Stories 9:16, Widgets Android (4×1 y 2×2) y barra fija silenciosa.
 
   Sin anuncios. Sin registro obligatorio. 8 idiomas. Diseñada para la oscuridad real.
   ```
@@ -49,31 +48,27 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 
 - **Títol (28/30):**
   `MoonWalker: Caminades Lunars`
-- **Descripció breu (77/80):**
-  `Camina sota la Lluna sense frontal: Moon Score, eclipsis, rutes GPX i vermell.`
+- **Descripció breu (78/80):**
+  `Llum natural lunar i cel real per a sortides nocturnes, eclipsis i rutes GPX.`
 - **Descripció completa:**
   ```text
-  L’ull humà té una gran capacitat de visió nocturna: amb bona llum de Lluna i cel serè, sovint pots caminar per la muntanya amb poc o cap frontal.
+  MoonWalker uneix dos grans pilars: conèixer la Lluna i les seves efemèrides, i planificar les sortides nocturnes sabent quanta llum natural real tindràs i quin suport de frontal convé a cada hora.
 
-  MoonWalker et diu en 3 segons si val la pena sortir aquesta nit. Combina astronomia 100% offline, meteorologia oficial (MET Norway) i relleu real de muntanya per indicar-te l’hora exacta i quanta claredat lunar tindràs a la ruta.
+  En 3 segons sabràs si val la pena sortir aquesta nit. Combina astronomia 100% offline, meteorologia oficial per capes (MET Norway), fotometria natural nocturna (Lluna + estrelles + crepuscle) i relleu real de muntanya 30 m.
 
   ━━━ VERSIÓ BÀSICA · GRATIS I SENSE ANUNCIS ━━━
-  • Moon Walking Score (0–100) i Finestra Òptima Lunar™ amb desglossament físic complet en tocar l’anell.
-  • Visor Lunar Hiperrealista 24h: crepuscle realista, cel diürn blau o tapat, estrelles darrere la Lluna opaca, núvols, boira, pluja i neu.
-  • Eclipsis solars i lunars en viu: simula eclipsis solars locals (incl. 2 d’agost de 2027) i Lluna de Sang en temps real.
-  • Cercador d’Efemèrides i avisos d’avui/demà: cerca pròxims eclipsis, superllunes, meteors o solsticis (1r resultat obert gratis + .ics).
-  • Importa la teva ruta .gpx (Wikiloc, Komoot, AllTrails, Garmin): prova gratis distància, desnivell, durada i Finestra Òptima d’avui.
-  • Comparteix la sortida amb enllaç interactiu + seguretat a la muntanya («Com arribar» a Maps i enviament de posició GPS en 1 toc, sempre gratis).
-  • Proves diàries gratuïtes de Visió Roja OLED (15 min/dia), Brúixola 3D, Calendari mensual (1 min/dia) i arc de 5 dies.
+  • Puntuació nocturna (0–100) i Finestra Òptima Lunar™ amb desglossament de llum natural real i guia de frontal en tocar l’anell.
+  • Visor Lunar Hiperrealista 24h: crepuscle fidel, cel diürn blau o tapat, estrelles darrere la Lluna opaca, núvols, cirrus, boira, pluja i neu, amb hora local del destí.
+  • Eclipsis solars i lunars en viu (incl. 2 d’agost de 2027) i Cercador d’Efemèrides amb fitxes explicatives (1r resultat gratis).
+  • Rutes compartides (Wikiloc, Komoot, AllTrails, .gpx) amb captura de durada i seguretat a la muntanya («Com arribar» i GPS en 1 toc, sempre gratis).
+  • Disseny adaptat a mòbils, pantalles plegables (Foldables) i tablets + proves diàries gratuïtes de Vermell OLED (15 min/dia), Brúixola 3D i Calendari mensual.
 
   ━━━ MOONWALKER PRO · 3,99 €/ANY O 11,99 € PAGAMENT ÚNIC ━━━
-  ★ Relleu real automàtic (DEM 30 m) per detectar muntanyes que tapen la Lluna.
-  ★ Importador .gpx avançat (qualsevol data futura + relleu 30 m) i Planificador 30 min–8 h.
-  ★ Cercador d’Efemèrides complet (2–10 anys) + Calendari viu webcal:// sincronitzat automàticament amb Google Calendar o Apple Calendar.
-  ★ Visió Roja OLED (#000) il·limitada i automàtica al vespre + accés ràpid a la cortina d’Android.
-  ★ Llanterna per doble gir de canell (fins i tot amb pantalla apagada) + accés ràpid Android.
-  ★ Brúixola 3D + Inclinòmetre il·limitats, Radar «Pròxima Nit Màgica» (caps de setmana), previsió 7 dies, Calendari mensual il·limitat, arc 5 dies i mode En Viu.
-  ★ Llocs il·limitats, targetes Stories 9:16, Widgets Android (4×1 i 2×2) i barra fixa silenciosa d’1 línia.
+  ★ Informe evolutiu per trams de la sortida + Relleu real automàtic (DEM 30 m).
+  ★ Planificador 30 min–8 h, rutes .gpx/Wikiloc en qualsevol data futura i doble avís al calendari.
+  ★ Cercador d’Efemèrides complet (2–10 anys) + Calendari viu webcal://.
+  ★ Vermell OLED (#000) il·limitat i automàtic + Llanterna per doble gir de canell amb regulació d’intensitat via Volum +/−.
+  ★ Brúixola 3D + Inclinòmetre il·limitats, Radar «Pròxima Nit Màgica», previsió 7 dies, Calendari mensual il·limitat, arc 5 dies, Stories 9:16 i Widgets Android.
 
   Sense anuncis. 100% privada. 8 idiomes.
   ```
@@ -84,8 +79,8 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 
 - **Title (30/30):**
   `MoonWalker: Night Hike Planner`
-- **Short description (78/80):**
-  `Hike by moonlight: Moon Score, live eclipses, GPX routes & OLED red vision.`
+- **Short description (79/80):**
+  `Natural moonlight & sky planner for night hikes, eclipses, GPX & OLED red mode.`
 - **Full description:**
   ```text
   Human eyes have remarkable natural night vision: under bright moonlight and clear skies, you can often hike and navigate trails with little or no headlamp.
@@ -125,8 +120,8 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 
 - **Title (30/30):**
   `MoonWalker: Night Hike Planner`
-- **Short description (78/80):**
-  `Walk by moonlight: Moon Score, live eclipses, GPX routes & OLED red vision.`
+- **Short description (79/80):**
+  `Natural moonlight & sky planner for night walks, eclipses, GPX & OLED red mode.`
 - **Full description:**
   *(Same structure as `en-US` with British spelling: `optimised`, `customised`, `favourite`, `metres` — ready to paste directly into `en-GB`.)*
 
@@ -137,7 +132,7 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 - **Titre (29/30):**
   `MoonWalker: Rando sous la Lune`
 - **Description courte (78/80):**
-  `Marchez sous la Lune sans frontale : Score, éclipses, GPX et vision rouge.`
+  `Lumière lunaire et météo réelle pour vos sorties nocturnes, éclipses et GPX.`
 - **Description complète:**
   ```text
   L’œil humain possède une étonnante vision nocturne : sous une belle Lune et un ciel dégagé, on peut souvent marcher sur les sentiers avec peu ou pas de lampe frontale.
@@ -172,7 +167,7 @@ Textos completamente renovados para maximizar instalaciones y conversión a Pro 
 - **Titel (29/30):**
   `MoonWalker: Mond-Nachtwandern`
 - **Kurzbeschreibung (79/80):**
-  `Wandern im Mondlicht: Moon Score, Finsternisse, GPX-Routen & OLED-Rotlicht.`
+  `Echtes Mondlicht & Himmelsplaner für Nachttouren, Finsternisse, GPX & Rotlicht.`
 - **Vollständige Beschreibung:**
   ```text
   Das menschliche Auge besitzt ein erstaunliches Nachtsehen: Bei hellem Mondlicht und klarem Himmel kannst du viele Wege mit wenig oder ganz ohne Stirnlampe gehen.

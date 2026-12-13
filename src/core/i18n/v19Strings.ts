@@ -29,6 +29,7 @@ export interface V19Strings {
   readonly statusDawnRising: string;
   readonly statusDuskFalling: string;
   readonly statusDaytimeNoMoon: string;
+  readonly ringDashExplainer: string;
   readonly headlampBadges: Record<HeadlampSupportLevel, string>;
   readonly headlampGuidance: Record<HeadlampSupportLevel, string>;
 }
@@ -58,6 +59,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Amanecer · claridad en aumento',
     statusDuskFalling: 'Anochecer · claridad en descenso',
     statusDaytimeNoMoon: 'Luz diurna · Luna bajo el horizonte',
+    ringDashExplainer:
+      'El guion (—) aparece cuando no hay datos o cuando la Luna está bajo el horizonte de día: no afecta a la luz natural nocturna ni es visible en el cielo.',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatorio',
@@ -97,6 +100,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Alba · claredat en augment',
     statusDuskFalling: 'Capvespre · claredat en descens',
     statusDaytimeNoMoon: 'Llum diürna · Lluna sota l’horitzó',
+    ringDashExplainer:
+      'El guió (—) apareix quan no hi ha dades o quan la Lluna és sota l’horitzó de dia: no afecta la llum natural nocturna ni és visible al cel.',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatori',
@@ -136,6 +141,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Dawn · natural light rising',
     statusDuskFalling: 'Dusk · natural light fading',
     statusDaytimeNoMoon: 'Daylight · Moon below horizon',
+    ringDashExplainer:
+      'A dash (—) appears when data is unavailable or when the Moon is below the horizon in daylight: it neither affects night light nor is visible in the sky.',
     headlampBadges: {
       essential_dark: 'Headlamp essential',
       mandatory_starlight: 'Headlamp required',
@@ -175,6 +182,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Aube · clarté en hausse',
     statusDuskFalling: 'Crépuscule · clarté en baisse',
     statusDaytimeNoMoon: 'Jour · Lune sous l’horizon',
+    ringDashExplainer:
+      'Le tiret (—) s’affiche sans données ou lorsque la Lune est sous l’horizon de jour : elle n’affecte pas la lumière nocturne et n’est pas visible.',
     headlampBadges: {
       essential_dark: 'Frontale indispensable',
       mandatory_starlight: 'Frontale obligatoire',
@@ -214,6 +223,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Morgendämmerung · Licht nimmt zu',
     statusDuskFalling: 'Abenddämmerung · Licht nimmt ab',
     statusDaytimeNoMoon: 'Tageslicht · Mond unter Horizont',
+    ringDashExplainer:
+      'Der Strich (—) erscheint ohne Daten oder wenn der Mond tagsüber unter dem Horizont steht und weder das Nachtlicht beeinflusst noch sichtbar ist.',
     headlampBadges: {
       essential_dark: 'Stirnlampe zwingend',
       mandatory_starlight: 'Stirnlampe nötig',
@@ -253,6 +264,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: 'Daggry · naturlig lys øker',
     statusDuskFalling: 'Skumring · naturlig lys avtar',
     statusDaytimeNoMoon: 'Dagslys · Månen under horisonten',
+    ringDashExplainer:
+      'Strek (—) vises når data mangler eller når Månen er under horisonten om dagen og verken påvirker nattlys eller er synlig.',
     headlampBadges: {
       essential_dark: 'Hodelykt helt nødvendig',
       mandatory_starlight: 'Hodelykt påkrevd',
@@ -291,6 +304,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: '黎明 · 自然光增强中',
     statusDuskFalling: '黄昏 · 自然光减弱中',
     statusDaytimeNoMoon: '日光 · 月亮在地平线以下',
+    ringDashExplainer:
+      '当缺少数据或白天月亮位于地平线以下（既不可见也不影响夜间自然光）时显示短横线（—）。',
     headlampBadges: {
       essential_dark: '必须全程开灯',
       mandatory_starlight: '需要开启头灯',
@@ -329,6 +344,8 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDawnRising: '夜明け · 自然光が増加中',
     statusDuskFalling: '夕暮れ · 自然光が減少中',
     statusDaytimeNoMoon: '日中 · 月は地平線下',
+    ringDashExplainer:
+      'データがない場合や、日中で月が地平線下にあり夜間の自然光にも視認性にも影響しない場合に「—」を表示します。',
     headlampBadges: {
       essential_dark: 'ライト常時必須',
       mandatory_starlight: 'ライト点灯必須',

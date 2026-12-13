@@ -1521,6 +1521,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         customSection: dv.isTwilight ? (
           <NaturalNightLightPanel light={currentNaturalLight} moonBelowHorizon={false} />
         ) : undefined,
+        customSectionPosition: dv.isTwilight ? 'top' : 'bottom',
         bodyText: `${dv.description} ${v12.scoreZoomDayPhysicsNote}`,
       });
       return;
@@ -1569,6 +1570,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ];
 
     const isBelowMoonNight = current.moon.position.altitudeDeg <= 0 && !naturalLight.isDayOrBrightTwilight;
+    const contextRows = isDaytimeNoMoonNow
+      ? [
+          {
+            label: t.common.sunWord,
+            value: formatAltitudeDeg(current.moon.sunAltitudeDeg),
+            highlight: true,
+          },
+          {
+            label: v12.scoreZoomAltitude,
+            value: formatAltitudeDeg(current.moon.position.altitudeDeg),
+          },
+          {
+            label: v12.scoreZoomClearSky,
+            value: hasRealWeatherNow ? skyObsLabel : v12.noWeatherDataShort,
+          },
+        ]
+      : isTwilightNoMoonNow
+        ? [
+            {
+              label: t.common.sunWord,
+              value: formatAltitudeDeg(current.moon.sunAltitudeDeg),
+              highlight: true,
+            },
+            {
+              label: v12.scoreZoomClearSky,
+              value: hasRealWeatherNow ? skyObsLabel : v12.noWeatherDataShort,
+            },
+            {
+              label: v12.scoreZoomAtmosphere,
+              value: hasRealWeatherNow
+                ? current.weather.visibilityMeters < 4000
+                  ? v12.airClarityFog
+                  : current.weather.visibilityMeters < 10_000
+                    ? v12.airClarityHaze
+                    : v12.airClarityClear
+                : v12.noWeatherDataShort,
+            },
+          ]
+        : rows;
+
     openZoom({
       title: isDaytimeNoMoonNow ? v12.scoreZoomDayTitle : v12.scoreZoomNightTitle,
       badge: isTwilightNoMoonNow
@@ -1590,25 +1631,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           : isBelowMoonNight
             ? `${formatOptimalLightPercent(naturalLight.totalOptimalRefPercent)} ${v19.ringStarlightUnit}`
             : `${current.score} / 100`,
-      rows,
+      rows: contextRows,
       customSection: isDaytimeNoMoonNow ? undefined : (
         <NaturalNightLightPanel
           light={naturalLight}
           moonBelowHorizon={current.moon.position.altitudeDeg <= 0}
         />
       ),
-      bodyText: `${vetoMessage ? `${vetoMessage}. ` : ''}${
-        hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
-      }`,
+      customSectionPosition: 'top',
+      bodyText: isDaytimeNoMoonNow
+        ? v19.ringDashExplainer
+        : `${vetoMessage ? `${vetoMessage}. ` : ''}${
+            hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
+          }`,
     });
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div className="mw-home-grid">
       {/* BLOQUE 0: Cabecera + Estado + Ventana Óptima Lunar™ */}
       <section
         ref={blockTopRef}
-        style={{ display: 'flex', flexDirection: 'column', gap: '10px', scrollMarginTop: '10px' }}
+        className="mw-home-top"
       >
       {/* Header: Selector de ubicación + Tour (?) + Actualizar + Toggle Visión Nocturna */}
       <header
@@ -4070,6 +4114,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {pageNeedsScroll && (
       <div
         ref={railRef}
+        className="mw-scroll-rail"
         onPointerDown={handleRailPointerDown}
         onPointerMove={handleRailPointerMove}
         onPointerUp={handleRailPointerUp}

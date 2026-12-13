@@ -4,7 +4,10 @@ import {
   buildWebcalEphemeridesUrl,
   parseMoonWalkerDeepLink,
 } from '@/core/utils/deepLink';
-import { parseSharedRouteText } from '@/core/utils/externalRouteResolver';
+import {
+  extractDurationMinutesFromText,
+  parseSharedRouteText,
+} from '@/core/utils/externalRouteResolver';
 import {
   buildCustomWalkIcsContent,
   calculateFeelsLikeC,
@@ -134,5 +137,27 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     const formatted = formatWindWithDirection(3.5, 'kmh', 45, 'es');
     expect(formatted).toContain('↙');
     expect(formatted).toContain('NE');
+  });
+
+  it('extrae y redondea a pasos de 15 min la duración de rutas de Wikiloc/Komoot/AllTrails y marcas <time> en GPX', () => {
+    expect(extractDurationMinutesFromText('Matagalls · 2 h 38 min · 11 km')).toBe(165);
+    expect(extractDurationMinutesFromText('Komoot Tour 03:20 h https://www.komoot.com/tour/123')).toBe(195);
+    expect(extractDurationMinutesFromText('{"duration":"PT2H44M"}')).toBe(165);
+    expect(extractDurationMinutesFromText('Ruta corta 85 min')).toBe(90);
+
+    const parsedShared = parseSharedRouteText(
+      '¡Mira esta ruta en Wikiloc! Pedraforca (3 h 10 min) https://es.wikiloc.com/rutas-senderismo/pedraforca-999999',
+    );
+    expect(parsedShared.inlineDurationMinutes).toBe(195);
+
+    const gpxWithTimes = `<?xml version="1.0" encoding="UTF-8"?>
+      <gpx version="1.1"><trk><name>Ruta Crono</name><trkseg>
+        <trkpt lat="41.770" lon="2.380"><ele>1000</ele><time>2026-12-13T19:00:00Z</time></trkpt>
+        <trkpt lat="41.785" lon="2.390"><ele>1240</ele><time>2026-12-13T21:22:00Z</time></trkpt>
+      </trkseg></trk></gpx>`;
+    const parsedGpx = parseGpxXml(gpxWithTimes);
+    expect(parsedGpx).not.toBeNull();
+    // 2h 22m = 142 min -> redondeo a 15 min = 135 min
+    expect(parsedGpx!.estimatedDurationMinutes).toBe(135);
   });
 });

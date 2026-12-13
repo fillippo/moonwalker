@@ -1,21 +1,34 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# MoonWalker R8 / ProGuard rules (release obfuscation safe for Capacitor + Google Play Billing)
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep Capacitor bridge, plugins, and @PluginMethod reflection entrypoints
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
+-keep class com.getcapacitor.** { *; }
+-keep class ee.forgr.capacitor_inappbrowser.** { *; }
+-keep class ee.forgr.nativepurchases.** { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Google Play Billing & AndroidX components invoked by reflection
+-keep class com.android.billingclient.** { *; }
+-keep class com.google.android.gms.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep MoonWalker Android manifest entrypoints (Activity, Services, Widgets, Tiles, Plugin)
+-keep class com.alvarvaillo.moonwalker.MainActivity { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerNativePlugin { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerTorchGestureService { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerTorchTileService { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerRedModeTileService { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerCompactWidgetProvider { *; }
+-keep class com.alvarvaillo.moonwalker.MoonWalkerCardWidgetProvider { *; }
+
+# Keep WebView JS interface methods
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Preserve line numbers for Crashlytics / Play Console crash reports without leaking filenames
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

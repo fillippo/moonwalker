@@ -24,6 +24,76 @@ export interface ParsedSharedRouteText {
   readonly sourceLabel: string;
   readonly cleanTitle: string;
   readonly inlineCoords?: { lat: number; lon: number };
+  /** Duración explícita detectada en el texto compartido (redondeada a pasos de 15 min, 30..480) */
+  readonly inlineDurationMinutes?: number;
+}
+
+/**
+ * Redondea cualquier duración de excursión a bloques prácticos de 15 min (rango 30 min – 8 h).
+ */
+export function roundActivityDurationMinutes(rawMinutes: number): number {
+  return Math.max(30, Math.min(480, Math.round(rawMinutes / 15) * 15));
+}
+
+/**
+ * Extrae una duración explícita (Wikiloc, Komoot, AllTrails, Strava, JSON-LD ISO-8601)
+ * y la redondea a pasos de 15 min para preconfigurar la actividad nocturna.
+ */
+export function extractDurationMinutesFromText(input: string): number | undefined {
+  if (!input) return undefined;
+
+  // 1) ISO-8601 duration (ej. PT2H35M, PT3H, PT95M)
+  const isoMatch = input.match(/\bPT(?:(\d{1,2})H)?(?:(\d{1,3})M)?(?:\d{1,2}S)?\b/i);
+  if (isoMatch && (isoMatch[1] || isoMatch[2])) {
+    const mins = (Number(isoMatch[1] ?? 0) * 60) + Number(isoMatch[2] ?? 0);
+    if (mins >= 15 && mins <= 720) return roundActivityDurationMinutes(mins);
+  }
+
+  // 2) Horas + minutos ("2 h 35 min", "2h 45m", "3 horas 15 minutos", "2h30")
+  const hmMatch = input.match(
+    /\b(\d{1,2})\s*(?:horas?|hrs?|h)\s*(?:y\s*)?(\d{1,2})\s*(?:minutos?|mins?|m)?\b/i,
+  );
+  if (hmMatch) {
+    const h = Number(hmMatch[1]);
+    const m = Number(hmMatch[2]);
+    if (h <= 12 && m < 60) {
+      const total = h * 60 + m;
+      if (total >= 15 && total <= 720) return roundActivityDurationMinutes(total);
+    }
+  }
+
+  // 3) Formato reloj con unidad de duración ("03:20 h", "2:45 hrs", "02:30:00")
+  const clockMatch =
+    input.match(/\b(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*(?:horas?|hrs?|h)\b/i) ??
+    input.match(/(?:duraci[oó]n|tiempo|duration|time|moving\s*time)[^0-9]{0,16}(\d{1,2}):([0-5]\d)\b/i);
+  if (clockMatch) {
+    const h = Number(clockMatch[1]);
+    const m = Number(clockMatch[2]);
+    if (h <= 12) {
+      const total = h * 60 + m;
+      if (total >= 15 && total <= 720) return roundActivityDurationMinutes(total);
+    }
+  }
+
+  // 4) Horas decimales o enteras ("2,5 h", "3.5 horas", "2 h")
+  const hoursOnlyMatch = input.match(/\b(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:horas?|hrs?|h)\b/i);
+  if (hoursOnlyMatch) {
+    const hours = Number(hoursOnlyMatch[1].replace(',', '.'));
+    if (Number.isFinite(hours) && hours >= 0.4 && hours <= 12) {
+      return roundActivityDurationMinutes(hours * 60);
+    }
+  }
+
+  // 5) Solo minutos ("145 min", "90 minutos")
+  const minsOnlyMatch = input.match(/\b(\d{2,3})\s*(?:minutos?|mins?|min)\b/i);
+  if (minsOnlyMatch) {
+    const mins = Number(minsOnlyMatch[1]);
+    if (Number.isFinite(mins) && mins >= 20 && mins <= 720) {
+      return roundActivityDurationMinutes(mins);
+    }
+  }
+
+  return undefined;
 }
 
 function detectSourceApp(url?: string, rawText = ''): {
@@ -102,6 +172,7 @@ export function parseSharedRouteText(text: string, subject = ''): ParsedSharedRo
   const url = urlMatch ? urlMatch[0].replace(/[),.;!?]+$/, '') : undefined;
   const { app, label } = detectSourceApp(url, combined);
   const inlineCoords = extractInlineCoords(combined);
+  const inlineDurationMinutes = extractDurationMinutesFromText(combined);
   const cleaned = cleanRouteTitle(subject || text) || cleanRouteTitle(text) || titleFromUrlSlug(url) || label;
 
   return {
@@ -110,6 +181,7 @@ export function parseSharedRouteText(text: string, subject = ''): ParsedSharedRo
     sourceLabel: label,
     cleanTitle: cleaned,
     inlineCoords,
+    inlineDurationMinutes,
   };
 }
 
@@ -123,10 +195,12 @@ function resolveRouteApiBase(): string {
 interface WorkerResolvePayload {
   finalUrl?: string;
   title?: string | null;
+  description?: string | null;
   lat?: number | null;
   lon?: number | null;
   distanceKm?: number | null;
   elevationGainM?: number | null;
+  durationMinutes?: number | null;
 }
 
 /**
@@ -145,6 +219,7 @@ export async function resolveSharedExternalRoute(
   let lon: number | null = parsed.inlineCoords?.lon ?? null;
   let distanceKm: number | undefined;
   let elevationGainM: number | undefined;
+  let remoteDurationMinutes: number | undefined;
   let locationNeedsConfirm = false;
 
   // Nivel 1: resolver URL vía Cloudflare Worker (/api/resolve-route)
@@ -173,6 +248,11 @@ export async function resolveSharedExternalRoute(
         }
         if (typeof data.elevationGainM === 'number' && data.elevationGainM > 0) {
           elevationGainM = data.elevationGainM;
+        }
+        if (typeof data.durationMinutes === 'number' && data.durationMinutes >= 15) {
+          remoteDurationMinutes = roundActivityDurationMinutes(data.durationMinutes);
+        } else if (data.description) {
+          remoteDurationMinutes = extractDurationMinutesFromText(data.description);
         }
       }
     } catch {
@@ -206,10 +286,11 @@ export async function resolveSharedExternalRoute(
   const finalLat = lat ?? fallbackLocation.latitude;
   const finalLon = lon ?? fallbackLocation.longitude;
 
-  let estimatedDurationMinutes: number | undefined;
-  if (distanceKm !== undefined) {
+  let estimatedDurationMinutes: number | undefined =
+    parsed.inlineDurationMinutes ?? remoteDurationMinutes;
+  if (estimatedDurationMinutes === undefined && distanceKm !== undefined) {
     const rawHours = distanceKm / 3.8 + (elevationGainM ?? 0) / 500;
-    estimatedDurationMinutes = Math.max(30, Math.min(480, Math.round((rawHours * 60) / 15) * 15));
+    estimatedDurationMinutes = roundActivityDurationMinutes(rawHours * 60);
   }
 
   return {

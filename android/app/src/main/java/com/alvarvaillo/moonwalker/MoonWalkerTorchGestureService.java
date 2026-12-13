@@ -28,6 +28,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import androidx.annotation.Nullable;
@@ -48,7 +49,11 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     public static final String ACTION_BRIGHTNESS_DOWN = "com.alvarvaillo.moonwalker.ACTION_TORCH_BRIGHTNESS_DOWN";
     public static final String ACTION_BRIGHTNESS_UP = "com.alvarvaillo.moonwalker.ACTION_TORCH_BRIGHTNESS_UP";
 
-    /** Ventana de 10 s tras encender la linterna (o pulsar Vol +/-) para graduar intensidad con botones de volumen */
+    private static final String ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
+    private static final String EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE";
+    private static final String EXTRA_VOLUME_STREAM_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE";
+
+    /** Ventana deslizante de 10 s tras encender la linterna (o desde la última pulsación Vol +/-) */
     private static final long VOLUME_DIMMER_WINDOW_MS = 10_000L;
     private static final int[] BRIGHTNESS_STEPS = new int[] { 15, 35, 60, 85, 100 };
 
@@ -83,18 +88,27 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static volatile boolean serviceRunning = false;
     private static volatile int torchBrightnessPercent = 100;
     private static volatile boolean volumeDimmerActive = false;
-    private static volatile long volumeDimmerExpiresAtMs = 0L;
+    private static volatile long volumeDimmerExpiresAtElapsedMs = 0L;
+    private static volatile long lastTorchTurnOnElapsedMs = 0L;
+    private static volatile long ignoreVolumeBroadcastUntilElapsedMs = 0L;
+    private static volatile long lastVolumeStepElapsedMs = 0L;
     private static volatile MoonWalkerTorchGestureService activeInstance = null;
 
     private MediaSession volumeMediaSession;
     private VolumeProvider volumeProvider;
+    private AudioTrack silentLoopTrack;
+    private boolean volumeReceiverRegistered = false;
+    private int savedMusicVolume = -1;
+    private int anchorMusicVolume = -1;
 
     public static boolean isServiceActive() {
         return serviceRunning;
     }
 
     public static boolean isVolumeDimmerActive() {
-        return volumeDimmerActive && torchEnabledState && System.currentTimeMillis() < volumeDimmerExpiresAtMs;
+        return volumeDimmerActive
+            && torchEnabledState
+            && SystemClock.elapsedRealtime() < volumeDimmerExpiresAtElapsedMs;
     }
 
     public static int getTorchBrightnessPercent() {
@@ -103,10 +117,11 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
     /**
      * Permite a MainActivity delegar pulsaciones de Volumen +/- cuando la app está en primer plano
-     * durante la ventana activa de 10 s de graduación de linterna.
+     * durante la ventana deslizante activa de 10 s de graduación de linterna.
      */
     public static boolean handleForegroundVolumeKey(Context context, int direction) {
         if (!isVolumeDimmerActive()) return false;
+        ignoreVolumeBroadcastUntilElapsedMs = SystemClock.elapsedRealtime() + 260L;
         MoonWalkerTorchGestureService svc = activeInstance;
         if (svc != null) {
             svc.mainHandler.post(() -> svc.stepTorchBrightness(direction > 0 ? 1 : -1));
@@ -119,6 +134,10 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         @Override
         public void onTorchModeChanged(String cameraId, boolean enabled) {
             if (cameraId != null && cameraId.equals(rearFlashCameraId)) {
+                // Evitar que un evento transitorio < 200 ms al cambiar nivel apague la ventana de 10 s
+                if (!enabled && (SystemClock.elapsedRealtime() - lastTorchTurnOnElapsedMs) < 220L) {
+                    return;
+                }
                 torchEnabledState = enabled;
                 if (!enabled) {
                     mainHandler.post(() -> {
@@ -127,6 +146,29 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                     });
                 }
             }
+        }
+    };
+
+    private final BroadcastReceiver volumeChangeReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !ACTION_VOLUME_CHANGED.equals(intent.getAction())) return;
+            if (!isVolumeDimmerActive()) return;
+            int streamType = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1);
+            if (streamType != AudioManager.STREAM_MUSIC) return;
+            long now = SystemClock.elapsedRealtime();
+            if (now < ignoreVolumeBroadcastUntilElapsedMs) return;
+
+            int newVol = intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1);
+            if (newVol < 0 || anchorMusicVolume < 0) return;
+            if (newVol == anchorMusicVolume) return;
+
+            int delta = newVol > anchorMusicVolume ? 1 : -1;
+            restoreMusicVolumeToAnchor();
+
+            if (now - lastVolumeStepElapsedMs < 85L) return;
+            lastVolumeStepElapsedMs = now;
+            mainHandler.post(() -> stepTorchBrightness(delta));
         }
     };
 
@@ -177,6 +219,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     @Override
     public void onCreate() {
         super.onCreate();
+        activeInstance = this;
         cameraManager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
         rearFlashCameraId = findRearFlashCameraId(cameraManager);
         if (cameraManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -396,6 +439,9 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 scheduleIdleAutoStop();
                 boolean nextState = !torchEnabledState;
                 if (setTorchSafe(cameraManager, rearFlashCameraId, nextState, torchBrightnessPercent)) {
+                    if (nextState) {
+                        lastTorchTurnOnElapsedMs = SystemClock.elapsedRealtime();
+                    }
                     torchEnabledState = nextState;
                     vibrateConfirmation(this, nextState);
                     if (nextState) {
@@ -422,6 +468,9 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         String camId = findRearFlashCameraId(cm);
         boolean next = !torchEnabledState;
         if (setTorchSafe(cm, camId, next, torchBrightnessPercent)) {
+            if (next) {
+                lastTorchTurnOnElapsedMs = SystemClock.elapsedRealtime();
+            }
             torchEnabledState = next;
             vibrateConfirmation(context, next);
             MoonWalkerTorchGestureService svc = activeInstance;
@@ -547,18 +596,131 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     }
 
     /**
-     * Activa durante 10 segundos una MediaSession remota silenciosa para recibir pulsaciones
-     * físicas de Volumen (+ / -) incluso con la pantalla apagada y graduar el LED en 5 niveles.
-     * Solo se activa en Android 13+ con hardware regulable y se libera automáticamente tras 10 s.
+     * Activa una ventana deslizante de 10 segundos (se reinicia con cada pulsación de Volumen +/-)
+     * para graduar la intensidad LED en 5 niveles incluso con la pantalla apagada y bloqueada.
+     *
+     * Estrategia dual fiable en HyperOS / OneUI / AOSP (Android 13-16):
+     * - Si no hay música sonando: mantiene un AudioTrack de silencio absoluto (ceros) en bucle
+     *   exclusivamente durante esos 10 s + receptor VOLUME_CHANGED_ACTION que lee el salto +/-1
+     *   y restaura al instante el volumen original del usuario al expirar los 10 s.
+     * - Si ya hay música sonando: respeta el audio del usuario y usa MediaSession remota + botones
+     *   de notificación / primer plano sin interrumpir la reproducción.
      */
     private void activateVolumeDimmerWindow() {
         if (!torchEnabledState || getTorchMaxStrengthLevel(this) <= 1) {
             refreshNotification();
             return;
         }
+
+        // Activar ventana deslizante primero (independiente de si el OEM restringe MediaSession)
+        volumeDimmerActive = true;
+        volumeDimmerExpiresAtElapsedMs = SystemClock.elapsedRealtime() + VOLUME_DIMMER_WINDOW_MS;
+        mainHandler.removeCallbacks(volumeDimmerTimeoutTask);
+        mainHandler.postDelayed(volumeDimmerTimeoutTask, VOLUME_DIMMER_WINDOW_MS);
+
+        boolean musicPlaying = false;
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            musicPlaying = (am != null && am.isMusicActive());
+        } catch (Exception ignored) {
+            musicPlaying = false;
+        }
+
+        if (!musicPlaying) {
+            startSilentLoopAndVolumeReceiver();
+        } else {
+            startRemoteMediaSessionFallback();
+        }
+
+        refreshNotification();
+    }
+
+    private void startSilentLoopAndVolumeReceiver() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                if (savedMusicVolume < 0) {
+                    savedMusicVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                }
+                int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                if (maxVol >= 2) {
+                    int targetAnchor = savedMusicVolume;
+                    if (targetAnchor <= 0) targetAnchor = 1;
+                    else if (targetAnchor >= maxVol) targetAnchor = maxVol - 1;
+                    anchorMusicVolume = targetAnchor;
+                    if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != anchorMusicVolume) {
+                        ignoreVolumeBroadcastUntilElapsedMs = SystemClock.elapsedRealtime() + 260L;
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, anchorMusicVolume, 0);
+                    }
+                }
+            }
+
+            if (!volumeReceiverRegistered) {
+                IntentFilter vf = new IntentFilter(ACTION_VOLUME_CHANGED);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(volumeChangeReceiver, vf, Context.RECEIVER_EXPORTED);
+                } else {
+                    registerReceiver(volumeChangeReceiver, vf);
+                }
+                volumeReceiverRegistered = true;
+            }
+
+            if (silentLoopTrack == null) {
+                int sampleRate = 8000;
+                int numSamples = 1600; // 200 ms de ceros en bucle silencioso durante los 10 s
+                byte[] silence = new byte[numSamples * 2];
+                int minBuf = AudioTrack.getMinBufferSize(
+                    sampleRate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT
+                );
+                int bufSize = Math.max(minBuf, silence.length);
+                AudioTrack track = new AudioTrack.Builder()
+                    .setAudioAttributes(
+                        new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(bufSize)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build();
+                track.write(silence, 0, silence.length);
+                track.setLoopPoints(0, numSamples, -1);
+                track.play();
+                silentLoopTrack = track;
+            }
+        } catch (Exception ignored) {
+            // Si el dispositivo restringe AudioTrack, mantener fallback de MediaSession + primer plano
+            startRemoteMediaSessionFallback();
+        }
+    }
+
+    private void restoreMusicVolumeToAnchor() {
+        if (anchorMusicVolume < 0) return;
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) != anchorMusicVolume) {
+                ignoreVolumeBroadcastUntilElapsedMs = SystemClock.elapsedRealtime() + 260L;
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, anchorMusicVolume, 0);
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
+    private void startRemoteMediaSessionFallback() {
         try {
             if (volumeMediaSession == null) {
                 volumeMediaSession = new MediaSession(this, "MoonWalkerTorchDimmer");
+                volumeMediaSession.setCallback(new MediaSession.Callback() {});
                 int initialIdx = nearestStepIndex(torchBrightnessPercent);
                 volumeProvider = new VolumeProvider(
                     VolumeProvider.VOLUME_CONTROL_RELATIVE,
@@ -581,26 +743,49 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
                 volumeProvider.setCurrentVolume(nearestStepIndex(torchBrightnessPercent));
             }
             volumeMediaSession.setActive(true);
-            volumeDimmerActive = true;
-            volumeDimmerExpiresAtMs = System.currentTimeMillis() + VOLUME_DIMMER_WINDOW_MS;
-
-            // Pequeño pulso silencioso de 20 ms solo si no hay música reproduciéndose, para que
-            // Android 13-16 enrute los botones de Volumen con pantalla apagada a esta sesión.
-            playSilentRoutingNudgeIfIdle();
-
-            mainHandler.removeCallbacks(volumeDimmerTimeoutTask);
-            mainHandler.postDelayed(volumeDimmerTimeoutTask, VOLUME_DIMMER_WINDOW_MS);
-            refreshNotification();
         } catch (Exception ignored) {
-            volumeDimmerActive = false;
-            refreshNotification();
+            // No cancelar volumeDimmerActive: primer plano y notificación siguen funcionando
         }
     }
 
     private void deactivateVolumeDimmerWindow() {
         mainHandler.removeCallbacks(volumeDimmerTimeoutTask);
         volumeDimmerActive = false;
-        volumeDimmerExpiresAtMs = 0L;
+        volumeDimmerExpiresAtElapsedMs = 0L;
+
+        if (volumeReceiverRegistered) {
+            try {
+                unregisterReceiver(volumeChangeReceiver);
+            } catch (Exception ignored) {
+                // ignore
+            }
+            volumeReceiverRegistered = false;
+        }
+
+        if (silentLoopTrack != null) {
+            try {
+                silentLoopTrack.stop();
+                silentLoopTrack.release();
+            } catch (Exception ignored) {
+                // ignore
+            }
+            silentLoopTrack = null;
+        }
+
+        if (savedMusicVolume >= 0) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) != savedMusicVolume) {
+                    ignoreVolumeBroadcastUntilElapsedMs = SystemClock.elapsedRealtime() + 260L;
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, savedMusicVolume, 0);
+                }
+            } catch (Exception ignored) {
+                // ignore
+            }
+            savedMusicVolume = -1;
+            anchorMusicVolume = -1;
+        }
+
         if (volumeMediaSession != null) {
             try {
                 volumeMediaSession.setActive(false);
@@ -619,6 +804,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         int nextIdx = Math.max(0, Math.min(BRIGHTNESS_STEPS.length - 1, curIdx + delta));
         boolean hitBoundary = (nextIdx == curIdx);
         torchBrightnessPercent = BRIGHTNESS_STEPS[nextIdx];
+        lastTorchTurnOnElapsedMs = SystemClock.elapsedRealtime();
         setTorchSafe(cameraManager, rearFlashCameraId, true, torchBrightnessPercent);
         if (volumeProvider != null) {
             try {
@@ -629,67 +815,13 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         }
         vibrateStep(this, hitBoundary);
 
-        // Reiniciar ventana de 10 s con cada pulsación de volumen
+        // Reiniciar timeout deslizante de 10 s desde la última pulsación de volumen
         if (volumeDimmerActive) {
-            volumeDimmerExpiresAtMs = System.currentTimeMillis() + VOLUME_DIMMER_WINDOW_MS;
+            volumeDimmerExpiresAtElapsedMs = SystemClock.elapsedRealtime() + VOLUME_DIMMER_WINDOW_MS;
             mainHandler.removeCallbacks(volumeDimmerTimeoutTask);
             mainHandler.postDelayed(volumeDimmerTimeoutTask, VOLUME_DIMMER_WINDOW_MS);
         }
         refreshNotification();
-    }
-
-    private void playSilentRoutingNudgeIfIdle() {
-        try {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (am != null && am.isMusicActive()) return;
-        } catch (Exception ignored) {
-            // continuar sin interferir
-        }
-        new Thread(() -> {
-            AudioTrack track = null;
-            try {
-                int sampleRate = 8000;
-                int numSamples = 160; // 20 ms de silencio absoluto (ceros)
-                byte[] silence = new byte[numSamples * 2];
-                int minBuf = AudioTrack.getMinBufferSize(
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT
-                );
-                int bufSize = Math.max(minBuf, silence.length);
-                track = new AudioTrack.Builder()
-                    .setAudioAttributes(
-                        new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        new AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(bufSize)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build();
-                track.write(silence, 0, silence.length);
-                track.play();
-                Thread.sleep(30L);
-            } catch (Exception ignored) {
-                // Silencioso en caso de restricción de audio del fabricante
-            } finally {
-                if (track != null) {
-                    try {
-                        track.stop();
-                        track.release();
-                    } catch (Exception ignored2) {
-                        // ignore
-                    }
-                }
-            }
-        }).start();
     }
 
     private static void vibrateStep(Context context, boolean hitBoundary) {

@@ -171,10 +171,9 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
       }}
     >
       <div
+        className="mw-moon-hero-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%',
-          maxWidth: '420px',
           maxHeight: '90vh',
           overflowY: 'auto',
           borderRadius: '26px',
@@ -246,6 +245,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
           </button>
         </div>
 
+        <div className="mw-moon-hero-grid">
         {/* Escenario central protagonista: Luna en gran formato */}
         <div
           style={{
@@ -407,6 +407,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
           )}
         </div>
 
+        <div className="mw-moon-hero-details">
         {/* Matriz 2x2 de información principal del momento lunar */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           {/* 1. Luz lunar & Score */}
@@ -654,6 +655,8 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               {airClarityText}
             </strong>
           </span>
+        </div>
+        </div>
         </div>
 
         <div

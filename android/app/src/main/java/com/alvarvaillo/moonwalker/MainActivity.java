@@ -78,17 +78,23 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-            if (MoonWalkerTorchGestureService.handleForegroundVolumeKey(this, 1)) {
-                return true;
-            }
-        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (MoonWalkerTorchGestureService.handleForegroundVolumeKey(this, -1)) {
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null) {
+            int keyCode = event.getKeyCode();
+            if (
+                (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+                    && MoonWalkerTorchGestureService.isVolumeDimmerActive()
+            ) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    MoonWalkerTorchGestureService.handleForegroundVolumeKey(
+                        this,
+                        keyCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1
+                    );
+                }
                 return true;
             }
         }
-        return super.onKeyDown(keyCode, event);
+        return super.dispatchKeyEvent(event);
     }
 
     private void dispatchRedModeIfRequested(Intent intent) {

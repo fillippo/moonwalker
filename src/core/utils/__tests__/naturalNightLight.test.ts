@@ -253,6 +253,7 @@ describe('calculateNaturalNightLight (fotometría nocturna natural)', () => {
       expect(V19_STRINGS[lang].statusDawnRising.length).toBeGreaterThan(4);
       expect(V19_STRINGS[lang].statusDuskFalling.length).toBeGreaterThan(4);
       expect(V19_STRINGS[lang].statusDaytimeNoMoon.length).toBeGreaterThan(4);
+      expect(V19_STRINGS[lang].ringDashExplainer.length).toBeGreaterThan(10);
       expect(V19_STRINGS[lang].headlampBadges.essential_dark.length).toBeGreaterThan(2);
       expect(V19_STRINGS[lang].headlampGuidance.minimal_open_terrain.length).toBeGreaterThan(5);
     }

@@ -4,12 +4,14 @@ import {
   CalendarPlus,
   ChevronDown,
   ChevronUp,
+  Clock,
   ExternalLink,
   Footprints,
   MapPin,
   Upload,
   X,
 } from 'lucide-react';
+import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -33,7 +35,9 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const clearLinkedRoute = useMoonWalkerStore((s) => s.clearLinkedRoute);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
+  const isPro = useEntitlementsStore((s) => s.isPro);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   const [expanded, setExpanded] = useState(false);
@@ -42,6 +46,18 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   if (!linkedRoute) return null;
 
   const hasProfile = Boolean(linkedRoute.elevationProfile && linkedRoute.elevationProfile.length >= 4);
+  const activeRouteDuration = linkedRoute.estimatedDurationMinutes ?? plannedDurationMinutes ?? null;
+  const quickDurations = [60, 120, 180, 240] as const;
+
+  const handleSelectQuickDuration = (mins: number) => {
+    setLinkedRoute({
+      ...linkedRoute,
+      estimatedDurationMinutes: mins,
+    });
+    if (isPro) {
+      setPlannedDurationMinutes(mins);
+    }
+  };
 
   const handleAttachGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -102,12 +118,12 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
       <div style={{ height: '48px', marginBottom: '6px' }} aria-hidden="true" />
 
       <div
+        className="mw-linked-route-fixed"
         style={{
           position: 'fixed',
           top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
           left: '50%',
           transform: 'translateX(-50%)',
-          width: 'min(calc(100% - 24px), 528px)',
           zIndex: 65,
         }}
       >
@@ -329,6 +345,58 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
               </button>
             </div>
           )}
+
+          {/* Selector rápido de duración de actividad (heredada de la ruta o ajustable en 1 toque) */}
+          <div
+            className="mw-tabular"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <Clock size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+            {quickDurations.map((mins) => {
+              const selected = activeRouteDuration === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => handleSelectQuickDuration(mins)}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '9999px',
+                    border: selected
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid var(--mw-border)',
+                    background: selected ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                    color: selected ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {formatDurationMinutes(mins)}
+                </button>
+              );
+            })}
+            {activeRouteDuration !== null && !(quickDurations as readonly number[]).includes(activeRouteDuration) && (
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                }}
+              >
+                {formatDurationMinutes(activeRouteDuration)}
+              </span>
+            )}
+          </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button

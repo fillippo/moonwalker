@@ -85,9 +85,9 @@ const SLIDES = {
   es: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · SIN ANUNCIOS · MOON SCORE',
-      title: 'Camina bajo la Luna sin frontal',
-      subtitle: 'Luna hiperrealista, clima en vivo, Score 0–100 y tu ventana óptima al instante',
+      badge: 'GRATIS · SIN ANUNCIOS · LUZ NATURAL',
+      title: 'Planifica tus salidas bajo la Luna',
+      subtitle: 'Luna hiperrealista, luz natural (Luna + estrellas), clima por capas y ventana óptima',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -176,9 +176,9 @@ const SLIDES = {
       basePrice: 'Gratis',
       baseTag: '0 anuncios · Para siempre',
       baseItems: [
-        'Moon Score 0–100 + Luna hiperrealista con clima',
-        'Simulador horario 48h + pronóstico de 3 días',
-        'Importar tracks .gpx (Wikiloc/Komoot) para hoy',
+        'Puntuación 0–100 + luz natural y guía de frontal',
+        'Luna hiperrealista con nubes, cirros, niebla y lluvia',
+        'Simulador 48h, pronóstico 3 días y rutas .gpx hoy',
         'Botón «Cómo llegar» y enviar GPS por WhatsApp',
         '1.ª efeméride astronómica + 15 min/día Rojo OLED',
       ],
@@ -187,11 +187,11 @@ const SLIDES = {
       proAlt: 'o 11,99 € pago único vitalicio',
       proTag: 'Desbloqueo total',
       proItems: [
+        'Informe evolutivo por tramos + rutas 30m–8h',
         'Eclipses solares y lunares plurianuales + webcal://',
-        'Calendario mensual completo + Radar Noche Mágica',
         'Relieve real 30m, 7 días + simulador arco 5 días',
-        'Rojo OLED ilimitado + linterna doble giro de muñeca',
-        'Tarjetas Stories 9:16, rutas 30m–8h y lugares ∞',
+        'Rojo OLED ilimitado + linterna giro con Volumen +/−',
+        'Calendario mensual, Radar mágico y lugares ∞',
       ],
       footerNote: 'Cálculo astronómico 100% offline · Funciona sin cobertura en alta montaña',
     },
@@ -199,9 +199,9 @@ const SLIDES = {
   ca: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · SENSE ANUNCIS · MOON SCORE',
-      title: 'Camina sota la Lluna sense frontal',
-      subtitle: 'Lluna hiperrealista, clima en viu, Score 0–100 i la teva finestra òptima a l’instant',
+      badge: 'GRATIS · SENSE ANUNCIS · LLUM NATURAL',
+      title: 'Planifica sortides sota la Lluna',
+      subtitle: 'Lluna hiperrealista, llum natural (Lluna + estrelles), clima i finestra òptima',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -290,7 +290,7 @@ const SLIDES = {
       basePrice: 'Gratis',
       baseTag: '0 anuncis · Per sempre',
       baseItems: [
-        'Moon Score 0–100 + Lluna hiperrealista amb clima',
+        'Puntuació 0–100 + llum natural i guia de frontal',
         'Simulador horari 48h + pronòstic de 3 dies',
         'Importar tracks .gpx (Wikiloc/Komoot) per avui',
         'Botó «Com arribar» i enviar GPS per WhatsApp',
@@ -313,9 +313,9 @@ const SLIDES = {
   en: [
     {
       file: '01_home_moon_score.png',
-      badge: 'FREE · AD-FREE · MOON SCORE',
-      title: 'Hike under moonlight, no headlamp',
-      subtitle: 'Hyperrealistic Moon, live weather, 0–100 Score & instant optimal walking window',
+      badge: 'FREE · AD-FREE · NATURAL LIGHT',
+      title: 'Plan night hikes under real moonlight',
+      subtitle: 'Hyperrealistic Moon, natural light (Moon + stars), headlamp guide & optimal window',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -427,9 +427,9 @@ const SLIDES = {
   fr: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATUIT · SANS PUB · MOON SCORE',
-      title: 'Marchez sous la Lune sans frontale',
-      subtitle: 'Lune réaliste, météo en direct, Score 0–100 et créneau optimal instantané',
+      badge: 'GRATUIT · SANS PUB · LUMIÈRE NATURELLE',
+      title: 'Planifiez vos sorties sous la Lune',
+      subtitle: 'Lune réaliste, lumière naturelle (Lune + étoiles), météo et créneau optimal',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -541,9 +541,9 @@ const SLIDES = {
   de: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · WERBEFREI · MOON SCORE',
-      title: 'Wandere im Mondlicht ohne Stirnlampe',
-      subtitle: 'Realistischer Mond, Live-Wetter, Score 0–100 & optimales Zeitfenster sofort',
+      badge: 'GRATIS · WERBEFREI · NATURLICHT',
+      title: 'Plane Nachttouren im echten Mondlicht',
+      subtitle: 'Realistischer Mond, Naturlicht (Mond + Sterne), Stirnlampen-Guide & bestes Fenster',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -656,35 +656,94 @@ const SLIDES = {
 
 const FEATURE_COPY = {
   es: {
-    pill: 'SENDERISMO NOCTURNO Y ASTRONOMÍA',
-    tagline: 'Camina bajo la Luna sin frontal. Planifica tus noches y eclipses en 3 segundos.',
-    chips: ['Moon Score 0–100', 'Eclipses 2027', 'Rutas .GPX', 'Rojo OLED #000'],
-    trust: 'Gratis sin anuncios · 100% Offline · Pro desde 3,99 €/año',
+    pill: 'LA LUNA Y ACTIVIDADES NOCTURNAS',
+    tagline: 'Luz natural real (Luna + estrellas), guía de frontal, eclipses y rutas en 3 segundos.',
+    chips: ['Puntuación 0–100', 'Luz natural + Frontal', 'Eclipses 2027', 'Rojo OLED #000'],
+    trust: 'Gratis sin anuncios · 100% Offline · Móvil, Foldable y Tablet',
   },
   ca: {
-    pill: 'SENDERISME NOCTURN I ASTRONOMIA',
-    tagline: 'Camina sota la Lluna sense frontal. Planifica nits i eclipsis en 3 segons.',
-    chips: ['Moon Score 0–100', 'Eclipsis 2027', 'Rutes .GPX', 'Vermell OLED #000'],
-    trust: 'Gratis sense anuncis · 100% Offline · Pro des de 3,99 €/any',
+    pill: 'LA LLUNA I ACTIVITATS NOCTURNES',
+    tagline: 'Llum natural real (Lluna + estrelles), guia de frontal, eclipsis i rutes en 3 segons.',
+    chips: ['Puntuació 0–100', 'Llum natural + Frontal', 'Eclipsis 2027', 'Vermell OLED #000'],
+    trust: 'Gratis sense anuncis · 100% Offline · Mòbil, Foldable i Tablet',
   },
   en: {
-    pill: 'NIGHT HIKING & MOONLIGHT PLANNER',
-    tagline: 'Hike under moonlight without a headlamp. Plan magic nights & eclipses in 3 seconds.',
-    chips: ['Moon Score 0–100', '2027 Eclipses', '.GPX Routes', 'OLED Red #000'],
-    trust: 'Free & ad-free · 100% Offline · Pro from €3.99/yr',
+    pill: 'THE MOON & NIGHT ACTIVITIES',
+    tagline: 'Real natural light (Moon + stars), headlamp guidance, eclipses & trails in 3 seconds.',
+    chips: ['Night Score 0–100', 'Natural Light Guide', '2027 Eclipses', 'OLED Red #000'],
+    trust: 'Free & ad-free · 100% Offline · Phone, Foldable & Tablet',
   },
   fr: {
-    pill: 'RANDONNÉE NOCTURNE & ASTRONOMIE',
-    tagline: 'Marchez sous la Lune sans frontale. Planifiez vos nuits et éclipses en 3 secondes.',
-    chips: ['Moon Score 0–100', 'Éclipses 2027', 'Traces .GPX', 'Rouge OLED #000'],
-    trust: 'Gratuit sans pub · 100% Hors ligne · Pro dès 3,99 €/an',
+    pill: 'LA LUNE & SORTIES NOCTURNES',
+    tagline: 'Lumière naturelle réelle (Lune + étoiles), guide frontale, éclipses et traces en 3 s.',
+    chips: ['Note 0–100', 'Lumière naturelle', 'Éclipses 2027', 'Rouge OLED #000'],
+    trust: 'Gratuit sans pub · 100% Hors ligne · Mobile, Pliable & Tablette',
   },
   de: {
-    pill: 'NACHTWANDERN & MOND-PLANER',
-    tagline: 'Wandere im Mondlicht ohne Stirnlampe. Plane klare Nächte & Finsternisse in 3 Sek.',
-    chips: ['Moon Score 0–100', 'Finsternis 2027', '.GPX-Routen', 'OLED-Rot #000'],
-    trust: 'Gratis & werbefrei · 100% Offline · Pro ab 3,99 €/Jahr',
+    pill: 'MOND & NACHTAKTIVITÄTEN',
+    tagline: 'Echtes Naturlicht (Mond + Sterne), Stirnlampen-Guide, Finsternisse & Routen in 3 Sek.',
+    chips: ['Wertung 0–100', 'Naturlicht-Guide', 'Finsternis 2027', 'OLED-Rot #000'],
+    trust: 'Gratis & werbefrei · 100% Offline · Handy, Foldable & Tablet',
   },
+};
+
+const FOLDABLE_SLIDES = {
+  es: [
+    {
+      file: 'FOLDABLE_01_home_2col.png',
+      badge: 'ADAPTADA A FOLDABLES Y TABLETS',
+      title: 'Toda tu noche de un vistazo en pantalla desplegada',
+      subtitle: 'Luna hiperrealista, Simulador 24h, Brújula 3D y 4 métricas sin hacer scroll',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'none',
+    },
+    {
+      file: 'FOLDABLE_02_moon_zoom.png',
+      badge: 'ZOOM PROTAGONISTA · FORMATO APAISADO',
+      title: 'Ficha lunar ampliada con luz natural y atmósfera',
+      subtitle: 'Luna en gran formato a la izquierda · fotometría real, clima por capas y frontal a la derecha',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'moon_zoom',
+    },
+    {
+      file: 'FOLDABLE_03_natural_light_zoom.png',
+      badge: 'LUNA + ESTRELLAS + GUÍA DE FRONTAL',
+      title: 'Desglose real de luz natural nocturna en 2 columnas',
+      subtitle: 'Conoce cuánta luz llega al camino y el nivel de frontal recomendado a cada hora',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'score_zoom',
+    },
+    {
+      file: 'FOLDABLE_04_eclipse_2027.png',
+      badge: 'ECLIPSE SOLAR 2027 · PANTALLA GRANDE',
+      title: 'Simula eclipses solares y lunares con física real',
+      subtitle: 'Corona solar, estrellas tras la Luna, trayectoria y condiciones en vivo para tu ubicación',
+      tabIndex: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
+      openAction: 'none',
+    },
+  ],
 };
 
 function buildSeedWeatherHourly(anchorMs) {
@@ -1130,6 +1189,7 @@ function buildSlideHtml(lang, slide) {
           terrainMode: 'auto',
           forecastViewMode: '${slide.forecastViewMode || '7d'}',
           welcomeTourCompleted: true,
+          safetyDisclaimerAcceptedVersion: '2026-12-v1',
           collapsedHomeBlocks: { optimal: false, compassWeather: false, metricsGrid: false },
           simplifiedHomeCards: { simulator: false, optimal: false, compassWeather: false, metricsGrid: false }
         }
@@ -1183,6 +1243,218 @@ function buildSlideHtml(lang, slide) {
             setTimeout(applyScroll, 950);
           } catch (e) {}
         }, 700);
+      };
+      frame.src = '${frameUrl}';
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+function buildFoldableSlideHtml(lang, slide) {
+  const weatherKey = slide.weatherCoordKey || 'weather_41.77_2.38';
+  const seedHourlyJson = JSON.stringify(buildSeedWeatherHourly(slide.weatherAnchorMs));
+  const frameUrl = slide.frameUrl || '/';
+
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px;
+    height: 1440px;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(ellipse 85% 55% at 50% 0%, #1b3166 0%, #09132b 58%, #040917 100%);
+    color: #F3F5FA;
+  }
+  .canvas {
+    width: 1920px;
+    height: 1440px;
+    padding: 50px 72px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 9px 22px;
+    border-radius: 999px;
+    background: rgba(247, 210, 106, 0.14);
+    border: 1.5px solid rgba(247, 210, 106, 0.48);
+    color: #F7D26A;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: 50px;
+    font-weight: 800;
+    line-height: 1.08;
+    text-align: center;
+    letter-spacing: -0.025em;
+    color: #FFFFFF;
+    max-width: 1560px;
+  }
+  p {
+    margin-top: 12px;
+    font-size: 24px;
+    line-height: 1.32;
+    text-align: center;
+    color: #C2D0E6;
+    max-width: 1420px;
+  }
+  .fold-wrap {
+    margin-top: 34px;
+    width: 1380px;
+    height: 1120px;
+    border-radius: 44px;
+    padding: 16px;
+    background: linear-gradient(155deg, #334a7d 0%, #091020 50%, #334a7d 100%);
+    box-shadow: 0 38px 96px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(255,255,255,0.08);
+    position: relative;
+  }
+  .fold-hinge {
+    position: absolute;
+    top: 16px;
+    bottom: 16px;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02), rgba(255,255,255,0.08));
+    z-index: 25;
+    pointer-events: none;
+  }
+  .fold-screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 32px;
+    overflow: hidden;
+    background: #081229;
+    display: flex;
+    flex-direction: column;
+  }
+  .fold-statusbar {
+    height: 44px;
+    flex-shrink: 0;
+    background: #081229;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    color: #CBD5E1;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .frame-box {
+    width: 1348px;
+    height: 1044px;
+    overflow: hidden;
+    position: relative;
+  }
+  iframe {
+    width: 898px;
+    height: 696px;
+    border: none;
+    transform: scale(1.5);
+    transform-origin: top left;
+    display: block;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="badge">${slide.badge}</div>
+    <h1>${slide.title}</h1>
+    <p>${slide.subtitle}</p>
+    <div class="fold-wrap">
+      <div class="fold-hinge"></div>
+      <div class="fold-screen">
+        <div class="fold-statusbar">
+          <span>${slide.statusTime || '22:30'}</span>
+          <span>5G · 96%</span>
+        </div>
+        <div class="frame-box">
+          <iframe id="appFrame" src="about:blank"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const now = Date.now();
+      const appState = {
+        onboardingCompleted: true,
+        savedLocations: [
+          {
+            id: 'montseny',
+            name: 'Parc Natural del Montseny',
+            region: 'Barcelona / Girona, ES',
+            latitude: 41.7731,
+            longitude: 2.3822,
+            elevationMeters: 1220,
+            isPrimary: true
+          }
+        ],
+        selectedLocationId: 'montseny',
+        plannedDurationMinutes: null,
+        settings: {
+          temperatureUnit: 'C',
+          windUnit: 'kmh',
+          twilightThresholdDeg: -12,
+          notificationScoreThreshold: 80,
+          notificationsEnabled: false,
+          nightVisionMode: false,
+          autoNightVisionAtDusk: false,
+          language: '${lang}',
+          terrainMode: 'auto',
+          forecastViewMode: '7d',
+          welcomeTourCompleted: true,
+          safetyDisclaimerAcceptedVersion: '2026-12-v1',
+          collapsedHomeBlocks: { optimal: false, compassWeather: false, metricsGrid: false },
+          simplifiedHomeCards: { simulator: false, optimal: false, compassWeather: false, metricsGrid: false }
+        }
+      };
+      localStorage.setItem('moonwalker_app_state_v1', JSON.stringify(appState));
+      localStorage.setItem('moonwalker_night_vision_mode', 'false');
+      localStorage.setItem(
+        'moonwalker_entitlement_v1',
+        JSON.stringify({ planType: 'lifetime', updatedAtUtcMs: now })
+      );
+      localStorage.removeItem('moonwalker_daily_usage_v1');
+      localStorage.setItem(
+        'mw_geo_cache::${weatherKey}',
+        JSON.stringify({
+          cacheKey: '${weatherKey}',
+          fetchedAtUtcMs: now - 120000,
+          hourly: ${seedHourlyJson}
+        })
+      );
+
+      const frame = document.getElementById('appFrame');
+      frame.onload = function () {
+        setTimeout(() => {
+          try {
+            const doc = frame.contentDocument;
+            const win = frame.contentWindow;
+            if (!doc || !win) return;
+            const styleEl = doc.createElement('style');
+            styleEl.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
+            doc.head.appendChild(styleEl);
+            const action = '${slide.openAction || 'none'}';
+            if (action === 'moon_zoom') {
+              const btn = doc.querySelector('[data-tour="moon-score"] button');
+              if (btn) btn.click();
+            } else if (action === 'score_zoom') {
+              const btns = doc.querySelectorAll('[data-tour="moon-score"] button');
+              if (btns[1]) btns[1].click();
+            }
+          } catch (e) {}
+        }, 900);
       };
       frame.src = '${frameUrl}';
     })();
@@ -1420,6 +1692,15 @@ async function main() {
       res.end(buildSlideHtml(lang, slide));
       return;
     }
+    if (pathname === '/_foldable.html') {
+      const lang = reqUrl.searchParams.get('lang') || 'es';
+      const idx = Number(reqUrl.searchParams.get('idx') || '0');
+      const list = FOLDABLE_SLIDES[lang] || FOLDABLE_SLIDES.es;
+      const slide = list[idx] || list[0];
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(buildFoldableSlideHtml(lang, slide));
+      return;
+    }
 
     const safeRel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     let filePath = path.join(DIST_DIR, safeRel);
@@ -1496,11 +1777,35 @@ async function main() {
       }
     }
 
+    // 3b. Capturas promocionales Foldables / Tablets 1920x1440 (4:3)
+    if (!TARGET_SLIDE_IDXS) {
+      for (const lang of TARGET_LANGS) {
+        const flist = FOLDABLE_SLIDES[lang];
+        if (!flist) continue;
+        const fDir = path.join(OUT_DIR, 'screenshots', `${lang}_foldable`);
+        fs.mkdirSync(fDir, { recursive: true });
+        for (let idx = 0; idx < flist.length; idx += 1) {
+          const slide = flist[idx];
+          const outFile = path.join(fDir, slide.file);
+          await capturePng(
+            browserPath,
+            `${baseUrl}/_foldable.html?lang=${lang}&idx=${idx}`,
+            outFile,
+            1920,
+            1440,
+            tmpProfile,
+            4800,
+          );
+          console.log('OK foldable:', outFile);
+        }
+      }
+    }
+
     // 4. Sincronizar carpeta lista para subir a Play Console (ES)
     if (TARGET_LANGS.includes('es')) {
       fs.mkdirSync(READY_DIR, { recursive: true });
       for (const old of fs.readdirSync(READY_DIR)) {
-        if (/^\d{2}_.*\.png$/.test(old) || old.startsWith('2_BANNER_')) {
+        if (/^\d{2}_.*\.png$/.test(old) || old.startsWith('2_BANNER_') || old.startsWith('FOLDABLE_')) {
           fs.unlinkSync(path.join(READY_DIR, old));
         }
       }
@@ -1514,7 +1819,15 @@ async function main() {
           fs.copyFileSync(src, path.join(READY_DIR, slide.file));
         }
       }
-      console.log('OK synced SUBIR_A_PLAY_CONSOLE (ES 8 slides + Feature Graphic)');
+      const readyFoldDir = path.join(READY_DIR, 'foldables');
+      fs.mkdirSync(readyFoldDir, { recursive: true });
+      for (const fslide of FOLDABLE_SLIDES.es) {
+        const fsrc = path.join(OUT_DIR, 'screenshots', 'es_foldable', fslide.file);
+        if (fs.existsSync(fsrc)) {
+          fs.copyFileSync(fsrc, path.join(readyFoldDir, fslide.file));
+        }
+      }
+      console.log('OK synced SUBIR_A_PLAY_CONSOLE (ES 8 phone + 4 foldable slides + Feature Graphic)');
     }
   } finally {
     server.close();

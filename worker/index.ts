@@ -622,6 +622,7 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
   let description: string | null = null;
   let distanceKm: number | null = null;
   let elevationGainM: number | null = null;
+  let durationMinutes: number | null = null;
 
   try {
     const controller = new AbortController();
@@ -697,6 +698,36 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
           const g = Number(gainMatch[1]);
           if (Number.isFinite(g) && g > 0 && g < 9000) elevationGainM = Math.round(g);
         }
+
+        // Extraer duración explícita desde JSON-LD o metadatos (ISO-8601 PT2H45M, "2 h 35 min", "03:15 h", "145 min")
+        const isoDur = html.match(/"(?:duration|totalTime|movingTime)"\s*:\s*"PT(?:(\d{1,2})H)?(?:(\d{1,3})M)?/i);
+        if (isoDur && (isoDur[1] || isoDur[2])) {
+          const mins = Number(isoDur[1] ?? 0) * 60 + Number(isoDur[2] ?? 0);
+          if (mins >= 15 && mins <= 720) durationMinutes = Math.max(30, Math.min(480, Math.round(mins / 15) * 15));
+        }
+        if (durationMinutes === null) {
+          const hm = metaText.match(/\b(\d{1,2})\s*(?:horas?|hrs?|h)\s*(?:y\s*)?(\d{1,2})\s*(?:minutos?|mins?|m)?\b/i);
+          const clock =
+            metaText.match(/\b(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*(?:horas?|hrs?|h)\b/i) ??
+            metaText.match(/(?:duraci[oó]n|tiempo|duration|time)[^0-9]{0,16}(\d{1,2}):([0-5]\d)\b/i);
+          const hOnly = metaText.match(/\b(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:horas?|hrs?|h)\b/i);
+          const mOnly = metaText.match(/\b(\d{2,3})\s*(?:minutos?|mins?|min)\b/i);
+          let rawMins: number | null = null;
+          if (hm && Number(hm[1]) <= 12 && Number(hm[2]) < 60) {
+            rawMins = Number(hm[1]) * 60 + Number(hm[2]);
+          } else if (clock && Number(clock[1]) <= 12) {
+            rawMins = Number(clock[1]) * 60 + Number(clock[2]);
+          } else if (hOnly) {
+            const hrs = Number(hOnly[1].replace(',', '.'));
+            if (Number.isFinite(hrs) && hrs >= 0.4 && hrs <= 12) rawMins = hrs * 60;
+          } else if (mOnly) {
+            const m = Number(mOnly[1]);
+            if (Number.isFinite(m) && m >= 20 && m <= 720) rawMins = m;
+          }
+          if (rawMins !== null && rawMins >= 15 && rawMins <= 720) {
+            durationMinutes = Math.max(30, Math.min(480, Math.round(rawMins / 15) * 15));
+          }
+        }
       }
     }
   } catch {
@@ -712,6 +743,7 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
       lon: coords?.lon ?? null,
       distanceKm,
       elevationGainM,
+      durationMinutes,
     }),
     {
       status: 200,

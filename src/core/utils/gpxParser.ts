@@ -26,6 +26,7 @@ interface GpxPoint {
   readonly lat: number;
   readonly lon: number;
   readonly ele: number | null;
+  readonly timeMs: number | null;
 }
 
 const EARTH_RADIUS_KM = 6_371;
@@ -85,7 +86,14 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
       }
       const eleMatch = inner.match(/<ele>\s*([-+]?\d+(?:\.\d+)?)\s*<\/ele>/i);
       const ele = eleMatch ? Number(eleMatch[1]) : null;
-      points.push({ lat, lon, ele: ele !== null && Number.isFinite(ele) ? ele : null });
+      const timeMatch = inner.match(/<time>\s*([^<]+?)\s*<\/time>/i);
+      const parsedTime = timeMatch ? Date.parse(timeMatch[1]) : NaN;
+      points.push({
+        lat,
+        lon,
+        ele: ele !== null && Number.isFinite(ele) ? ele : null,
+        timeMs: Number.isFinite(parsedTime) ? parsedTime : null,
+      });
     }
   };
 
@@ -151,9 +159,28 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     }
   }
 
-  // Regla Naismith adaptada a senderismo nocturno (ritmo prudente ~3,8 km/h + 1h por cada 500 m de desnivel+)
+  // Si el GPX contiene marcas <time> válidas y coherentes (20 min – 12 h), usar la duración real grabada
+  // redondeada a bloques de 15 min; si no, estimar con la regla Naismith nocturna (~3,8 km/h + 500 m+/h).
+  let firstTimeMs: number | null = null;
+  let lastTimeMs: number | null = null;
+  for (let i = 0; i < points.length; i += 1) {
+    const tMs = points[i].timeMs;
+    if (tMs !== null) {
+      if (firstTimeMs === null) firstTimeMs = tMs;
+      lastTimeMs = tMs;
+    }
+  }
+  const recordedMinutes =
+    firstTimeMs !== null && lastTimeMs !== null && lastTimeMs > firstTimeMs
+      ? (lastTimeMs - firstTimeMs) / 60_000
+      : null;
+
   const rawHours = distanceKm / 3.8 + elevationGainM / 500;
-  const rawMinutes = Math.max(30, Math.min(480, Math.round((rawHours * 60) / 15) * 15));
+  const baseMinutes =
+    recordedMinutes !== null && recordedMinutes >= 20 && recordedMinutes <= 720
+      ? recordedMinutes
+      : rawHours * 60;
+  const rawMinutes = Math.max(30, Math.min(480, Math.round(baseMinutes / 15) * 15));
 
   const start = points[0];
   return {

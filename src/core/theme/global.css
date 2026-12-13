@@ -314,13 +314,134 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   color: var(--mw-gold);
 }
 
-@media (min-width: 768px) {
+/* Layouts adaptativos para pantallas plegables (Foldables >= 680px) y Tablets */
+.mw-home-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mw-home-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-margin-top: 10px;
+}
+
+.mw-fold-2col,
+.mw-settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mw-settings-grid {
+  gap: 14px;
+}
+
+.mw-linked-route-fixed {
+  width: min(calc(100% - 24px), 528px);
+}
+
+.mw-zoom-card {
+  width: 100%;
+  max-width: 430px;
+}
+
+.mw-zoom-card.is-wide-split {
+  max-width: 430px;
+}
+
+.mw-zoom-split {
+  display: flex;
+  flex-direction: column;
+}
+
+.mw-moon-hero-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.mw-moon-hero-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.mw-moon-hero-details {
+  min-width: 0;
+}
+
+@media (min-width: 680px) {
   .mw-app-main {
-    max-width: 640px;
-    padding-top: calc(26px + env(safe-area-inset-top, 0px));
+    max-width: 940px;
+    padding: calc(22px + env(safe-area-inset-top, 0px)) 20px calc(94px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px));
   }
 
   .mw-bottom-nav-inner {
-    max-width: 580px;
+    max-width: 660px;
+  }
+
+  .mw-linked-route-fixed {
+    width: min(calc(100% - 40px), 900px);
+  }
+
+  .mw-home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .mw-home-top {
+    grid-column: 1 / -1;
+  }
+
+  .mw-scroll-rail {
+    display: none !important;
+  }
+
+  .mw-fold-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+
+  .mw-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .mw-fold-span-all {
+    grid-column: 1 / -1;
+  }
+
+  .mw-zoom-card {
+    max-width: 540px;
+  }
+
+  .mw-zoom-card.is-wide-split {
+    max-width: 700px;
+  }
+
+  .mw-zoom-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .mw-moon-hero-card {
+    max-width: 740px;
+  }
+
+  .mw-moon-hero-grid {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 18px;
+    align-items: center;
+    margin-top: 8px;
   }
 }

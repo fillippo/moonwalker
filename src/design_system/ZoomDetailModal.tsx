@@ -15,6 +15,7 @@ export interface ZoomDetailData {
   readonly primaryValue?: string;
   readonly rows?: readonly ZoomDetailRow[];
   readonly customSection?: React.ReactNode;
+  readonly customSectionPosition?: 'top' | 'bottom';
   readonly bodyText?: string;
   readonly chips?: readonly string[];
 }
@@ -49,6 +50,7 @@ export const ZoomDetailModal: React.FC<ZoomDetailModalProps> = ({
   if (!detail) return null;
 
   const accent = nightVision ? 'var(--mw-gold)' : detail.accentColor ?? 'var(--mw-gold)';
+  const hasSplitContent = Boolean(detail.customSection && detail.rows && detail.rows.length > 0);
 
   return (
     <div
@@ -71,11 +73,10 @@ export const ZoomDetailModal: React.FC<ZoomDetailModalProps> = ({
       }}
     >
       <div
+        className={`mw-zoom-card${hasSplitContent ? ' is-wide-split' : ''}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%',
-          maxWidth: '430px',
-          maxHeight: '82vh',
+          maxHeight: '84vh',
           overflowY: 'auto',
           borderRadius: '24px',
           padding: '22px 20px 18px',
@@ -165,59 +166,66 @@ export const ZoomDetailModal: React.FC<ZoomDetailModalProps> = ({
           </div>
         )}
 
-        {detail.rows && detail.rows.length > 0 && (
-          <div
-            style={{
-              marginTop: '14px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
-          >
-            {detail.rows.map((row, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  padding: '10px 12px',
-                  borderRadius: '14px',
-                  background: 'var(--mw-surface-subtle)',
-                  border: '1px solid var(--mw-border)',
-                }}
-              >
-                {row.label && (
-                  <span
-                    style={{
-                      fontSize: '15px',
-                      fontWeight: 500,
-                      color: 'var(--mw-text-secondary)',
-                    }}
-                  >
-                    {row.label}
-                  </span>
-                )}
-                <strong
-                  className="mw-display mw-tabular"
+        <div className={hasSplitContent ? 'mw-zoom-split' : undefined}>
+          {detail.customSection && detail.customSectionPosition === 'top' && (
+            <div style={{ marginTop: '14px', minWidth: 0 }}>{detail.customSection}</div>
+          )}
+
+          {detail.rows && detail.rows.length > 0 && (
+            <div
+              style={{
+                marginTop: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                minWidth: 0,
+              }}
+            >
+              {detail.rows.map((row, idx) => (
+                <div
+                  key={idx}
                   style={{
-                    fontSize: row.highlight ? '22px' : '19px',
-                    fontWeight: 700,
-                    color: row.highlight ? accent : 'var(--mw-text-primary)',
-                    textAlign: row.label ? 'right' : 'left',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    padding: '10px 12px',
+                    borderRadius: '14px',
+                    background: 'var(--mw-surface-subtle)',
+                    border: '1px solid var(--mw-border)',
                   }}
                 >
-                  {row.value}
-                </strong>
-              </div>
-            ))}
-          </div>
-        )}
+                  {row.label && (
+                    <span
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: 500,
+                        color: 'var(--mw-text-secondary)',
+                      }}
+                    >
+                      {row.label}
+                    </span>
+                  )}
+                  <strong
+                    className="mw-display mw-tabular"
+                    style={{
+                      fontSize: row.highlight ? '22px' : '19px',
+                      fontWeight: 700,
+                      color: row.highlight ? accent : 'var(--mw-text-primary)',
+                      textAlign: row.label ? 'right' : 'left',
+                    }}
+                  >
+                    {row.value}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          )}
 
-        {detail.customSection && (
-          <div style={{ marginTop: '14px' }}>{detail.customSection}</div>
-        )}
+          {detail.customSection && detail.customSectionPosition !== 'top' && (
+            <div style={{ marginTop: '14px', minWidth: 0 }}>{detail.customSection}</div>
+          )}
+        </div>
 
         {detail.bodyText && (
           <p

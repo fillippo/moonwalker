@@ -416,7 +416,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
           </div>
         </GlassCard>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="mw-fold-2col">
           {results.map((hit, idx) => {
             const isLocked = !isPro && idx > 0;
             const accent = nightVision ? 'var(--mw-gold)' : hit.color;
