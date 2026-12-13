@@ -75,6 +75,11 @@ export function interpolateWeatherAt(
       weather: {
         ...first,
         timestampUtcMs: targetUtcMs,
+        feelsLikeC: calculateFeelsLikeC(
+          first.temperatureC,
+          first.windSpeedMs,
+          first.relativeHumidityPercent,
+        ),
         isInterpolated: targetUtcMs !== first.timestampUtcMs,
         hasRealWeather: true,
       },
@@ -86,6 +91,11 @@ export function interpolateWeatherAt(
       weather: {
         ...last,
         timestampUtcMs: targetUtcMs,
+        feelsLikeC: calculateFeelsLikeC(
+          last.temperatureC,
+          last.windSpeedMs,
+          last.relativeHumidityPercent,
+        ),
         isInterpolated: targetUtcMs !== last.timestampUtcMs,
         hasRealWeather: true,
       },
@@ -109,10 +119,24 @@ export function interpolateWeatherAt(
   const p1 = hourlySorted[hi];
 
   if (p0.timestampUtcMs === targetUtcMs) {
-    return { weather: { ...p0, hasRealWeather: true }, withinForecastRange: true };
+    return {
+      weather: {
+        ...p0,
+        feelsLikeC: calculateFeelsLikeC(p0.temperatureC, p0.windSpeedMs, p0.relativeHumidityPercent),
+        hasRealWeather: true,
+      },
+      withinForecastRange: true,
+    };
   }
   if (p1.timestampUtcMs === targetUtcMs) {
-    return { weather: { ...p1, hasRealWeather: true }, withinForecastRange: true };
+    return {
+      weather: {
+        ...p1,
+        feelsLikeC: calculateFeelsLikeC(p1.temperatureC, p1.windSpeedMs, p1.relativeHumidityPercent),
+        hasRealWeather: true,
+      },
+      withinForecastRange: true,
+    };
   }
 
   const span = Math.max(1, p1.timestampUtcMs - p0.timestampUtcMs);

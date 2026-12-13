@@ -122,11 +122,23 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     expect(ics).not.toContain('workers.dev');
   });
 
-  it('calcula sensación térmica (Wind Chill / Steadman) y flecha de dirección del viento', () => {
+  it('calcula sensación térmica (Wind Chill / Steadman) continua sin saltos en 4.8 km/h ni 10 °C y flecha de dirección', () => {
     // 5 °C con 20 km/h (5.56 m/s) -> sensación térmica sensiblemente menor (~1.4 °C)
     const coldFeels = calculateFeelsLikeC(5.0, 5.56, 75);
     expect(coldFeels).toBeLessThan(3.0);
     expect(coldFeels).toBeGreaterThan(-1.0);
+
+    // Continuidad en el umbral WMO de 4.8 km/h (evita saltos bruscos de 2 °C en noches con brisa suave)
+    const below48 = calculateFeelsLikeC(2.0, 4.7 / 3.6, 85);
+    const at48 = calculateFeelsLikeC(2.0, 4.8 / 3.6, 85);
+    expect(Math.abs(at48 - below48)).toBeLessThan(0.2);
+    expect(below48).toBeLessThan(1.2); // a 4.7 km/h ya refleja enfriamiento progresivo (no 2.0 °C plano)
+    expect(calculateFeelsLikeC(2.0, 0, 85)).toBe(2.0); // en calma total ST == T
+
+    // Continuidad al cruzar 10 °C con viento de 15 km/h
+    const t99 = calculateFeelsLikeC(9.9, 15 / 3.6, 70);
+    const t101 = calculateFeelsLikeC(10.1, 15 / 3.6, 70);
+    expect(Math.abs(t101 - t99)).toBeLessThan(0.4);
 
     // Norte (0°) sopla hacia el Sur (↓); Este (90°) hacia el Oeste (←); Sur (180°) hacia el Norte (↑)
     expect(windDirectionArrowChar(0)).toBe('↓');

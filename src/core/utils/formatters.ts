@@ -5,29 +5,47 @@ import { azimuthToCardinal, formatDurationMinutes, formatLocalTime } from '@/cor
 import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
 
 /**
- * Calcula la sensación térmica (°C) combinando Wind Chill (WMO, T <= 10 °C y viento >= 4.8 km/h)
- * y temperatura aparente de Steadman para temperaturas templadas/cálidas con humedad.
+ * Calcula la sensación térmica (°C) de forma 100 % continua (sin saltos bruscos en 4,8 km/h ni en 10/20 °C):
+ * - En frío (≤ 10 °C): Wind Chill WMO con rampa suave entre 0 y 4,8 km/h (evita saltos de 2 °C al cruzar 4,8 km/h).
+ * - En calor (≥ 18 °C): temperatura aparente de Steadman (combina humedad y viento).
+ * - Entre 10 °C y 18 °C: transición lineal continua entre ambos regímenes.
  */
 export function calculateFeelsLikeC(
   tempC: number,
   windSpeedMs: number,
   humidityPercent = 60,
 ): number {
-  const windKmh = Math.max(0, windSpeedMs * 3.6);
-  if (tempC <= 10 && windKmh >= 4.8) {
-    const v016 = Math.pow(windKmh, 0.16);
-    const wc = 13.12 + 0.6215 * tempC - 11.37 * v016 + 0.3965 * tempC * v016;
-    return Number(wc.toFixed(1));
+  const safeWindMs = Math.max(0, windSpeedMs);
+  const windKmh = safeWindMs * 3.6;
+  const rh = Math.max(0, Math.min(100, humidityPercent));
+
+  const windChillSmooth = (t: number): number => {
+    if (windKmh <= 0.1) return t;
+    const effWindKmh = Math.max(4.8, windKmh);
+    const v016 = Math.pow(effWindKmh, 0.16);
+    const wcFull = 13.12 + 0.6215 * t - 11.37 * v016 + 0.3965 * t * v016;
+    if (windKmh >= 4.8) return wcFull;
+    // Rampa lineal continua 0..4,8 km/h: en calma total ST = T, y crece suavemente hasta enlazar con WMO en 4,8 km/h
+    const ramp = windKmh / 4.8;
+    return t + ramp * (wcFull - t);
+  };
+
+  const steadmanApparent = (t: number): number => {
+    const vaporPressure = (rh / 100) * 6.105 * Math.exp((17.27 * t) / (237.7 + t));
+    return t + 0.33 * vaporPressure - 0.7 * safeWindMs - 4.0;
+  };
+
+  if (tempC <= 10) {
+    return Number(windChillSmooth(tempC).toFixed(1));
   }
-  if (tempC >= 20) {
-    const rh = Math.max(0, Math.min(100, humidityPercent));
-    const vaporPressure = (rh / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
-    const apparent = tempC + 0.33 * vaporPressure - 0.7 * Math.max(0, windSpeedMs) - 4.0;
-    return Number(apparent.toFixed(1));
+  if (tempC >= 18) {
+    return Number(steadmanApparent(tempC).toFixed(1));
   }
-  // Rango intermedio (10..20 °C): leve enfriamiento por brisa
-  const breezeCool = windKmh >= 10 ? Math.min(3.5, (windKmh - 8) * 0.08) : 0;
-  return Number((tempC - breezeCool).toFixed(1));
+  // Transición suave entre Wind Chill (10 °C) y Steadman (18 °C) sin escalones
+  const blend = (tempC - 10) / 8;
+  const wcVal = windChillSmooth(tempC);
+  const stVal = steadmanApparent(tempC);
+  return Number((wcVal * (1 - blend) + stVal * blend).toFixed(1));
 }
 
 /**
