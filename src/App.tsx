@@ -30,7 +30,9 @@ import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
+import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
 import { formatTemperature } from '@/core/utils/formatters';
+import { resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
@@ -95,7 +97,10 @@ export const App: React.FC = () => {
     settings.safetyDisclaimerAcceptedVersion !== SAFETY_DISCLAIMER_VERSION;
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const simulatorSelectedUtcMs = useMoonWalkerStore((s) => s.simulatorSelectedUtcMs);
+  const updateLocationTimeZone = useMoonWalkerStore((s) => s.updateLocationTimeZone);
   const location = useMoonWalkerStore(getSelectedLocation);
+  const activeLocationTz = resolveLocationTimeZone(location);
+  setActiveTimeZone(activeLocationTz);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
 
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -424,6 +429,20 @@ export const App: React.FC = () => {
     settings.wristTorchBrightnessPercent,
   ]);
 
+  // Enriquecer en segundo plano la zona horaria IANA exacta si la ubicación guardada aún no la tiene (ej. Yakutsk)
+  useEffect(() => {
+    if (location.timeZone) return;
+    let cancelled = false;
+    void fetchTimeZoneForCoords(location.latitude, location.longitude).then((tz) => {
+      if (!cancelled && tz) {
+        updateLocationTimeZone(location.id, tz);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.id, location.latitude, location.longitude, location.timeZone, updateLocationTimeZone]);
+
   // Ensamblado instantáneo (<3ms) de la Noche Operativa activa + corrección de relieve
   const effectiveTerrainMode =
     settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
@@ -458,6 +477,7 @@ export const App: React.FC = () => {
     selectedDateIso,
     location.latitude,
     location.longitude,
+    activeLocationTz,
     settings.twilightThresholdDeg,
     effectiveTerrainMode,
     horizonProfile,

@@ -8,7 +8,7 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
-## [1.0.9] — 2026-12-12 (Build 12)
+## [1.1.0] — 2026-12-13 (Build 12)
 ### Novedades y mejoras
 - **Desglose real de obstáculos atmosféricos y capas simultáneas en la Luna:** extracción e interpolación de `cloudLow`, `cloudMedium`, `cloudHigh` (cirros) y `fog` de MET Norway descontando la niebla de las nubes bajas para no duplicarla. Ponderación óptica más realista para cirros altos, badge destacado de **Niebla (~km)** bajo la Luna y renderizado por **capas simultáneas** (cirros, nubes densas, velo de niebla con corona difusa y lluvia/nieve).
 - **Caché meteorológica más fresca con conexión (45 min):** reduce el TTL conectado de 6 h a 45 min conservando el respaldo offline sin caducar en montaña.
@@ -19,6 +19,7 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 - **Ecuación nocturna acoplada a nubosidad/lluvia activa, escala unificada `100 % lunar + n % estrellas` y miniaturas limpias en `7d / Mes`:** la fase lunar, altura y visibilidad se acoplan a la transmitancia real del cielo y la lluvia/nieve activa limita la puntuación (≤ 20, ≤ 10 en tormenta/lluvia intensa); la luminosidad nocturna en Inicio y Zoom usa la escala física unificada (`100 % = Luna llena óptima despejada`, sumando hasta `+0,4 %` de luz estelar y mostrando solo luz estelar bajo el horizonte); y las miniaturas semanales/mensuales muestran siempre la fase lunar limpia.
 - **Ergonomía de Inicio y Efemérides:** la burbuja del Simulador sustituye el azimut por la temperatura destacada (`10 °C` / `°F`) en el mismo cuerpo que la hora; se optimizan alturas verticales en Inicio para que `Luna`, `Simulador` y `Brújula` encajen completas sin recortes; y `Efemérides` fija la cabecera con lista scrollable independiente, 3 botones del mismo tamaño bien separados (incluyendo icono sinusoidal de Simulador) y tarjeta modal detallada por efeméride en 8 idiomas con acciones `Agendar`, `Compartir` y `Simular >`.
 - **Regulador de intensidad de linterna con botones de Volumen (+ / −) durante 10 s (Android 13+):** al encender la linterna por doble giro de muñeca, los botones físicos de Volumen regulan el brillo LED en 5 niveles (`15 % · 35 % · 60 % · 85 % · 100 %`) incluso con la pantalla apagada mediante `MediaSession` + `VolumeProvider` silencioso (sin permisos invasivos en Play Store), con vibración suave por paso, auto-liberación a los 10 s sin pulsaciones y acciones rápidas `− Brillo` / `+ Brillo` en la notificación.
+- **Huso horario local del destino, anillo bajo el horizonte (`—` / estrellas en azul) y renderización lunar corregida:** todas las horas, fechas, medianoches del simulador y noches operativas se muestran en la **hora local real de la ubicación seleccionada** (IANA + fallback offline por longitud + etiqueta `UTC±X` si difiere del reloj del móvil); cuando la Luna está bajo el horizonte el anillo muestra `—` (`SIN LUNA`) de día/crepúsculo o el brillo estelar en **azul celeste** (`SOLO ESTRELLAS`) de noche; y se corrige el desfase de capas nubosas en días `+3..+9` y la calibración visual de nubes y cirros en `RealisticMoonWidget`.
 
 ---
 

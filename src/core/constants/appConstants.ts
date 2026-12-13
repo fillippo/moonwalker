@@ -100,6 +100,7 @@ export const DefaultPresetLocations = [
     latitude: 41.7731,
     longitude: 2.3822,
     elevationMeters: 1210,
+    timeZone: 'Europe/Madrid',
     isPrimary: true,
   },
   {
@@ -109,6 +110,7 @@ export const DefaultPresetLocations = [
     latitude: 41.9708,
     longitude: 2.4119,
     elevationMeters: 425,
+    timeZone: 'Europe/Madrid',
     isPrimary: false,
   },
   {

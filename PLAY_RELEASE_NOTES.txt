@@ -1,36 +1,36 @@
 <es-ES>
-- Capas atmosféricas simultáneas en la Luna (nubes, cirros, niebla en km y lluvia/nieve) y caché meteo de 45 min.
-- Desglose físico de luminosidad nocturna natural (Luna, estrellas y crepúsculo en mlx) con guía de frontal.
-- Informe Pro en 3 tramos (Inicio · Mitad · Final) con experiencia ponderada en Ruta y tarjeta compartida.
-- Aviso de seguridad nocturna, ventanas óptimas siempre futuras, barra superior sin solapes y traducción de «Puntuación».
+- Huso horario local del lugar seleccionado para planificar salidas en cualquier país (con indicador UTC±X).
+- Luminosidad nocturna natural (escala 100% Luna llena + estrellas, guía de frontal y anillo azul bajo horizonte).
+- Capas atmosféricas reales en la Luna (nubes, cirros, niebla en km, lluvia/nieve), temperatura en el Simulador e Inicio sin cortes.
+- Informe Pro por 3 tramos, Efemérides con ficha detallada, regulador de linterna por Volumen (+/-) y aviso de seguridad.
 </es-ES>
 <ca>
-- Capes atmosfèriques simultànies a la Lluna (núvols, cirrus, boira en km i pluja/neu) i cau meteo de 45 min.
-- Desglossament físic de lluminositat nocturna natural (Lluna, estrelles i crepuscle en mlx) amb guia de frontal.
-- Informe Pro en 3 trams (Inici · Meitat · Final) amb experiència ponderada a Ruta i targeta compartida.
-- Avís de seguretat nocturna, finestres òptimes sempre futures, barra superior sense solapaments i traducció de «Puntuació».
+- Fus horari local del lloc seleccionat per planificar sortides a qualsevol país (amb indicador UTC±X).
+- Lluminositat nocturna natural (escala 100% Lluna plena + estrelles, guia de frontal i anell blau sota l'horitzó).
+- Capes atmosfèriques reals a la Lluna (núvols, cirrus, boira en km, pluja/neu), temperatura al Simulador i Inici sense talls.
+- Informe Pro en 3 trams, Efemèrides amb fitxa detallada, regulador de llanterna per Volum (+/-) i avís de seguretat.
 </ca>
 <de-DE>
-- Echte atmosphärische Schichten (Wolken, Zirren, Nebel in km, Regen/Schnee) gleichzeitig am Mond + 45-Min-Wettercache.
-- Neue Aufschlüsselung des natürlichen Nachtlichts (Mond, Sterne & Dämmerung in mlx) mit Stirnlampen-Empfehlung.
-- Pro-Tourenbericht in 3 Abschnitten (Start · Mitte · Ende) mit gewichteter Erfahrung auf Route & Share-Karten.
-- Nachtsicherheits-Hinweis, nur noch künftige Optimalfenster, Statusleiste ohne Überlappung & durchgängig lokalisierte „Wertung“.
+- Lokale Zeitzone des gewählten Ziels für Touren weltweit (inkl. UTC±X-Anzeige).
+- Natürliches Nachtlicht (100% Vollmond + Sterne, Stirnlampen-Guide & blauer Sternenring unter Horizont).
+- Echte Wetterschichten am Mond (Wolken, Zirren, Nebel km, Regen/Schnee), Temperatur im Simulator & kompakte Startseite.
+- Pro-3-Abschnitts-Bericht, Ephemeriden-Detailkarte, Lautstärke-Dimmer (+/-) für Taschenlampe & Sicherheitshinweis.
 </de-DE>
 <en-GB>
-- Real multi-layer weather (clouds, high cirrus, fog km, rain/snow) rendered simultaneously over the Moon + 45-min weather cache.
-- New natural night light breakdown (Moon, stars & twilight in mlx) with practical headlamp support guidance.
-- Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience in Route & share cards.
-- Night safety disclaimer, future-only optimal windows (never past), fixed Android/iOS top status-bar overlap & full i18n polish.
+- Local time zone of the selected destination for planning trips anywhere in the world (with UTC±X badge).
+- Natural night light breakdown (100% Full Moon + starlight scale, headlamp guide & blue starlight ring below horizon).
+- Accurate multi-layer Moon weather (clouds, cirrus, fog km, rain/snow), temperature in Simulator & full-fit Home cards.
+- Pro 3-segment report, Ephemerides detail cards, 10s Volume (+/-) torch dimmer & night safety disclaimer.
 </en-GB>
 <en-US>
-- Real multi-layer weather (clouds, high cirrus, fog km, rain/snow) rendered simultaneously over the Moon + 45-min weather cache.
-- New natural night light breakdown (Moon, stars & twilight in mlx) with practical headlamp support guidance.
-- Pro 3-segment hike briefing (Start · Mid · Finish) with weighted experience in Route & share cards.
-- Night safety disclaimer, future-only optimal windows (never past), fixed Android/iOS top status-bar overlap & full i18n polish.
+- Local time zone of the selected destination for planning trips anywhere in the world (with UTC±X badge).
+- Natural night light breakdown (100% Full Moon + starlight scale, headlamp guide & blue starlight ring below horizon).
+- Accurate multi-layer Moon weather (clouds, cirrus, fog km, rain/snow), temperature in Simulator & full-fit Home cards.
+- Pro 3-segment report, Ephemerides detail cards, 10s Volume (+/-) torch dimmer & night safety disclaimer.
 </en-US>
 <fr-FR>
-- Couches météo simultanées sur la Lune (nuages, cirrus, brouillard en km, pluie/neige) + cache météo de 45 min.
-- Détail de luminosité nocturne naturelle (Lune, étoiles et crépuscule en mlx) avec conseil de lampe frontale.
-- Bilan Pro en 3 tronçons (Début · Milieu · Fin) avec expérience pondérée dans Parcours et carte partagée.
-- Avis de sécurité nocturne, créneaux optimaux toujours futurs, barre d'état sans chevauchement et traduction de « Note ».
+- Fuseau horaire local de la destination choisie pour planifier partout dans le monde (badge UTC±X).
+- Luminosité nocturne naturelle (échelle 100% Pleine Lune + étoiles, conseil frontale et anneau bleu sous l'horizon).
+- Couches météo réalistes sur la Lune (nuages, cirrus, brouillard km, pluie/neige), température au Simulateur et Accueil sans coupure.
+- Bilan Pro en 3 tronçons, fiche Éphémérides, variateur de lampe par Volume (+/-) et avis de sécurité.
 </fr-FR>

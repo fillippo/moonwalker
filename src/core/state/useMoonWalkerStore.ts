@@ -15,6 +15,12 @@ import {
   saveNativeAppConfigBackup,
 } from '@/core/native/moonWalkerNative';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
+import {
+  getLocalDateKey,
+  parseDateIsoAtNoon,
+  resolveLocationTimeZone,
+  setActiveTimeZone,
+} from '@/core/utils/timeUtils';
 import type { SavedLocation, UserSettings } from '@/domain/models';
 
 export type AppTab = 'home' | 'planner' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
@@ -146,11 +152,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
 };
 
 function getTodayIsoLocal(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getLocalDateKey(Date.now());
 }
 
 function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSlice {
@@ -260,6 +262,7 @@ interface MoonWalkerState extends PersistedSlice {
   completeOnboarding: () => void;
   completeOnboardingWithLocation: (location: SavedLocation) => void;
   selectLocation: (locationId: string) => void;
+  updateLocationTimeZone: (locationId: string, timeZone: string) => void;
   addLocation: (location: SavedLocation, selectImmediately?: boolean) => void;
   replaceActiveLocation: (location: SavedLocation) => void;
   removeLocation: (locationId: string) => void;
@@ -277,6 +280,12 @@ interface MoonWalkerState extends PersistedSlice {
 const initial = loadPersisted();
 setActiveLanguage(initial.settings.language);
 applyLanguageToDocument(initial.settings.language);
+const initialSelectedLoc =
+  initial.savedLocations.find((l) => l.id === initial.selectedLocationId) ??
+  initial.savedLocations[0];
+if (initialSelectedLoc) {
+  setActiveTimeZone(resolveLocationTimeZone(initialSelectedLoc));
+}
 
 export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
   const save = () => {
@@ -344,9 +353,27 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     },
 
     selectLocation: (locationId) => {
-      const exists = get().savedLocations.some((l) => l.id === locationId);
-      if (!exists) return;
-      set({ selectedLocationId: locationId, jumpToUtcMs: null });
+      const target = get().savedLocations.find((l) => l.id === locationId);
+      if (!target) return;
+      setActiveTimeZone(resolveLocationTimeZone(target));
+      set({
+        selectedLocationId: locationId,
+        selectedDateIso: getTodayIsoLocal(),
+        jumpToUtcMs: null,
+      });
+      save();
+    },
+
+    updateLocationTimeZone: (locationId, timeZone) => {
+      set((state) => {
+        const nextLocations = state.savedLocations.map((loc) =>
+          loc.id === locationId ? { ...loc, timeZone } : loc,
+        );
+        if (state.selectedLocationId === locationId) {
+          setActiveTimeZone(timeZone);
+        }
+        return { savedLocations: nextLocations };
+      });
       save();
     },
 
@@ -361,7 +388,19 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
 
       if (already) {
         if (selectImmediately) {
-          set({ selectedLocationId: already.id, jumpToUtcMs: null });
+          const tzToUse = already.timeZone ?? location.timeZone;
+          setActiveTimeZone(resolveLocationTimeZone({ ...already, timeZone: tzToUse }));
+          set((state) => ({
+            savedLocations:
+              !already.timeZone && location.timeZone
+                ? state.savedLocations.map((l) =>
+                    l.id === already.id ? { ...l, timeZone: location.timeZone } : l,
+                  )
+                : state.savedLocations,
+            selectedLocationId: already.id,
+            selectedDateIso: getTodayIsoLocal(),
+            jumpToUtcMs: null,
+          }));
           save();
         }
         return;
@@ -371,9 +410,13 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         ...existing,
         { ...location, createdAtUtcMs: Date.now() },
       ];
+      if (selectImmediately) {
+        setActiveTimeZone(resolveLocationTimeZone(location));
+      }
       set({
         savedLocations: nextList,
         selectedLocationId: selectImmediately ? location.id : get().selectedLocationId,
+        selectedDateIso: selectImmediately ? getTodayIsoLocal() : get().selectedDateIso,
         jumpToUtcMs: null,
       });
       save();
@@ -385,14 +428,21 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       const stamped: SavedLocation = { ...location, createdAtUtcMs: Date.now() };
       const already = existing.find((l) => l.id === location.id);
       if (already) {
-        set({ selectedLocationId: already.id, jumpToUtcMs: null });
+        setActiveTimeZone(resolveLocationTimeZone(already));
+        set({
+          selectedLocationId: already.id,
+          selectedDateIso: getTodayIsoLocal(),
+          jumpToUtcMs: null,
+        });
         save();
         return;
       }
+      setActiveTimeZone(resolveLocationTimeZone(stamped));
       const nextList = existing.map((l) => (l.id === activeId ? stamped : l));
       set({
         savedLocations: nextList.length > 0 ? nextList : [stamped],
         selectedLocationId: stamped.id,
+        selectedDateIso: getTodayIsoLocal(),
         jumpToUtcMs: null,
       });
       save();
@@ -513,8 +563,7 @@ export function getSelectedLocation(state: MoonWalkerState): SavedLocation {
 }
 
 export function parseLocalDateIso(dateIso: string): Date {
-  const [y, m, d] = dateIso.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1, 15, 0, 0, 0);
+  return parseDateIsoAtNoon(dateIso);
 }
 
 export function isTodayIso(dateIso: string): boolean {

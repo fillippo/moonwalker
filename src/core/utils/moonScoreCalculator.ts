@@ -207,11 +207,13 @@ export interface AtmosphereObstructionBreakdown {
 export function decomposeAtmosphereObstruction(
   weather: WeatherData,
 ): AtmosphereObstructionBreakdown {
-  const hasLayerData =
+  // Exigir al menos una capa nubosa explícita (low/med/high); si solo llega `fog_area_fraction = 0`
+  // (p. ej. MET Norway a partir del día +3), usar `cloudsPercent` total para no anular la nubosidad real.
+  const hasCloudLayers =
     typeof weather.cloudLowPercent === 'number' ||
     typeof weather.cloudMediumPercent === 'number' ||
-    typeof weather.cloudHighPercent === 'number' ||
-    typeof weather.fogPercent === 'number';
+    typeof weather.cloudHighPercent === 'number';
+  const hasLayerData = hasCloudLayers;
 
   const inferredFog =
     weather.severity === 'fog' || weather.visibilityMeters < 3_500
@@ -242,15 +244,28 @@ export function decomposeAtmosphereObstruction(
 
   // Descontar la fracción de niebla de la nube baja para no contabilizar el mismo estrato dos veces
   const lowWithoutFog = Math.round(Math.max(0, rawLow - fogPercent));
-  const denseCloudsPercent = Math.round(
+  const rawDense = Math.round(
     clamp(100 * (1 - (1 - lowWithoutFog / 100) * (1 - med / 100)), 0, 100),
   );
-  const nonFogCloudsPercent = Math.round(
+  const combinedLayers = Math.round(
     clamp(
       100 * (1 - (1 - lowWithoutFog / 100) * (1 - med / 100) * (1 - high / 100)),
       0,
       100,
     ),
+  );
+  // Si el modelo devuelve `cloudsPercent` total alto pero capas parciales incompletas (> 15 pts de desfase),
+  // compensar la fracción no explicada como nube media/baja para mantener coherencia física y visual.
+  const unexplainedTotal = Math.max(
+    0,
+    Math.round(weather.cloudsPercent - Math.max(combinedLayers, fogPercent)),
+  );
+  const denseCloudsPercent =
+    unexplainedTotal >= 15
+      ? Math.round(clamp(Math.max(rawDense, unexplainedTotal), 0, 100))
+      : rawDense;
+  const nonFogCloudsPercent = Math.round(
+    clamp(Math.max(combinedLayers, denseCloudsPercent), 0, 100),
   );
 
   // Transmitancia óptica combinada para luz lunar:
@@ -262,7 +277,8 @@ export function decomposeAtmosphereObstruction(
   const tMed = 1 - (med / 100) * 0.78;
   const tLow = 1 - (lowWithoutFog / 100) * 0.95;
   const tFog = 1 - (fogPercent / 100) * 0.9;
-  const opticalRaw = Math.round(clamp(100 * (1 - tHigh * tMed * tLow * tFog), 0, 100));
+  const tExtra = unexplainedTotal >= 15 ? 1 - (unexplainedTotal / 100) * 0.85 : 1;
+  const opticalRaw = Math.round(clamp(100 * (1 - tHigh * tMed * tLow * tFog * tExtra), 0, 100));
   // Respetar el máximo razonable respecto al total del modelo salvo si hay niebla densa
   const effectiveOpticalObstructionPercent = Math.round(
     clamp(
@@ -275,7 +291,7 @@ export function decomposeAtmosphereObstruction(
   );
 
   const isCirrusDominant =
-    high >= 30 && lowWithoutFog < 20 && med < 20 && fogPercent < 25;
+    high >= 30 && denseCloudsPercent < 20 && fogPercent < 25;
   const isFogDominant = fogPercent >= 35 && denseCloudsPercent < 25;
 
   return {

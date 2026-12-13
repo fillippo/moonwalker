@@ -7,6 +7,7 @@ import {
   formatAltitudeDeg,
   formatLocalTime,
   formatShortDateWithOffset,
+  getLocalDateKey,
 } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, OptimalWindow, UserSettings } from '@/domain/models';
 
@@ -481,9 +482,9 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
 
     // Separadores sutiles de medianoche (00:00) para ubicar qué día estás viendo al hacer scroll
     for (let i = 1; i < visible.length - 1; i += 1) {
-      const dPrev = new Date(visible[i - 1].timestampUtcMs);
-      const dCurr = new Date(visible[i].timestampUtcMs);
-      if (dCurr.getDate() !== dPrev.getDate()) {
+      const prevDayKey = getLocalDateKey(visible[i - 1].timestampUtcMs);
+      const currDayKey = getLocalDateKey(visible[i].timestampUtcMs);
+      if (currDayKey !== prevDayKey) {
         const mx = xOf(i);
         ctx.strokeStyle = nightVision
           ? 'rgba(153, 52, 52, 0.22)'

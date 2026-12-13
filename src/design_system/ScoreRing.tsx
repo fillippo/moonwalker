@@ -4,11 +4,13 @@ import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 
 export interface ScoreRingProps {
-  /** Puntuación Moon Walking Score 2.0 (0 a 100) o porcentaje de visibilidad diurna */
+  /** Puntuación Moon Walking Score 2.0 (0 a 100) o porcentaje de visibilidad / claridad */
   score: number;
-  /** Modo de visualización: puntuación nocturna (/100), visibilidad diurna (%) o eclipse solar (% ocultación) */
-  mode?: 'night_score' | 'daytime_visibility' | 'solar_eclipse';
-  /** Unidad personalizada opcional debajo del número (ej. "ocultación") */
+  /** Modo de visualización: puntuación nocturna (/100), visibilidad diurna (%), eclipse solar, bajo horizonte (—) o solo estrellas (azul) */
+  mode?: 'night_score' | 'daytime_visibility' | 'solar_eclipse' | 'below_horizon' | 'starlight';
+  /** Texto central personalizado opcional (ej. "0.4%" en modo estrellas o "—") */
+  customValue?: string;
+  /** Unidad personalizada opcional debajo del número (ej. "ocultación" o "★ estrellas") */
   unitLabel?: string;
   /** Etiqueta personalizada opcional en la píldora inferior */
   customLabel?: string;
@@ -25,6 +27,7 @@ export interface ScoreRingProps {
 export const ScoreRing: React.FC<ScoreRingProps> = ({
   score,
   mode = 'night_score',
+  customValue,
   customLabel,
   unitLabel,
   size = 128,
@@ -38,44 +41,71 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const isDaytime = mode === 'daytime_visibility';
   const isSolarEclipse = mode === 'solar_eclipse';
+  const isBelowHorizon = mode === 'below_horizon';
+  const isStarlight = mode === 'starlight';
   const isPercentMode = isDaytime || isSolarEclipse;
 
   const baseMeta = getScoreVisualMeta(clamped, nightVision, lang);
-  const color = isSolarEclipse
+  const color = isBelowHorizon
     ? nightVision
-      ? '#E0483E'
-      : '#FBBF24'
-    : isDaytime
+      ? '#993434'
+      : '#94A3B8'
+    : isStarlight
       ? nightVision
         ? '#C43B35'
-        : clamped >= 40
-          ? '#38BDF8'
-          : '#94A3B8'
-      : baseMeta.color;
-  const accentColor = isSolarEclipse
+        : '#38BDF8'
+      : isSolarEclipse
+        ? nightVision
+          ? '#E0483E'
+          : '#FBBF24'
+        : isDaytime
+          ? nightVision
+            ? '#C43B35'
+            : clamped >= 40
+              ? '#38BDF8'
+              : '#94A3B8'
+          : baseMeta.color;
+  const accentColor = isBelowHorizon
     ? nightVision
-      ? '#FF6B61'
-      : '#FEF08A'
-    : isDaytime
+      ? '#7A2525'
+      : '#64748B'
+    : isStarlight
       ? nightVision
         ? '#DF4840'
-        : '#DDE5F2'
-      : baseMeta.accentColor;
-  const glowColor = isSolarEclipse
+        : '#BAE6FD'
+      : isSolarEclipse
+        ? nightVision
+          ? '#FF6B61'
+          : '#FEF08A'
+        : isDaytime
+          ? nightVision
+            ? '#DF4840'
+            : '#DDE5F2'
+          : baseMeta.accentColor;
+  const glowColor = isBelowHorizon
     ? nightVision
-      ? 'rgba(224, 72, 62, 0.18)'
-      : 'rgba(251, 191, 36, 0.24)'
-    : isDaytime
+      ? 'rgba(153, 52, 52, 0.12)'
+      : 'rgba(148, 163, 184, 0.14)'
+    : isStarlight
       ? nightVision
-        ? 'rgba(196, 59, 53, 0.14)'
-        : 'rgba(56, 189, 248, 0.20)'
-      : baseMeta.glowColor;
+        ? 'rgba(196, 59, 53, 0.16)'
+        : 'rgba(56, 189, 248, 0.22)'
+      : isSolarEclipse
+        ? nightVision
+          ? 'rgba(224, 72, 62, 0.18)'
+          : 'rgba(251, 191, 36, 0.24)'
+        : isDaytime
+          ? nightVision
+            ? 'rgba(196, 59, 53, 0.14)'
+            : 'rgba(56, 189, 248, 0.20)'
+          : baseMeta.glowColor;
   const pillLabel = customLabel ?? (isDaytime ? t.daytime.daytimePill : baseMeta.label);
 
   const center = size / 2;
   const radius = center - strokeWidth - 2;
   const circumference = 2 * Math.PI * radius;
-  const progressOffset = circumference * (1 - clamped / 100);
+  const ringFillPercent = isBelowHorizon ? 0 : clamped;
+  const progressOffset = circumference * (1 - ringFillPercent / 100);
 
   return (
     <div
@@ -152,26 +182,36 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
           <span
             className="mw-display mw-tabular"
             style={{
-              fontSize: compact ? `${Math.round(size * 0.30)}px` : `${Math.round(size * 0.28)}px`,
+              fontSize: isStarlight
+                ? `${Math.round(size * 0.24)}px`
+                : compact
+                  ? `${Math.round(size * 0.30)}px`
+                  : `${Math.round(size * 0.28)}px`,
               fontWeight: 700,
               lineHeight: 1,
-              color: 'var(--mw-text-primary)',
+              color: isStarlight
+                ? color
+                : isBelowHorizon
+                  ? 'var(--mw-text-secondary)'
+                  : 'var(--mw-text-primary)',
             }}
           >
-            {isPercentMode ? `${clamped}%` : clamped}
+            {customValue ?? (isBelowHorizon ? '—' : isPercentMode ? `${clamped}%` : clamped)}
           </span>
-          <span
-            className="mw-tabular"
-            style={{
-              fontSize: compact ? '9.5px' : '10.5px',
-              fontWeight: 500,
-              color: 'var(--mw-text-secondary)',
-              marginTop: '3px',
-              letterSpacing: '0.04em',
-            }}
-          >
-            {unitLabel ?? (isDaytime ? t.daytime.visibleUnit : '/ 100')}
-          </span>
+          {!isBelowHorizon && (
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: compact ? '9.5px' : '10.5px',
+                fontWeight: 500,
+                color: isStarlight ? color : 'var(--mw-text-secondary)',
+                marginTop: '3px',
+                letterSpacing: '0.04em',
+              }}
+            >
+              {unitLabel ?? (isDaytime ? t.daytime.visibleUnit : '/ 100')}
+            </span>
+          )}
         </div>
       </div>
 

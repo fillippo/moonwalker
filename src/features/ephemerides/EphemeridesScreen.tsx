@@ -14,7 +14,7 @@ import {
 } from '@/core/utils/celestialEvents';
 import { buildWebcalEphemeridesUrl } from '@/core/utils/deepLink';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
-import { formatLocalTime } from '@/core/utils/timeUtils';
+import { formatLocalTime, getActiveTimeZone } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
@@ -193,10 +193,12 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   );
 
   const formatFullDate = (utcMs: number): string => {
+    const tz = getActiveTimeZone();
     const label = new Date(utcMs).toLocaleDateString(localeTag, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      ...(tz ? { timeZone: tz } : {}),
     });
     return label.charAt(0).toUpperCase() + label.slice(1);
   };

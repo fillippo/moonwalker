@@ -37,6 +37,7 @@ interface OpenMeteoGeocodingResponse {
     latitude: number;
     longitude: number;
     elevation?: number;
+    timezone?: string;
   }>;
 }
 
@@ -184,6 +185,7 @@ const OFFLINE_CURATED_LOCATIONS: readonly SavedLocation[] = [
     latitude: 41.5933,
     longitude: 1.8378,
     elevationMeters: 725,
+    timeZone: 'Europe/Madrid',
   },
   {
     id: 'pedraforca',
@@ -192,6 +194,7 @@ const OFFLINE_CURATED_LOCATIONS: readonly SavedLocation[] = [
     latitude: 42.2397,
     longitude: 1.7031,
     elevationMeters: 1620,
+    timeZone: 'Europe/Madrid',
   },
   {
     id: 'collserola',
@@ -200,6 +203,7 @@ const OFFLINE_CURATED_LOCATIONS: readonly SavedLocation[] = [
     latitude: 41.4225,
     longitude: 2.1189,
     elevationMeters: 440,
+    timeZone: 'Europe/Madrid',
   },
   {
     id: 'guadarrama',
@@ -208,6 +212,7 @@ const OFFLINE_CURATED_LOCATIONS: readonly SavedLocation[] = [
     latitude: 40.7833,
     longitude: -3.9667,
     elevationMeters: 1850,
+    timeZone: 'Europe/Madrid',
   },
   {
     id: 'teide',
@@ -216,6 +221,7 @@ const OFFLINE_CURATED_LOCATIONS: readonly SavedLocation[] = [
     latitude: 28.2723,
     longitude: -16.6425,
     elevationMeters: 2350,
+    timeZone: 'Atlantic/Canary',
   },
 ];
 
@@ -259,6 +265,7 @@ export async function searchLocationsByName(
       latitude: Number(item.latitude.toFixed(4)),
       longitude: Number(item.longitude.toFixed(4)),
       elevationMeters: item.elevation !== undefined ? Math.round(item.elevation) : undefined,
+      timeZone: typeof item.timezone === 'string' && item.timezone.length > 0 ? item.timezone : undefined,
     }));
 
     // Combinar coincidencias locales curadas primero si no están duplicadas cerca
@@ -275,5 +282,34 @@ export async function searchLocationsByName(
   } catch {
     // Offline: devolver coincidencias locales sin bloquear la app
     return localMatches;
+  }
+}
+
+/**
+ * Resuelve la zona horaria IANA exacta (ej. "Asia/Yakutsk") para cualquier coordenada
+ * guardada sin `timeZone` mediante Open-Meteo `timezone=auto` (ligero y sin API key).
+ */
+export async function fetchTimeZoneForCoords(
+  latitude: number,
+  longitude: number,
+  options?: FetchJsonOptions,
+): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({
+      latitude: latitude.toFixed(2),
+      longitude: longitude.toFixed(2),
+      timezone: 'auto',
+      forecast_days: '1',
+      current: 'temperature_2m',
+    });
+    const url = `${OPEN_METEO_FORECAST_BASE}?${params.toString()}`;
+    const raw = await fetchJsonWithRetry<{ timezone?: string }>(url, {
+      retries: 0,
+      timeoutMs: 5_000,
+      ...options,
+    });
+    return typeof raw.timezone === 'string' && raw.timezone.length > 0 ? raw.timezone : null;
+  } catch {
+    return null;
   }
 }

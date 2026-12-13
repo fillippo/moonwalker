@@ -216,4 +216,20 @@ describe('Atmosphere decomposition, cache TTL, Pro 3-segment report & legal i18n
       expect(s.reportMicroFooter.length).toBeGreaterThan(10);
     }
   });
+
+  it('conserva la nubosidad real (68%) cuando solo llega fogPercent=0 sin capas low/med/high (días +3..+9)', () => {
+    const atm = decomposeAtmosphereObstruction(
+      makeWeather({
+        cloudsPercent: 68,
+        fogPercent: 0,
+        cloudLowPercent: undefined,
+        cloudMediumPercent: undefined,
+        cloudHighPercent: undefined,
+      }),
+    );
+    expect(atm.hasLayerData).toBe(false);
+    expect(atm.denseCloudsPercent).toBe(68);
+    expect(atm.nonFogCloudsPercent).toBe(68);
+    expect(atm.effectiveOpticalObstructionPercent).toBe(68);
+  });
 });

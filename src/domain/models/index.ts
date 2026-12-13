@@ -221,6 +221,8 @@ export interface SavedLocation {
   readonly latitude: number;
   readonly longitude: number;
   readonly elevationMeters?: number;
+  /** Zona horaria IANA de la ubicación (ej. "Europe/Madrid", "Asia/Yakutsk") */
+  readonly timeZone?: string;
   readonly isPrimary?: boolean;
   readonly createdAtUtcMs?: number;
 }

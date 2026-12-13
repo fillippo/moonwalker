@@ -34,6 +34,7 @@ import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
+import { getV19Strings } from '@/core/i18n/v19Strings';
 import {
   formatCacheAgeBadge,
   moonNightRepository,
@@ -92,6 +93,9 @@ import {
   formatLocalShortDate,
   formatLocalTime,
   formatShortDateWithOffset,
+  getLocalDateKey,
+  getTimeZoneOffsetLabel,
+  isDifferentFromDeviceTimeZone,
 } from '@/core/utils/timeUtils';
 import {
   computeSignedAngleDelta,
@@ -149,6 +153,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const { lang, t, v12, tour } = useI18n();
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
+  const v19 = getV19Strings(lang);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
@@ -1725,6 +1730,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <CalendarDays size={12} />
             {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
           </span>
+          {isDifferentFromDeviceTimeZone(liveNowUtcMs) && (
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                padding: '1px 6px',
+                borderRadius: '9999px',
+                background: 'var(--mw-surface-subtle)',
+                border: '1px solid var(--mw-border)',
+                color: 'var(--mw-gold)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {getTimeZoneOffsetLabel(liveNowUtcMs)}
+            </span>
+          )}
           {!viewingToday && (
             <button
               type="button"
@@ -2553,6 +2575,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 size={102}
                 strokeWidth={8.5}
               />
+            ) : current.moon.position.altitudeDeg <= 0 ? (
+              (() => {
+                const nl = calculateNaturalNightLight(
+                  current.moon,
+                  current.weather,
+                  settings.twilightThresholdDeg,
+                );
+                if (nl.isDayOrBrightTwilight) {
+                  return (
+                    <ScoreRing
+                      score={0}
+                      mode="below_horizon"
+                      customLabel={v19.ringBelowHorizonPill}
+                      size={102}
+                      strokeWidth={8.5}
+                    />
+                  );
+                }
+                return (
+                  <ScoreRing
+                    score={nl.starlightWeatherTransmissionPercent}
+                    mode="starlight"
+                    customValue={formatOptimalLightPercent(nl.totalOptimalRefPercent)}
+                    unitLabel={v19.ringStarlightUnit}
+                    customLabel={v19.ringStarlightPill}
+                    size={102}
+                    strokeWidth={8.5}
+                  />
+                );
+              })()
             ) : (
               <ScoreRing score={current.score} size={102} strokeWidth={8.5} />
             )}
@@ -2862,11 +2914,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.35), rgba(249, 115, 22, 0.75))'
                   : 'linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(247, 210, 106, 0.70))';
 
-            // Punto exacto de cambio de día local (00:00) para una única rayita discreta en el propio slider
-            const startDayNum = new Date(extendedEvaluations[safeViewStart].timestampUtcMs).getDate();
+            // Punto exacto de cambio de día local (00:00) en el huso horario de la ubicación
+            const startDayKey = getLocalDateKey(extendedEvaluations[safeViewStart].timestampUtcMs);
             let daySplitIdx: number | null = null;
             for (let i = safeViewStart + 1; i <= viewEndIndex; i += 1) {
-              if (new Date(extendedEvaluations[i].timestampUtcMs).getDate() !== startDayNum) {
+              if (getLocalDateKey(extendedEvaluations[i].timestampUtcMs) !== startDayKey) {
                 daySplitIdx = i;
                 break;
               }

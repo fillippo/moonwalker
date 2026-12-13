@@ -1,88 +1,271 @@
 /**
- * Utilidades de tiempo (UTC Strict -> Local solo en UI), Noche Operativa
- * y formateo localizado de azimut/altitud/duración.
+ * Utilidades de tiempo (UTC Strict -> Hora local de la ubicación seleccionada en UI),
+ * Noche Operativa y formateo localizado de azimut/altitud/duración.
  */
 
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import { getLocaleTag, type AppLanguage } from '@/core/i18n/translations';
 
 export interface OperationalNightBounds {
-  /** 12:00 PM local del día seleccionado (almacenado como epoch UTC ms) */
+  /** 12:00 PM local de la ubicación en el día seleccionado (epoch UTC ms) */
   readonly startUtcMs: number;
-  /** 12:00 PM local del día siguiente (almacenado como epoch UTC ms) */
+  /** 12:00 PM local de la ubicación en el día siguiente (epoch UTC ms) */
   readonly endUtcMs: number;
-  /** Clave de fecha local YYYY-MM-DD de inicio de la noche */
+  /** Clave de fecha local YYYY-MM-DD de inicio de la noche en la ubicación */
   readonly nightDateKey: string;
 }
 
+let activeTimeZone: string | undefined;
+
+export function isValidTimeZone(tz: string | undefined): tz is string {
+  if (!tz || typeof tz !== 'string') return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function setActiveTimeZone(tz: string | undefined): void {
+  activeTimeZone = isValidTimeZone(tz) ? tz : undefined;
+}
+
+export function getActiveTimeZone(): string | undefined {
+  return activeTimeZone;
+}
+
 /**
- * Calcula los límites de la "Noche Operativa" para una fecha dada:
- * Bloque continuo de 12:00 PM local del día seleccionado a 12:00 PM local del día siguiente.
- * Si la fecha de referencia es anterior a las 12:00 PM local y `autoAlignToActiveNight` es true,
- * pertenece a la Noche Operativa que comenzó el día anterior.
+ * Resuelve la zona horaria de una ubicación:
+ * 1) Si trae IANA explícita (`location.timeZone`, p. ej. "Asia/Yakutsk"), la usa directamente.
+ * 2) Si está cerca del huso horario actual del móvil (±1 h longitudinal), usa el huso IANA del móvil
+ *    (mantiene horario de verano/invierno exacto).
+ * 3) Si está en otro país/huso sin metadato previo, calcula inmediatamente un huso offline exacto
+ *    al meridiano (`Etc/GMT±N`, p. ej. Yakutsk 129.7° E -> Etc/GMT-9 = UTC+9) mientras se enriquece.
+ */
+export function resolveLocationTimeZone(location: {
+  readonly latitude?: number;
+  readonly longitude: number;
+  readonly timeZone?: string;
+}): string | undefined {
+  if (isValidTimeZone(location.timeZone)) {
+    return location.timeZone;
+  }
+  const approxOffsetHours = Math.max(-12, Math.min(14, Math.round(location.longitude / 15)));
+  try {
+    const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const deviceOffsetHours = -new Date().getTimezoneOffset() / 60;
+    if (isValidTimeZone(deviceTz) && Math.abs(approxOffsetHours - deviceOffsetHours) <= 1) {
+      return deviceTz;
+    }
+  } catch {
+    // Continuar con fallback de longitud
+  }
+  if (approxOffsetHours === 0) return 'UTC';
+  // Convención POSIX Etc/GMT: signo invertido (UTC+9 = Etc/GMT-9, UTC-5 = Etc/GMT+5)
+  const etcTz = approxOffsetHours > 0
+    ? `Etc/GMT-${approxOffsetHours}`
+    : `Etc/GMT+${Math.abs(approxOffsetHours)}`;
+  return isValidTimeZone(etcTz) ? etcTz : 'UTC';
+}
+
+interface ZonedDateParts {
+  readonly year: number;
+  readonly month: number; // 1..12
+  readonly day: number; // 1..31
+  readonly hour: number; // 0..23
+  readonly minute: number; // 0..59
+}
+
+function getZonedParts(utcMs: number, timeZone?: string): ZonedDateParts {
+  if (!timeZone) {
+    const d = new Date(utcMs);
+    return {
+      year: d.getFullYear(),
+      month: d.getMonth() + 1,
+      day: d.getDate(),
+      hour: d.getHours(),
+      minute: d.getMinutes(),
+    };
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(utcMs));
+
+  let year = 1970;
+  let month = 1;
+  let day = 1;
+  let hour = 0;
+  let minute = 0;
+  for (const p of parts) {
+    if (p.type === 'year') year = Number(p.value);
+    else if (p.type === 'month') month = Number(p.value);
+    else if (p.type === 'day') day = Number(p.value);
+    else if (p.type === 'hour') hour = Number(p.value) % 24;
+    else if (p.type === 'minute') minute = Number(p.value);
+  }
+  return { year, month, day, hour, minute };
+}
+
+function getTimeZoneOffsetMs(utcMs: number, timeZone?: string): number {
+  if (!timeZone) return -new Date(utcMs).getTimezoneOffset() * 60_000;
+  const p = getZonedParts(utcMs, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, 0, 0);
+  const roundedInput = Math.floor(utcMs / 60_000) * 60_000;
+  return asUtc - roundedInput;
+}
+
+function zonedWallClockToUtcMs(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone?: string,
+): number {
+  if (!timeZone) {
+    return new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+  }
+  const approxUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const off1 = getTimeZoneOffsetMs(approxUtc, timeZone);
+  const guess1 = approxUtc - off1;
+  const off2 = getTimeZoneOffsetMs(guess1, timeZone);
+  return approxUtc - off2;
+}
+
+/** Clave YYYY-MM-DD del instante en la zona horaria activa (o indicada) */
+export function getLocalDateKey(
+  utcMs: number,
+  timeZone: string | undefined = activeTimeZone,
+): string {
+  const p = getZonedParts(utcMs, timeZone);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+/** Construye un Date que representa las 12:00 locales de `YYYY-MM-DD` en la zona horaria activa */
+export function parseDateIsoAtNoon(
+  dateIso: string,
+  timeZone: string | undefined = activeTimeZone,
+): Date {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  return new Date(zonedWallClockToUtcMs(y || 2026, m || 1, d || 1, 12, 0, timeZone));
+}
+
+/** Devuelve una etiqueta corta del huso horario de la ubicación (ej. "UTC+9", "UTC-5") */
+export function getTimeZoneOffsetLabel(
+  utcMs: number = Date.now(),
+  timeZone: string | undefined = activeTimeZone,
+): string {
+  const offsetMin = Math.round(getTimeZoneOffsetMs(utcMs, timeZone) / 60_000);
+  if (offsetMin === 0) return 'UTC';
+  const sign = offsetMin > 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMin);
+  const h = Math.floor(absMin / 60);
+  const m = absMin % 60;
+  return m === 0 ? `UTC${sign}${h}` : `UTC${sign}${h}:${String(m).padStart(2, '0')}`;
+}
+
+/** true si el huso horario de la ubicación difiere del reloj actual del dispositivo */
+export function isDifferentFromDeviceTimeZone(
+  utcMs: number = Date.now(),
+  timeZone: string | undefined = activeTimeZone,
+): boolean {
+  if (!timeZone) return false;
+  const locOffMin = Math.round(getTimeZoneOffsetMs(utcMs, timeZone) / 60_000);
+  const devOffMin = -new Date(utcMs).getTimezoneOffset();
+  return Math.abs(locOffMin - devOffMin) >= 15;
+}
+
+/**
+ * Calcula los límites de la "Noche Operativa" para una fecha dada en la zona horaria
+ * de la ubicación seleccionada: bloque de 12:00 PM local a 12:00 PM local del día siguiente.
+ * Antes de las 07:00 de la madrugada local (cuando `autoAlignToActiveNight` es true),
+ * pertenece todavía a la Noche Operativa que comenzó el día anterior.
  */
 export function getOperationalNightBounds(
   referenceDate: Date = new Date(),
   autoAlignToActiveNight = true,
+  timeZone: string | undefined = activeTimeZone,
 ): OperationalNightBounds {
-  const localYear = referenceDate.getFullYear();
-  const localMonth = referenceDate.getMonth();
-  const localDay = referenceDate.getDate();
-  const localHour = referenceDate.getHours();
+  const refMs = referenceDate.getTime();
+  const parts = getZonedParts(refMs, timeZone);
 
-  // Antes de las 07:00 de la madrugada la noche en curso aún corresponde a la Noche Operativa
+  // Antes de las 07:00 de la madrugada local la noche en curso aún corresponde a la Noche Operativa
   // que comenzó ayer; a partir de las 07:00 ya planificamos la noche que viene hoy.
-  const dayOffset = autoAlignToActiveNight && localHour < 7 ? -1 : 0;
+  const dayOffset = autoAlignToActiveNight && parts.hour < 7 ? -1 : 0;
 
-  const startLocal = new Date(localYear, localMonth, localDay + dayOffset, 12, 0, 0, 0);
-  const endLocal = new Date(localYear, localMonth, localDay + dayOffset + 1, 12, 0, 0, 0);
+  const startDateUtc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + dayOffset));
+  const sy = startDateUtc.getUTCFullYear();
+  const sm = startDateUtc.getUTCMonth() + 1;
+  const sd = startDateUtc.getUTCDate();
 
-  const y = startLocal.getFullYear();
-  const m = String(startLocal.getMonth() + 1).padStart(2, '0');
-  const d = String(startLocal.getDate()).padStart(2, '0');
+  const endDateUtc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + dayOffset + 1));
+  const ey = endDateUtc.getUTCFullYear();
+  const em = endDateUtc.getUTCMonth() + 1;
+  const ed = endDateUtc.getUTCDate();
+
+  const startUtcMs = zonedWallClockToUtcMs(sy, sm, sd, 12, 0, timeZone);
+  const endUtcMs = zonedWallClockToUtcMs(ey, em, ed, 12, 0, timeZone);
 
   return {
-    startUtcMs: startLocal.getTime(),
-    endUtcMs: endLocal.getTime(),
-    nightDateKey: `${y}-${m}-${d}`,
+    startUtcMs,
+    endUtcMs,
+    nightDateKey: `${sy}-${String(sm).padStart(2, '0')}-${String(sd).padStart(2, '0')}`,
   };
 }
 
-/** Formatea un instante UTC (ms) en hora local HH:mm */
-export function formatLocalTime(utcMs: number, lang: AppLanguage = getActiveLanguage()): string {
+/** Formatea un instante UTC (ms) en hora local HH:mm de la ubicación seleccionada */
+export function formatLocalTime(
+  utcMs: number,
+  lang: AppLanguage = getActiveLanguage(),
+  timeZone: string | undefined = activeTimeZone,
+): string {
   const date = new Date(utcMs);
   return date.toLocaleTimeString(getLocaleTag(lang), {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    ...(timeZone ? { timeZone } : {}),
   });
 }
 
-/** Formatea un instante UTC (ms) en fecha legible corta, ej. "Lun 30 Nov" */
+/** Formatea un instante UTC (ms) en fecha legible corta en la ubicación, ej. "Lun 30 Nov" */
 export function formatLocalShortDate(
   utcMs: number,
   lang: AppLanguage = getActiveLanguage(),
+  timeZone: string | undefined = activeTimeZone,
 ): string {
   const date = new Date(utcMs);
   const formatted = date.toLocaleDateString(getLocaleTag(lang), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    ...(timeZone ? { timeZone } : {}),
   });
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
-/** Diferencia en días naturales locales respecto a hoy (0 = hoy, +1 = mañana, -1 = ayer) */
-export function getCalendarDayOffsetFromToday(utcMs: number, nowMs = Date.now()): number {
-  const target = new Date(utcMs);
-  const now = new Date(nowMs);
-  const targetMidnightUtc = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate());
-  const nowMidnightUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+/** Diferencia en días naturales locales (en la ubicación) respecto a hoy (0 = hoy, +1 = mañana, -1 = ayer) */
+export function getCalendarDayOffsetFromToday(
+  utcMs: number,
+  nowMs = Date.now(),
+  timeZone: string | undefined = activeTimeZone,
+): number {
+  const target = getZonedParts(utcMs, timeZone);
+  const now = getZonedParts(nowMs, timeZone);
+  const targetMidnightUtc = Date.UTC(target.year, target.month - 1, target.day);
+  const nowMidnightUtc = Date.UTC(now.year, now.month - 1, now.day);
   return Math.round((targetMidnightUtc - nowMidnightUtc) / 86_400_000);
 }
 
 /**
- * Formatea fecha corta con diferencia entre paréntesis cuando NO es hoy:
+ * Formatea fecha corta con diferencia entre paréntesis cuando NO es hoy (en el huso del lugar):
  * - Hoy -> `{ label: "Mar, 8 dic", dayOffset: 0, isToday: true }`
  * - Mañana -> `{ label: "Mié, 9 dic (+1)", dayOffset: 1, isToday: false }`
  */
@@ -90,9 +273,10 @@ export function formatShortDateWithOffset(
   utcMs: number,
   lang: AppLanguage = getActiveLanguage(),
   nowMs = Date.now(),
+  timeZone: string | undefined = activeTimeZone,
 ): { readonly label: string; readonly dayOffset: number; readonly isToday: boolean } {
-  const base = formatLocalShortDate(utcMs, lang);
-  const dayOffset = getCalendarDayOffsetFromToday(utcMs, nowMs);
+  const base = formatLocalShortDate(utcMs, lang, timeZone);
+  const dayOffset = getCalendarDayOffsetFromToday(utcMs, nowMs, timeZone);
   const isToday = dayOffset === 0;
   const label = isToday ? base : `${base} (${dayOffset > 0 ? `+${dayOffset}` : dayOffset})`;
   return { label, dayOffset, isToday };

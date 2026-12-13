@@ -5,7 +5,12 @@ import {
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
-import { getOperationalNightBounds } from '@/core/utils/timeUtils';
+import {
+  formatLocalTime,
+  getOperationalNightBounds,
+  getTimeZoneOffsetLabel,
+  resolveLocationTimeZone,
+} from '@/core/utils/timeUtils';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import type { HourlyMoonEvaluation } from '@/domain/models';
 
@@ -160,5 +165,22 @@ describe('OptimalWindowCalculator (Ventana Óptima Lunar™ & Planificador)', ()
     for (const lang of ['es', 'ca', 'fr', 'de', 'no', 'zh', 'ja'] as const) {
       expect(TRANSLATIONS[lang].home.scoreBreakdown).not.toBe('Score');
     }
+  });
+
+  it('adapta horas y Noche Operativa al huso horario de la ubicación seleccionada (ej. Yakutsk UTC+9)', () => {
+    // Yakutsk (129.73° E) sin timeZone explícito resuelve offline a Etc/GMT-9 (UTC+9)
+    const tzOffline = resolveLocationTimeZone({ latitude: 62.0355, longitude: 129.7322 });
+    expect(tzOffline).toBe('Etc/GMT-9');
+
+    // 00:30 UTC son las 09:30 en Yakutsk (UTC+9), no las 01:30 de España
+    const utcMorningYakutsk = Date.UTC(2026, 11, 14, 0, 30, 0);
+    expect(formatLocalTime(utcMorningYakutsk, 'es', 'Asia/Yakutsk')).toBe('09:30');
+    expect(formatLocalTime(utcMorningYakutsk, 'es', tzOffline)).toBe('09:30');
+    expect(getTimeZoneOffsetLabel(utcMorningYakutsk, 'Asia/Yakutsk')).toBe('UTC+9');
+
+    // La Noche Operativa en Yakutsk arranca a las 12:00 hora local de Yakutsk (03:00 UTC)
+    const bounds = getOperationalNightBounds(new Date(utcMorningYakutsk), true, 'Asia/Yakutsk');
+    expect(bounds.nightDateKey).toBe('2026-12-14');
+    expect(formatLocalTime(bounds.startUtcMs, 'es', 'Asia/Yakutsk')).toBe('12:00');
   });
 });

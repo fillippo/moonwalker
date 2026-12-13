@@ -501,9 +501,13 @@ export function buildCloudLayerCanvas(
   const out = img.data;
 
   const cov = Math.max(0, Math.min(1, cloudsPercent / 100));
-  const threshold = 0.78 - cov * 0.64;
-  const softness = 0.24 + (1 - cov) * 0.08;
-  const maxOpacity = Math.min(0.95, 0.34 + cov * 0.62 + (isStorm ? 0.08 : 0));
+  // Umbral recalibrado frente al rango real del ruido fBm (~0.28..0.76):
+  // - 25-30 % ya dibuja jirones nubosos visibles cruzando la Luna
+  // - 60-70 % cubre de forma inequívoca gran parte del encuadre lunar
+  // - 90-100 % forma un manto denso y continuo
+  const threshold = 0.67 - cov * 0.50;
+  const softness = 0.20 + (1 - cov) * 0.08;
+  const maxOpacity = Math.min(0.96, 0.42 + cov * 0.54 + (isStorm ? 0.08 : 0));
 
   for (let y = 0; y < CLOUD_H; y += 1) {
     for (let x = 0; x < CLOUD_W; x += 1) {
@@ -793,11 +797,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       weatherSeverity,
       temperatureC,
     );
-    const hasLayerData =
+    const hasCloudLayerData =
       typeof cloudLowPercent === 'number' ||
       typeof cloudMediumPercent === 'number' ||
-      typeof cloudHighPercent === 'number' ||
-      typeof fogPercent === 'number';
+      typeof cloudHighPercent === 'number';
     const rawFogPct = Math.max(0, Math.min(100, fogPercent ?? 0));
     const fogFromVis =
       weatherSeverity === 'fog'
@@ -811,15 +814,26 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     const cirrusPct = Math.max(0, Math.min(100, cloudHighPercent ?? 0));
     const cirrusFactor = cirrusPct >= 12 ? cirrusPct / 100 : 0;
 
-    // Descontar la niebla de la nube baja para que la niebla pura se pinte como velo lechoso + halo,
-    // y si coexisten niebla + nubes + lluvia se compongan todas las capas simultáneamente.
-    const denseCloudsPct = hasLayerData
+    // Descontar la niebla de la nube baja para que la niebla pura se pinte como velo lechoso + halo.
+    // Si solo llegó `fogPercent = 0` sin capas low/med/high (MET Norway días +3..+9) o si el total
+    // `cloudsPercent` supera claramente las capas explícitas, usar siempre la nubosidad real para
+    // evitar que un 68 % de nubes se dibuje como cielo despejado.
+    const denseCloudsPct = hasCloudLayerData
       ? (() => {
           const lowNoFog = Math.max(0, (cloudLowPercent ?? 0) - rawFogPct);
           const med = Math.max(0, Math.min(100, cloudMediumPercent ?? 0));
-          return Math.max(0, Math.min(100, 100 * (1 - (1 - lowNoFog / 100) * (1 - med / 100))));
+          const explicitDense = Math.max(
+            0,
+            Math.min(100, 100 * (1 - (1 - lowNoFog / 100) * (1 - med / 100))),
+          );
+          const combined = Math.max(
+            0,
+            Math.min(100, 100 * (1 - (1 - lowNoFog / 100) * (1 - med / 100) * (1 - cirrusPct / 100))),
+          );
+          const unexplained = Math.max(0, clampedClouds - Math.max(combined, rawFogPct));
+          return unexplained >= 15 ? Math.max(explicitDense, unexplained) : explicitDense;
         })()
-      : clampedClouds;
+      : Math.max(0, clampedClouds - Math.round(rawFogPct * 0.85));
 
     if (canvas.width !== Math.round(totalW * dpr) || canvas.height !== Math.round(totalH * dpr)) {
       canvas.width = Math.round(totalW * dpr);
@@ -1282,8 +1296,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         //    Así, donde la Luna no recibe luz (0), queda el color puro del cielo crepuscular/diurno/nocturno;
         //    donde sí refleja luz (creciente, gibosa, llena), brilla limpia y realista sobre la atmósfera.
         if (moonCompositeRef.current && !(isSolarEclipseActive && solarEclipseState && solarEclipseState.obscuration > 0.02)) {
-          const cloudMoonDim = cov > 0.65 ? 1 - (cov - 0.65) * 0.85 : 1;
-          const fogMoonDim = 1 - fogFactor * 0.36;
+          const cloudMoonDim = cov > 0.35 ? 1 - (cov - 0.35) * 0.82 : 1;
+          const cirrusMoonDim = 1 - cirrusFactor * 0.24;
+          const fogMoonDim = 1 - fogFactor * 0.38;
           const belowDim = isBelowHorizon ? 0.42 : 1.0;
           // En pleno mediodía con fases muy finas, el contraste frente al cielo azul se atenúa suavemente
           const sunWashout =
@@ -1291,7 +1306,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               ? clamp01(sunAltitudeDeg / 60) * 0.26 * daylightFactor * (1 - illumination * 0.78)
               : 0;
           const moonLightStrength = clamp01(
-            belowDim * Math.max(0.28, cloudMoonDim * fogMoonDim) * (1 - sunWashout),
+            belowDim * Math.max(0.24, cloudMoonDim * cirrusMoonDim * fogMoonDim) * (1 - sunWashout),
           );
 
           ctx.globalCompositeOperation = nightVision ? 'source-over' : 'screen';
@@ -1382,9 +1397,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             for (let i = 0; i < bandCount; i += 1) {
               const fracY = 0.16 + (i / Math.max(1, bandCount - 1)) * 0.68;
               const yBand = totalH * fracY + Math.sin(i * 2.1) * 4;
-              const bandH = Math.max(4, totalH * (0.045 + (i % 2) * 0.025));
+              const bandH = Math.max(5, totalH * (0.06 + (i % 2) * 0.032));
               const alphaBase =
-                cirrusFactor * (nightVision ? 0.14 : daylightFactor > 0.35 ? 0.28 : 0.19) *
+                cirrusFactor * (nightVision ? 0.22 : daylightFactor > 0.35 ? 0.42 : 0.32) *
                 (0.75 + 0.25 * Math.sin(i * 1.7));
               const xShift = ((cirrusDrift * (0.7 + (i % 3) * 0.22) + i * 37) % (totalW * 1.3)) - totalW * 0.25;
               const wispW = totalW * (0.85 + (i % 2) * 0.35);
@@ -1446,9 +1461,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             aCtx.drawImage(cloudLayerRef.current, -offset1, y1, tileW, tileH);
             aCtx.drawImage(cloudLayerRef.current, tileW - offset1, y1, tileW, tileH);
 
-            if (effectiveClouds >= 28) {
-              const y2 = cy - tileH * 0.62;
-              aCtx.globalAlpha = Math.min(0.76, (cov - 0.22) * 0.95);
+            if (effectiveClouds >= 22) {
+              const y2 = cy - tileH * 0.58;
+              aCtx.globalAlpha = Math.min(0.84, 0.24 + (cov - 0.18) * 0.82);
               aCtx.drawImage(cloudLayerRef.current, -offset2, y2, tileW * 1.15, tileH * 0.9);
               aCtx.drawImage(
                 cloudLayerRef.current,

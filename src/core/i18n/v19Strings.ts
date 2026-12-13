@@ -20,6 +20,9 @@ export interface V19Strings {
   readonly nightLightMoonBelowShort: string;
   readonly nightLightFullMoonScaleNote: string;
   readonly nightLightDiskPhaseShort: string;
+  readonly ringBelowHorizonPill: string;
+  readonly ringStarlightUnit: string;
+  readonly ringStarlightPill: string;
   readonly headlampBadges: Record<HeadlampSupportLevel, string>;
   readonly headlampGuidance: Record<HeadlampSupportLevel, string>;
 }
@@ -40,6 +43,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'bajo el horizonte',
     nightLightFullMoonScaleNote: '100% = Luna llena óptima despejada (+ hasta 0,4% estrellas)',
     nightLightDiskPhaseShort: 'Disco',
+    ringBelowHorizonPill: 'SIN LUNA',
+    ringStarlightUnit: '★ estrellas',
+    ringStarlightPill: 'SOLO ESTRELLAS',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatorio',
@@ -70,6 +76,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'sota l’horitzó',
     nightLightFullMoonScaleNote: '100% = Lluna plena òptima serena (+ fins a 0,4% estrelles)',
     nightLightDiskPhaseShort: 'Disc',
+    ringBelowHorizonPill: 'SENSE LLUNA',
+    ringStarlightUnit: '★ estrelles',
+    ringStarlightPill: 'NOMÉS ESTRELLES',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatori',
@@ -100,6 +109,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'below horizon',
     nightLightFullMoonScaleNote: '100% = optimal clear Full Moon (+ up to 0.4% stars)',
     nightLightDiskPhaseShort: 'Disk',
+    ringBelowHorizonPill: 'NO MOON',
+    ringStarlightUnit: '★ starlight',
+    ringStarlightPill: 'STARLIGHT ONLY',
     headlampBadges: {
       essential_dark: 'Headlamp essential',
       mandatory_starlight: 'Headlamp required',
@@ -130,6 +142,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'sous l’horizon',
     nightLightFullMoonScaleNote: '100% = Pleine Lune optimale claire (+ jusqu’à 0,4% étoiles)',
     nightLightDiskPhaseShort: 'Disque',
+    ringBelowHorizonPill: 'SANS LUNE',
+    ringStarlightUnit: '★ étoiles',
+    ringStarlightPill: 'ÉTOILES SEULES',
     headlampBadges: {
       essential_dark: 'Frontale indispensable',
       mandatory_starlight: 'Frontale obligatoire',
@@ -160,6 +175,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'unter Horizont',
     nightLightFullMoonScaleNote: '100% = optimaler klarer Vollmond (+ bis zu 0,4% Sterne)',
     nightLightDiskPhaseShort: 'Scheibe',
+    ringBelowHorizonPill: 'OHNE MOND',
+    ringStarlightUnit: '★ Sterne',
+    ringStarlightPill: 'NUR STERNENLICHT',
     headlampBadges: {
       essential_dark: 'Stirnlampe zwingend',
       mandatory_starlight: 'Stirnlampe nötig',
@@ -190,6 +208,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: 'under horisonten',
     nightLightFullMoonScaleNote: '100% = optimal klar fullmåne (+ opptil 0,4% stjerner)',
     nightLightDiskPhaseShort: 'Skive',
+    ringBelowHorizonPill: 'UTEN MÅNE',
+    ringStarlightUnit: '★ stjerner',
+    ringStarlightPill: 'KUN STJERNELYS',
     headlampBadges: {
       essential_dark: 'Hodelykt helt nødvendig',
       mandatory_starlight: 'Hodelykt påkrevd',
@@ -219,6 +240,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: '地平线以下',
     nightLightFullMoonScaleNote: '100% = 最佳晴空满月（+ 最高 0.4% 星光）',
     nightLightDiskPhaseShort: '月面',
+    ringBelowHorizonPill: '无月光',
+    ringStarlightUnit: '★ 星光',
+    ringStarlightPill: '仅星光',
     headlampBadges: {
       essential_dark: '必须全程开灯',
       mandatory_starlight: '需要开启头灯',
@@ -248,6 +272,9 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     nightLightMoonBelowShort: '地平線下',
     nightLightFullMoonScaleNote: '100% = 最適な快晴満月（＋最大0.4% 星明かり）',
     nightLightDiskPhaseShort: '月面',
+    ringBelowHorizonPill: '月なし',
+    ringStarlightUnit: '★ 星明かり',
+    ringStarlightPill: '星明かりのみ',
     headlampBadges: {
       essential_dark: 'ライト常時必須',
       mandatory_starlight: 'ライト点灯必須',
