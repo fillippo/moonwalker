@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Lock, Share2, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, Lock, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { parseGpxXml } from '@/core/utils/gpxParser';
+import { buildRouteTerrainNarrative } from '@/core/utils/routeTerrainAnalyzer';
 import {
   renderShareWalkCardBlob,
   shareMoonWalkInvite,
@@ -108,11 +111,15 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
   onShared,
 }) => {
   const { lang, t, v12 } = useI18n();
+  const v20 = getV20Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
+  const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const windUnit = useMoonWalkerStore((s) => s.settings.windUnit);
+  const gpxShareInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<'optimal' | 'custom'>(optimalWindow ? 'optimal' : 'custom');
   const [aspectRatio, setAspectRatio] = useState<'4:5' | '9:16'>('4:5');
@@ -232,9 +239,17 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       effectiveMode === 'optimal'
         ? v12.shareDefaultOptimalMsg(location.name, dateStr, rangeStr, durStr, w.averageScore)
         : v12.shareDefaultCustomMsg(location.name, dateStr, rangeStr, durStr, w.averageScore);
-    const nextMsg = proRouteReport ? `${baseMsg}\n📋 ${proRouteReport.cardBriefLine}` : baseMsg;
+    const terrainLine =
+      isPro && linkedRoute?.terrainAnalysis
+        ? buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang).cardBriefLine
+        : '';
+    const extraLines = [
+      proRouteReport ? `📋 ${proRouteReport.cardBriefLine}` : '',
+      terrainLine ? `🌲 ${terrainLine}` : '',
+    ].filter(Boolean);
+    const nextMsg = extraLines.length > 0 ? `${baseMsg}\n${extraLines.join('\n')}` : baseMsg;
     setMessage(nextMsg);
-  }, [open, activeSelection, effectiveMode, lang, location.name, v12, proRouteReport]);
+  }, [open, activeSelection, effectiveMode, lang, location.name, v12, proRouteReport, isPro, linkedRoute?.terrainAnalysis]);
 
   // Generar vista previa viva de la tarjeta PNG (exactamente igual a la que se compartirá)
   useEffect(() => {
@@ -522,6 +537,42 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
         )}
 
         {/* Simulación en vivo de la tarjeta PNG */}
+        <input
+          ref={gpxShareInputRef}
+          type="file"
+          accept=".gpx,application/gpx+xml,text/xml"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file || !linkedRoute) return;
+            try {
+              const text = await file.text();
+              const parsed = parseGpxXml(text, file.name);
+              if (!parsed) return;
+              setLinkedRoute({
+                ...linkedRoute,
+                distanceKm: parsed.distanceKm,
+                elevationGainM: parsed.elevationGainM,
+                maxElevationM: parsed.maxElevationM,
+                minElevationM: parsed.minElevationM,
+                estimatedDurationMinutes: parsed.estimatedDurationMinutes,
+                elevationProfile: parsed.elevationProfile,
+                sampledCoords: parsed.sampledCoords,
+                slopeSummary: parsed.slopeSummary,
+                terrainAnalysis: null,
+                latitude: parsed.centerLat,
+                longitude: parsed.centerLon,
+                locationNeedsConfirm: false,
+              });
+              if (isPro) {
+                setPlannedDurationMinutes(parsed.estimatedDurationMinutes);
+              }
+            } catch {
+              // ignore
+            }
+          }}
+          style={{ display: 'none' }}
+        />
         <div
           style={{
             display: 'flex',
@@ -553,6 +604,54 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Acceso directo para añadir .gpx y enriquecer la tarjeta con bosque y pendientes */}
+        {linkedRoute && !(linkedRoute.elevationProfile && linkedRoute.elevationProfile.length >= 4) && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '7px 10px',
+              borderRadius: '12px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+            }}
+          >
+            <span style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', lineHeight: 1.3 }}>
+              🌲 {v20.shareGpxUpsellHint}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPro) {
+                  openPaywall('planner');
+                  return;
+                }
+                gpxShareInputRef.current?.click();
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '5px 9px',
+                borderRadius: '9px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              {isPro ? <Upload size={11} /> : <Lock size={11} />}
+              <span>{v20.shareGpxLoadBtn}</span>
+            </button>
+          </div>
+        )}
 
         {/* Texto de invitación editable que acompaña a la tarjeta */}
         <div>

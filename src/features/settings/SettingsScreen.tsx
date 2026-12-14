@@ -5,6 +5,7 @@ import {
   BookMarked,
   Bug,
   ChevronRight,
+  Compass,
   Crown,
   EyeOff,
   Flashlight,
@@ -30,6 +31,7 @@ import {
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -49,7 +51,13 @@ import {
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
-import { ConnectivityHelpModal, GlassCard, ProBadge, SafetyDisclaimerModal } from '@/design_system';
+import {
+  ConnectivityHelpModal,
+  GlassCard,
+  NightGuideModal,
+  ProBadge,
+  SafetyDisclaimerModal,
+} from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 export interface SettingsScreenProps {
@@ -96,8 +104,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [torchWebFeedback, setTorchWebFeedback] = useState(false);
   const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
+  const [nightGuideOpen, setNightGuideOpen] = useState(false);
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
+  const v20 = getV20Strings(lang);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -1341,6 +1351,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </GlassCard>
 
+      {/* Guía de iniciación nocturna (10 consejos prácticos) */}
+      <GlassCard padding="md" onClick={() => setNightGuideOpen(true)}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Compass size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
+                {v20.guideRowTitle}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: '12px',
+                lineHeight: 1.4,
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              {v20.guideRowDesc}
+            </p>
+          </div>
+          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+        </div>
+      </GlassCard>
+
       {/* Ayuda de conectividad e integraciones (desplegable popup multiidioma con scroll) */}
       <GlassCard padding="md" onClick={() => setConnectivityHelpOpen(true)}>
         <div
@@ -1465,6 +1507,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         open={safetyModalOpen}
         mode="info"
         onClose={() => setSafetyModalOpen(false)}
+      />
+
+      <NightGuideModal
+        open={nightGuideOpen}
+        onClose={() => setNightGuideOpen(false)}
       />
     </div>
   );

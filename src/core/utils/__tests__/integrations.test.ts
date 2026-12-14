@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { getV12Strings } from '@/core/i18n/v12Strings';
+import { V20_STRINGS } from '@/core/i18n/v20Strings';
 import { getSelectedLocation, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import {
+  aggregateAreaCanopyAnalysis,
+  aggregateGpxCanopyAnalysis,
+  buildAreaSampleCoords,
+  buildRouteTerrainNarrative,
+} from '@/core/utils/routeTerrainAnalyzer';
 import {
   buildMoonWalkerDeepLink,
   buildWebcalEphemeridesUrl,
@@ -211,5 +218,60 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     const esStrings = getV12Strings('es');
     expect(esStrings.shareDefaultOptimalMsg('Yakutsk', 'Vie, 18 dic', '20:30–02:30', '6h', 21)).not.toContain('ideal');
     expect(esStrings.shareDefaultOptimalMsg('Yakutsk', 'Vie, 18 dic', '20:30–02:30', '6h', 78)).toContain('ideal');
+  });
+
+  it('calcula derivadas de pendiente por tercios en GPX, análisis de zonas frondosas y guía de iniciación en los 8 idiomas', () => {
+    // Track sintético de ~3 km: subida fuerte en 1.er tercio (+20%), llano en 2.º tercio, bajada fuerte en 3.er tercio (-18%)
+    const pts: string[] = [];
+    for (let i = 0; i <= 30; i += 1) {
+      const lat = 41.77 + i * 0.0009; // ~100 m por paso
+      let ele = 1000;
+      if (i <= 10) ele = 1000 + i * 20; // +200 m en 1 km (~+20%)
+      else if (i <= 20) ele = 1200; // llano en cresta
+      else ele = 1200 - (i - 20) * 18; // -180 m en 1 km (~-18%)
+      pts.push(`<trkpt lat="${lat.toFixed(5)}" lon="2.38000"><ele>${ele}</ele></trkpt>`);
+    }
+    const gpxXml = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1"><trk><name>Cresta Montseny</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`;
+    const parsed = parseGpxXml(gpxXml);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.sampledCoords).toHaveLength(12);
+    expect(parsed!.slopeSummary).not.toBeNull();
+    expect(parsed!.slopeSummary!.steepClimbThirdIndex).toBe(0);
+    expect(parsed!.slopeSummary!.steepDescentThirdIndex).toBe(2);
+    expect(parsed!.slopeSummary!.maxClimbPercent).toBeGreaterThanOrEqual(15);
+    expect(parsed!.slopeSummary!.maxDescentPercent).toBeGreaterThanOrEqual(15);
+
+    // 1.er tercio bosque (4/4), 2.º despejado (0/4), 3.er tercio bosque (3/4)
+    const canopyAnalysis = aggregateGpxCanopyAnalysis({
+      samples: [true, true, true, true, false, false, false, false, true, true, true, false],
+      source: 'esa_worldcover_10m',
+      slopeSummary: parsed!.slopeSummary,
+      distanceKm: parsed!.distanceKm,
+      elevationGainM: parsed!.elevationGainM,
+    });
+    expect(canopyAnalysis.canopyThirds).toEqual(['dense', 'open', 'dense']);
+    const narrative = buildRouteTerrainNarrative(canopyAnalysis, 'es');
+    expect(narrative.headline).toContain('tapado (bosque)');
+    expect(narrative.headline).toContain('despejado');
+    expect(narrative.details.some((d) => d.includes('1.er tercio') && d.includes('3.er tercio'))).toBe(true);
+    expect(narrative.details.some((d) => d.includes('Descenso pronunciado'))).toBe(true);
+
+    // Modo sin .gpx (estimación de entorno por radio + pendiente media)
+    const areaCoords = buildAreaSampleCoords(41.7731, 2.3822);
+    expect(areaCoords).toHaveLength(9);
+    const areaAnalysis = aggregateAreaCanopyAnalysis({
+      samples: [true, true, true, true, true, true, false, false, true],
+      source: 'esa_worldcover_10m',
+      distanceKm: 10,
+      elevationGainM: 600,
+    });
+    const areaNarrative = buildRouteTerrainNarrative(areaAnalysis, 'es');
+    expect(areaNarrative.headline).toContain('boscoso');
+    expect(areaNarrative.details.some((d) => d.includes('+600 m'))).toBe(true);
+
+    // Verificar que los 8 idiomas tienen exactamente 10 consejos de iniciación nocturna
+    for (const lang of Object.keys(V20_STRINGS) as Array<keyof typeof V20_STRINGS>) {
+      expect(V20_STRINGS[lang].guideTips).toHaveLength(10);
+    }
   });
 });

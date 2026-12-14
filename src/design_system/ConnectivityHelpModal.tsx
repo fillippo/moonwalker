@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link2, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 
 export interface ConnectivityHelpModalProps {
@@ -16,6 +17,7 @@ export interface ConnectivityHelpModalProps {
 export const ConnectivityHelpModal: React.FC<ConnectivityHelpModalProps> = ({ open, onClose }) => {
   const { lang } = useI18n();
   const v17 = getV17Strings(lang);
+  const v20 = getV20Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   useEffect(() => {
@@ -151,6 +153,44 @@ export const ConnectivityHelpModal: React.FC<ConnectivityHelpModalProps> = ({ op
               </p>
             </section>
           ))}
+
+          {/* Paso a paso rápido para compartir .gpx en 1 toque (bosque + pendientes Pro) */}
+          <section
+            style={{
+              padding: '11px 12px',
+              borderRadius: '14px',
+              background: 'var(--mw-gold-soft)',
+              border: '1px solid var(--mw-border-hero)',
+            }}
+          >
+            <h3
+              className="mw-display"
+              style={{
+                margin: '0 0 6px',
+                fontSize: '13.5px',
+                fontWeight: 700,
+                color: 'var(--mw-gold)',
+              }}
+            >
+              {v20.gpxOneTapHelpTitle}
+            </h3>
+            <ol
+              style={{
+                margin: 0,
+                paddingLeft: '18px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+                fontSize: '12.5px',
+                lineHeight: 1.44,
+                color: 'var(--mw-text-primary)',
+              }}
+            >
+              {v20.gpxOneTapSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </section>
         </div>
 
         {/* Pie fijo */}

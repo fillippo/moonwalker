@@ -4,6 +4,25 @@
  * desnivel positivo/negativo acumulado (+D m / -D m) y duración estimada de caminata (regla Naismith/MIDE).
  */
 
+export interface GpxThirdSlopeStats {
+  /** Pendiente máxima sostenida de ascenso en % (positivo, ej. 14) */
+  readonly maxClimbPercent: number;
+  /** Pendiente máxima sostenida de descenso en % (magnitud positiva, ej. 16 para -16%) */
+  readonly maxDescentPercent: number;
+  readonly gainM: number;
+  readonly lossM: number;
+}
+
+export interface GpxSlopeSummary {
+  readonly thirds: readonly [GpxThirdSlopeStats, GpxThirdSlopeStats, GpxThirdSlopeStats];
+  readonly maxClimbPercent: number;
+  readonly maxDescentPercent: number;
+  /** Índice de tercio (0, 1 o 2) con subida sostenida >= 12% más exigente, o null */
+  readonly steepClimbThirdIndex: 0 | 1 | 2 | null;
+  /** Índice de tercio (0, 1 o 2) con descenso sostenido >= 12% más pronunciado, o null */
+  readonly steepDescentThirdIndex: 0 | 1 | 2 | null;
+}
+
 export interface ParsedGpxRoute {
   readonly name: string;
   readonly startLat: number;
@@ -18,6 +37,10 @@ export interface ParsedGpxRoute {
   readonly minElevationM: number | null;
   /** Perfil de elevación muestreado (hasta 64 cotas en metros) para dibujar silueta en tarjetas */
   readonly elevationProfile: readonly number[];
+  /** 12 coordenadas [lat, lon] repartidas uniformemente (4 por tercio) para análisis satelital de bosque */
+  readonly sampledCoords: readonly (readonly [number, number])[];
+  /** Derivadas locales de pendiente por tercios (100% offline, suavizadas para filtrar ruido GPS) */
+  readonly slopeSummary: GpxSlopeSummary | null;
   /** Duración estimada de marcha nocturna en minutos (redondeada a pasos de 15 min, 30..480) */
   readonly estimatedDurationMinutes: number;
 }
@@ -112,6 +135,7 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   let sumLon = 0;
   let lastSmoothedEle: number | null = null;
 
+  const cumDistKm: number[] = new Array(points.length).fill(0);
   for (let i = 0; i < points.length; i += 1) {
     const p = points[i];
     sumLat += p.lat;
@@ -139,6 +163,123 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     if (i > 0) {
       distanceKm += haversineKm(points[i - 1].lat, points[i - 1].lon, p.lat, p.lon);
     }
+    cumDistKm[i] = distanceKm;
+  }
+
+  // 12 muestras [lat, lon] uniformes por distancia (4 por cada tercio del recorrido)
+  const sampleCount = Math.min(12, points.length);
+  const sampledCoords: Array<readonly [number, number]> = [];
+  if (sampleCount >= 1) {
+    for (let s = 0; s < sampleCount; s += 1) {
+      const frac = sampleCount === 1 ? 0.5 : (s + 0.5) / sampleCount;
+      let chosenIdx = Math.min(points.length - 1, Math.floor(frac * points.length));
+      if (distanceKm > 0.05) {
+        const targetDist = frac * distanceKm;
+        let lo = 0;
+        let hi = points.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cumDistKm[mid] < targetDist) lo = mid + 1;
+          else hi = mid;
+        }
+        chosenIdx = lo;
+      }
+      const pt = points[chosenIdx];
+      sampledCoords.push([Number(pt.lat.toFixed(4)), Number(pt.lon.toFixed(4))]);
+    }
+  }
+
+  // Derivadas de pendiente locales suavizadas por tercios (ventana ~150 m para eliminar ruido barométrico/GPS)
+  let slopeSummary: GpxSlopeSummary | null = null;
+  if (points.length >= 2 && distanceKm >= 0.15 && Number.isFinite(minEle) && Number.isFinite(maxEle)) {
+    const thirdsStats: [
+      { maxClimbPercent: number; maxDescentPercent: number; gainM: number; lossM: number },
+      { maxClimbPercent: number; maxDescentPercent: number; gainM: number; lossM: number },
+      { maxClimbPercent: number; maxDescentPercent: number; gainM: number; lossM: number },
+    ] = [
+      { maxClimbPercent: 0, maxDescentPercent: 0, gainM: 0, lossM: 0 },
+      { maxClimbPercent: 0, maxDescentPercent: 0, gainM: 0, lossM: 0 },
+      { maxClimbPercent: 0, maxDescentPercent: 0, gainM: 0, lossM: 0 },
+    ];
+
+    const windowKm = Math.max(0.12, Math.min(0.25, distanceKm / 18));
+    let prevEleIdx = -1;
+    for (let i = 0; i < points.length; i += 1) {
+      const eleI = points[i].ele;
+      if (eleI === null) continue;
+      const tIdx: 0 | 1 | 2 =
+        cumDistKm[i] < distanceKm / 3 ? 0 : cumDistKm[i] < (2 * distanceKm) / 3 ? 1 : 2;
+
+      if (prevEleIdx >= 0) {
+        const prevEle = points[prevEleIdx].ele!;
+        const delta = eleI - prevEle;
+        if (delta >= 2) thirdsStats[tIdx].gainM += delta;
+        else if (delta <= -2) thirdsStats[tIdx].lossM += Math.abs(delta);
+      }
+      prevEleIdx = i;
+
+      // Buscar el punto anterior más cercano a ~windowKm de distancia para derivada estable Δh/Δd
+      let j = i - 1;
+      while (j > 0 && cumDistKm[i] - cumDistKm[j] < windowKm) {
+        j -= 1;
+      }
+      const dKm = cumDistKm[i] - cumDistKm[j];
+      const eleJ = points[j]?.ele;
+      if (dKm >= 0.06 && eleJ !== null && eleJ !== undefined) {
+        const gradePct = ((eleI - eleJ) / (dKm * 1000)) * 100;
+        const clampedGrade = Math.max(-55, Math.min(55, gradePct));
+        if (clampedGrade > thirdsStats[tIdx].maxClimbPercent) {
+          thirdsStats[tIdx].maxClimbPercent = clampedGrade;
+        }
+        if (clampedGrade < 0 && Math.abs(clampedGrade) > thirdsStats[tIdx].maxDescentPercent) {
+          thirdsStats[tIdx].maxDescentPercent = Math.abs(clampedGrade);
+        }
+      }
+    }
+
+    const roundedThirds: readonly [GpxThirdSlopeStats, GpxThirdSlopeStats, GpxThirdSlopeStats] = [
+      {
+        maxClimbPercent: Math.round(thirdsStats[0].maxClimbPercent),
+        maxDescentPercent: Math.round(thirdsStats[0].maxDescentPercent),
+        gainM: Math.round(thirdsStats[0].gainM),
+        lossM: Math.round(thirdsStats[0].lossM),
+      },
+      {
+        maxClimbPercent: Math.round(thirdsStats[1].maxClimbPercent),
+        maxDescentPercent: Math.round(thirdsStats[1].maxDescentPercent),
+        gainM: Math.round(thirdsStats[1].gainM),
+        lossM: Math.round(thirdsStats[1].lossM),
+      },
+      {
+        maxClimbPercent: Math.round(thirdsStats[2].maxClimbPercent),
+        maxDescentPercent: Math.round(thirdsStats[2].maxDescentPercent),
+        gainM: Math.round(thirdsStats[2].gainM),
+        lossM: Math.round(thirdsStats[2].lossM),
+      },
+    ];
+
+    let maxClimbPercent = 0;
+    let maxDescentPercent = 0;
+    let steepClimbThirdIndex: 0 | 1 | 2 | null = null;
+    let steepDescentThirdIndex: 0 | 1 | 2 | null = null;
+    ([0, 1, 2] as const).forEach((idx) => {
+      if (roundedThirds[idx].maxClimbPercent > maxClimbPercent) {
+        maxClimbPercent = roundedThirds[idx].maxClimbPercent;
+        if (maxClimbPercent >= 12) steepClimbThirdIndex = idx;
+      }
+      if (roundedThirds[idx].maxDescentPercent > maxDescentPercent) {
+        maxDescentPercent = roundedThirds[idx].maxDescentPercent;
+        if (maxDescentPercent >= 12) steepDescentThirdIndex = idx;
+      }
+    });
+
+    slopeSummary = {
+      thirds: roundedThirds,
+      maxClimbPercent,
+      maxDescentPercent,
+      steepClimbThirdIndex,
+      steepDescentThirdIndex,
+    };
   }
 
   // Perfil de elevación muestreado a un máximo de 64 puntos para dibujo fluido en Canvas/SVG
@@ -196,6 +337,8 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     maxElevationM: Number.isFinite(maxEle) ? Math.round(maxEle) : null,
     minElevationM: Number.isFinite(minEle) ? Math.round(minEle) : null,
     elevationProfile,
+    sampledCoords,
+    slopeSummary,
     estimatedDurationMinutes: rawMinutes,
   };
 }

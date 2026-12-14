@@ -41,5 +41,7 @@ export { ConnectivityHelpModal } from './ConnectivityHelpModal';
 export type { ConnectivityHelpModalProps } from './ConnectivityHelpModal';
 export { SafetyDisclaimerModal, SAFETY_DISCLAIMER_VERSION } from './SafetyDisclaimerModal';
 export type { SafetyDisclaimerModalProps } from './SafetyDisclaimerModal';
+export { NightGuideModal } from './NightGuideModal';
+export type { NightGuideModalProps } from './NightGuideModal';
 export { NaturalNightLightPanel } from './NaturalNightLightPanel';
 export type { NaturalNightLightPanelProps } from './NaturalNightLightPanel';

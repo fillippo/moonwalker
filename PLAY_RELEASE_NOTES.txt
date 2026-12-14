@@ -1,36 +1,36 @@
 <es-ES>
-- Huso horario local del lugar seleccionado para planificar salidas en cualquier país (con indicador UTC±X).
-- Luminosidad nocturna natural (escala 100% Luna llena + estrellas, guía de frontal y anillo azul bajo horizonte).
-- Capas atmosféricas reales en la Luna (nubes, cirros, niebla en km, lluvia/nieve), temperatura en el Simulador e Inicio sin cortes.
-- Informe Pro por 3 tramos, Efemérides con ficha detallada, regulador de linterna por Volumen (+/-) y aviso de seguridad.
+- Modo Rojo OLED inmersivo: oculta la barra blanca superior en la oscuridad (desliza desde arriba para ver hora/batería).
+- Nueva Guía de iniciación nocturna en Ajustes con 10 consejos prácticos de seguridad y visión nocturna.
+- Rutas Wikiloc y .gpx en 1 toque (Compartir → MoonWalker): análisis Pro de bosque y pendientes por 3 tercios en la tarjeta.
+- Nombres locales automáticos en rutas externas, confirmación antes de guardar favoritos y diseño adaptable para foldables.
 </es-ES>
 <ca>
-- Fus horari local del lloc seleccionat per planificar sortides a qualsevol país (amb indicador UTC±X).
-- Lluminositat nocturna natural (escala 100% Lluna plena + estrelles, guia de frontal i anell blau sota l'horitzó).
-- Capes atmosfèriques reals a la Lluna (núvols, cirrus, boira en km, pluja/neu), temperatura al Simulador i Inici sense talls.
-- Informe Pro en 3 trams, Efemèrides amb fitxa detallada, regulador de llanterna per Volum (+/-) i avís de seguretat.
+- Mode Vermell OLED immersiu: oculta la barra blanca superior per no enlluernar a les fosques (llisca des de dalt per veure hora/bateria).
+- Nova Guia d'iniciació nocturna a Ajustos amb 10 consells pràctics de seguretat i adaptació visual.
+- Rutes Wikiloc i .gpx en 1 toc (Compartir → MoonWalker): anàlisi Pro de bosc i pendents clau en 3 terços a la targeta compartida.
+- Geocodificació inversa de rutes externes, confirmació abans de desar a Els meus llocs i disseny plegable.
 </ca>
 <de-DE>
-- Lokale Zeitzone des gewählten Ziels für Touren weltweit (inkl. UTC±X-Anzeige).
-- Natürliches Nachtlicht (100% Vollmond + Sterne, Stirnlampen-Guide & blauer Sternenring unter Horizont).
-- Echte Wetterschichten am Mond (Wolken, Zirren, Nebel km, Regen/Schnee), Temperatur im Simulator & kompakte Startseite.
-- Pro-3-Abschnitts-Bericht, Ephemeriden-Detailkarte, Lautstärke-Dimmer (+/-) für Taschenlampe & Sicherheitshinweis.
+- Immersiver OLED-Rotmodus: blendet die weiße Statusleiste im Dunkeln aus (von oben wischen für Uhrzeit/Akku).
+- Neuer Nachtwander-Leitfaden in den Einstellungen mit 10 Praxistipps für Sicherheit & Dunkeladaption.
+- Wikiloc- & .gpx-Routen mit 1 Tipp (Teilen → MoonWalker): Pro-Analyse von Baumdichte & Steigungen in 3 Abschnitten auf der Teilen-Karte.
+- Automatische Ortsnamen für externe Routen, Rückfrage vor dem Speichern & optimiertes Foldable-Layout.
 </de-DE>
 <en-GB>
-- Local time zone of the selected destination for planning trips anywhere in the world (with UTC±X badge).
-- Natural night light breakdown (100% Full Moon + starlight scale, headlamp guide & blue starlight ring below horizon).
-- Accurate multi-layer Moon weather (clouds, cirrus, fog km, rain/snow), temperature in Simulator & full-fit Home cards.
-- Pro 3-segment report, Ephemerides detail cards, 10s Volume (+/-) torch dimmer & night safety disclaimer.
+- Immersive OLED Red Mode: hides the bright white status bar in darkness (swipe down from top to peek time/battery).
+- New Night Hiking Starter Guide in Settings with 10 practical field & dark-adaptation tips.
+- 1-tap Wikiloc & .gpx routes (Share → MoonWalker): Pro 3-segment tree canopy & steep slope analysis on shared cards.
+- Reverse geocoding for shared routes, save confirmation prompt for My Locations & adaptive foldable layouts.
 </en-GB>
 <en-US>
-- Local time zone of the selected destination for planning trips anywhere in the world (with UTC±X badge).
-- Natural night light breakdown (100% Full Moon + starlight scale, headlamp guide & blue starlight ring below horizon).
-- Accurate multi-layer Moon weather (clouds, cirrus, fog km, rain/snow), temperature in Simulator & full-fit Home cards.
-- Pro 3-segment report, Ephemerides detail cards, 10s Volume (+/-) torch dimmer & night safety disclaimer.
+- Immersive OLED Red Mode: hides the bright white status bar in darkness (swipe down from top to peek time/battery).
+- New Night Hiking Starter Guide in Settings with 10 practical field & dark-adaptation tips.
+- 1-tap Wikiloc & .gpx routes (Share → MoonWalker): Pro 3-segment tree canopy & steep slope analysis on shared cards.
+- Reverse geocoding for shared routes, save confirmation prompt for My Locations & adaptive foldable layouts.
 </en-US>
 <fr-FR>
-- Fuseau horaire local de la destination choisie pour planifier partout dans le monde (badge UTC±X).
-- Luminosité nocturne naturelle (échelle 100% Pleine Lune + étoiles, conseil frontale et anneau bleu sous l'horizon).
-- Couches météo réalistes sur la Lune (nuages, cirrus, brouillard km, pluie/neige), température au Simulateur et Accueil sans coupure.
-- Bilan Pro en 3 tronçons, fiche Éphémérides, variateur de lampe par Volume (+/-) et avis de sécurité.
+- Mode Rouge OLED immersif : masque la barre supérieure blanche dans le noir (glissez depuis le haut pour voir l'heure/batterie).
+- Nouveau Guide d'initiation nocturne dans Paramètres avec 10 conseils pratiques de sécurité et d'adaptation visuelle.
+- Itinéraires Wikiloc & .gpx en 1 geste (Partager → MoonWalker) : analyse Pro du couvert forestier et des pentes en 3 tiers sur la carte partagée.
+- Géocodage inversé des routes externes, confirmation avant ajout à Mes lieux et affichage pliable.
 </fr-FR>

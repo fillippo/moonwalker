@@ -57,6 +57,7 @@ const ICON_SRC = parseArg('--icon');
 const BANNER_SRC = parseArg('--banner');
 const LANGS_ARG = parseArg('--langs');
 const SLIDES_ARG = parseArg('--slides');
+const FOLDABLES_ONLY = process.argv.includes('--foldables-only');
 const TARGET_LANGS = LANGS_ARG
   ? LANGS_ARG.split(',').map((s) => s.trim()).filter(Boolean)
   : ['es', 'ca', 'en', 'fr', 'de'];
@@ -690,11 +691,97 @@ const FEATURE_COPY = {
 const FOLDABLE_SLIDES = {
   es: [
     {
-      file: 'FOLDABLE_01_home_2col.png',
-      badge: 'ADAPTADA A FOLDABLES Y TABLETS',
+      file: 'FOLDABLE_01_4x3_home_2col.png',
+      aspect: '4:3',
+      width: 1920,
+      height: 1440,
+      badge: 'PANTALLA DESPLEGADA (4:3) · 2 COLUMNAS',
       title: 'Toda tu noche de un vistazo en pantalla desplegada',
-      subtitle: 'Luna hiperrealista, Simulador 24h, Brújula 3D y 4 métricas sin hacer scroll',
+      subtitle: 'Luna hiperrealista, Simulador 24h con sensación térmica, Brújula 3D y 4 métricas sin scroll',
       tabIndex: 0,
+      scrollY: 284,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'none',
+    },
+    {
+      file: 'FOLDABLE_02_4x3_moon_zoom.png',
+      aspect: '4:3',
+      width: 1920,
+      height: 1440,
+      badge: 'ZOOM PROTAGONISTA · FORMATO 4:3',
+      title: 'Ficha lunar ampliada con luz natural y atmósfera',
+      subtitle: 'Luna en gran formato a la izquierda · fotometría real, clima por capas y frontal a la derecha',
+      tabIndex: 0,
+      scrollY: 284,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'moon_zoom',
+    },
+    {
+      file: 'FOLDABLE_03_4x3_eclipse_2027.png',
+      aspect: '4:3',
+      width: 1920,
+      height: 1440,
+      badge: 'ECLIPSE SOLAR 2027 · PANTALLA DESPLEGADA',
+      title: 'Simula eclipses solares y lunares con física real',
+      subtitle: 'Corona solar, estrellas tras la Luna, trayectoria y condiciones en vivo para tu ubicación',
+      tabIndex: 0,
+      scrollY: 344,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
+      openAction: 'none',
+    },
+    {
+      file: 'FOLDABLE_04_1x1_natural_light_zoom.png',
+      aspect: '1:1',
+      width: 1440,
+      height: 1440,
+      badge: 'PANTALLA INTERIOR (1:1) · LUNA + ESTRELLAS',
+      title: 'Desglose real de luz natural nocturna y frontal',
+      subtitle: 'Cuánta luz llega al camino y qué nivel de frontal conviene a cada hora',
+      tabIndex: 0,
+      scrollY: 284,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'score_zoom',
+    },
+    {
+      file: 'FOLDABLE_05_1x1_wikiloc_route_report.png',
+      aspect: '1:1',
+      width: 1440,
+      height: 1440,
+      badge: 'WIKILOC · KOMOOT · .GPX · INFORME 3 TRAMOS',
+      title: 'Planifica tu ruta y clava la ventana óptima',
+      subtitle: 'Ruta vinculada, duración 30 min–8 h, evolución por tercios y agenda',
+      tabIndex: 1,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: LINKED_ROUTE_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+      openAction: 'none',
+    },
+    {
+      file: 'FOLDABLE_06_1x1_calendar_magic_radar.png',
+      aspect: '1:1',
+      width: 1440,
+      height: 1440,
+      badge: 'CALENDARIO MENSUAL · RADAR NOCHE MÁGICA',
+      title: 'Encuentra la próxima Noche Mágica del mes',
+      subtitle: 'Miniaturas lunares realistas con clima y filtro de fines de semana',
+      tabIndex: 2,
+      forecastViewMode: 'month',
       scrollY: 0,
       nightVision: false,
       proPreview: true,
@@ -703,44 +790,35 @@ const FOLDABLE_SLIDES = {
       openAction: 'none',
     },
     {
-      file: 'FOLDABLE_02_moon_zoom.png',
-      badge: 'ZOOM PROTAGONISTA · FORMATO APAISADO',
-      title: 'Ficha lunar ampliada con luz natural y atmósfera',
-      subtitle: 'Luna en gran formato a la izquierda · fotometría real, clima por capas y frontal a la derecha',
-      tabIndex: 0,
+      file: 'FOLDABLE_07_10x16_folded_ephemerides.png',
+      aspect: '10:16',
+      width: 1200,
+      height: 1920,
+      badge: 'PANTALLA PLEGADA (10:16) · EFEMÉRIDES 10 AÑOS',
+      title: 'Eclipses, superlunas y meteoros al instante',
+      subtitle: 'Buscador plurianual 100% offline con ficha detallada y suscripción webcal://',
+      tabIndex: 3,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
       frameUrl: FULL_MOON_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
-      openAction: 'moon_zoom',
+      openAction: 'none',
     },
     {
-      file: 'FOLDABLE_03_natural_light_zoom.png',
-      badge: 'LUNA + ESTRELLAS + GUÍA DE FRONTAL',
-      title: 'Desglose real de luz natural nocturna en 2 columnas',
-      subtitle: 'Conoce cuánta luz llega al camino y el nivel de frontal recomendado a cada hora',
+      file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      aspect: '10:16',
+      width: 1200,
+      height: 1920,
+      badge: 'PANTALLA PLEGADA (10:16) · MODO ROJO OLED',
+      title: 'Visión nocturna pura (#000) con una mano',
+      subtitle: 'Protege tu adaptación visual en montaña, senderismo nocturno y telescopio',
       tabIndex: 0,
       scrollY: 0,
-      nightVision: false,
+      nightVision: true,
       proPreview: true,
       frameUrl: FULL_MOON_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
-      openAction: 'score_zoom',
-    },
-    {
-      file: 'FOLDABLE_04_eclipse_2027.png',
-      badge: 'ECLIPSE SOLAR 2027 · PANTALLA GRANDE',
-      title: 'Simula eclipses solares y lunares con física real',
-      subtitle: 'Corona solar, estrellas tras la Luna, trayectoria y condiciones en vivo para tu ubicación',
-      tabIndex: 0,
-      scrollY: 0,
-      nightVision: false,
-      proPreview: true,
-      frameUrl: ECLIPSE_MALAGA_URL,
-      weatherAnchorMs: ECLIPSE_UTC_MS,
-      weatherCoordKey: 'weather_36.72_-4.42',
-      statusTime: '10:48',
       openAction: 'none',
     },
   ],
@@ -1238,9 +1316,16 @@ function buildSlideHtml(lang, slide) {
               } else if (${slide.scrollY} === 0) {
                 win.scrollTo({ top: 0, behavior: 'instant' });
               }
+              // Forzar repintado limpio de la barra inferior en capturas headless
+              const nav = doc.querySelector('.mw-bottom-nav-inner');
+              if (nav) {
+                nav.style.opacity = '0.999';
+                void nav.offsetHeight;
+                nav.style.opacity = '1';
+              }
             };
-            setTimeout(applyScroll, 380);
-            setTimeout(applyScroll, 950);
+            setTimeout(applyScroll, 500);
+            setTimeout(applyScroll, 1300);
           } catch (e) {}
         }, 700);
       };
@@ -1252,6 +1337,75 @@ function buildSlideHtml(lang, slide) {
 }
 
 function buildFoldableSlideHtml(lang, slide) {
+  const isRed = Boolean(slide.nightVision);
+  const aspect = slide.aspect || '4:3';
+  const canvasW = slide.width || 1920;
+  const canvasH = slide.height || 1440;
+  const isSquare = aspect === '1:1';
+  const isFoldedPortrait = aspect === '10:16';
+
+  // Dimensiones proporcionales del marco del dispositivo para 4:3 (desplegado ancho),
+  // 1:1 (pantalla interior cuadrada de foldable) y 10:16 (pantalla exterior plegada vertical).
+  const cfg = isFoldedPortrait
+    ? {
+        padTop: 62,
+        padX: 64,
+        h1Size: 54,
+        pSize: 25,
+        wrapMarginTop: 42,
+        wrapW: 880,
+        wrapH: 1500,
+        radius: 54,
+        innerRadius: 42,
+        statusH: 52,
+        frameW: 848,
+        frameH: 1416,
+        iframeW: 424,
+        iframeH: 708,
+        scale: 2.0,
+        showHinge: false,
+        showNotch: true,
+      }
+    : isSquare
+      ? {
+          padTop: 46,
+          padX: 56,
+          h1Size: 48,
+          pSize: 23,
+          wrapMarginTop: 28,
+          wrapW: 1180,
+          wrapH: 1126,
+          radius: 44,
+          innerRadius: 32,
+          statusH: 44,
+          frameW: 1148,
+          frameH: 1050,
+          iframeW: 820,
+          iframeH: 750,
+          scale: 1.4,
+          showHinge: true,
+          showNotch: false,
+        }
+      : {
+          padTop: 50,
+          padX: 72,
+          h1Size: 50,
+          pSize: 24,
+          wrapMarginTop: 34,
+          wrapW: 1380,
+          wrapH: 1120,
+          radius: 44,
+          innerRadius: 32,
+          statusH: 44,
+          frameW: 1348,
+          frameH: 1044,
+          iframeW: 898,
+          iframeH: 696,
+          scale: 1.5,
+          showHinge: true,
+          showNotch: false,
+        };
+
   const weatherKey = slide.weatherCoordKey || 'weather_41.77_2.38';
   const seedHourlyJson = JSON.stringify(buildSeedWeatherHourly(slide.weatherAnchorMs));
   const frameUrl = slide.frameUrl || '/';
@@ -1263,17 +1417,21 @@ function buildFoldableSlideHtml(lang, slide) {
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    width: 1920px;
-    height: 1440px;
+    width: ${canvasW}px;
+    height: ${canvasH}px;
     overflow: hidden;
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: radial-gradient(ellipse 85% 55% at 50% 0%, #1b3166 0%, #09132b 58%, #040917 100%);
-    color: #F3F5FA;
+    background: ${
+      isRed
+        ? 'radial-gradient(ellipse 85% 55% at 50% 0%, #3a0808 0%, #100202 58%, #000000 100%)'
+        : 'radial-gradient(ellipse 85% 55% at 50% 0%, #1b3166 0%, #09132b 58%, #040917 100%)'
+    };
+    color: ${isRed ? '#FFD4CF' : '#F3F5FA'};
   }
   .canvas {
-    width: 1920px;
-    height: 1440px;
-    padding: 50px 72px 0;
+    width: ${canvasW}px;
+    height: ${canvasH}px;
+    padding: ${cfg.padTop}px ${cfg.padX}px 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1282,39 +1440,43 @@ function buildFoldableSlideHtml(lang, slide) {
     display: inline-block;
     padding: 9px 22px;
     border-radius: 999px;
-    background: rgba(247, 210, 106, 0.14);
-    border: 1.5px solid rgba(247, 210, 106, 0.48);
-    color: #F7D26A;
-    font-size: 19px;
+    background: ${isRed ? 'rgba(224, 72, 62, 0.16)' : 'rgba(247, 210, 106, 0.14)'};
+    border: 1.5px solid ${isRed ? 'rgba(224, 72, 62, 0.55)' : 'rgba(247, 210, 106, 0.48)'};
+    color: ${isRed ? '#F87171' : '#F7D26A'};
+    font-size: 18px;
     font-weight: 800;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.11em;
     text-transform: uppercase;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
   h1 {
-    font-size: 50px;
+    font-size: ${cfg.h1Size}px;
     font-weight: 800;
     line-height: 1.08;
     text-align: center;
     letter-spacing: -0.025em;
-    color: #FFFFFF;
-    max-width: 1560px;
+    color: ${isRed ? '#FFE4E0' : '#FFFFFF'};
+    max-width: ${canvasW - cfg.padX * 2}px;
   }
   p {
-    margin-top: 12px;
-    font-size: 24px;
+    margin-top: 10px;
+    font-size: ${cfg.pSize}px;
     line-height: 1.32;
     text-align: center;
-    color: #C2D0E6;
-    max-width: 1420px;
+    color: ${isRed ? '#D88C84' : '#C2D0E6'};
+    max-width: ${canvasW - cfg.padX * 2 - 40}px;
   }
   .fold-wrap {
-    margin-top: 34px;
-    width: 1380px;
-    height: 1120px;
-    border-radius: 44px;
+    margin-top: ${cfg.wrapMarginTop}px;
+    width: ${cfg.wrapW}px;
+    height: ${cfg.wrapH}px;
+    border-radius: ${cfg.radius}px;
     padding: 16px;
-    background: linear-gradient(155deg, #334a7d 0%, #091020 50%, #334a7d 100%);
+    background: ${
+      isRed
+        ? 'linear-gradient(155deg, #5c1414 0%, #140202 50%, #5c1414 100%)'
+        : 'linear-gradient(155deg, #334a7d 0%, #091020 50%, #334a7d 100%)'
+    };
     box-shadow: 0 38px 96px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(255,255,255,0.08);
     position: relative;
   }
@@ -1332,35 +1494,47 @@ function buildFoldableSlideHtml(lang, slide) {
   .fold-screen {
     width: 100%;
     height: 100%;
-    border-radius: 32px;
+    border-radius: ${cfg.innerRadius}px;
     overflow: hidden;
-    background: #081229;
+    background: ${isRed ? '#000000' : '#081229'};
     display: flex;
     flex-direction: column;
   }
   .fold-statusbar {
-    height: 44px;
+    height: ${cfg.statusH}px;
     flex-shrink: 0;
-    background: #081229;
+    background: ${isRed ? '#000000' : '#081229'};
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 32px;
-    color: #CBD5E1;
-    font-size: 17px;
+    padding: 0 34px;
+    color: ${isRed ? '#D4665E' : '#CBD5E1'};
+    font-size: 18px;
     font-weight: 700;
+    position: relative;
+  }
+  .fold-notch {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 140px;
+    height: 26px;
+    border-radius: 999px;
+    background: #02040a;
+    border: 1px solid rgba(255,255,255,0.08);
   }
   .frame-box {
-    width: 1348px;
-    height: 1044px;
+    width: ${cfg.frameW}px;
+    height: ${cfg.frameH}px;
     overflow: hidden;
     position: relative;
   }
   iframe {
-    width: 898px;
-    height: 696px;
+    width: ${cfg.iframeW}px;
+    height: ${cfg.iframeH}px;
     border: none;
-    transform: scale(1.5);
+    transform: scale(${cfg.scale});
     transform-origin: top left;
     display: block;
   }
@@ -1372,10 +1546,11 @@ function buildFoldableSlideHtml(lang, slide) {
     <h1>${slide.title}</h1>
     <p>${slide.subtitle}</p>
     <div class="fold-wrap">
-      <div class="fold-hinge"></div>
+      ${cfg.showHinge ? '<div class="fold-hinge"></div>' : ''}
       <div class="fold-screen">
         <div class="fold-statusbar">
           <span>${slide.statusTime || '22:30'}</span>
+          ${cfg.showNotch ? '<div class="fold-notch"></div>' : ''}
           <span>5G · 96%</span>
         </div>
         <div class="frame-box">
@@ -1398,21 +1573,37 @@ function buildFoldableSlideHtml(lang, slide) {
             longitude: 2.3822,
             elevationMeters: 1220,
             isPrimary: true
+          },
+          {
+            id: 'sau',
+            name: 'Pantà de Sau · Tavertet',
+            region: 'Osona, ES',
+            latitude: 41.9735,
+            longitude: 2.4094,
+            elevationMeters: 620
+          },
+          {
+            id: 'guilleries',
+            name: 'Espai Natural de les Guilleries',
+            region: 'Osona / La Selva, ES',
+            latitude: 41.9308,
+            longitude: 2.4822,
+            elevationMeters: 860
           }
         ],
         selectedLocationId: 'montseny',
-        plannedDurationMinutes: null,
+        plannedDurationMinutes: ${slide.tabIndex === 1 ? 180 : 'null'},
         settings: {
           temperatureUnit: 'C',
           windUnit: 'kmh',
           twilightThresholdDeg: -12,
           notificationScoreThreshold: 80,
           notificationsEnabled: false,
-          nightVisionMode: false,
+          nightVisionMode: ${isRed ? 'true' : 'false'},
           autoNightVisionAtDusk: false,
           language: '${lang}',
           terrainMode: 'auto',
-          forecastViewMode: '7d',
+          forecastViewMode: '${slide.forecastViewMode || '7d'}',
           welcomeTourCompleted: true,
           safetyDisclaimerAcceptedVersion: '2026-12-v1',
           collapsedHomeBlocks: { optimal: false, compassWeather: false, metricsGrid: false },
@@ -1420,10 +1611,10 @@ function buildFoldableSlideHtml(lang, slide) {
         }
       };
       localStorage.setItem('moonwalker_app_state_v1', JSON.stringify(appState));
-      localStorage.setItem('moonwalker_night_vision_mode', 'false');
+      localStorage.setItem('moonwalker_night_vision_mode', '${isRed ? 'true' : 'false'}');
       localStorage.setItem(
         'moonwalker_entitlement_v1',
-        JSON.stringify({ planType: 'lifetime', updatedAtUtcMs: now })
+        JSON.stringify({ planType: '${slide.proPreview === false ? 'free' : 'lifetime'}', updatedAtUtcMs: now })
       );
       localStorage.removeItem('moonwalker_daily_usage_v1');
       localStorage.setItem(
@@ -1443,8 +1634,32 @@ function buildFoldableSlideHtml(lang, slide) {
             const win = frame.contentWindow;
             if (!doc || !win) return;
             const styleEl = doc.createElement('style');
-            styleEl.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
+            styleEl.textContent = \`
+              *, *::before, *::after { transition: none !important; animation: none !important; }
+              .mw-bottom-nav-inner {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: ${isRed ? 'rgba(12, 2, 2, 0.98)' : 'rgba(11, 20, 42, 0.97)'} !important;
+              }
+            \`;
             doc.head.appendChild(styleEl);
+            const navBtns = doc.querySelectorAll('.mw-nav-item');
+            if (${slide.tabIndex || 0} > 0 && navBtns[${slide.tabIndex || 0}]) {
+              navBtns[${slide.tabIndex || 0}].click();
+            }
+            const applyScroll = () => {
+              if (${slide.scrollY || 0} > 0) {
+                win.scrollTo({ top: ${slide.scrollY || 0}, behavior: 'instant' });
+              } else {
+                win.scrollTo({ top: 0, behavior: 'instant' });
+              }
+              const nav = doc.querySelector('.mw-bottom-nav-inner');
+              if (nav) {
+                nav.style.opacity = '0.999';
+                void nav.offsetHeight;
+                nav.style.opacity = '1';
+              }
+            };
             const action = '${slide.openAction || 'none'}';
             if (action === 'moon_zoom') {
               const btn = doc.querySelector('[data-tour="moon-score"] button');
@@ -1452,9 +1667,12 @@ function buildFoldableSlideHtml(lang, slide) {
             } else if (action === 'score_zoom') {
               const btns = doc.querySelectorAll('[data-tour="moon-score"] button');
               if (btns[1]) btns[1].click();
+            } else {
+              setTimeout(applyScroll, 350);
+              setTimeout(applyScroll, 1100);
             }
           } catch (e) {}
-        }, 900);
+        }, 750);
       };
       frame.src = '${frameUrl}';
     })();
@@ -1728,8 +1946,8 @@ async function main() {
       console.log('OK icon:', iconOut);
     }
 
-    // 2. Feature Graphics 1024x500 en los idiomas solicitados (omitir si solo se regeneran slides específicos)
-    if (!TARGET_SLIDE_IDXS) {
+    // 2. Feature Graphics 1024x500 en los idiomas solicitados (omitir si solo se regeneran slides específicos o foldables)
+    if (!TARGET_SLIDE_IDXS && !FOLDABLES_ONLY) {
       for (const lang of TARGET_LANGS) {
         if (!FEATURE_COPY[lang]) continue;
         const featOut = path.join(OUT_DIR, `feature_graphic_1024x500_${lang}.png`);
@@ -1747,43 +1965,50 @@ async function main() {
     }
 
     // 3. Capturas promocionales 1080x1920 por idioma
-    for (const lang of TARGET_LANGS) {
-      const list = SLIDES[lang];
-      if (!list) continue;
-      const langDir = path.join(OUT_DIR, 'screenshots', lang);
-      fs.mkdirSync(langDir, { recursive: true });
-      if (!TARGET_SLIDE_IDXS) {
-        for (const oldFile of fs.readdirSync(langDir)) {
-          if (oldFile.endsWith('.png')) {
-            fs.unlinkSync(path.join(langDir, oldFile));
+    if (!FOLDABLES_ONLY) {
+      for (const lang of TARGET_LANGS) {
+        const list = SLIDES[lang];
+        if (!list) continue;
+        const langDir = path.join(OUT_DIR, 'screenshots', lang);
+        fs.mkdirSync(langDir, { recursive: true });
+        if (!TARGET_SLIDE_IDXS) {
+          for (const oldFile of fs.readdirSync(langDir)) {
+            if (oldFile.endsWith('.png')) {
+              fs.unlinkSync(path.join(langDir, oldFile));
+            }
           }
         }
-      }
-      for (let idx = 0; idx < list.length; idx += 1) {
-        if (TARGET_SLIDE_IDXS && !TARGET_SLIDE_IDXS.has(idx)) continue;
-        const slide = list[idx];
-        const outFile = path.join(langDir, slide.file);
-        const budget = slide.type === 'comparison' ? 1600 : 4800;
-        await capturePng(
-          browserPath,
-          `${baseUrl}/_slide.html?lang=${lang}&idx=${idx}`,
-          outFile,
-          1080,
-          1920,
-          tmpProfile,
-          budget,
-        );
-        console.log('OK slide:', outFile);
+        for (let idx = 0; idx < list.length; idx += 1) {
+          if (TARGET_SLIDE_IDXS && !TARGET_SLIDE_IDXS.has(idx)) continue;
+          const slide = list[idx];
+          const outFile = path.join(langDir, slide.file);
+          const budget = slide.type === 'comparison' ? 1600 : 4800;
+          await capturePng(
+            browserPath,
+            `${baseUrl}/_slide.html?lang=${lang}&idx=${idx}`,
+            outFile,
+            1080,
+            1920,
+            tmpProfile,
+            budget,
+          );
+          console.log('OK slide:', outFile);
+        }
       }
     }
 
-    // 3b. Capturas promocionales Foldables / Tablets 1920x1440 (4:3)
+    // 3b. Capturas promocionales Foldables / Tablets (4:3 1920x1440 · 1:1 1440x1440 · 10:16 1200x1920)
     if (!TARGET_SLIDE_IDXS) {
       for (const lang of TARGET_LANGS) {
         const flist = FOLDABLE_SLIDES[lang];
         if (!flist) continue;
         const fDir = path.join(OUT_DIR, 'screenshots', `${lang}_foldable`);
         fs.mkdirSync(fDir, { recursive: true });
+        for (const oldFile of fs.readdirSync(fDir)) {
+          if (oldFile.endsWith('.png')) {
+            fs.unlinkSync(path.join(fDir, oldFile));
+          }
+        }
         for (let idx = 0; idx < flist.length; idx += 1) {
           const slide = flist[idx];
           const outFile = path.join(fDir, slide.file);
@@ -1791,12 +2016,12 @@ async function main() {
             browserPath,
             `${baseUrl}/_foldable.html?lang=${lang}&idx=${idx}`,
             outFile,
-            1920,
-            1440,
+            slide.width || 1920,
+            slide.height || 1440,
             tmpProfile,
             4800,
           );
-          console.log('OK foldable:', outFile);
+          console.log(`OK foldable (${slide.aspect || '4:3'}):`, outFile);
         }
       }
     }
@@ -1821,13 +2046,18 @@ async function main() {
       }
       const readyFoldDir = path.join(READY_DIR, 'foldables');
       fs.mkdirSync(readyFoldDir, { recursive: true });
+      for (const oldFold of fs.readdirSync(readyFoldDir)) {
+        if (oldFold.endsWith('.png')) {
+          fs.unlinkSync(path.join(readyFoldDir, oldFold));
+        }
+      }
       for (const fslide of FOLDABLE_SLIDES.es) {
         const fsrc = path.join(OUT_DIR, 'screenshots', 'es_foldable', fslide.file);
         if (fs.existsSync(fsrc)) {
           fs.copyFileSync(fsrc, path.join(readyFoldDir, fslide.file));
         }
       }
-      console.log('OK synced SUBIR_A_PLAY_CONSOLE (ES 8 phone + 4 foldable slides + Feature Graphic)');
+      console.log(`OK synced SUBIR_A_PLAY_CONSOLE (ES ${SLIDES.es.length} phone + ${FOLDABLE_SLIDES.es.length} foldable slides + Feature Graphic)`);
     }
   } finally {
     server.close();

@@ -72,6 +72,17 @@ public class MoonWalkerNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setNightVisionImmersive(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).applyNightVisionImmersive(enabled);
+        }
+        JSObject ret = new JSObject();
+        ret.put("immersive", enabled);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
         Context ctx = getContext();
         if (ctx == null) {

@@ -13,6 +13,7 @@ import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
 import { decodeHtmlEntities } from '@/core/utils/externalRouteResolver';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
+import { buildRouteTerrainNarrative } from '@/core/utils/routeTerrainAnalyzer';
 import {
   calculateFeelsLikeC,
   formatTemperature,
@@ -812,10 +813,16 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
 
   const linkedRoute = params.linkedRoute ?? null;
   const proReport = params.proRouteReport ?? null;
+  const terrainNarrative = linkedRoute?.terrainAnalysis
+    ? buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang)
+    : null;
+  const hasTerrainNote = Boolean(terrainNarrative && terrainNarrative.cardBriefLine);
   const hasElevationProfile = Boolean(linkedRoute?.elevationProfile && linkedRoute.elevationProfile.length >= 4);
   const arcTopY = hasRealWeather ? 912 : 836;
   const reportBlockH = proReport ? 86 : 0;
-  const routeBlockH = linkedRoute ? (hasElevationProfile ? 102 : 68) : 0;
+  const routeBlockH = linkedRoute
+    ? (hasElevationProfile ? 102 : 68) + (hasTerrainNote ? 28 : 0)
+    : 0;
   const bottomLimitY = 1204;
   const gapsH = (proReport ? 12 : 0) + (linkedRoute ? 12 : 0);
   const arcAvailableH = Math.max(
@@ -927,6 +934,15 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
     ctx.textBaseline = 'middle';
     ctx.fillText(routeText.slice(0, 52), stripX + 28 + tagW, stripY + 30);
 
+    // Línea de bosque/cubierta arbórea y pendientes clave (si está disponible)
+    if (hasTerrainNote && terrainNarrative) {
+      ctx.fillStyle = '#86EFAC';
+      ctx.font = '600 17px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🌲 ${terrainNarrative.cardBriefLine}`.slice(0, 76), stripX + 18, stripY + 62);
+    }
+
     // Silueta topográfica real si hay perfil de elevación .gpx
     if (hasElevationProfile && linkedRoute.elevationProfile) {
       const pts = linkedRoute.elevationProfile;
@@ -936,7 +952,7 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
       const px0 = stripX + 18;
       const pw = stripW - 36;
       const pyBottom = stripY + stripH - 10;
-      const ph = 38;
+      const ph = 34;
 
       ctx.save();
       ctx.beginPath();

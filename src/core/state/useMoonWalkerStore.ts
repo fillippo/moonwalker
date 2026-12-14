@@ -14,6 +14,8 @@ import {
   loadNativeAppConfigBackup,
   saveNativeAppConfigBackup,
 } from '@/core/native/moonWalkerNative';
+import type { GpxSlopeSummary } from '@/core/utils/gpxParser';
+import type { RouteTerrainAnalysis } from '@/core/utils/routeTerrainAnalyzer';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import {
   getLocalDateKey,
@@ -58,6 +60,12 @@ export interface LinkedRouteSession {
   readonly minElevationM?: number | null;
   readonly estimatedDurationMinutes?: number;
   readonly elevationProfile?: readonly number[];
+  /** 12 puntos [lat, lon] del track .gpx para análisis satelital de bosque por tercios */
+  readonly sampledCoords?: readonly (readonly [number, number])[];
+  /** Derivadas locales de pendiente del .gpx (100% offline) */
+  readonly slopeSummary?: GpxSlopeSummary | null;
+  /** Análisis de bosque/zonas frondosas + pendientes (en vivo para Pro) */
+  readonly terrainAnalysis?: RouteTerrainAnalysis | null;
   /** true si las coordenadas se infirieron por geocodificación del título y conviene ofrecer ajuste rápido */
   readonly locationNeedsConfirm?: boolean;
 }

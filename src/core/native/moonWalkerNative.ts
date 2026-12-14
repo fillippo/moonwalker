@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { StatusBar } from '@capacitor/status-bar';
 
 export interface MoonWalkerLiveSurfacePayload {
   readonly line1: string;
@@ -29,6 +30,7 @@ export interface NativeLocationResult {
 
 interface MoonWalkerNativePluginAPI {
   getBuildInfo(): Promise<{ isDebuggable: boolean; platform: string }>;
+  setNightVisionImmersive(options: { enabled: boolean }): Promise<{ immersive: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
   syncEphemerisNotification(payload: MoonWalkerEphemerisNotificationPayload): Promise<{ synced: boolean }>;
@@ -69,6 +71,27 @@ export async function detectDebugBuild(): Promise<boolean> {
     return Boolean(info?.isDebuggable);
   } catch {
     return false;
+  }
+}
+
+/**
+ * En Modo Rojo OLED oculta la barra de estado blanca superior (hora/batería) para evitar
+ * deslumbramiento en la oscuridad. Al deslizar desde el borde superior aparece temporalmente.
+ */
+export async function syncNativeNightVisionImmersive(enabled: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    if (Capacitor.getPlatform() === 'ios') {
+      if (enabled) {
+        await StatusBar.hide();
+      } else {
+        await StatusBar.show();
+      }
+      return;
+    }
+    await MoonWalkerNative.setNightVisionImmersive({ enabled });
+  } catch {
+    // Silencioso en plataformas sin soporte nativo
   }
 }
 

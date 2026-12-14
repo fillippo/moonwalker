@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,6 +12,7 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -24,6 +26,7 @@ public class MainActivity extends BridgeActivity {
 
     public static final String EXTRA_OPEN_RED_MODE = "mw_open_red_mode";
     private static final int MAX_GPX_BYTES = 4 * 1024 * 1024; // 4 MB max
+    private volatile boolean nightVisionImmersive = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -58,13 +61,72 @@ public class MainActivity extends BridgeActivity {
                         WindowInsetsCompat.Type.systemBars()
                             | WindowInsetsCompat.Type.displayCutout()
                     );
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    Insets navAndCutout = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.navigationBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+                    );
+                    int topPad = nightVisionImmersive ? navAndCutout.top : bars.top;
+                    v.setPadding(bars.left, topPad, bars.right, bars.bottom);
                     return WindowInsetsCompat.CONSUMED;
                 });
                 ViewCompat.requestApplyInsets(content);
             }
         } catch (Exception ignored) {
             // Mantener arranque estable en cualquier versión de Android
+        }
+    }
+
+    /**
+     * En Modo Rojo OLED oculta la barra de estado superior (hora/batería en blanco deslumbrante)
+     * y tiñe toda la ventana de negro puro (#000000). Deslizando desde el borde superior hacia abajo
+     * aparece de forma temporal si el usuario necesita consultarla.
+     */
+    public void applyNightVisionImmersive(boolean enabled) {
+        this.nightVisionImmersive = enabled;
+        runOnUiThread(() -> {
+            try {
+                int bgColor = enabled ? Color.BLACK : Color.parseColor("#081229");
+                View decorView = getWindow().getDecorView();
+                decorView.setBackgroundColor(bgColor);
+                View content = findViewById(android.R.id.content);
+                if (content != null) {
+                    content.setBackgroundColor(bgColor);
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.layoutInDisplayCutoutMode = enabled
+                        ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                    getWindow().setAttributes(lp);
+                }
+
+                WindowInsetsControllerCompat controller =
+                    new WindowInsetsControllerCompat(getWindow(), decorView);
+                controller.setAppearanceLightStatusBars(false);
+                controller.setAppearanceLightNavigationBars(false);
+                if (enabled) {
+                    controller.setSystemBarsBehavior(
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    );
+                    controller.hide(WindowInsetsCompat.Type.statusBars());
+                } else {
+                    controller.show(WindowInsetsCompat.Type.statusBars());
+                }
+                if (content != null) {
+                    ViewCompat.requestApplyInsets(content);
+                }
+            } catch (Exception ignored) {
+                // Evitar cualquier excepción en dispositivos OEM restringidos
+            }
+        });
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && nightVisionImmersive) {
+            applyNightVisionImmersive(true);
         }
     }
 
@@ -110,16 +172,30 @@ public class MainActivity extends BridgeActivity {
         }, 450L);
     }
 
+    @SuppressWarnings("deprecation")
     private void dispatchIncomingGpxIfPresent(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
-        Uri uri = intent.getData();
-        if (!Intent.ACTION_VIEW.equals(action) || uri == null) return;
+        Uri uri = null;
+        if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+            if (uri != null) {
+                // Evitar reprocesar el mismo intent al rotar pantalla
+                intent.setData(null);
+            }
+        } else if (Intent.ACTION_SEND.equals(action)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            } else {
+                uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            }
+            if (uri != null) {
+                intent.removeExtra(Intent.EXTRA_STREAM);
+            }
+        }
+        if (uri == null) return;
         String scheme = uri.getScheme();
         if (!"content".equalsIgnoreCase(scheme) && !"file".equalsIgnoreCase(scheme)) return;
-
-        // Evitar reprocesar el mismo intent al rotar pantalla
-        intent.setData(null);
 
         final String fileName = resolveDisplayName(uri);
         new Thread(() -> {

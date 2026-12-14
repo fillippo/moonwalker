@@ -11,6 +11,7 @@ import {
   detectDebugBuild,
   phaseToMoonEmoji,
   syncNativeEphemerisNotification,
+  syncNativeNightVisionImmersive,
   syncNativeTorchGesture,
   syncNativeWidgetsAndStatusBar,
 } from '@/core/native/moonWalkerNative';
@@ -38,6 +39,12 @@ import {
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
+import {
+  aggregateAreaCanopyAnalysis,
+  aggregateGpxCanopyAnalysis,
+  buildAreaSampleCoords,
+  fetchCanopySamples,
+} from '@/core/utils/routeTerrainAnalyzer';
 import {
   applyTerrainCorrection,
   fetchTerrainHorizonProfile,
@@ -335,6 +342,45 @@ export const App: React.FC = () => {
     startWelcomeTour,
   ]);
 
+  // Análisis automático en segundo plano de bosque (ESA WorldCover 10m) + pendientes para rutas vinculadas (Pro)
+  useEffect(() => {
+    if (!isPro || !linkedRoute || linkedRoute.terrainAnalysis) return;
+    const routeId = linkedRoute.id;
+    const hasGpxCoords = Boolean(linkedRoute.sampledCoords && linkedRoute.sampledCoords.length >= 3);
+    const coords = hasGpxCoords
+      ? linkedRoute.sampledCoords!
+      : buildAreaSampleCoords(linkedRoute.latitude, linkedRoute.longitude);
+
+    const controller = new AbortController();
+    void fetchCanopySamples(coords, controller.signal).then((canopyRes) => {
+      if (controller.signal.aborted) return;
+      const st = useMoonWalkerStore.getState();
+      if (!st.linkedRoute || st.linkedRoute.id !== routeId) return;
+      const samples = canopyRes?.results ?? [];
+      const source = canopyRes?.source ?? 'slope_only';
+      const analysis = hasGpxCoords
+        ? aggregateGpxCanopyAnalysis({
+            samples,
+            source,
+            slopeSummary: st.linkedRoute.slopeSummary ?? null,
+            distanceKm: st.linkedRoute.distanceKm,
+            elevationGainM: st.linkedRoute.elevationGainM,
+          })
+        : aggregateAreaCanopyAnalysis({
+            samples,
+            source,
+            distanceKm: st.linkedRoute.distanceKm,
+            elevationGainM: st.linkedRoute.elevationGainM,
+          });
+      st.setLinkedRoute({
+        ...st.linkedRoute,
+        terrainAnalysis: analysis,
+      });
+    });
+
+    return () => controller.abort();
+  }, [isPro, linkedRoute]);
+
   // Cargar perfil real de relieve DEM 30m (caché 30 días) cuando el modo Auto está activo en Pro
   useEffect(() => {
     const cached = getCachedHorizonProfile(location.latitude, location.longitude);
@@ -350,6 +396,11 @@ export const App: React.FC = () => {
     );
     return () => controller.abort();
   }, [location.latitude, location.longitude, isPro, settings.terrainMode]);
+
+  // Ocultar la barra de estado blanca del sistema en Modo Rojo OLED (deslizar arriba para verla)
+  useEffect(() => {
+    void syncNativeNightVisionImmersive(nightVision);
+  }, [nightVision]);
 
   // Cuota de 15 min/día de Modo Visión Nocturna en plan Básico (ilimitado en MoonWalker Pro)
   useEffect(() => {

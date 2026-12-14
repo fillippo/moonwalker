@@ -16,6 +16,7 @@ import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import {
   reverseGeocodeLocation,
   type OperationalNightForecast,
@@ -36,6 +37,7 @@ import {
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
 import { buildProRouteReport, type SegmentSkyState } from '@/core/utils/routeReportBuilder';
+import { buildRouteTerrainNarrative } from '@/core/utils/routeTerrainAnalyzer';
 import {
   formatDurationMinutes,
   formatLocalShortDate,
@@ -66,6 +68,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const { lang, t, v12 } = useI18n();
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
+  const v20 = getV20Strings(lang);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
@@ -131,6 +135,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         minElevationM: parsed.minElevationM,
         estimatedDurationMinutes: parsed.estimatedDurationMinutes,
         elevationProfile: parsed.elevationProfile,
+        sampledCoords: parsed.sampledCoords,
+        slopeSummary: parsed.slopeSummary,
+        terrainAnalysis: null,
       };
       setLinkedRoute(sessionBase);
       if (nearbySaved && isPro) {
@@ -824,6 +831,138 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', textAlign: 'center' }}>
           {v12.gpxErrorMsg}
         </div>
+      )}
+
+      {/* Micro-etiquetas de valor .gpx (bosque + pendientes + tarjeta) y truco 1 toque sin carpetas */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '5px',
+          padding: '0 2px',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+          {[
+            `🌲 ${v20.plannerGpxChipCanopy}`,
+            `⛰ ${v20.plannerGpxChipSlope}`,
+            `🪪 ${v20.plannerGpxChipCard}`,
+          ].map((chip) => (
+            <span
+              key={chip}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-secondary)',
+                fontSize: '10.5px',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+        <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', lineHeight: 1.35 }}>
+          {v20.plannerGpxOneTapHint}
+        </div>
+      </div>
+
+      {/* Análisis de bosque / cubierta arbórea + derivadas de pendiente por tercios (Pro) */}
+      {linkedRoute && (
+        isPro ? (
+          linkedRoute.terrainAnalysis ? (
+            (() => {
+              const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
+              if (!tn.headline && tn.details.length === 0) return null;
+              return (
+                <GlassCard padding="md">
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span
+                      className="mw-display"
+                      style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--mw-gold)' }}
+                    >
+                      🌲 {v20.terrainCardTitle}
+                    </span>
+                    {linkedRoute.terrainAnalysis.overallCanopyPercent !== null && (
+                      <span
+                        className="mw-tabular"
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border)',
+                          background: 'var(--mw-surface-subtle)',
+                          color: 'var(--mw-text-secondary)',
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                        }}
+                      >
+                        ~{linkedRoute.terrainAnalysis.overallCanopyPercent}% 🌲
+                      </span>
+                    )}
+                  </div>
+                  {tn.headline && (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '12.5px',
+                        lineHeight: 1.44,
+                        color: 'var(--mw-text-primary)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {tn.headline}
+                    </p>
+                  )}
+                  {tn.details.map((line) => (
+                    <p
+                      key={line}
+                      style={{
+                        margin: '5px 0 0',
+                        fontSize: '12px',
+                        lineHeight: 1.4,
+                        color: 'var(--mw-text-secondary)',
+                      }}
+                    >
+                      • {line}
+                    </p>
+                  ))}
+                  {tn.hasCanopyData && (
+                    <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
+                      {v20.terrainCanopyNote}
+                    </div>
+                  )}
+                </GlassCard>
+              );
+            })()
+          ) : (
+            <GlassCard padding="sm">
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
+                🌲 {v20.terrainLoading}
+              </div>
+            </GlassCard>
+          )
+        ) : (
+          <GlassCard padding="sm" onClick={() => openPaywall('planner')}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.35 }}>
+                <Lock size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <span>{v20.plannerTerrainProLock}</span>
+              </div>
+              <ProBadge />
+            </div>
+          </GlassCard>
+        )
       )}
 
       {importedGpx && (

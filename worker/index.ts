@@ -987,6 +987,221 @@ async function handleResolveRoute(
   );
 }
 
+async function queryEsaWorldCoverSingle(
+  lat: number,
+  lon: number,
+  ctx?: WorkerExecutionContext,
+): Promise<{ isForest: boolean | null; landClass?: number }> {
+  const latKey = lat.toFixed(3);
+  const lonKey = lon.toFixed(3);
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/canopy-pt?lat=${latKey}&lon=${lonKey}`,
+    { method: 'GET' },
+  );
+  try {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      return (await hit.json()) as { isForest: boolean | null; landClass?: number };
+    }
+  } catch {
+    // continuar sin caché
+  }
+
+  const d = 0.00018;
+  const bbox = `${(lat - d).toFixed(5)},${(lon - d).toFixed(5)},${(lat + d).toFixed(5)},${(lon + d).toFixed(5)}`;
+  const wmsUrl =
+    'https://services.terrascope.be/wms/v2?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo' +
+    '&LAYERS=WORLDCOVER_2021_MAP&QUERY_LAYERS=WORLDCOVER_2021_MAP&INFO_FORMAT=application/json' +
+    `&CRS=EPSG:4326&BBOX=${bbox}&WIDTH=3&HEIGHT=3&I=1&J=1`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(wmsUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': MET_NORWAY_USER_AGENT },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        features?: Array<{ properties?: Record<string, unknown> }>;
+      };
+      const props = data.features?.[0]?.properties;
+      if (props) {
+        const rawVal = Object.values(props).find(
+          (v) => typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)),
+        );
+        const cls = rawVal !== undefined ? Number(rawVal) : NaN;
+        if (Number.isFinite(cls) && cls > 0) {
+          const out = { isForest: cls === 10, landClass: cls };
+          if (ctx) {
+            ctx.waitUntil(
+              cache.put(
+                cacheKey,
+                new Response(JSON.stringify(out), {
+                  status: 200,
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Cache-Control': `public, max-age=${REVERSE_GEO_CACHE_SECONDS}`,
+                  },
+                }),
+              ),
+            );
+          }
+          return out;
+        }
+      }
+    }
+  } catch {
+    // fallback null
+  }
+  return { isForest: null };
+}
+
+function pointInRing(lat: number, lon: number, ring: ReadonlyArray<{ lat: number; lon: number }>): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i].lon;
+    const yi = ring[i].lat;
+    const xj = ring[j].lon;
+    const yj = ring[j].lat;
+    const intersect = yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+async function queryOsmForestFallback(
+  pts: ReadonlyArray<readonly [number, number]>,
+): Promise<Array<{ isForest: boolean | null }> | null> {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const [la, lo] of pts) {
+    if (la < minLat) minLat = la;
+    if (la > maxLat) maxLat = la;
+    if (lo < minLon) minLon = lo;
+    if (lo > maxLon) maxLon = lo;
+  }
+  const pad = 0.008;
+  const bbox = `${(minLat - pad).toFixed(4)},${(minLon - pad).toFixed(4)},${(maxLat + pad).toFixed(4)},${(maxLon + pad).toFixed(4)}`;
+  const query = `[out:json][timeout:4];(way["landuse"="forest"](${bbox});way["natural"="wood"](${bbox}););out geom;`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': MET_NORWAY_USER_AGENT,
+      },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      elements?: Array<{ geometry?: Array<{ lat: number; lon: number }> }>;
+    };
+    const polys = (data.elements ?? [])
+      .map((el) => el.geometry)
+      .filter((g): g is Array<{ lat: number; lon: number }> => Array.isArray(g) && g.length >= 3);
+    if (polys.length === 0) return null;
+    return pts.map(([la, lo]) => ({
+      isForest: polys.some((ring) => pointInRing(la, lo, ring)),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Analiza la cubierta arbórea (bosque/zonas frondosas) hasta 15 puntos de una ruta
+ * usando ESA WorldCover 10m (satélite oficial gratuito, cacheado 30 días en Cloudflare Edge)
+ * con respaldo automático en OpenStreetMap Overpass.
+ */
+async function handleCanopyLookup(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const ptsParam = url.searchParams.get('pts') ?? '';
+  const pts: Array<readonly [number, number]> = [];
+  for (const seg of ptsParam.split('|').slice(0, 15)) {
+    const [laStr, loStr] = seg.split(',');
+    const la = Number(laStr);
+    const lo = Number(loStr);
+    if (
+      Number.isFinite(la) &&
+      Number.isFinite(lo) &&
+      la >= -85 &&
+      la <= 85 &&
+      lo >= -180 &&
+      lo <= 180
+    ) {
+      pts.push([Number(la.toFixed(4)), Number(lo.toFixed(4))]);
+    }
+  }
+  if (pts.length === 0) {
+    return jsonError(400, 'Missing or invalid pts parameter');
+  }
+
+  const esaResults = await Promise.all(pts.map(([la, lo]) => queryEsaWorldCoverSingle(la, lo, ctx)));
+  if (esaResults.some((r) => r.isForest !== null)) {
+    return new Response(
+      JSON.stringify({ results: esaResults, source: 'esa_worldcover_10m' }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': `public, max-age=${REVERSE_GEO_CACHE_SECONDS}`,
+          ...CORS_HEADERS,
+        },
+      },
+    );
+  }
+
+  const osmFallback = await queryOsmForestFallback(pts);
+  if (osmFallback) {
+    return new Response(
+      JSON.stringify({ results: osmFallback, source: 'osm_overpass' }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': `public, max-age=${REVERSE_GEO_CACHE_SECONDS}`,
+          ...CORS_HEADERS,
+        },
+      },
+    );
+  }
+
+  return new Response(
+    JSON.stringify({
+      results: pts.map(() => ({ isForest: null })),
+      source: 'unavailable',
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        ...CORS_HEADERS,
+      },
+    },
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -1005,6 +1220,9 @@ export default {
     }
     if (url.pathname === '/api/reverse-geo') {
       return handleReverseGeo(request, url, ctx);
+    }
+    if (url.pathname === '/api/canopy') {
+      return handleCanopyLookup(request, url, ctx);
     }
     if (url.pathname === '/api/resolve-route') {
       return handleResolveRoute(request, url, ctx);

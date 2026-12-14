@@ -17,9 +17,11 @@ import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { parseGpxXml } from '@/core/utils/gpxParser';
+import { buildRouteTerrainNarrative } from '@/core/utils/routeTerrainAnalyzer';
 import { formatDurationMinutes } from '@/core/utils/timeUtils';
 
 export interface LinkedRouteBannerProps {
@@ -35,6 +37,7 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const { lang } = useI18n();
   const v17 = getV17Strings(lang);
   const v19 = getV19Strings(lang);
+  const v20 = getV20Strings(lang);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
@@ -46,6 +49,7 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const isPro = useEntitlementsStore((s) => s.isPro);
+  const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   const [expanded, setExpanded] = useState(false);
@@ -114,6 +118,9 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
         minElevationM: parsed.minElevationM,
         estimatedDurationMinutes: parsed.estimatedDurationMinutes,
         elevationProfile: parsed.elevationProfile,
+        sampledCoords: parsed.sampledCoords,
+        slopeSummary: parsed.slopeSummary,
+        terrainAnalysis: null,
         latitude: parsed.centerLat,
         longitude: parsed.centerLon,
         locationNeedsConfirm: false,
@@ -607,28 +614,63 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
               </button>
             )}
 
-            {!hasProfile && (
+          {isPro && linkedRoute.terrainAnalysis && (() => {
+            const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
+            if (!tn.cardBriefLine) return null;
+            return (
+              <div
+                style={{
+                  fontSize: '11px',
+                  lineHeight: 1.38,
+                  color: 'var(--mw-text-primary)',
+                  padding: '6px 9px',
+                  borderRadius: '10px',
+                  background: nightVision ? 'rgba(224,72,62,0.12)' : 'rgba(52, 211, 153, 0.10)',
+                  border: nightVision
+                    ? '1px solid rgba(224,72,62,0.32)'
+                    : '1px solid rgba(52, 211, 153, 0.28)',
+                }}
+              >
+                🌲 {tn.cardBriefLine}
+              </div>
+            );
+          })()}
+
+          {!hasProfile && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <button
                 type="button"
-                onClick={() => gpxAttachRef.current?.click()}
+                onClick={() => {
+                  if (!isPro) {
+                    openPaywall('planner');
+                    return;
+                  }
+                  gpxAttachRef.current?.click();
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
                   padding: '6px 10px',
                   borderRadius: '10px',
-                  border: '1px solid var(--mw-border)',
-                  background: 'var(--mw-surface-subtle)',
-                  color: 'var(--mw-text-secondary)',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
                   fontSize: '11.5px',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   cursor: 'pointer',
+                  alignSelf: 'flex-start',
                 }}
               >
-                <Upload size={12} color="var(--mw-gold)" />
-                {v17.linkedAttachGpxBtn}
+                <Upload size={12} />
+                🌲 {v20.bannerAnalyzeGpxBtn}
+                {!isPro && <span style={{ fontSize: '9.5px', opacity: 0.85 }}>· PRO</span>}
               </button>
-            )}
+              <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', lineHeight: 1.3 }}>
+                {v20.bannerGpxOneTapHint}
+              </div>
+            </div>
+          )}
           </div>
         </div>
       )}
