@@ -41,6 +41,12 @@ export type ExternalRouteSourceApp =
 export interface LinkedRouteSession {
   readonly id: string;
   readonly name: string;
+  /** Nombre legible de la localidad de partida (obtenido por geocodificación inversa) */
+  readonly locationName?: string;
+  /** Región/país legible del punto de partida (ej. "Sajá, RU") */
+  readonly locationRegion?: string;
+  /** Zona horaria IANA si se conoce */
+  readonly timeZone?: string;
   readonly sourceApp: ExternalRouteSourceApp;
   readonly sourceLabel: string;
   readonly sourceUrl?: string;
@@ -155,11 +161,41 @@ function getTodayIsoLocal(): string {
   return getLocalDateKey(Date.now());
 }
 
+function sanitizeStoredEntityText(s: string): string {
+  if (!s || !s.includes('&')) return s;
+  return s
+    .replace(/&#(\d{1,7});/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&#x([0-9a-fA-F]{1,6});/g, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
 function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSlice {
   const parsed = JSON.parse(raw) as Partial<PersistedSlice>;
   const savedLocations =
     Array.isArray(parsed.savedLocations) && parsed.savedLocations.length > 0
-      ? parsed.savedLocations
+      ? parsed.savedLocations.map((loc) => ({
+          ...loc,
+          name: sanitizeStoredEntityText(loc.name),
+          region: sanitizeStoredEntityText(loc.region),
+        }))
       : defaults.savedLocations;
   const selectedLocationId = savedLocations.some((l) => l.id === parsed.selectedLocationId)
     ? (parsed.selectedLocationId as string)
@@ -247,6 +283,8 @@ interface MoonWalkerState extends PersistedSlice {
   pendingSharedRouteText: { text: string; subject?: string } | null;
   /** Modo Ruta vinculada activo (muestra la píldora roja viva y permite programar fechas + calendario) */
   linkedRoute: LinkedRouteSession | null;
+  /** Ubicación temporal de una ruta externa/GPX (NO se guarda en Mis Lugares hasta que el usuario lo confirme) */
+  ephemeralRouteLocation: SavedLocation | null;
   /** Instante UTC actualmente seleccionado en el simulador de Inicio (para el modal de calendario) */
   simulatorSelectedUtcMs: number | null;
 
@@ -254,6 +292,7 @@ interface MoonWalkerState extends PersistedSlice {
   setPendingExternalGpx: (payload: { name: string; xml: string } | null) => void;
   setPendingSharedRouteText: (payload: { text: string; subject?: string } | null) => void;
   setLinkedRoute: (route: LinkedRouteSession | null) => void;
+  setEphemeralRouteLocation: (location: SavedLocation | null) => void;
   clearLinkedRoute: () => void;
   setSimulatorSelectedUtcMs: (utcMs: number | null) => void;
   startWelcomeTour: () => void;
@@ -308,13 +347,40 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     pendingExternalGpx: null,
     pendingSharedRouteText: null,
     linkedRoute: null,
+    ephemeralRouteLocation: null,
     simulatorSelectedUtcMs: null,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
     setPendingExternalGpx: (payload) => set({ pendingExternalGpx: payload }),
     setPendingSharedRouteText: (payload) => set({ pendingSharedRouteText: payload }),
     setLinkedRoute: (route) => set({ linkedRoute: route }),
-    clearLinkedRoute: () => set({ linkedRoute: null }),
+    setEphemeralRouteLocation: (location) => {
+      if (location) {
+        setActiveTimeZone(resolveLocationTimeZone(location));
+        set({
+          ephemeralRouteLocation: location,
+          selectedDateIso: getTodayIsoLocal(),
+          jumpToUtcMs: null,
+        });
+      } else {
+        const fallback =
+          get().savedLocations.find((l) => l.id === get().selectedLocationId) ??
+          get().savedLocations[0];
+        if (fallback) {
+          setActiveTimeZone(resolveLocationTimeZone(fallback));
+        }
+        set({ ephemeralRouteLocation: null });
+      }
+    },
+    clearLinkedRoute: () => {
+      const fallback =
+        get().savedLocations.find((l) => l.id === get().selectedLocationId) ??
+        get().savedLocations[0];
+      if (fallback) {
+        setActiveTimeZone(resolveLocationTimeZone(fallback));
+      }
+      set({ linkedRoute: null, ephemeralRouteLocation: null });
+    },
     setSimulatorSelectedUtcMs: (utcMs) => set({ simulatorSelectedUtcMs: utcMs }),
 
     startWelcomeTour: () => {
@@ -358,6 +424,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       setActiveTimeZone(resolveLocationTimeZone(target));
       set({
         selectedLocationId: locationId,
+        ephemeralRouteLocation: null,
         selectedDateIso: getTodayIsoLocal(),
         jumpToUtcMs: null,
       });
@@ -366,10 +433,16 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
 
     updateLocationTimeZone: (locationId, timeZone) => {
       set((state) => {
+        if (state.ephemeralRouteLocation?.id === locationId) {
+          setActiveTimeZone(timeZone);
+          return {
+            ephemeralRouteLocation: { ...state.ephemeralRouteLocation, timeZone },
+          };
+        }
         const nextLocations = state.savedLocations.map((loc) =>
           loc.id === locationId ? { ...loc, timeZone } : loc,
         );
-        if (state.selectedLocationId === locationId) {
+        if (state.selectedLocationId === locationId && !state.ephemeralRouteLocation) {
           setActiveTimeZone(timeZone);
         }
         return { savedLocations: nextLocations };
@@ -398,6 +471,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
                   )
                 : state.savedLocations,
             selectedLocationId: already.id,
+            ephemeralRouteLocation: null,
             selectedDateIso: getTodayIsoLocal(),
             jumpToUtcMs: null,
           }));
@@ -416,6 +490,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       set({
         savedLocations: nextList,
         selectedLocationId: selectImmediately ? location.id : get().selectedLocationId,
+        ephemeralRouteLocation: selectImmediately ? null : get().ephemeralRouteLocation,
         selectedDateIso: selectImmediately ? getTodayIsoLocal() : get().selectedDateIso,
         jumpToUtcMs: null,
       });
@@ -431,6 +506,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         setActiveTimeZone(resolveLocationTimeZone(already));
         set({
           selectedLocationId: already.id,
+          ephemeralRouteLocation: null,
           selectedDateIso: getTodayIsoLocal(),
           jumpToUtcMs: null,
         });
@@ -442,6 +518,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
       set({
         savedLocations: nextList.length > 0 ? nextList : [stamped],
         selectedLocationId: stamped.id,
+        ephemeralRouteLocation: null,
         selectedDateIso: getTodayIsoLocal(),
         jumpToUtcMs: null,
       });
@@ -556,6 +633,9 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
 });
 
 export function getSelectedLocation(state: MoonWalkerState): SavedLocation {
+  if (state.ephemeralRouteLocation) {
+    return state.ephemeralRouteLocation;
+  }
   return (
     state.savedLocations.find((l) => l.id === state.selectedLocationId) ??
     state.savedLocations[0]

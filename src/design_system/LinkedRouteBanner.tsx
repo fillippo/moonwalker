@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookmarkPlus,
   CalendarDays,
   CalendarPlus,
+  Check,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -14,6 +16,7 @@ import {
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV19Strings } from '@/core/i18n/v19Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { parseGpxXml } from '@/core/utils/gpxParser';
@@ -31,7 +34,12 @@ export interface LinkedRouteBannerProps {
 export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCalendarModal }) => {
   const { lang } = useI18n();
   const v17 = getV17Strings(lang);
+  const v19 = getV19Strings(lang);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
+  const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
+  const addLocation = useMoonWalkerStore((s) => s.addLocation);
+  const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
   const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const clearLinkedRoute = useMoonWalkerStore((s) => s.clearLinkedRoute);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
@@ -41,9 +49,40 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   const [expanded, setExpanded] = useState(false);
+  const [dismissedSavePromptForId, setDismissedSavePromptForId] = useState<string | null>(null);
+  const [savedToast, setSavedToast] = useState(false);
   const gpxAttachRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    setSavedToast(false);
+  }, [linkedRoute?.id]);
+
   if (!linkedRoute) return null;
+
+  const isEphemeralAlreadySaved = Boolean(
+    ephemeralRouteLocation &&
+      savedLocations.some(
+        (l) =>
+          l.id === ephemeralRouteLocation.id ||
+          (Math.abs(l.latitude - ephemeralRouteLocation.latitude) < 0.11 &&
+            Math.abs(l.longitude - ephemeralRouteLocation.longitude) < 0.11),
+      ),
+  );
+  const canSaveStartPoint = Boolean(ephemeralRouteLocation && !isEphemeralAlreadySaved);
+  const showSavePromptBar =
+    canSaveStartPoint && !expanded && dismissedSavePromptForId !== linkedRoute.id;
+
+  const handleSaveStartLocation = () => {
+    if (!ephemeralRouteLocation) return;
+    if (isPro) {
+      addLocation(ephemeralRouteLocation, true);
+    } else {
+      replaceActiveLocation(ephemeralRouteLocation);
+    }
+    setDismissedSavePromptForId(linkedRoute.id);
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 2400);
+  };
 
   const hasProfile = Boolean(linkedRoute.elevationProfile && linkedRoute.elevationProfile.length >= 4);
   const activeRouteDuration = linkedRoute.estimatedDurationMinutes ?? plannedDurationMinutes ?? null;
@@ -114,8 +153,11 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
 
   return (
     <>
-      {/* Espaciador superior para que la píldora fija nunca tape la cabecera al estar arriba del todo */}
-      <div style={{ height: '48px', marginBottom: '6px' }} aria-hidden="true" />
+      {/* Espaciador superior dinámico para que la píldora (y la pregunta opcional de guardar) nunca tapen la cabecera */}
+      <div
+        style={{ height: showSavePromptBar || savedToast ? '94px' : '48px', marginBottom: '6px' }}
+        aria-hidden="true"
+      />
 
       <div
         className="mw-linked-route-fixed"
@@ -243,6 +285,101 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
           </button>
         </div>
       </div>
+
+      {/* Franja discreta preguntando si desea guardar el punto de partida en Mis Lugares */}
+      {showSavePromptBar && ephemeralRouteLocation && (
+        <div
+          style={{
+            marginTop: '5px',
+            padding: '7px 10px',
+            borderRadius: '13px',
+            background: nightVision ? 'rgba(18, 3, 5, 0.96)' : 'rgba(13, 24, 48, 0.96)',
+            border: nightVision
+              ? '1px solid rgba(224, 72, 62, 0.42)'
+              : '1px solid rgba(247, 210, 106, 0.34)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            boxShadow: nightVision ? 'none' : '0 6px 18px rgba(4, 10, 26, 0.42)',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '11px',
+              lineHeight: 1.25,
+              color: 'var(--mw-text-primary)',
+              fontWeight: 600,
+              minWidth: 0,
+            }}
+          >
+            {v19.routeSaveLocationAsk(ephemeralRouteLocation.name)}
+          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={handleSaveStartLocation}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '4px 9px',
+                borderRadius: '9999px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: nightVision ? '#0B0102' : '#081229',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <BookmarkPlus size={11} />
+              <span>{v19.routeSaveLocationBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedSavePromptForId(linkedRoute.id)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-secondary)',
+                fontSize: '10.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {v19.routeOnlyThisTimeBtn}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {savedToast && !expanded && (
+        <div
+          style={{
+            marginTop: '5px',
+            padding: '5px 10px',
+            borderRadius: '9999px',
+            background: nightVision ? 'rgba(224, 72, 62, 0.22)' : 'rgba(52, 211, 153, 0.16)',
+            border: nightVision
+              ? '1px solid rgba(224, 72, 62, 0.45)'
+              : '1px solid rgba(52, 211, 153, 0.4)',
+            color: nightVision ? '#FCA5A5' : '#6EE7B7',
+            fontSize: '11px',
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+          }}
+        >
+          <Check size={12} />
+          <span>{v19.routeSavedToFavoritesBadge}</span>
+        </div>
+      )}
 
       {/* Hoja compacta desplegable con acciones y perfil */}
       {expanded && (
@@ -445,6 +582,29 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
                 <ExternalLink size={12} color="var(--mw-gold)" />
                 {v17.linkedOpenExternal(linkedRoute.sourceLabel)}
               </a>
+            )}
+
+            {canSaveStartPoint && ephemeralRouteLocation && (
+              <button
+                type="button"
+                onClick={handleSaveStartLocation}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <BookmarkPlus size={12} />
+                {v19.routeSaveLocationBtn} · {ephemeralRouteLocation.name}
+              </button>
             )}
 
             {!hasProfile && (

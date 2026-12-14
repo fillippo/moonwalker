@@ -30,6 +30,10 @@ export interface V19Strings {
   readonly statusDuskFalling: string;
   readonly statusDaytimeNoMoon: string;
   readonly ringDashExplainer: string;
+  readonly routeSaveLocationAsk: (place: string) => string;
+  readonly routeSaveLocationBtn: string;
+  readonly routeOnlyThisTimeBtn: string;
+  readonly routeSavedToFavoritesBadge: string;
   readonly headlampBadges: Record<HeadlampSupportLevel, string>;
   readonly headlampGuidance: Record<HeadlampSupportLevel, string>;
 }
@@ -61,6 +65,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Luz diurna · Luna bajo el horizonte',
     ringDashExplainer:
       'El guion (—) aparece cuando no hay datos o cuando la Luna está bajo el horizonte de día: no afecta a la luz natural nocturna ni es visible en el cielo.',
+    routeSaveLocationAsk: (place) => `¿Añadir «${place}» (punto de partida) a Mis Lugares?`,
+    routeSaveLocationBtn: 'Guardar',
+    routeOnlyThisTimeBtn: 'Solo esta vez',
+    routeSavedToFavoritesBadge: 'Guardado en Mis Lugares',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatorio',
@@ -102,6 +110,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Llum diürna · Lluna sota l’horitzó',
     ringDashExplainer:
       'El guió (—) apareix quan no hi ha dades o quan la Lluna és sota l’horitzó de dia: no afecta la llum natural nocturna ni és visible al cel.',
+    routeSaveLocationAsk: (place) => `Afegir «${place}» (punt de partida) a Els meus llocs?`,
+    routeSaveLocationBtn: 'Desar',
+    routeOnlyThisTimeBtn: 'Només aquest cop',
+    routeSavedToFavoritesBadge: 'Desat a Els meus llocs',
     headlampBadges: {
       essential_dark: 'Frontal imprescindible',
       mandatory_starlight: 'Frontal obligatori',
@@ -143,6 +155,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Daylight · Moon below horizon',
     ringDashExplainer:
       'A dash (—) appears when data is unavailable or when the Moon is below the horizon in daylight: it neither affects night light nor is visible in the sky.',
+    routeSaveLocationAsk: (place) => `Add "${place}" (trailhead) to My Locations?`,
+    routeSaveLocationBtn: 'Save',
+    routeOnlyThisTimeBtn: 'Just this time',
+    routeSavedToFavoritesBadge: 'Saved to My Locations',
     headlampBadges: {
       essential_dark: 'Headlamp essential',
       mandatory_starlight: 'Headlamp required',
@@ -184,6 +200,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Jour · Lune sous l’horizon',
     ringDashExplainer:
       'Le tiret (—) s’affiche sans données ou lorsque la Lune est sous l’horizon de jour : elle n’affecte pas la lumière nocturne et n’est pas visible.',
+    routeSaveLocationAsk: (place) => `Ajouter « ${place} » (point de départ) à Mes lieux ?`,
+    routeSaveLocationBtn: 'Enregistrer',
+    routeOnlyThisTimeBtn: 'Juste cette fois',
+    routeSavedToFavoritesBadge: 'Ajouté à Mes lieux',
     headlampBadges: {
       essential_dark: 'Frontale indispensable',
       mandatory_starlight: 'Frontale obligatoire',
@@ -225,6 +245,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Tageslicht · Mond unter Horizont',
     ringDashExplainer:
       'Der Strich (—) erscheint ohne Daten oder wenn der Mond tagsüber unter dem Horizont steht und weder das Nachtlicht beeinflusst noch sichtbar ist.',
+    routeSaveLocationAsk: (place) => `„${place}“ (Startpunkt) zu Meine Orte hinzufügen?`,
+    routeSaveLocationBtn: 'Speichern',
+    routeOnlyThisTimeBtn: 'Nur diesmal',
+    routeSavedToFavoritesBadge: 'In Meine Orte gespeichert',
     headlampBadges: {
       essential_dark: 'Stirnlampe zwingend',
       mandatory_starlight: 'Stirnlampe nötig',
@@ -266,6 +290,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: 'Dagslys · Månen under horisonten',
     ringDashExplainer:
       'Strek (—) vises når data mangler eller når Månen er under horisonten om dagen og verken påvirker nattlys eller er synlig.',
+    routeSaveLocationAsk: (place) => `Legge til «${place}» (startpunkt) i Mine steder?`,
+    routeSaveLocationBtn: 'Lagre',
+    routeOnlyThisTimeBtn: 'Bare denne gangen',
+    routeSavedToFavoritesBadge: 'Lagret i Mine steder',
     headlampBadges: {
       essential_dark: 'Hodelykt helt nødvendig',
       mandatory_starlight: 'Hodelykt påkrevd',
@@ -306,6 +334,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: '日光 · 月亮在地平线以下',
     ringDashExplainer:
       '当缺少数据或白天月亮位于地平线以下（既不可见也不影响夜间自然光）时显示短横线（—）。',
+    routeSaveLocationAsk: (place) => `是否将“${place}”（路线起点）添加到我的地点？`,
+    routeSaveLocationBtn: '保存',
+    routeOnlyThisTimeBtn: '仅本次使用',
+    routeSavedToFavoritesBadge: '已保存到我的地点',
     headlampBadges: {
       essential_dark: '必须全程开灯',
       mandatory_starlight: '需要开启头灯',
@@ -346,6 +378,10 @@ export const V19_STRINGS: Record<AppLanguage, V19Strings> = {
     statusDaytimeNoMoon: '日中 · 月は地平線下',
     ringDashExplainer:
       'データがない場合や、日中で月が地平線下にあり夜間の自然光にも視認性にも影響しない場合に「—」を表示します。',
+    routeSaveLocationAsk: (place) => `「${place}」（出発地点）をマイ地点に追加しますか？`,
+    routeSaveLocationBtn: '保存',
+    routeOnlyThisTimeBtn: '今回のみ',
+    routeSavedToFavoritesBadge: 'マイ地点に保存しました',
     headlampBadges: {
       essential_dark: 'ライト常時必須',
       mandatory_starlight: 'ライト点灯必須',

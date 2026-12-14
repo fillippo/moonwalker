@@ -591,18 +591,241 @@ function extractCoordsFromUrlString(urlStr: string): { lat: number; lon: number 
   return null;
 }
 
+const REVERSE_GEO_CACHE_SECONDS = 2592000; // 30 días (los nombres de localidades apenas cambian)
+
 function decodeHtmlText(s: string): string {
   return s
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/&#(\d{1,7});/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&#x([0-9a-fA-F]{1,6});/g, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&hellip;/gi, '…')
+    .replace(/&laquo;/gi, '«')
+    .replace(/&raquo;/gi, '»')
+    .replace(/&lsquo;|&rsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-async function handleResolveRoute(request: Request, url: URL): Promise<Response> {
+interface ReverseGeoResult {
+  readonly name: string;
+  readonly region: string;
+  readonly countryCode?: string;
+  readonly source: 'bigdatacloud' | 'nominatim';
+}
+
+/**
+ * Geocodificación inversa gratuita (0 €/mes) con caché de 30 días en el borde de Cloudflare
+ * y coordenadas redondeadas a 2 decimales (~1,1 km) para privacidad GDPR:
+ * 1) BigDataCloud (localizado al idioma del usuario, sin clave ni límites estrictos)
+ * 2) Respaldo OSM Nominatim (zoom=12, accept-language del usuario)
+ */
+async function reverseGeocodeCoords(
+  rawLat: number,
+  rawLon: number,
+  rawLang: string,
+  ctx?: WorkerExecutionContext,
+): Promise<ReverseGeoResult | null> {
+  const lat = rawLat.toFixed(2);
+  const lon = rawLon.toFixed(2);
+  const lang = /^(es|ca|en|fr|de|no|zh|ja)$/i.test(rawLang) ? rawLang.toLowerCase() : 'es';
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/reverse-geo?lat=${lat}&lon=${lon}&lang=${lang}`,
+    { method: 'GET' },
+  );
+  try {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return (await cached.json()) as ReverseGeoResult;
+    }
+  } catch {
+    // continuar sin caché
+  }
+
+  let result: ReverseGeoResult | null = null;
+
+  // Nivel 1: BigDataCloud Reverse Geocode (rápido, localizado, gratis)
+  try {
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3200);
+    const res = await fetch(bdcUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': MET_NORWAY_USER_AGENT },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        city?: string;
+        locality?: string;
+        principalSubdivision?: string;
+        countryName?: string;
+        countryCode?: string;
+      };
+      const primary = (data.city || data.locality || data.principalSubdivision || '').trim();
+      if (primary.length >= 2) {
+        const sub =
+          data.principalSubdivision && data.principalSubdivision.trim() !== primary
+            ? data.principalSubdivision.trim()
+            : '';
+        const cc = (data.countryCode || '').trim().toUpperCase();
+        const region = [sub, cc || (data.countryName || '').trim()].filter(Boolean).join(', ');
+        result = {
+          name: primary.slice(0, 64),
+          region: region.slice(0, 80),
+          countryCode: cc || undefined,
+          source: 'bigdatacloud',
+        };
+      }
+    }
+  } catch {
+    // intentar respaldo Nominatim
+  }
+
+  // Nivel 2: OpenStreetMap Nominatim (zoom=12 -> localidad/municipio relevante)
+  if (!result) {
+    try {
+      const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=12&accept-language=${lang}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(nomUrl, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': MET_NORWAY_USER_AGENT,
+        },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = (await res.json()) as {
+          name?: string;
+          address?: {
+            city?: string;
+            town?: string;
+            village?: string;
+            municipality?: string;
+            county?: string;
+            state?: string;
+            country?: string;
+            country_code?: string;
+          };
+        };
+        const a = data.address;
+        const primary = (
+          a?.city ||
+          a?.town ||
+          a?.village ||
+          a?.municipality ||
+          data.name ||
+          a?.county ||
+          a?.state ||
+          ''
+        ).trim();
+        if (primary.length >= 2) {
+          const state = a?.state && a.state.trim() !== primary ? a.state.trim() : '';
+          const cc = (a?.country_code || '').trim().toUpperCase();
+          const region = [state, cc || (a?.country || '').trim()].filter(Boolean).join(', ');
+          result = {
+            name: primary.slice(0, 64),
+            region: region.slice(0, 80),
+            countryCode: cc || undefined,
+            source: 'nominatim',
+          };
+        }
+      }
+    } catch {
+      // fallback limpio -> null
+    }
+  }
+
+  if (result && ctx) {
+    const cacheResp = new Response(JSON.stringify(result), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${REVERSE_GEO_CACHE_SECONDS}`,
+        ...CORS_HEADERS,
+      },
+    });
+    ctx.waitUntil(cache.put(cacheKey, cacheResp));
+  }
+
+  return result;
+}
+
+async function handleReverseGeo(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const rawLat = Number(url.searchParams.get('lat'));
+  const rawLon = Number(url.searchParams.get('lon'));
+  if (
+    !Number.isFinite(rawLat) ||
+    !Number.isFinite(rawLon) ||
+    rawLat < -90 ||
+    rawLat > 90 ||
+    rawLon < -180 ||
+    rawLon > 180
+  ) {
+    return jsonError(400, 'Invalid lat/lon coordinates');
+  }
+
+  const lang = (url.searchParams.get('lang') ?? 'es').slice(0, 2).toLowerCase();
+  const resolved = await reverseGeocodeCoords(rawLat, rawLon, lang, ctx);
+  if (!resolved) {
+    return jsonError(404, 'No locality found for coordinates');
+  }
+
+  return new Response(JSON.stringify(resolved), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${REVERSE_GEO_CACHE_SECONDS}`,
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+async function handleResolveRoute(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
@@ -611,6 +834,7 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
   }
 
   const targetRaw = url.searchParams.get('url') ?? '';
+  const lang = (url.searchParams.get('lang') ?? 'es').slice(0, 2).toLowerCase();
   const safeTarget = isSafePublicHttpUrl(targetRaw);
   if (!safeTarget) {
     return jsonError(400, 'Invalid or disallowed route URL');
@@ -734,6 +958,10 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
     // Fallback limpio: devolvemos al menos la URL final y las coordenadas si ya estaban en la URL
   }
 
+  const reverseGeo = coords
+    ? await reverseGeocodeCoords(coords.lat, coords.lon, lang, ctx)
+    : null;
+
   return new Response(
     JSON.stringify({
       finalUrl,
@@ -741,6 +969,8 @@ async function handleResolveRoute(request: Request, url: URL): Promise<Response>
       description,
       lat: coords?.lat ?? null,
       lon: coords?.lon ?? null,
+      locationName: reverseGeo?.name ?? null,
+      locationRegion: reverseGeo?.region ?? null,
       distanceKm,
       elevationGainM,
       durationMinutes,
@@ -772,8 +1002,11 @@ export default {
     if (url.pathname === '/api/ephemerides.ics') {
       return handleEphemeridesIcs(request, url, ctx);
     }
+    if (url.pathname === '/api/reverse-geo') {
+      return handleReverseGeo(request, url, ctx);
+    }
     if (url.pathname === '/api/resolve-route') {
-      return handleResolveRoute(request, url);
+      return handleResolveRoute(request, url, ctx);
     }
 
     return env.ASSETS.fetch(request);

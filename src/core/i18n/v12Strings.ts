@@ -220,7 +220,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Compartir tarjeta',
     shareCardProposalTitle: 'PROPUESTA DE SALIDA',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 ¡Noche lunar ideal en ${loc} (${date})! Ventana Óptima: ${range} (${dur}) · Puntuación media ${score}/100.`,
+      score >= 60
+        ? `🌕 ¡Noche lunar ideal en ${loc} (${date})! Ventana Óptima: ${range} (${dur}) · Puntuación media ${score}/100.`
+        : `🌕 Previsión lunar en ${loc} (${date}). Mejor ventana: ${range} (${dur}) · Puntuación media ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Propongo esta ventana para nuestra salida en ${loc} (${date}): ${range} (${dur}) · Puntuación media ${score}/100.`,
     arcTrialBadge: (s) => `Prueba 5d · ${s}s`,
@@ -375,7 +377,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Compartir targeta',
     shareCardProposalTitle: 'PROPOSTA DE SORTIDA',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 Nit lunar ideal a ${loc} (${date})! Finestra Òptima: ${range} (${dur}) · Puntuació mitjana ${score}/100.`,
+      score >= 60
+        ? `🌕 Nit lunar ideal a ${loc} (${date})! Finestra Òptima: ${range} (${dur}) · Puntuació mitjana ${score}/100.`
+        : `🌕 Previsió lunar a ${loc} (${date}). Millor finestra: ${range} (${dur}) · Puntuació mitjana ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Proposo aquesta finestra per a la nostra sortida a ${loc} (${date}): ${range} (${dur}) · Puntuació mitjana ${score}/100.`,
     arcTrialBadge: (s) => `Prova 5d · ${s}s`,
@@ -530,7 +534,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Share Card',
     shareCardProposalTitle: 'PROPOSED WALK WINDOW',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 Ideal moonlit night at ${loc} (${date})! Optimal Window: ${range} (${dur}) · Avg Score ${score}/100.`,
+      score >= 60
+        ? `🌕 Ideal moonlit night at ${loc} (${date})! Optimal Window: ${range} (${dur}) · Avg Score ${score}/100.`
+        : `🌕 Lunar forecast at ${loc} (${date}). Best window: ${range} (${dur}) · Avg Score ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 I propose this window for our walk at ${loc} (${date}): ${range} (${dur}) · Avg Score ${score}/100.`,
     arcTrialBadge: (s) => `5d preview · ${s}s`,
@@ -685,7 +691,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Partager la carte',
     shareCardProposalTitle: 'PROPOSITION DE SORTIE',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 Nuit lunaire idéale à ${loc} (${date}) ! Créneau optimal : ${range} (${dur}) · Note moyenne ${score}/100.`,
+      score >= 60
+        ? `🌕 Nuit lunaire idéale à ${loc} (${date}) ! Créneau optimal : ${range} (${dur}) · Note moyenne ${score}/100.`
+        : `🌕 Prévision lunaire à ${loc} (${date}). Meilleur créneau : ${range} (${dur}) · Note moyenne ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Je propose ce créneau pour notre sortie à ${loc} (${date}) : ${range} (${dur}) · Note moyenne ${score}/100.`,
     arcTrialBadge: (s) => `Essai 5j · ${s}s`,
@@ -840,7 +848,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Karte teilen',
     shareCardProposalTitle: 'TOURENVORSCHLAG',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 Ideale Mondnacht in ${loc} (${date})! Optimales Fenster: ${range} (${dur}) · Ø Wertung ${score}/100.`,
+      score >= 60
+        ? `🌕 Ideale Mondnacht in ${loc} (${date})! Optimales Fenster: ${range} (${dur}) · Ø Wertung ${score}/100.`
+        : `🌕 Mondprognose in ${loc} (${date}). Bestes Fenster: ${range} (${dur}) · Ø Wertung ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Ich schlage dieses Zeitfenster für unsere Tour in ${loc} (${date}) vor: ${range} (${dur}) · Ø Wertung ${score}/100.`,
     arcTrialBadge: (s) => `5T-Test · ${s}s`,
@@ -995,7 +1005,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'Del kort',
     shareCardProposalTitle: 'FORSLAG TIL TUR',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 Ideell månenatt ved ${loc} (${date})! Optimalt vindu: ${range} (${dur}) · Snittpoeng ${score}/100.`,
+      score >= 60
+        ? `🌕 Ideell månenatt ved ${loc} (${date})! Optimalt vindu: ${range} (${dur}) · Snittpoeng ${score}/100.`
+        : `🌕 Månevarsel ved ${loc} (${date}). Beste vindu: ${range} (${dur}) · Snittpoeng ${score}/100.`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 Jeg foreslår dette vinduet for turen vår ved ${loc} (${date}): ${range} (${dur}) · Snittpoeng ${score}/100.`,
     arcTrialBadge: (s) => `5d-prøve · ${s}s`,
@@ -1150,7 +1162,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: '分享卡片',
     shareCardProposalTitle: '出行时段提议',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 ${loc}（${date}）绝佳月夜！最佳时段：${range}（${dur}）· 平均评分 ${score}/100。`,
+      score >= 60
+        ? `🌕 ${loc}（${date}）绝佳月夜！最佳时段：${range}（${dur}）· 平均评分 ${score}/100。`
+        : `🌕 ${loc}（${date}）月光预报。最佳时段：${range}（${dur}）· 平均评分 ${score}/100。`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 我提议我们在 ${loc}（${date}）选择这个时段出行：${range}（${dur}）· 平均评分 ${score}/100。`,
     arcTrialBadge: (s) => `5天体验 · ${s}秒`,
@@ -1305,7 +1319,9 @@ export const V12_STRINGS: Record<AppLanguage, V12Strings> = {
     shareSendBtn: 'カードを共有',
     shareCardProposalTitle: 'ハイク時間帯の提案',
     shareDefaultOptimalMsg: (loc, date, range, dur, score) =>
-      `🌕 ${loc}（${date}）は絶好の月夜！最適時間帯：${range}（${dur}）・平均スコア ${score}/100。`,
+      score >= 60
+        ? `🌕 ${loc}（${date}）は絶好の月夜！最適時間帯：${range}（${dur}）・平均スコア ${score}/100。`
+        : `🌕 ${loc}（${date}）の月光予報。最良時間帯：${range}（${dur}）・平均スコア ${score}/100。`,
     shareDefaultCustomMsg: (loc, date, range, dur, score) =>
       `🌕 ${loc}（${date}）のハイクにこの時間帯を提案します：${range}（${dur}）・平均スコア ${score}/100。`,
     arcTrialBadge: (s) => `5日間お試し · ${s}秒`,

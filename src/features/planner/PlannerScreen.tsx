@@ -16,7 +16,10 @@ import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
-import type { OperationalNightForecast } from '@/core/network';
+import {
+  reverseGeocodeLocation,
+  type OperationalNightForecast,
+} from '@/core/network';
 import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
@@ -67,8 +70,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
-  const addLocation = useMoonWalkerStore((s) => s.addLocation);
-  const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
+  const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
+  const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
+  const setEphemeralRouteLocation = useMoonWalkerStore((s) => s.setEphemeralRouteLocation);
   const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const pendingExternalGpx = useMoonWalkerStore((s) => s.pendingExternalGpx);
   const setPendingExternalGpx = useMoonWalkerStore((s) => s.setPendingExternalGpx);
@@ -93,17 +97,31 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
       setImportedGpx(parsed);
       triggerSubtleHaptic();
 
-      const gpxLoc: SavedLocation = {
-        id: `gpx_${parsed.centerLat.toFixed(3)}_${parsed.centerLon.toFixed(3)}`,
-        name: parsed.name,
-        region: `GPX · ${parsed.distanceKm} km · +${parsed.elevationGainM} m`,
-        latitude: parsed.centerLat,
-        longitude: parsed.centerLon,
-      };
-      setLinkedRoute({
+      const nearbySaved = savedLocations.find(
+        (l) =>
+          Math.abs(l.latitude - parsed.centerLat) < 0.11 &&
+          Math.abs(l.longitude - parsed.centerLon) < 0.11,
+      );
+      const gpxLoc: SavedLocation = nearbySaved
+        ? {
+            ...nearbySaved,
+            latitude: parsed.centerLat,
+            longitude: parsed.centerLon,
+          }
+        : {
+            id: `gpx_${parsed.centerLat.toFixed(3)}_${parsed.centerLon.toFixed(3)}`,
+            name: parsed.name,
+            region: `GPX · ${parsed.distanceKm} km · +${parsed.elevationGainM} m`,
+            latitude: parsed.centerLat,
+            longitude: parsed.centerLon,
+          };
+      const sessionBase = {
         id: gpxLoc.id,
         name: parsed.name,
-        sourceApp: 'gpx',
+        locationName: nearbySaved?.name,
+        locationRegion: nearbySaved?.region,
+        timeZone: nearbySaved?.timeZone,
+        sourceApp: 'gpx' as const,
         sourceLabel: 'GPX',
         latitude: parsed.centerLat,
         longitude: parsed.centerLon,
@@ -113,16 +131,46 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         minElevationM: parsed.minElevationM,
         estimatedDurationMinutes: parsed.estimatedDurationMinutes,
         elevationProfile: parsed.elevationProfile,
-      });
-      if (isPro) {
-        addLocation(gpxLoc, true);
-        setPlannedDurationMinutes(parsed.estimatedDurationMinutes);
+      };
+      setLinkedRoute(sessionBase);
+      if (nearbySaved && isPro) {
+        selectLocation(nearbySaved.id);
       } else {
-        // En plan Básico: prueba real inmediata evaluando la Ventana Óptima de hoy sobre esa ruta
-        replaceActiveLocation(gpxLoc);
+        setEphemeralRouteLocation(gpxLoc);
+      }
+      if (isPro) {
+        setPlannedDurationMinutes(parsed.estimatedDurationMinutes);
+      }
+      // Enriquecer con localidad real comprensible si no existía ya en favoritos
+      if (!nearbySaved) {
+        void reverseGeocodeLocation(parsed.centerLat, parsed.centerLon, lang).then((rev) => {
+          if (!rev) return;
+          const st = useMoonWalkerStore.getState();
+          if (st.linkedRoute?.id !== sessionBase.id) return;
+          st.setLinkedRoute({
+            ...st.linkedRoute,
+            locationName: rev.name,
+            locationRegion: rev.region || st.linkedRoute.locationRegion,
+          });
+          if (st.ephemeralRouteLocation?.id === gpxLoc.id) {
+            st.setEphemeralRouteLocation({
+              ...st.ephemeralRouteLocation,
+              name: rev.name,
+              region: rev.region || st.ephemeralRouteLocation.region,
+            });
+          }
+        });
       }
     },
-    [addLocation, isPro, replaceActiveLocation, setLinkedRoute, setPlannedDurationMinutes],
+    [
+      isPro,
+      lang,
+      savedLocations,
+      selectLocation,
+      setEphemeralRouteLocation,
+      setLinkedRoute,
+      setPlannedDurationMinutes,
+    ],
   );
 
   // Consumir .gpx abierto desde otra app de Android (Wikiloc, WhatsApp, Archivos → "Abrir con MoonWalker")

@@ -235,26 +235,43 @@ export const App: React.FC = () => {
         mw.completeOnboarding();
       }
       const fallbackLoc = getSelectedLocation(mw);
-      void resolveSharedExternalRoute(payload.text, payload.subject, fallbackLoc).then((session) => {
+      void resolveSharedExternalRoute(
+        payload.text,
+        payload.subject,
+        fallbackLoc,
+        mw.savedLocations,
+      ).then((session) => {
         const latestMw = useMoonWalkerStore.getState();
         latestMw.setLinkedRoute(session);
+        const nearbySaved = latestMw.savedLocations.find(
+          (l) =>
+            Math.abs(l.latitude - session.latitude) < 0.11 &&
+            Math.abs(l.longitude - session.longitude) < 0.11,
+        );
         const routeLoc = {
           id: `route_${session.latitude.toFixed(3)}_${session.longitude.toFixed(3)}`,
-          name: session.name,
-          region:
-            session.distanceKm !== undefined
-              ? `${session.sourceLabel} · ${session.distanceKm} km${session.elevationGainM ? ` · +${session.elevationGainM} m` : ''}`
-              : session.sourceLabel,
+          name: session.locationName || session.name,
+          region: session.locationRegion || session.sourceLabel,
           latitude: session.latitude,
           longitude: session.longitude,
+          timeZone: session.timeZone,
         };
-        if (useEntitlementsStore.getState().isPro) {
-          latestMw.addLocation(routeLoc, true);
-          if (session.estimatedDurationMinutes) {
-            latestMw.setPlannedDurationMinutes(session.estimatedDurationMinutes);
-          }
+        if (nearbySaved && useEntitlementsStore.getState().isPro) {
+          latestMw.selectLocation(nearbySaved.id);
         } else {
-          latestMw.replaceActiveLocation(routeLoc);
+          // Ubicación temporal: nunca contamina Mis Lugares ni sobrescribe la ubicación habitual sin preguntar al usuario
+          latestMw.setEphemeralRouteLocation(
+            nearbySaved
+              ? {
+                  ...nearbySaved,
+                  latitude: session.latitude,
+                  longitude: session.longitude,
+                }
+              : routeLoc,
+          );
+        }
+        if (useEntitlementsStore.getState().isPro && session.estimatedDurationMinutes) {
+          latestMw.setPlannedDurationMinutes(session.estimatedDurationMinutes);
         }
         latestMw.setActiveTab('home');
       });

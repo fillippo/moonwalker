@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { getV12Strings } from '@/core/i18n/v12Strings';
+import { getSelectedLocation, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import {
   buildMoonWalkerDeepLink,
   buildWebcalEphemeridesUrl,
   parseMoonWalkerDeepLink,
 } from '@/core/utils/deepLink';
 import {
+  decodeHtmlEntities,
   extractDurationMinutesFromText,
   parseSharedRouteText,
 } from '@/core/utils/externalRouteResolver';
@@ -171,5 +174,39 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     expect(parsedGpx).not.toBeNull();
     // 2h 22m = 142 min -> redondeo a 15 min = 135 min
     expect(parsedGpx!.estimatedDurationMinutes).toBe(135);
+  });
+
+  it('decodifica entidades HTML numéricas (ej. cirílico de Wikiloc), usa ubicación temporal sin contaminar favoritos y adapta el tono del mensaje compartido', () => {
+    const rawYakutsk = '&#1071;&#1082;&#1091;&#1090;&#1089;&#1082;-&#1053;&#1080;&#1078;';
+    expect(decodeHtmlEntities(rawYakutsk)).toBe('Якутск-Ниж');
+    expect(decodeHtmlEntities('Ruta &amp; Cima &#x42F;&nbsp;&ndash; 2026')).toBe('Ruta & Cima Я – 2026');
+
+    const parsed = parseSharedRouteText(
+      `¡Mira esta ruta en Wikiloc! ${rawYakutsk} https://es.wikiloc.com/rutas-senderismo/iakutsk-nizhnii-bestiakh-iakutsk-253243645`,
+    );
+    expect(parsed.cleanTitle).toBe('Якутск-Ниж');
+    expect(parsed.cleanTitle).not.toContain('&#');
+
+    // Ubicación temporal de ruta: NO añade a savedLocations automáticamente y restaura al cerrar
+    const initialCount = useMoonWalkerStore.getState().savedLocations.length;
+    const prevSelected = getSelectedLocation(useMoonWalkerStore.getState());
+    useMoonWalkerStore.getState().setEphemeralRouteLocation({
+      id: 'route_62.030_129.730',
+      name: 'Yakutsk',
+      region: 'Sajá, RU',
+      latitude: 62.03,
+      longitude: 129.73,
+      timeZone: 'Asia/Yakutsk',
+    });
+    expect(useMoonWalkerStore.getState().savedLocations.length).toBe(initialCount);
+    expect(getSelectedLocation(useMoonWalkerStore.getState()).name).toBe('Yakutsk');
+
+    useMoonWalkerStore.getState().clearLinkedRoute();
+    expect(getSelectedLocation(useMoonWalkerStore.getState()).id).toBe(prevSelected.id);
+
+    // Coherencia del mensaje compartido según puntuación
+    const esStrings = getV12Strings('es');
+    expect(esStrings.shareDefaultOptimalMsg('Yakutsk', 'Vie, 18 dic', '20:30–02:30', '6h', 21)).not.toContain('ideal');
+    expect(esStrings.shareDefaultOptimalMsg('Yakutsk', 'Vie, 18 dic', '20:30–02:30', '6h', 78)).toContain('ideal');
   });
 });

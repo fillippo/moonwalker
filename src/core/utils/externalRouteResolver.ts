@@ -9,7 +9,11 @@
  *    compartido y lo geocodifica con `searchLocationsByName` para ubicar la montaña/zona al instante.
  */
 
-import { searchLocationsByName } from '@/core/network/openMeteoClient';
+import { getActiveLanguage } from '@/core/i18n/activeLanguage';
+import {
+  reverseGeocodeLocation,
+  searchLocationsByName,
+} from '@/core/network/openMeteoClient';
 import type {
   ExternalRouteSourceApp,
   LinkedRouteSession,
@@ -136,8 +140,48 @@ function extractInlineCoords(input: string): { lat: number; lon: number } | unde
   return undefined;
 }
 
-function cleanRouteTitle(raw: string): string {
+/**
+ * Decodifica entidades HTML numéricas decimales (`&#1071;` -> `Я`), hexadecimales (`&#x42F;`)
+ * y nombradas (`&amp;`, `&quot;`, `&nbsp;`, etc.) para evitar textos rotos procedentes de portales externos.
+ */
+export function decodeHtmlEntities(raw: string): string {
+  if (!raw || !raw.includes('&')) return raw;
   return raw
+    .replace(/&#(\d{1,7});/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&#x([0-9a-fA-F]{1,6});/g, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return '';
+      }
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&hellip;/gi, '…')
+    .replace(/&laquo;/gi, '«')
+    .replace(/&raquo;/gi, '»')
+    .replace(/&lsquo;|&rsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function cleanRouteTitle(raw: string): string {
+  return decodeHtmlEntities(raw)
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/¡?mira esta ruta en wikiloc!?/gi, ' ')
     .replace(/check out this trail on (?:wikiloc|alltrails|komoot)!?/gi, ' ')
@@ -198,6 +242,8 @@ interface WorkerResolvePayload {
   description?: string | null;
   lat?: number | null;
   lon?: number | null;
+  locationName?: string | null;
+  locationRegion?: string | null;
   distanceKm?: number | null;
   elevationGainM?: number | null;
   durationMinutes?: number | null;
@@ -211,12 +257,17 @@ export async function resolveSharedExternalRoute(
   text: string,
   subject: string | undefined,
   fallbackLocation: SavedLocation,
+  savedLocations: readonly SavedLocation[] = [],
 ): Promise<LinkedRouteSession> {
   const parsed = parseSharedRouteText(text, subject);
+  const activeLang = getActiveLanguage();
   let name = parsed.cleanTitle;
   let sourceUrl = parsed.url;
   let lat: number | null = parsed.inlineCoords?.lat ?? null;
   let lon: number | null = parsed.inlineCoords?.lon ?? null;
+  let locationName: string | undefined;
+  let locationRegion: string | undefined;
+  let locationTimeZone: string | undefined;
   let distanceKm: number | undefined;
   let elevationGainM: number | undefined;
   let remoteDurationMinutes: number | undefined;
@@ -228,7 +279,7 @@ export async function resolveSharedExternalRoute(
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4500);
       const res = await fetch(
-        `${resolveRouteApiBase()}?url=${encodeURIComponent(parsed.url)}`,
+        `${resolveRouteApiBase()}?url=${encodeURIComponent(parsed.url)}&lang=${encodeURIComponent(activeLang)}`,
         { signal: controller.signal },
       );
       clearTimeout(timer);
@@ -243,6 +294,12 @@ export async function resolveSharedExternalRoute(
           lat = data.lat;
           lon = data.lon;
         }
+        if (typeof data.locationName === 'string' && data.locationName.trim().length >= 2) {
+          locationName = decodeHtmlEntities(data.locationName).trim();
+        }
+        if (typeof data.locationRegion === 'string' && data.locationRegion.trim().length >= 2) {
+          locationRegion = decodeHtmlEntities(data.locationRegion).trim();
+        }
         if (typeof data.distanceKm === 'number' && data.distanceKm > 0) {
           distanceKm = data.distanceKm;
         }
@@ -252,7 +309,7 @@ export async function resolveSharedExternalRoute(
         if (typeof data.durationMinutes === 'number' && data.durationMinutes >= 15) {
           remoteDurationMinutes = roundActivityDurationMinutes(data.durationMinutes);
         } else if (data.description) {
-          remoteDurationMinutes = extractDurationMinutesFromText(data.description);
+          remoteDurationMinutes = extractDurationMinutesFromText(decodeHtmlEntities(data.description));
         }
       }
     } catch {
@@ -267,6 +324,7 @@ export async function resolveSharedExternalRoute(
       name,
       // Últimas 2-3 palabras suelen contener la montaña/municipio ("Subida al Matagalls" -> "Matagalls")
       name.split(/\s+/).slice(-2).join(' '),
+      titleFromUrlSlug(sourceUrl),
     ].filter((q) => q.length >= 3);
 
     for (const q of queryCandidates) {
@@ -275,6 +333,9 @@ export async function resolveSharedExternalRoute(
         if (hits.length > 0) {
           lat = hits[0].latitude;
           lon = hits[0].longitude;
+          locationName = hits[0].name;
+          locationRegion = hits[0].region;
+          locationTimeZone = hits[0].timeZone;
           break;
         }
       } catch {
@@ -286,6 +347,37 @@ export async function resolveSharedExternalRoute(
   const finalLat = lat ?? fallbackLocation.latitude;
   const finalLon = lon ?? fallbackLocation.longitude;
 
+  // Nivel 3: si ya existe una ubicación guardada muy cercana (< ~12 km), reutilizar su nombre limpio y zona horaria
+  const nearbySaved = savedLocations.find(
+    (loc) =>
+      Math.abs(loc.latitude - finalLat) < 0.11 &&
+      Math.abs(loc.longitude - finalLon) < 0.11 &&
+      !loc.name.includes('&#'),
+  );
+  if (nearbySaved) {
+    locationName = nearbySaved.name;
+    locationRegion = nearbySaved.region;
+    locationTimeZone = nearbySaved.timeZone;
+  } else if (!locationName && lat !== null && lon !== null) {
+    // Geocodificación inversa gratuita en el idioma del usuario (coordenadas -> localidad comprensible)
+    const rev = await reverseGeocodeLocation(finalLat, finalLon, activeLang);
+    if (rev) {
+      locationName = rev.name;
+      locationRegion = rev.region;
+    }
+  }
+
+  if (!locationName) {
+    locationName =
+      lat === null || lon === null
+        ? fallbackLocation.name
+        : name || parsed.sourceLabel;
+  }
+  if (!locationRegion) {
+    locationRegion =
+      lat === null || lon === null ? fallbackLocation.region : parsed.sourceLabel;
+  }
+
   let estimatedDurationMinutes: number | undefined =
     parsed.inlineDurationMinutes ?? remoteDurationMinutes;
   if (estimatedDurationMinutes === undefined && distanceKm !== undefined) {
@@ -295,7 +387,10 @@ export async function resolveSharedExternalRoute(
 
   return {
     id: `ext_${Date.now()}`,
-    name: name || parsed.sourceLabel,
+    name: name || locationName || parsed.sourceLabel,
+    locationName,
+    locationRegion,
+    timeZone: locationTimeZone,
     sourceApp: parsed.sourceApp,
     sourceLabel: parsed.sourceLabel,
     sourceUrl,

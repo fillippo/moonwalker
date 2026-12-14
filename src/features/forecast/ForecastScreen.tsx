@@ -348,6 +348,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     animateAtmosphere={false}
                     size={34}
                     showGlow={false}
+                    showCloudyPhaseContour
                   />
                   {isLocked ? (
                     <span
@@ -451,10 +452,11 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <RealisticMoonWidget
                         phase={day.phase}
-                        cloudsPercent={0}
+                        cloudsPercent={day.hasRealWeather ? day.averageCloudsPercent : 0}
                         animateAtmosphere={false}
                         size={42}
                         showGlow={false}
+                        showCloudyPhaseContour
                       />
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

@@ -11,6 +11,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import type { LinkedRouteSession } from '@/core/state/useMoonWalkerStore';
+import { decodeHtmlEntities } from '@/core/utils/externalRouteResolver';
 import { getLunarEclipseStateAt } from '@/core/utils/celestialEvents';
 import {
   calculateFeelsLikeC,
@@ -614,8 +615,9 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
   ctx.fillText(`${phaseName}${altTag}`, W / 2, 394);
 
   // Píldora destacada de Fecha + Ubicación (muy visible de un vistazo)
+  const cleanLocationLabel = decodeHtmlEntities(location.name);
   const dateStr = formatLocalShortDate(windowData.startUtcMs, lang).toUpperCase();
-  const locDateLabel = `${dateStr}   ·   ${location.name}`;
+  const locDateLabel = `${dateStr}   ·   ${cleanLocationLabel}`;
   ctx.font = '800 28px system-ui, -apple-system, sans-serif';
   const locPillW = Math.min(W - 140, Math.max(440, ctx.measureText(locDateLabel).width + 64));
   drawRoundedRect(ctx, W / 2 - locPillW / 2, 418, locPillW, 54, 27);
@@ -914,9 +916,10 @@ export async function renderShareWalkCardBlob(params: ShareWalkCardParams): Prom
       linkedRoute.elevationGainM !== undefined ? `+${linkedRoute.elevationGainM} m` : null,
       linkedRoute.maxElevationM ? `▲ ${linkedRoute.maxElevationM} m` : null,
     ].filter(Boolean);
+    const cleanRouteName = decodeHtmlEntities(linkedRoute.name);
     const routeText = statsParts.length > 0
-      ? `${linkedRoute.name}  ·  ${statsParts.join(' · ')}`
-      : linkedRoute.name;
+      ? `${cleanRouteName}  ·  ${statsParts.join(' · ')}`
+      : cleanRouteName;
 
     ctx.fillStyle = '#F8FAFC';
     ctx.font = '700 22px system-ui, -apple-system, sans-serif';
@@ -1014,7 +1017,9 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
   const t = getTranslations(lang);
   const dateStr = formatLocalShortDate(windowData.startUtcMs, lang);
   const rangeText = `${formatLocalTime(windowData.startUtcMs, lang)}–${formatLocalTime(windowData.endUtcMs, lang)}`;
-  const shareTitle = `MoonWalker · ${params.linkedRoute?.name || location.name}`;
+  const cleanLocName = decodeHtmlEntities(location.name);
+  const cleanRouteName = params.linkedRoute?.name ? decodeHtmlEntities(params.linkedRoute.name) : '';
+  const shareTitle = `MoonWalker · ${cleanLocName}`;
   const repW = params.representativeEval?.weather;
   const hasRealW = repW ? repW.hasRealWeather !== false : true;
   const v17 = getV17Strings(lang);
@@ -1024,13 +1029,16 @@ export async function shareMoonWalkInvite(params: ShareWalkCardParams): Promise<
         params.temperatureUnit,
       )}) · ${formatWindWithDirection(repW.windSpeedMs, params.windUnit ?? 'kmh', repW.windFromDirectionDeg, lang)}`
     : '';
-  const defaultText = `🌕 MoonWalker · ${params.linkedRoute?.name || location.name} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ Score ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort}${weatherLine}`;
-  const baseText = params.customMessage?.trim() ? params.customMessage.trim() : defaultText;
+  const defaultText = `🌕 MoonWalker · ${cleanLocName} (${dateStr})\n✨ ${params.cardHeading ?? t.optimalWindow.title}: ${rangeText} (${formatDurationMinutes(windowData.durationMinutes)})\n★ ${t.home.scoreBreakdown} ${windowData.averageScore}/100 · ${windowData.averageIlluminationPercent}% ${t.common.lightShort}${weatherLine}`;
+  const baseText = params.customMessage?.trim()
+    ? decodeHtmlEntities(params.customMessage.trim())
+    : defaultText;
   // Nunca incluir enlaces web internos (workers.dev): solo adjuntar el enlace original de Wikiloc/Komoot si hay ruta vinculada
-  const shareText =
+  const routeLinkLine =
     params.linkedRoute?.sourceUrl && !baseText.includes(params.linkedRoute.sourceUrl)
-      ? `${baseText}\n🥾 ${params.linkedRoute.sourceLabel}: ${params.linkedRoute.sourceUrl}`
-      : baseText;
+      ? `\n🥾 ${params.linkedRoute.sourceLabel}${cleanRouteName && cleanRouteName.toLowerCase() !== cleanLocName.toLowerCase() ? ` (${cleanRouteName})` : ''}: ${params.linkedRoute.sourceUrl}`
+      : '';
+  const shareText = `${baseText}${routeLinkLine}`;
 
   const blob = await renderShareWalkCardBlob(params);
 

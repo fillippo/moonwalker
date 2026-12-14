@@ -339,9 +339,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </span>
               <RealisticMoonWidget
                 phase={summary.phase}
-                cloudsPercent={0}
+                cloudsPercent={summary.hasRealWeather ? summary.averageCloudsPercent : 0}
                 animateAtmosphere={false}
                 showGlow={false}
+                showCloudyPhaseContour
                 size={18}
               />
               <span

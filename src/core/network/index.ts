@@ -12,8 +12,11 @@ export {
 export {
   classifyWmoWeatherCode,
   fetchOpenMeteoHourlyForecast,
+  fetchTimeZoneForCoords,
+  reverseGeocodeLocation,
   searchLocationsByName,
 } from './openMeteoClient';
+export type { ReverseGeocodedPlace } from './openMeteoClient';
 
 export {
   GeospatialWeatherCache,

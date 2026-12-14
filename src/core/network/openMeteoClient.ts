@@ -313,3 +313,87 @@ export async function fetchTimeZoneForCoords(
     return null;
   }
 }
+
+export interface ReverseGeocodedPlace {
+  readonly name: string;
+  readonly region: string;
+  readonly countryCode?: string;
+}
+
+function resolveReverseGeoApiBase(): string {
+  if (typeof window !== 'undefined' && window.location?.hostname?.endsWith('.workers.dev')) {
+    return '/api/reverse-geo';
+  }
+  return 'https://moonwalker.alvarvaillo.workers.dev/api/reverse-geo';
+}
+
+/**
+ * Geocodificación inversa gratuita en el idioma del usuario (coordenadas -> localidad comprensible).
+ * 1) Intenta el borde de Cloudflare (`/api/reverse-geo`, cacheado 30 días, 2 decimales GDPR)
+ * 2) Respaldo directo a BigDataCloud (gratis, sin API key y localizado) por si el borde aún no responde.
+ */
+export async function reverseGeocodeLocation(
+  latitude: number,
+  longitude: number,
+  lang?: string,
+  options?: FetchJsonOptions,
+): Promise<ReverseGeocodedPlace | null> {
+  const lat = latitude.toFixed(2);
+  const lon = longitude.toFixed(2);
+  const activeLang = (lang || getActiveLanguage() || 'es').slice(0, 2).toLowerCase();
+
+  try {
+    const workerUrl = `${resolveReverseGeoApiBase()}?lat=${lat}&lon=${lon}&lang=${encodeURIComponent(activeLang)}`;
+    const raw = await fetchJsonWithRetry<{
+      name?: string;
+      region?: string;
+      countryCode?: string;
+    }>(workerUrl, {
+      retries: 0,
+      timeoutMs: 3_500,
+      ...options,
+    });
+    if (typeof raw.name === 'string' && raw.name.trim().length >= 2) {
+      return {
+        name: raw.name.trim(),
+        region: typeof raw.region === 'string' ? raw.region.trim() : '',
+        countryCode: typeof raw.countryCode === 'string' ? raw.countryCode.trim() : undefined,
+      };
+    }
+  } catch {
+    // continuar al respaldo directo
+  }
+
+  try {
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${encodeURIComponent(activeLang)}`;
+    const raw = await fetchJsonWithRetry<{
+      city?: string;
+      locality?: string;
+      principalSubdivision?: string;
+      countryName?: string;
+      countryCode?: string;
+    }>(bdcUrl, {
+      retries: 0,
+      timeoutMs: 4_000,
+      ...options,
+    });
+    const primary = (raw.city || raw.locality || raw.principalSubdivision || '').trim();
+    if (primary.length >= 2) {
+      const sub =
+        raw.principalSubdivision && raw.principalSubdivision.trim() !== primary
+          ? raw.principalSubdivision.trim()
+          : '';
+      const cc = (raw.countryCode || '').trim().toUpperCase();
+      const region = [sub, cc || (raw.countryName || '').trim()].filter(Boolean).join(', ');
+      return {
+        name: primary.slice(0, 64),
+        region: region.slice(0, 80),
+        countryCode: cc || undefined,
+      };
+    }
+  } catch {
+    // offline o sin cobertura -> fallback limpio
+  }
+
+  return null;
+}

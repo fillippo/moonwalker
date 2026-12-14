@@ -50,6 +50,8 @@ export interface RealisticMoonWidgetProps {
   earthshineOpacity?: number;
   /** Muestra un sutil halo atmosférico proporcional a la iluminación */
   showGlow?: boolean;
+  /** Dibuja un sutil arco interno punteado (terminador) cuando nubes densas (>= 60%) tapan miniaturas */
+  showCloudyPhaseContour?: boolean;
   /** Estado instantáneo de eclipse lunar (umbra terrestre + Luna de Sangre en tiempo real) */
   eclipseState?: LunarEclipseVisualState | null;
   /** Estado instantáneo de eclipse solar / proximidad Sol–Luna (Sol dibujado detrás de la Luna opaca) */
@@ -740,6 +742,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   textureUrl = '/images/moon_full_hd.png',
   earthshineOpacity = 0.075,
   showGlow = true,
+  showCloudyPhaseContour = false,
   eclipseState = null,
   solarEclipseState = null,
   ariaLabel,
@@ -1623,6 +1626,48 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
         }
       }
 
+      // 4. CONTORNO SUTIL EN MINIATURAS MUY NUBLADAS (>= 60%):
+      // Dibuja únicamente el arco interno del terminador (sin circunferencia exterior) para que se
+      // aprecie de un vistazo cuánto ha crecido/menguado la Luna detrás de las nubes realistas.
+      if (showCloudyPhaseContour && effectiveClouds >= 60) {
+        const contourStrength = smoothstep(58, 92, effectiveClouds);
+        const normP = ((phase % 1) + 1) % 1;
+        const hasInnerTerminator =
+          (normP > 0.04 && normP < 0.46) || (normP > 0.54 && normP < 0.96);
+
+        if (contourStrength > 0.02 && hasInnerTerminator) {
+          const cr = Math.max(2, radius - 0.6);
+          const rx = Math.max(0.001, Math.abs(Math.cos(2 * Math.PI * normP)) * cr);
+          const curvesRight = normP < 0.25 || (normP >= 0.5 && normP < 0.75);
+          const anticlockwise = !curvesRight;
+          const isTiny = size <= 24;
+          const lw = isTiny ? 1.15 : size <= 48 ? 1.35 : 1.55;
+          const dash = isTiny ? [2.1, 2.0] : size <= 48 ? [3.0, 2.6] : [3.6, 3.0];
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          if (visualTiltRad) ctx.rotate(visualTiltRad);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, cr, 0, -Math.PI / 2, Math.PI / 2, anticlockwise);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.setLineDash(dash);
+
+          // Micro halo oscuro detrás para mantener contraste limpio sobre nubes gris claro
+          ctx.strokeStyle = `rgba(5, 10, 24, ${(0.55 * contourStrength).toFixed(3)})`;
+          ctx.lineWidth = lw + 1.05;
+          ctx.stroke();
+
+          // Arco interno punteado en dorado lunar sutil (rojo tenue en Modo Visión Nocturna OLED)
+          ctx.strokeStyle = nightVision
+            ? `rgba(224, 72, 62, ${(0.78 * contourStrength).toFixed(3)})`
+            : `rgba(247, 210, 106, ${(0.84 * contourStrength).toFixed(3)})`;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       ctx.restore();
     };
 
@@ -1696,6 +1741,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     size,
     earthshineOpacity,
     showGlow,
+    showCloudyPhaseContour,
     eclipseState,
     solarEclipseState,
     photoAlbedo,
