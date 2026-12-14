@@ -177,7 +177,10 @@ export function decodeHtmlEntities(raw: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>');
+    .replace(/&gt;/gi, '>')
+    // Eliminar fragmentos de entidad HTML truncados al final (ej. "&#", "&#10", "&am" por corte en origen)
+    .replace(/&(?:#x?[0-9a-fA-F]{0,6}|[a-zA-Z]{1,10})?$/g, '')
+    .trim();
 }
 
 function cleanRouteTitle(raw: string): string {

@@ -626,6 +626,7 @@ function decodeHtmlText(s: string): string {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
+    .replace(/&(?:#x?[0-9a-fA-F]{0,6}|[a-zA-Z]{1,10})?$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

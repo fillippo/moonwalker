@@ -180,6 +180,9 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     const rawYakutsk = '&#1071;&#1082;&#1091;&#1090;&#1089;&#1082;-&#1053;&#1080;&#1078;';
     expect(decodeHtmlEntities(rawYakutsk)).toBe('Якутск-Ниж');
     expect(decodeHtmlEntities('Ruta &amp; Cima &#x42F;&nbsp;&ndash; 2026')).toBe('Ruta & Cima Я – 2026');
+    // Entidades truncadas al final (ej. si un servidor corta a 96 caracteres en mitad de una entidad)
+    expect(decodeHtmlEntities('&#1071;&#1082;&#1091;&#1090;&#1089;&#1082; -&#1053;&#1080;&#1078;&#1085;&#1080;&#1081; &#1041;&#')).toBe('Якутск -Нижний Б');
+    expect(decodeHtmlEntities('Ruta &#108')).toBe('Ruta');
 
     const parsed = parseSharedRouteText(
       `¡Mira esta ruta en Wikiloc! ${rawYakutsk} https://es.wikiloc.com/rutas-senderismo/iakutsk-nizhnii-bestiakh-iakutsk-253243645`,

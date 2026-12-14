@@ -1641,8 +1641,8 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           const curvesRight = normP < 0.25 || (normP >= 0.5 && normP < 0.75);
           const anticlockwise = !curvesRight;
           const isTiny = size <= 24;
-          const lw = isTiny ? 1.15 : size <= 48 ? 1.35 : 1.55;
-          const dash = isTiny ? [2.1, 2.0] : size <= 48 ? [3.0, 2.6] : [3.6, 3.0];
+          const lw = isTiny ? 0.75 : size <= 48 ? 0.9 : 1.05;
+          const dash = isTiny ? [1.6, 1.9] : size <= 48 ? [2.2, 2.4] : [2.8, 2.8];
 
           ctx.save();
           ctx.translate(cx, cy);
@@ -1653,15 +1653,15 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           ctx.lineJoin = 'round';
           ctx.setLineDash(dash);
 
-          // Micro halo oscuro detrás para mantener contraste limpio sobre nubes gris claro
-          ctx.strokeStyle = `rgba(5, 10, 24, ${(0.55 * contourStrength).toFixed(3)})`;
-          ctx.lineWidth = lw + 1.05;
+          // Sombra de separación muy ligera para legibilidad sobre nubes claras sin marcar el trazo
+          ctx.strokeStyle = `rgba(5, 10, 24, ${(0.24 * contourStrength).toFixed(3)})`;
+          ctx.lineWidth = lw + 0.55;
           ctx.stroke();
 
-          // Arco interno punteado en dorado lunar sutil (rojo tenue en Modo Visión Nocturna OLED)
+          // Arco interno fino en amarillo-grisáceo lunar muy sutil (rojo tenue en Modo Visión Nocturna OLED)
           ctx.strokeStyle = nightVision
-            ? `rgba(224, 72, 62, ${(0.78 * contourStrength).toFixed(3)})`
-            : `rgba(247, 210, 106, ${(0.84 * contourStrength).toFixed(3)})`;
+            ? `rgba(182, 74, 68, ${(0.44 * contourStrength).toFixed(3)})`
+            : `rgba(208, 198, 166, ${(0.52 * contourStrength).toFixed(3)})`;
           ctx.lineWidth = lw;
           ctx.stroke();
           ctx.restore();

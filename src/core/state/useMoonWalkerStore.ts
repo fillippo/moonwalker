@@ -184,7 +184,9 @@ function sanitizeStoredEntityText(s: string): string {
     })
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'");
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&(?:#x?[0-9a-fA-F]{0,6}|[a-zA-Z]{1,10})?$/g, '')
+    .trim();
 }
 
 function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSlice {
