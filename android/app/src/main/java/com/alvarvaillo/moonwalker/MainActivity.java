@@ -197,9 +197,10 @@ public class MainActivity extends BridgeActivity {
         String scheme = uri.getScheme();
         if (!"content".equalsIgnoreCase(scheme) && !"file".equalsIgnoreCase(scheme)) return;
 
-        final String fileName = resolveDisplayName(uri);
+        final Uri gpxUri = uri;
+        final String fileName = resolveDisplayName(gpxUri);
         new Thread(() -> {
-            try (InputStream is = getContentResolver().openInputStream(uri)) {
+            try (InputStream is = getContentResolver().openInputStream(gpxUri)) {
                 if (is == null) return;
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
