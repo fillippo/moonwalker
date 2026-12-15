@@ -84,6 +84,12 @@
             android:name=".MoonWalkerWalkReminderReceiver"
             android:exported="false" />
 
+        <!-- Servicio silencioso de actividad nocturna y migas de pan (FOREGROUND_SERVICE_LOCATION, sin permiso background) -->
+        <service
+            android:name=".MoonWalkerActivityService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <!-- Servicio silencioso de linterna por doble giro de muñeca (MoonWalker Pro) -->
         <service
             android:name=".MoonWalkerTorchGestureService"
@@ -128,6 +134,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />

@@ -11,6 +11,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
@@ -63,6 +67,200 @@ public class MoonWalkerNativePlugin extends Plugin {
     private static final int REQ_POST_NOTIFICATIONS = 9042;
     private static final String CONFIG_PREFS_NAME = "moonwalker_config_backup";
     private static final String KEY_APP_STATE_JSON = "app_state_v1";
+    private SensorManager compassSensorManager;
+    private SensorEventListener compassAccuracyListener;
+    private volatile int lastReportedMagAccuracy = -1;
+
+    @PluginMethod
+    public void startCompassAccuracyMonitor(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("started", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            if (compassSensorManager == null) {
+                compassSensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+            }
+            Sensor mag = compassSensorManager != null
+                ? compassSensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+                : null;
+            if (compassSensorManager != null && mag != null) {
+                if (compassAccuracyListener != null) {
+                    compassSensorManager.unregisterListener(compassAccuracyListener);
+                }
+                lastReportedMagAccuracy = -1;
+                compassAccuracyListener = new SensorEventListener() {
+                    @Override
+                    public void onSensorChanged(SensorEvent event) {
+                        if (event != null && event.accuracy != lastReportedMagAccuracy) {
+                            lastReportedMagAccuracy = event.accuracy;
+                            MainActivity.dispatchCompassAccuracy(event.accuracy);
+                        }
+                    }
+
+                    @Override
+                    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+                        if (accuracy != lastReportedMagAccuracy) {
+                            lastReportedMagAccuracy = accuracy;
+                            MainActivity.dispatchCompassAccuracy(accuracy);
+                        }
+                    }
+                };
+                compassSensorManager.registerListener(
+                    compassAccuracyListener,
+                    mag,
+                    SensorManager.SENSOR_DELAY_NORMAL
+                );
+                ret.put("started", true);
+            } else {
+                ret.put("started", false);
+            }
+        } catch (Exception e) {
+            ret.put("started", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopCompassAccuracyMonitor(PluginCall call) {
+        try {
+            if (compassSensorManager != null && compassAccuracyListener != null) {
+                compassSensorManager.unregisterListener(compassAccuracyListener);
+                compassAccuracyListener = null;
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
+        JSObject ret = new JSObject();
+        ret.put("stopped", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void startActivityTracking(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("active", false);
+            call.resolve(ret);
+            return;
+        }
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "activityLocationPermCallback");
+            return;
+        }
+        launchActivityService(ctx, call);
+    }
+
+    @PermissionCallback
+    private void activityLocationPermCallback(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null && getPermissionState("location") == PermissionState.GRANTED) {
+            launchActivityService(ctx, call);
+        } else {
+            JSObject ret = new JSObject();
+            ret.put("active", false);
+            ret.put("reason", "denied");
+            call.resolve(ret);
+        }
+    }
+
+    private void launchActivityService(Context ctx, PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            Intent svc = new Intent(ctx, MoonWalkerActivityService.class);
+            svc.putExtra(
+                MoonWalkerActivityService.EXTRA_NOTIF_TITLE,
+                call.getString("title", "MoonWalker · Actividad en curso")
+            );
+            svc.putExtra(
+                MoonWalkerActivityService.EXTRA_NOTIF_BODY,
+                call.getString("body", "Seguimiento lunar y regreso activos")
+            );
+            svc.putExtra(
+                MoonWalkerActivityService.EXTRA_STOP_LABEL,
+                call.getString("stopLabel", "Detener")
+            );
+            ContextCompat.startForegroundService(ctx, svc);
+            ret.put("active", true);
+        } catch (Exception e) {
+            ret.put("active", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopActivityTracking(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            try {
+                MoonWalkerActivityService.dismissHazardAlert(ctx);
+                ctx.stopService(new Intent(ctx, MoonWalkerActivityService.class));
+            } catch (Exception ignored) {
+                // ignore
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("active", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showActivityHazardAlert(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            String title = call.getString("title", "MoonWalker");
+            String subtitle = call.getString("subtitle", "");
+            String kind = call.getString("kind", "cliff");
+            boolean isDanger = Boolean.TRUE.equals(call.getBoolean("isDanger", true));
+            Double relBearing = call.getDouble("relBearingDeg", 0.0);
+            Double wedgeSpan = call.getDouble("wedgeSpanDeg", 44.0);
+            String vibratePattern = call.getString("vibratePattern", isDanger ? "danger" : "light");
+            String torchLabel = call.getString("torchLabel", "Linterna");
+            String muteLabel = call.getString("muteLabel", "Silenciar");
+            MoonWalkerActivityService.showHazardAlert(
+                ctx,
+                title,
+                subtitle,
+                kind,
+                isDanger,
+                relBearing != null ? relBearing.floatValue() : 0f,
+                wedgeSpan != null ? wedgeSpan.floatValue() : 44f,
+                vibratePattern,
+                torchLabel,
+                muteLabel
+            );
+        }
+        JSObject ret = new JSObject();
+        ret.put("shown", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void dismissActivityHazardAlert(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            MoonWalkerActivityService.dismissHazardAlert(ctx);
+        }
+        JSObject ret = new JSObject();
+        ret.put("dismissed", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void moveAppToBackground(PluginCall call) {
+        JSObject ret = new JSObject();
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).moveAppToBackground();
+            ret.put("moved", true);
+        } else {
+            ret.put("moved", false);
+        }
+        call.resolve(ret);
+    }
 
     @PluginMethod
     public void getBuildInfo(PluginCall call) {

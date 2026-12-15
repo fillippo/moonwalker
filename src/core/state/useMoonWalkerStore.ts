@@ -125,6 +125,14 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly safetyDisclaimerAcceptedVersion?: string | null;
   /** Timestamp UTC en que el usuario aceptó el aviso legal y de seguridad */
   readonly safetyDisclaimerAcceptedAtUtcMs?: number | null;
+  /** Opt-in explícito (desactivado por defecto) para el radar de avisos de apoyo en entorno */
+  readonly activitySupportRadarEnabled: boolean;
+  /** Sub-interruptor independiente: vibrar/avisar al entrar en bosque denso (si no, solo info en pantalla) */
+  readonly activityForestAlertsEnabled: boolean;
+  /** Preferencia al pulsar "Iniciar actividad": preguntar, actividad completa o modo compañero */
+  readonly activityPreferredMode: 'ask' | 'full' | 'companion';
+  /** Timestamp UTC en que el usuario aceptó el aviso de responsabilidad de herramientas de apoyo */
+  readonly activityRadarDisclaimerAcceptedAtUtcMs?: number | null;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -163,6 +171,10 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   simplifiedHomeCards: DEFAULT_SIMPLIFIED_HOME_CARDS,
   safetyDisclaimerAcceptedVersion: null,
   safetyDisclaimerAcceptedAtUtcMs: null,
+  activitySupportRadarEnabled: false,
+  activityForestAlertsEnabled: false,
+  activityPreferredMode: 'ask',
+  activityRadarDisclaimerAcceptedAtUtcMs: null,
 };
 
 function getTodayIsoLocal(): string {

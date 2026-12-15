@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { CalendarDays, Footprints, MapPin, Moon, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 import {
   initializeBilling,
@@ -7,15 +8,32 @@ import {
 } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getV21Strings } from '@/core/i18n/v21Strings';
 import {
   detectDebugBuild,
+  dismissNativeActivityHazardAlert,
   phaseToMoonEmoji,
+  requestNativeNotificationPermission,
+  showNativeActivityHazardAlert,
+  startNativeActivityTracking,
+  stopNativeActivityTracking,
   syncNativeEphemerisNotification,
   syncNativeNightVisionImmersive,
   syncNativeScoreAlertNotification,
   syncNativeTorchGesture,
   syncNativeWidgetsAndStatusBar,
 } from '@/core/native/moonWalkerNative';
+import {
+  useActivitySessionStore,
+  type ActivityRunMode,
+} from '@/core/state/useActivitySessionStore';
+import {
+  evaluateActivityRadar,
+  fetchActivityHazardBubble,
+  haversineMeters,
+  type HazardCategory,
+  type LiveGpsFix,
+} from '@/core/utils/activityRadarEngine';
 import {
   moonNightRepository,
   type WeatherSeriesResult,
@@ -56,11 +74,14 @@ import {
 } from '@/core/utils/horizonProfile';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import {
+  ActivityMiniPill,
+  ActivityRadarModal,
   LinkedRouteBanner,
   ProPaywallModal,
   SAFETY_DISCLAIMER_VERSION,
   SafetyDisclaimerModal,
   SaveCalendarModal,
+  StartActivityModal,
   WelcomeTourOverlay,
 } from '@/design_system';
 import { EphemeridesScreen } from '@/features/ephemerides';
@@ -122,6 +143,22 @@ export const App: React.FC = () => {
   setActiveTimeZone(activeLocationTz);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [calendarModalOpenedAtMs, setCalendarModalOpenedAtMs] = useState<number>(() => Date.now());
+  const [startActivityModalOpen, setStartActivityModalOpen] = useState(false);
+  const v21 = getV21Strings(lang);
+
+  const activityActive = useActivitySessionStore((s) => s.active);
+  const activityMode = useActivitySessionStore((s) => s.mode);
+  const activityLatestGps = useActivitySessionStore((s) => s.latestGps);
+  const activityBreadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
+  const activityReturningHome = useActivitySessionStore((s) => s.returningHome);
+  const activityHazards = useActivitySessionStore((s) => s.hazards);
+  const activityCanopyPoints = useActivitySessionStore((s) => s.canopyPoints);
+  const activityBubbleCenter = useActivitySessionStore((s) => s.hazardsBubbleCenter);
+  const activityMutedUntilByKind = useActivitySessionStore((s) => s.mutedUntilByKind);
+  const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+  const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
+  const webGeoWatchIdRef = useRef<number | null>(null);
+  const bubbleFetchInFlightRef = useRef<boolean>(false);
 
   // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
   // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
@@ -926,6 +963,301 @@ export const App: React.FC = () => {
     setCalendarModalOpen(true);
   }, [isPro, openPaywall]);
 
+  const launchActivitySession = useCallback(
+    async (mode: ActivityRunMode) => {
+      resetToToday();
+      useActivitySessionStore.getState().startActivity(mode, mode === 'companion');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('mw-lock-simulator-now'));
+      }
+      if (settings.activitySupportRadarEnabled) {
+        await requestNativeNotificationPermission();
+      }
+      if (Capacitor.isNativePlatform()) {
+        await startNativeActivityTracking({
+          title: v21.notifOngoingTitle,
+          body: v21.notifOngoingBody,
+          stopLabel: v21.notifStopLabel,
+        });
+      }
+      // Pre-descarga inicial de la burbuja de entorno (sin bloquear si no hay cobertura)
+      if (settings.activitySupportRadarEnabled) {
+        const initLat = linkedRoute?.latitude ?? location.latitude;
+        const initLon = linkedRoute?.longitude ?? location.longitude;
+        bubbleFetchInFlightRef.current = true;
+        void fetchActivityHazardBubble(initLat, initLon, linkedRoute?.sampledCoords)
+          .then((res) => {
+            useActivitySessionStore.getState().setHazardBubble({
+              hazards: res.hazards,
+              canopyPoints: res.canopyPoints,
+              center: [initLat, initLon],
+              offline: res.offline,
+            });
+          })
+          .finally(() => {
+            bubbleFetchInFlightRef.current = false;
+          });
+      }
+    },
+    [
+      resetToToday,
+      settings.activitySupportRadarEnabled,
+      v21.notifOngoingTitle,
+      v21.notifOngoingBody,
+      v21.notifStopLabel,
+      linkedRoute?.latitude,
+      linkedRoute?.longitude,
+      linkedRoute?.sampledCoords,
+      location.latitude,
+      location.longitude,
+    ],
+  );
+
+  const handleRequestStartActivity = useCallback(() => {
+    if (settings.activitySupportRadarEnabled && (settings.activityPreferredMode ?? 'ask') === 'ask') {
+      setStartActivityModalOpen(true);
+      return;
+    }
+    const chosenMode: ActivityRunMode =
+      settings.activitySupportRadarEnabled && settings.activityPreferredMode === 'companion'
+        ? 'companion'
+        : 'full';
+    void launchActivitySession(chosenMode);
+  }, [
+    settings.activitySupportRadarEnabled,
+    settings.activityPreferredMode,
+    launchActivitySession,
+  ]);
+
+  const handleFinishActivity = useCallback(() => {
+    if (webGeoWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(webGeoWatchIdRef.current);
+      webGeoWatchIdRef.current = null;
+    }
+    void stopNativeActivityTracking();
+    void dismissNativeActivityHazardAlert();
+    useActivitySessionStore.getState().stopActivity();
+  }, []);
+
+  // Escuchar eventos nativos de Actividad: GPS en vivo, abrir Radar desde Heads-Up y silenciar 5m
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onGps = (ev: Event) => {
+      const d = (ev as CustomEvent<LiveGpsFix>).detail;
+      if (!d || typeof d.lat !== 'number' || typeof d.lon !== 'number') return;
+      useActivitySessionStore.getState().recordGpsFix(d);
+    };
+    const onOpenRadar = (ev: Event) => {
+      const d = (ev as CustomEvent<{ fromAlert?: boolean }>).detail;
+      const st = useActivitySessionStore.getState();
+      if (st.active) {
+        st.openRadar(Boolean(d?.fromAlert));
+      }
+    };
+    const onMute = (ev: Event) => {
+      const d = (ev as CustomEvent<{ kind?: string }>).detail;
+      const kind = (d?.kind as HazardCategory | 'all' | undefined) ?? 'all';
+      useActivitySessionStore.getState().muteHazardKind(kind, 5 * 60_000);
+    };
+
+    const winExtra = window as unknown as { __mwPendingOpenRadar?: boolean };
+    if (winExtra.__mwPendingOpenRadar) {
+      delete winExtra.__mwPendingOpenRadar;
+      if (useActivitySessionStore.getState().active) {
+        useActivitySessionStore.getState().openRadar(true);
+      }
+    }
+
+    window.addEventListener('mw-activity-gps', onGps);
+    window.addEventListener('mw-open-activity-radar', onOpenRadar);
+    window.addEventListener('mw-activity-mute-alert', onMute);
+    return () => {
+      window.removeEventListener('mw-activity-gps', onGps);
+      window.removeEventListener('mw-open-activity-radar', onOpenRadar);
+      window.removeEventListener('mw-activity-mute-alert', onMute);
+    };
+  }, []);
+
+  // Seguimiento GPS en Web/iOS (y reactivación nativa si la app se reabrió con actividad persistida)
+  useEffect(() => {
+    if (!activityActive) return;
+    if (Capacitor.isNativePlatform()) {
+      void startNativeActivityTracking({
+        title: v21.notifOngoingTitle,
+        body: v21.notifOngoingBody,
+        stopLabel: v21.notifStopLabel,
+      });
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        useActivitySessionStore.getState().recordGpsFix({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracyM: pos.coords.accuracy ?? 25,
+          bearingDeg: typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : null,
+          speedMs: typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) ? pos.coords.speed : null,
+          tsUtcMs: pos.timestamp || Date.now(),
+        });
+      },
+      () => {
+        // Silencioso si el navegador no obtiene señal temporalmente
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+    webGeoWatchIdRef.current = watchId;
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      webGeoWatchIdRef.current = null;
+    };
+  }, [activityActive, v21.notifOngoingTitle, v21.notifOngoingBody, v21.notifStopLabel]);
+
+  // Renovar burbuja de entorno si el usuario se aleja > 2,2 km del centro descargado (cuando haya red)
+  useEffect(() => {
+    if (!activityActive || !settings.activitySupportRadarEnabled || !activityLatestGps) return;
+    if (bubbleFetchInFlightRef.current) return;
+    const needRefresh =
+      !activityBubbleCenter ||
+      haversineMeters(
+        activityLatestGps.lat,
+        activityLatestGps.lon,
+        activityBubbleCenter[0],
+        activityBubbleCenter[1],
+      ) > 2200;
+    if (!needRefresh) return;
+
+    bubbleFetchInFlightRef.current = true;
+    void fetchActivityHazardBubble(
+      activityLatestGps.lat,
+      activityLatestGps.lon,
+      linkedRoute?.sampledCoords,
+    )
+      .then((res) => {
+        if (!useActivitySessionStore.getState().active) return;
+        useActivitySessionStore.getState().setHazardBubble({
+          hazards: res.hazards,
+          canopyPoints: res.canopyPoints,
+          center: [activityLatestGps.lat, activityLatestGps.lon],
+          offline: res.offline,
+        });
+      })
+      .finally(() => {
+        bubbleFetchInFlightRef.current = false;
+      });
+  }, [
+    activityActive,
+    settings.activitySupportRadarEnabled,
+    activityLatestGps,
+    activityBubbleCenter,
+    linkedRoute?.sampledCoords,
+  ]);
+
+  // Evaluar proximidad del radar en cada fix GPS + disparar tarjeta Heads-Up si estamos en segundo plano
+  useEffect(() => {
+    if (!activityActive || !activityLatestGps) return;
+    const ev = evaluateActivityRadar({
+      gps: activityLatestGps,
+      hazards: activityHazards,
+      canopyPoints: activityCanopyPoints,
+      gpxTrackCoords: linkedRoute?.sampledCoords,
+      breadcrumbs: activityBreadcrumbs,
+      returningHome: activityReturningHome,
+      radarEnabled: settings.activitySupportRadarEnabled,
+      forestAlertsEnabled: settings.activityForestAlertsEnabled,
+      mutedUntilByKind: activityMutedUntilByKind,
+    });
+    const st = useActivitySessionStore.getState();
+    st.setEvaluation(ev);
+
+    const alert = ev.primaryAlert;
+    if (!alert) {
+      if (st.lastNotifiedAlertKey !== null) {
+        void dismissNativeActivityHazardAlert();
+      }
+      return;
+    }
+
+    const nowMs = Date.now();
+    const alertKey = `${alert.kind}:${alert.id}`;
+    const cooledDown =
+      st.lastNotifiedAlertKey !== alertKey || nowMs - st.lastNotifiedAtUtcMs > 90_000;
+    if (!cooledDown) return;
+
+    st.markAlertNotified(alertKey, nowMs);
+    const relBearing =
+      typeof activityLatestGps.bearingDeg === 'number'
+        ? (alert.bearingDeg - activityLatestGps.bearingDeg + 360) % 360
+        : alert.bearingDeg;
+
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      void showNativeActivityHazardAlert({
+        title: `${v21.hazardLabel(alert.kind)} · ~${alert.distanceM} m (±${alert.gpsAccuracyM} m)`,
+        subtitle: v21.headsUpTapHint,
+        kind: alert.kind,
+        isDanger: alert.severity === 'danger',
+        relBearingDeg: relBearing,
+        wedgeSpanDeg: alert.wedgeSpanDeg,
+        vibratePattern:
+          alert.severity === 'danger'
+            ? 'danger'
+            : alert.kind === 'off_track'
+              ? 'terrain'
+              : 'light',
+        torchLabel: v21.radarTorchOnBtn,
+        muteLabel: v21.radarMuteShort,
+      });
+    } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(alert.severity === 'danger' ? [100, 70, 100, 70, 140] : [80, 80, 80]);
+    }
+  }, [
+    activityActive,
+    activityMode,
+    activityLatestGps,
+    activityHazards,
+    activityCanopyPoints,
+    activityBreadcrumbs,
+    activityReturningHome,
+    activityMutedUntilByKind,
+    linkedRoute?.sampledCoords,
+    settings.activitySupportRadarEnabled,
+    settings.activityForestAlertsEnabled,
+    v21,
+  ]);
+
+  // Calcular minutos de luz lunar restantes en vivo para mostrar en la franja superior del Radar
+  const liveMoonRadarInfo = useMemo(() => {
+    const nowMs = Date.now();
+    const evals = todayWidgetForecast.evaluations;
+    if (evals.length === 0) {
+      return { remainingMinutes: null as number | null, illuminationPercent: 0 };
+    }
+    let nowIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < evals.length; i += 1) {
+      const d = Math.abs(evals[i].timestampUtcMs - nowMs);
+      if (d < bestDiff) {
+        bestDiff = d;
+        nowIdx = i;
+      }
+    }
+    const cur = evals[nowIdx];
+    const illum = cur.moon.illuminationPercent;
+    if (cur.moon.position.altitudeDeg <= 0) {
+      return { remainingMinutes: null, illuminationPercent: illum };
+    }
+    let setMs: number | null = null;
+    for (let i = nowIdx + 1; i < evals.length; i += 1) {
+      if (evals[i].moon.position.altitudeDeg <= 0) {
+        setMs = evals[i].timestampUtcMs;
+        break;
+      }
+    }
+    const remainingMinutes =
+      setMs !== null ? Math.max(0, Math.round((setMs - nowMs) / 60_000)) : null;
+    return { remainingMinutes, illuminationPercent: illum };
+  }, [todayWidgetForecast.evaluations, activityLatestGps?.tsUtcMs]);
+
   if (!onboardingCompleted) {
     return (
       <>
@@ -944,6 +1276,7 @@ export const App: React.FC = () => {
       <div className="mw-top-safe-shield" aria-hidden="true" />
       <main className="mw-app-main">
         <LinkedRouteBanner onOpenCalendarModal={handleOpenCalendarModal} />
+        <ActivityMiniPill />
         {activeTab === 'home' && (
           <HomeScreen
             location={location}
@@ -953,6 +1286,7 @@ export const App: React.FC = () => {
             isRefreshing={isRefreshing}
             onRefresh={() => void loadWeather(true)}
             onOpenCalendarModal={handleOpenCalendarModal}
+            onRequestStartActivity={handleRequestStartActivity}
           />
         )}
         {activeTab === 'planner' && (
@@ -1015,6 +1349,26 @@ export const App: React.FC = () => {
 
       {/* Tour interactivo multiidioma de bienvenida */}
       <WelcomeTourOverlay />
+
+      {/* Modal global de selector al pulsar "Iniciar actividad" */}
+      <StartActivityModal
+        open={startActivityModalOpen}
+        onClose={() => setStartActivityModalOpen(false)}
+        onSelect={(chosenMode, remember) => {
+          setStartActivityModalOpen(false);
+          if (remember) {
+            updateSettings({ activityPreferredMode: chosenMode });
+          }
+          void launchActivitySession(chosenMode);
+        }}
+      />
+
+      {/* Radar de Actividad Nocturna en vivo (pantalla completa, minimizable a mini-píldora) */}
+      <ActivityRadarModal
+        moonlightRemainingMinutes={liveMoonRadarInfo.remainingMinutes}
+        currentIlluminationPercent={liveMoonRadarInfo.illuminationPercent}
+        onFinishActivity={handleFinishActivity}
+      />
 
       {/* Aviso legal y seguridad nocturna obligatorio la primera vez (también para actualizaciones) */}
       <SafetyDisclaimerModal

@@ -1308,6 +1308,195 @@ async function handleCanopyLookup(
   );
 }
 
+const HAZARDS_CACHE_SECONDS = 86400; // 24 horas (elementos físicos OSM)
+
+type WorkerHazardKind = 'cliff' | 'road' | 'rail' | 'water';
+
+interface WorkerHazardFeature {
+  readonly id: string;
+  readonly kind: WorkerHazardKind;
+  /** Puntos simplificados [lat, lon] del segmento o punto */
+  readonly points: readonly (readonly [number, number])[];
+  readonly name?: string;
+}
+
+function classifyOsmHazardTags(tags: Record<string, string> | undefined): WorkerHazardKind | null {
+  if (!tags) return null;
+  const nat = tags.natural;
+  if (nat === 'cliff' || nat === 'gorge' || nat === 'ravine' || nat === 'earth_bank' || tags.man_made === 'embankment') {
+    return 'cliff';
+  }
+  const hw = tags.highway;
+  if (hw === 'motorway' || hw === 'trunk' || hw === 'primary' || hw === 'secondary') {
+    return 'road';
+  }
+  if (tags.railway === 'rail') {
+    return 'rail';
+  }
+  if (tags.waterway === 'river' || tags.waterway === 'canal' || nat === 'water') {
+    return 'water';
+  }
+  return null;
+}
+
+async function handleHazardsLookup(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const rawLat = Number(url.searchParams.get('lat'));
+  const rawLon = Number(url.searchParams.get('lon'));
+  const rawRadius = Number(url.searchParams.get('radius') ?? '2800');
+  if (
+    !Number.isFinite(rawLat) ||
+    !Number.isFinite(rawLon) ||
+    rawLat < -85 ||
+    rawLat > 85 ||
+    rawLon < -180 ||
+    rawLon > 180
+  ) {
+    return jsonError(400, 'Invalid lat/lon coordinates');
+  }
+
+  const radiusM = Math.max(800, Math.min(3500, Math.round(Number.isFinite(rawRadius) ? rawRadius : 2800)));
+  // Cuadrícula de ~1.1 km para maximizar caché perimetral y privacidad
+  const latKey = rawLat.toFixed(2);
+  const lonKey = rawLon.toFixed(2);
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/hazards?lat=${latKey}&lon=${lonKey}&r=${radiusM}`,
+    { method: 'GET' },
+  );
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const headers = new Headers(cached.headers);
+    headers.set('X-MoonWalker-Cache', 'HIT');
+    for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
+    return new Response(cached.body, { status: cached.status, headers });
+  }
+
+  const overpassQuery =
+    `[out:json][timeout:8];(` +
+    `way["natural"~"^(cliff|gorge|ravine|earth_bank)$"](around:${radiusM},${latKey},${lonKey});` +
+    `way["man_made"="embankment"](around:${radiusM},${latKey},${lonKey});` +
+    `node["natural"~"^(cliff|gorge|ravine)$"](around:${radiusM},${latKey},${lonKey});` +
+    `way["highway"~"^(motorway|trunk|primary|secondary)$"](around:${radiusM},${latKey},${lonKey});` +
+    `way["railway"="rail"](around:${radiusM},${latKey},${lonKey});` +
+    `way["waterway"~"^(river|canal)$"](around:${radiusM},${latKey},${lonKey});` +
+    `way["natural"="water"](around:${Math.min(radiusM, 2000)},${latKey},${lonKey});` +
+    `);out geom 180;`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'User-Agent': MET_NORWAY_USER_AGENT,
+      },
+      body: `data=${encodeURIComponent(overpassQuery)}`,
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    if (!res.ok) {
+      return new Response(
+        JSON.stringify({ features: [], source: 'unavailable', radiusM }),
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=300',
+            ...CORS_HEADERS,
+          },
+        },
+      );
+    }
+
+    const data = (await res.json()) as {
+      elements?: Array<{
+        id: number;
+        type: string;
+        lat?: number;
+        lon?: number;
+        tags?: Record<string, string>;
+        geometry?: Array<{ lat: number; lon: number }>;
+      }>;
+    };
+
+    const features: WorkerHazardFeature[] = [];
+    for (const el of data.elements ?? []) {
+      const kind = classifyOsmHazardTags(el.tags);
+      if (!kind) continue;
+
+      let pts: Array<readonly [number, number]> = [];
+      if (Array.isArray(el.geometry) && el.geometry.length > 0) {
+        // Diezmar geometría a máximo 16 vértices por elemento para mantener el paquete ligero (< 25 KB)
+        const g = el.geometry;
+        const step = Math.max(1, Math.floor(g.length / 15));
+        for (let i = 0; i < g.length; i += step) {
+          pts.push([Number(g[i].lat.toFixed(5)), Number(g[i].lon.toFixed(5))]);
+        }
+        const last = g[g.length - 1];
+        const prev = pts[pts.length - 1];
+        if (!prev || prev[0] !== Number(last.lat.toFixed(5)) || prev[1] !== Number(last.lon.toFixed(5))) {
+          pts.push([Number(last.lat.toFixed(5)), Number(last.lon.toFixed(5))]);
+        }
+      } else if (typeof el.lat === 'number' && typeof el.lon === 'number') {
+        pts = [[Number(el.lat.toFixed(5)), Number(el.lon.toFixed(5))]];
+      }
+
+      if (pts.length === 0) continue;
+      features.push({
+        id: `${el.type[0]}${el.id}`,
+        kind,
+        points: pts,
+        ...(el.tags?.name ? { name: el.tags.name.slice(0, 48) } : {}),
+      });
+      if (features.length >= 160) break;
+    }
+
+    const body = JSON.stringify({
+      features,
+      source: 'osm_overpass',
+      centerLat: Number(latKey),
+      centerLon: Number(lonKey),
+      radiusM,
+    });
+    const out = new Response(body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${HAZARDS_CACHE_SECONDS}`,
+        'X-MoonWalker-Cache': 'MISS',
+        ...CORS_HEADERS,
+      },
+    });
+    ctx.waitUntil(cache.put(cacheKey, out.clone()));
+    return out;
+  } catch {
+    return new Response(
+      JSON.stringify({ features: [], source: 'unavailable', radiusM }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=180',
+          ...CORS_HEADERS,
+        },
+      },
+    );
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -1329,6 +1518,9 @@ export default {
     }
     if (url.pathname === '/api/canopy') {
       return handleCanopyLookup(request, url, ctx);
+    }
+    if (url.pathname === '/api/hazards') {
+      return handleHazardsLookup(request, url, ctx);
     }
     if (url.pathname === '/api/resolve-route') {
       return handleResolveRoute(request, url, ctx);

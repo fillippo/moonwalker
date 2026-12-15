@@ -35,6 +35,8 @@ import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
+import { getV21Strings } from '@/core/i18n/v21Strings';
+import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import {
   formatCacheAgeBadge,
   moonNightRepository,
@@ -128,6 +130,7 @@ export interface HomeScreenProps {
   isRefreshing: boolean;
   onRefresh: () => void;
   onOpenCalendarModal?: () => void;
+  onRequestStartActivity?: () => void;
 }
 
 /** Ventana visible simultánea en el gráfico: 24h = 96 intervalos = 97 puntos */
@@ -150,11 +153,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   isRefreshing,
   onRefresh,
   onOpenCalendarModal,
+  onRequestStartActivity,
 }) => {
   const { lang, t, v12, tour } = useI18n();
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v19 = getV19Strings(lang);
+  const v21 = getV21Strings(lang);
+  const activityActive = useActivitySessionStore((s) => s.active);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
@@ -723,6 +729,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       triggerSubtleHaptic();
     }
   };
+
+  // Al pulsar "Iniciar actividad", forzar el simulador al modo "Ahora" (en vivo) incluso en plan gratuito
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLockNow = () => {
+      if (nowIndex === null) return;
+      const now = Date.now();
+      setExactMomentUtcMs(null);
+      setLiveNowUtcMs(now);
+      setIsLiveTracking(true);
+      setSelectedIndex(nowIndex);
+      setViewStartIndex((prev) => {
+        if (nowIndex < prev + 4 || nowIndex > prev + VISIBLE_STEPS - 24) {
+          return Math.max(0, Math.min(maxViewStart, nowIndex - Math.floor(VISIBLE_STEPS * 0.55)));
+        }
+        return prev;
+      });
+    };
+    window.addEventListener('mw-lock-simulator-now', onLockNow);
+    return () => window.removeEventListener('mw-lock-simulator-now', onLockNow);
+  }, [nowIndex, maxViewStart]);
 
   const handleToggleLiveNow = () => {
     if (!isPro) {
@@ -2125,6 +2152,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 )}
               </button>
 
+              {!activityActive && onRequestStartActivity && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerSubtleHaptic();
+                    onRequestStartActivity();
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '4px 10px',
+                    borderRadius: '9999px',
+                    border: nightVision
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid rgba(74, 222, 128, 0.48)',
+                    background: nightVision
+                      ? 'var(--mw-gold-soft)'
+                      : 'rgba(34, 197, 94, 0.16)',
+                    color: nightVision ? 'var(--mw-gold)' : '#86efac',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Radio size={11} />
+                  <span>{v21.startActivityBtn}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={(e) => void handleShareInvite(e)}
@@ -2335,6 +2393,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 : ''}
             </span>
           )}
+        </div>
+      )}
+
+      {/* Acceso garantizado a "Iniciar actividad" aunque no haya ventana óptima o esté colapsada */}
+      {!activityActive && onRequestStartActivity && (!activeWindow || collapsedOptimal) && (
+        <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <button
+            type="button"
+            onClick={() => {
+              triggerSubtleHaptic();
+              onRequestStartActivity();
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '5px 11px',
+              borderRadius: '9999px',
+              border: nightVision
+                ? '1px solid var(--mw-border-hero)'
+                : '1px solid rgba(74, 222, 128, 0.48)',
+              background: nightVision ? 'var(--mw-gold-soft)' : 'rgba(34, 197, 94, 0.16)',
+              color: nightVision ? 'var(--mw-gold)' : '#86efac',
+              fontSize: '11.5px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            <Radio size={12} />
+            <span>{v21.startActivityBtn}</span>
+          </button>
         </div>
       )}
       </section>
@@ -3427,6 +3516,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   )}
                 </div>
               </div>
+
+              {compass.needsCalibration && (
+                <div
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: nightVision ? 'var(--mw-gold)' : '#fbbf24',
+                    background: nightVision ? 'rgba(224,72,62,0.12)' : 'rgba(245,158,11,0.12)',
+                    border: nightVision
+                      ? '1px solid rgba(224,72,62,0.34)'
+                      : '1px solid rgba(245,158,11,0.32)',
+                    borderRadius: '10px',
+                    padding: '5px 9px',
+                    textAlign: 'center',
+                  }}
+                >
+                  ⚠ {v21.compassNeedsCal}
+                </div>
+              )}
 
               {isCompactActivateOnly ? (
                 <button

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, ShieldAlert, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getV18Strings } from '@/core/i18n/v18Strings';
+import { getV21Strings } from '@/core/i18n/v21Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 
 export const SAFETY_DISCLAIMER_VERSION = '2026-12-v1';
@@ -27,6 +28,7 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
 }) => {
   const { lang } = useI18n();
   const v18 = getV18Strings(lang);
+  const v21 = getV21Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const [checked, setChecked] = useState(false);
 
@@ -156,6 +158,19 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
               {bullet}
             </div>
           ))}
+          <div
+            style={{
+              padding: '9px 11px',
+              borderRadius: '12px',
+              background: 'var(--mw-surface-subtle)',
+              border: '1px solid var(--mw-border)',
+              fontSize: '12px',
+              lineHeight: 1.45,
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            {v21.safetyExtraActivityNote}
+          </div>
         </div>
 
         {isGate ? (

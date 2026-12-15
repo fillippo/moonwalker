@@ -1,0 +1,854 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  Compass,
+  Flashlight,
+  Moon,
+  RotateCcw,
+  Square,
+  Trees,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { useI18n } from '@/core/i18n';
+import { getV21Strings } from '@/core/i18n/v21Strings';
+import {
+  dismissNativeActivityHazardAlert,
+  moveNativeAppToBackground,
+  toggleNativeTorch,
+} from '@/core/native/moonWalkerNative';
+import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import {
+  computeBreadcrumbsLengthM,
+  FOREST_ALERT_BASE_M,
+  PHYSICAL_HAZARD_BASE_M,
+} from '@/core/utils/activityRadarEngine';
+import { triggerSubtleHaptic } from '@/core/utils/formatters';
+import { formatDurationMinutes } from '@/core/utils/timeUtils';
+import { useDeviceCompass } from '@/core/utils/useDeviceCompass';
+
+export interface ActivityRadarModalProps {
+  /** Minutos restantes hasta que la Luna baje del horizonte (o null si ya está bajo el horizonte) */
+  readonly moonlightRemainingMinutes: number | null;
+  readonly currentIlluminationPercent: number;
+  readonly onFinishActivity: () => void;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeWedgePath(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  centerDeg: number,
+  spanDeg: number,
+): string {
+  const startDeg = centerDeg - spanDeg / 2;
+  const endDeg = centerDeg + spanDeg / 2;
+  const p1 = polarToCartesian(cx, cy, rOuter, startDeg);
+  const p2 = polarToCartesian(cx, cy, rOuter, endDeg);
+  const p3 = polarToCartesian(cx, cy, rInner, endDeg);
+  const p4 = polarToCartesian(cx, cy, rInner, startDeg);
+  const largeArc = spanDeg > 180 ? 1 : 0;
+  return [
+    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+function formatMetersShort(m: number): string {
+  if (m >= 1000) return `${(m / 1000).toFixed(2)} km`;
+  return `${Math.round(m)} m`;
+}
+
+/**
+ * Pantalla completa de Radar de Actividad Nocturna en vivo:
+ * - Anillo-brújula con "quesito" orientado dinámicamente según el error GPS.
+ * - Botón "Ver MoonWalker" para minimizar a la mini-píldora y consultar la app sin detener la actividad.
+ * - Botón "Entendido / ✕" que devuelve el foco automáticamente a la app de tracking anterior si vino de una alerta.
+ * - Vuelta automática con aviso de 3 s si el peligro desaparece tras abrirse desde otra app.
+ */
+export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
+  moonlightRemainingMinutes,
+  currentIlluminationPercent,
+  onFinishActivity,
+}) => {
+  const { lang } = useI18n();
+  const v21 = getV21Strings(lang);
+  const nightVision = useVisionModeStore((s) => s.nightVision);
+  const settings = useMoonWalkerStore((s) => s.settings);
+
+  const active = useActivitySessionStore((s) => s.active);
+  const mode = useActivitySessionStore((s) => s.mode);
+  const radarOpen = useActivitySessionStore((s) => s.radarOpen);
+  const openedFromAlert = useActivitySessionStore((s) => s.openedFromAlert);
+  const returningHome = useActivitySessionStore((s) => s.returningHome);
+  const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
+  const latestGps = useActivitySessionStore((s) => s.latestGps);
+  const hazardsOffline = useActivitySessionStore((s) => s.hazardsOffline);
+  const evaluation = useActivitySessionStore((s) => s.evaluation);
+  const torchActive = useActivitySessionStore((s) => s.torchActive);
+  const setTorchActive = useActivitySessionStore((s) => s.setTorchActive);
+  const toggleReturningHome = useActivitySessionStore((s) => s.toggleReturningHome);
+  const minimizeRadarToApp = useActivitySessionStore((s) => s.minimizeRadarToApp);
+  const closeRadarAfterAck = useActivitySessionStore((s) => s.closeRadarAfterAck);
+  const muteHazardKind = useActivitySessionStore((s) => s.muteHazardKind);
+
+  const compass = useDeviceCompass({ autoStart: active && radarOpen });
+
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
+  const [stayCancelled, setStayCancelled] = useState(false);
+
+  const primaryAlert = evaluation?.primaryAlert ?? null;
+  const secondaryAlerts = evaluation?.secondaryAlerts ?? [];
+  const canopyInfo = evaluation?.canopyInfo ?? null;
+  const returnGuidance = evaluation?.returnGuidance ?? null;
+
+  // Reiniciar estado de confirmación al abrir/cerrar
+  useEffect(() => {
+    if (!radarOpen) {
+      setConfirmFinish(false);
+      setAutoReturnSec(null);
+      setStayCancelled(false);
+    }
+  }, [radarOpen]);
+
+  // Si se abrió desde una alerta sobre otra app (ej. Wikiloc) y el peligro desaparece ~10 s,
+  // iniciar cuenta atrás de 3 s y devolver el foco a esa app (salvo que el usuario pulse "Quedarme aquí").
+  useEffect(() => {
+    if (!active || !radarOpen || !openedFromAlert || stayCancelled) {
+      setAutoReturnSec(null);
+      return;
+    }
+    if (primaryAlert !== null) {
+      setAutoReturnSec(null);
+      return;
+    }
+
+    const waitTimer = setTimeout(() => {
+      setAutoReturnSec(3);
+    }, 9_500);
+    return () => clearTimeout(waitTimer);
+  }, [active, radarOpen, openedFromAlert, stayCancelled, primaryAlert]);
+
+  useEffect(() => {
+    if (autoReturnSec === null) return;
+    if (autoReturnSec <= 0) {
+      closeRadarAfterAck();
+      void dismissNativeActivityHazardAlert();
+      void moveNativeAppToBackground();
+      return;
+    }
+    const tick = setTimeout(() => {
+      setAutoReturnSec((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => clearTimeout(tick);
+  }, [autoReturnSec, closeRadarAfterAck]);
+
+  if (!active || !radarOpen) return null;
+
+  // Rumbo de referencia: brújula calibrada -> rumbo GPS en movimiento -> Norte fijo (0°)
+  const hasReliableCompass = compass.status === 'active' && compass.headingDeg !== null && !compass.needsCalibration;
+  const headingDeg = hasReliableCompass
+    ? compass.headingDeg!
+    : typeof latestGps?.bearingDeg === 'number' && (latestGps.speedMs ?? 0) >= 0.7
+      ? latestGps.bearingDeg
+      : 0;
+  const northLockedMode = !hasReliableCompass && !(typeof latestGps?.bearingDeg === 'number' && (latestGps.speedMs ?? 0) >= 0.7);
+
+  const handleToggleTorch = async () => {
+    triggerSubtleHaptic();
+    setStayCancelled(true);
+    const res = await toggleNativeTorch(settings.wristTorchBrightnessPercent ?? 100);
+    if (res !== null) {
+      setTorchActive(res);
+    }
+  };
+
+  const handleAcknowledge = () => {
+    triggerSubtleHaptic();
+    if (primaryAlert) {
+      muteHazardKind(primaryAlert.kind, 5 * 60_000);
+    }
+    void dismissNativeActivityHazardAlert();
+    const shouldReturnToPrevApp = openedFromAlert;
+    closeRadarAfterAck();
+    if (shouldReturnToPrevApp) {
+      void moveNativeAppToBackground();
+    }
+  };
+
+  const handleCloseBtn = () => {
+    triggerSubtleHaptic();
+    const shouldReturnToPrevApp = openedFromAlert;
+    if (shouldReturnToPrevApp) {
+      closeRadarAfterAck();
+      void dismissNativeActivityHazardAlert();
+      void moveNativeAppToBackground();
+    } else {
+      minimizeRadarToApp();
+    }
+  };
+
+  const handleViewMoonWalker = () => {
+    triggerSubtleHaptic();
+    setStayCancelled(true);
+    minimizeRadarToApp();
+  };
+
+  const isRed = nightVision;
+  const bgStyle = isRed
+    ? '#000000'
+    : 'linear-gradient(175deg, #0b1630 0%, #050a18 100%)';
+  const ringStroke = isRed ? 'rgba(224, 72, 62, 0.28)' : 'rgba(255, 255, 255, 0.16)';
+  const innerFill = isRed ? '#060001' : '#081229';
+  const goldCol = isRed ? '#e0483e' : '#f7d26a';
+
+  const primaryCol = primaryAlert
+    ? primaryAlert.severity === 'danger'
+      ? isRed
+        ? '#e0483e'
+        : '#ef4444'
+      : isRed
+        ? '#c95a32'
+        : '#f59e0b'
+    : isRed
+      ? 'rgba(224, 72, 62, 0.35)'
+      : 'rgba(148, 163, 184, 0.35)';
+
+  const primaryRelBearing = primaryAlert
+    ? (primaryAlert.bearingDeg - headingDeg + 360) % 360
+    : 0;
+  const totalWalkedM = computeBreadcrumbsLengthM(breadcrumbs);
+
+  const cardinals = [
+    { lbl: 'N', deg: 0 },
+    { lbl: 'E', deg: 90 },
+    { lbl: 'S', deg: 180 },
+    { lbl: 'O', deg: 270 },
+  ];
+
+  const baseForPrimary =
+    primaryAlert?.kind === 'forest' ? FOREST_ALERT_BASE_M : PHYSICAL_HAZARD_BASE_M;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={v21.activityActiveBadge}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 96,
+        background: bgStyle,
+        color: isRed ? '#e05248' : '#f8fafc',
+        display: 'flex',
+        flexDirection: 'column',
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+        paddingLeft: '16px',
+        paddingRight: '16px',
+        overflowY: 'auto',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '460px',
+          margin: '0 auto',
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        {/* Cabecera: Volver a MoonWalker (minimizar) + Estado + Cerrar (vuelve a app previa si vino de alerta) */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={handleViewMoonWalker}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '7px 11px',
+              borderRadius: '9999px',
+              border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(247,210,106,0.34)',
+              background: isRed ? 'rgba(224,72,62,0.12)' : 'rgba(247,210,106,0.12)',
+              color: goldCol,
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <ArrowDownLeft size={14} />
+            <span>{v21.radarViewAppBtn}</span>
+          </button>
+
+          <span
+            style={{
+              fontSize: '11.5px',
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+              color: goldCol,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {returningHome
+              ? v21.activityReturningBadge
+              : mode === 'companion'
+                ? v21.activityCompanionBadge
+                : v21.activityActiveBadge}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleCloseBtn}
+            aria-label="Cerrar"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '9999px',
+              border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
+              background: isRed ? '#140305' : 'rgba(255,255,255,0.08)',
+              color: isRed ? '#e05248' : '#e2e8f0',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Franja de luz lunar en vivo */}
+        <div
+          className="mw-tabular"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '8px 12px',
+            borderRadius: '12px',
+            background: isRed ? '#0a0102' : 'rgba(255,255,255,0.05)',
+            border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.09)',
+            fontSize: '12px',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+            <Moon size={13} color={goldCol} />
+            {moonlightRemainingMinutes !== null && moonlightRemainingMinutes > 0
+              ? v21.radarMoonLightLeft(formatDurationMinutes(moonlightRemainingMinutes))
+              : v21.radarNoMoonNow}
+          </span>
+          <span style={{ color: goldCol, fontWeight: 700 }}>
+            {currentIlluminationPercent}%
+          </span>
+        </div>
+
+        {/* Aviso de cuenta atrás al despejarse el peligro si se abrió desde otra app */}
+        {autoReturnSec !== null && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '8px 11px',
+              borderRadius: '12px',
+              background: isRed ? 'rgba(224,72,62,0.16)' : 'rgba(34,197,94,0.14)',
+              border: isRed ? '1px solid rgba(224,72,62,0.45)' : '1px solid rgba(34,197,94,0.38)',
+              fontSize: '12px',
+              fontWeight: 700,
+            }}
+          >
+            <span>{v21.radarReturningToApp(autoReturnSec)}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setStayCancelled(true);
+                setAutoReturnSec(null);
+              }}
+              style={{
+                padding: '4px 10px',
+                borderRadius: '9999px',
+                border: 'none',
+                background: goldCol,
+                color: isRed ? '#0b0102' : '#081229',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {v21.radarStayHereBtn}
+            </button>
+          </div>
+        )}
+
+        {/* GRAN RADAR CIRCULAR CON QUESITO ORIENTADO */}
+        <div
+          style={{
+            flex: 1,
+            minHeight: '264px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          <div
+            style={{
+              position: 'relative',
+              width: '256px',
+              height: '256px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg width="256" height="256" viewBox="0 0 260 260" aria-hidden="true">
+              <circle cx="130" cy="130" r="116" fill="none" stroke={ringStroke} strokeWidth="1.5" />
+              <circle
+                cx="130"
+                cy="130"
+                r="95"
+                fill="none"
+                stroke={ringStroke}
+                strokeWidth="1"
+                strokeDasharray="3 4"
+              />
+
+              {/* Capas secundarias (ej. bosque mientras hay cortado) */}
+              {secondaryAlerts.map((sec) => {
+                const secRel = (sec.bearingDeg - headingDeg + 360) % 360;
+                const secCol =
+                  sec.severity === 'danger'
+                    ? isRed
+                      ? '#e0483e'
+                      : '#ef4444'
+                    : isRed
+                      ? '#b9482e'
+                      : '#f59e0b';
+                return (
+                  <path
+                    key={sec.id}
+                    d={describeWedgePath(130, 130, 84, 113, secRel, sec.wedgeSpanDeg)}
+                    fill={secCol}
+                    fillOpacity="0.32"
+                    stroke={secCol}
+                    strokeWidth="1.2"
+                  />
+                );
+              })}
+
+              {/* Quesito principal orientado */}
+              {primaryAlert && (
+                <path
+                  d={describeWedgePath(
+                    130,
+                    130,
+                    74,
+                    116,
+                    primaryRelBearing,
+                    primaryAlert.wedgeSpanDeg,
+                  )}
+                  fill={primaryCol}
+                  fillOpacity="0.52"
+                  stroke={primaryCol}
+                  strokeWidth="2"
+                />
+              )}
+
+              {/* Centro del radar */}
+              <circle
+                cx="130"
+                cy="130"
+                r="73"
+                fill={innerFill}
+                stroke={primaryCol}
+                strokeOpacity="0.72"
+                strokeWidth="1.8"
+              />
+
+              {/* Triángulo fijo arriba: tu frente */}
+              <polygon points="130,9 124,20 136,20" fill={goldCol} />
+
+              {/* Flecha verde de regreso (migas de pan) */}
+              {returnGuidance && !returnGuidance.arrivedAtStart && (() => {
+                const backRel = (returnGuidance.bearingDeg - headingDeg + 360) % 360;
+                const tip = polarToCartesian(130, 130, 123, backRel);
+                const left = polarToCartesian(130, 130, 108, backRel - 9);
+                const right = polarToCartesian(130, 130, 108, backRel + 9);
+                return (
+                  <polygon
+                    points={`${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${left.x.toFixed(1)},${left.y.toFixed(1)} ${right.x.toFixed(1)},${right.y.toFixed(1)}`}
+                    fill={isRed ? '#ff6b6b' : '#4ade80'}
+                  />
+                );
+              })()}
+
+              {/* Marcas cardinales */}
+              {cardinals.map((c) => {
+                const pos = polarToCartesian(130, 130, 124, (c.deg - headingDeg + 360) % 360);
+                const col = c.lbl === 'N' ? goldCol : isRed ? '#8f302b' : '#64748b';
+                return (
+                  <text
+                    key={c.lbl}
+                    x={pos.x.toFixed(1)}
+                    y={(pos.y + 4).toFixed(1)}
+                    textAnchor="middle"
+                    fill={col}
+                    fontSize="12"
+                    fontWeight="700"
+                  >
+                    {c.lbl}
+                  </text>
+                );
+              })}
+            </svg>
+
+            {/* Mensaje central */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                padding: '0 36px',
+                pointerEvents: 'none',
+              }}
+            >
+              {evaluation?.gpsWeak ? (
+                <>
+                  <AlertTriangle size={20} color={goldCol} />
+                  <div style={{ fontSize: '12px', fontWeight: 700, marginTop: '5px', lineHeight: 1.3 }}>
+                    {v21.radarGpsWeak(evaluation.gpsAccuracyM)}
+                  </div>
+                </>
+              ) : primaryAlert ? (
+                <>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      letterSpacing: '0.09em',
+                      color:
+                        primaryAlert.severity === 'danger'
+                          ? isRed
+                            ? '#d6534b'
+                            : '#fca5a5'
+                          : isRed
+                            ? '#c95a32'
+                            : '#fbbf24',
+                    }}
+                  >
+                    {v21.hazardTypeBadge(primaryAlert.severity === 'danger')}
+                  </span>
+                  <div
+                    className="mw-display"
+                    style={{ fontSize: '16px', fontWeight: 800, lineHeight: 1.15, marginTop: '3px' }}
+                  >
+                    {v21.hazardLabel(primaryAlert.kind)}
+                  </div>
+                  <div
+                    className="mw-tabular"
+                    style={{ fontSize: '13.5px', fontWeight: 800, color: goldCol, marginTop: '4px' }}
+                  >
+                    ~{primaryAlert.distanceM} m (±{primaryAlert.gpsAccuracyM} m)
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '10px',
+                      color: isRed ? '#8a2f2a' : '#94a3b8',
+                      marginTop: '3px',
+                    }}
+                  >
+                    {v21.radarDynamicThreshold(baseForPrimary)}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Compass size={22} color={goldCol} />
+                  <div
+                    className="mw-display"
+                    style={{ fontSize: '13px', fontWeight: 800, marginTop: '5px', lineHeight: 1.2 }}
+                  >
+                    {returnGuidance?.arrivedAtStart ? v21.arrivedStartMsg : v21.radarClearZone}
+                  </div>
+                  <div
+                    className="mw-tabular"
+                    style={{ fontSize: '11.5px', color: isRed ? '#9b3a34' : '#94a3b8', marginTop: '4px' }}
+                  >
+                    {returnGuidance
+                      ? `${formatMetersShort(returnGuidance.remainingPathM)} · ${v21.returnActiveBtn}`
+                      : latestGps
+                        ? `GPS ±${Math.round(latestGps.accuracyM)} m`
+                        : v21.radarClearSub}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Avisos discretos informativos (sombra de bosque, calibración brújula, sin cartografía) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'center', width: '100%' }}>
+            {canopyInfo && canopyInfo.inOrNearForest && canopyInfo.estimatedShadowMeters > 0 && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 11px',
+                  borderRadius: '9999px',
+                  background: isRed ? 'rgba(224,72,62,0.12)' : 'rgba(245,158,11,0.14)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(245,158,11,0.35)',
+                  color: isRed ? '#e0645b' : '#fbbf24',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                }}
+              >
+                <Trees size={13} />
+                <span>{v21.radarForestInfo(canopyInfo.estimatedShadowMeters)}</span>
+              </div>
+            )}
+
+            {(compass.needsCalibration || northLockedMode) && (
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: isRed ? '#c95a32' : '#fbbf24',
+                  textAlign: 'center',
+                  fontWeight: 600,
+                }}
+              >
+                ⚠ {compass.needsCalibration ? v21.compassNeedsCal : v21.radarNoCompass}
+              </div>
+            )}
+
+            {hazardsOffline && settings.activitySupportRadarEnabled && (
+              <div style={{ fontSize: '11px', color: isRed ? '#8a2f2a' : '#94a3b8', textAlign: 'center' }}>
+                {v21.radarOfflineMap}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Botones táctiles grandes de 1 toque */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => void handleToggleTorch()}
+              style={{
+                minHeight: '44px',
+                borderRadius: '13px',
+                border: isRed ? '1px solid #b91c1c' : 'none',
+                background: isRed
+                  ? torchActive
+                    ? '#b91c1c'
+                    : '#3d0a0c'
+                  : torchActive
+                    ? '#fbbf24'
+                    : '#f7d26a',
+                color: isRed ? '#fca5a5' : '#081229',
+                fontSize: '12.5px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Flashlight size={15} />
+              <span>{torchActive ? v21.radarTorchOffBtn : v21.radarTorchOnBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAcknowledge}
+              style={{
+                minHeight: '44px',
+                borderRadius: '13px',
+                border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
+                background: isRed ? '#140305' : 'rgba(255,255,255,0.09)',
+                color: isRed ? '#e0645b' : '#f8fafc',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <VolumeX size={15} />
+              <span>{v21.radarAckBtn}</span>
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            {mode === 'full' && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  toggleReturningHome();
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: '42px',
+                  borderRadius: '12px',
+                  border: returningHome
+                    ? isRed
+                      ? '1px solid #e0483e'
+                      : '1px solid rgba(74,222,128,0.65)'
+                    : isRed
+                      ? '1px solid rgba(224,72,62,0.35)'
+                      : '1px solid rgba(74,222,128,0.38)',
+                  background: returningHome
+                    ? isRed
+                      ? 'rgba(224,72,62,0.2)'
+                      : 'rgba(34,197,94,0.22)'
+                    : isRed
+                      ? '#100203'
+                      : 'rgba(34,197,94,0.12)',
+                  color: isRed ? '#fca5a5' : '#86efac',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                }}
+              >
+                <RotateCcw size={14} />
+                <span>
+                  {returningHome ? v21.returnActiveBtn : v21.returnBtn}
+                  {totalWalkedM > 0 ? ` (${formatMetersShort(totalWalkedM)})` : ''}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setConfirmFinish(true)}
+              style={{
+                flex: mode === 'full' ? '0 0 auto' : 1,
+                minHeight: '42px',
+                padding: '0 14px',
+                borderRadius: '12px',
+                border: isRed ? '1px solid rgba(224,72,62,0.35)' : '1px solid rgba(239,68,68,0.35)',
+                background: isRed ? '#140305' : 'rgba(239,68,68,0.12)',
+                color: isRed ? '#e0645b' : '#fca5a5',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Square size={12} />
+              <span>{v21.finishActivityBtn}</span>
+            </button>
+          </div>
+
+          {confirmFinish && (
+            <div
+              style={{
+                padding: '11px 12px',
+                borderRadius: '13px',
+                background: isRed ? '#180406' : 'rgba(15, 23, 42, 0.96)',
+                border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <div style={{ fontSize: '12.5px', fontWeight: 800 }}>{v21.finishConfirmTitle}</div>
+              <div style={{ fontSize: '11.5px', color: isRed ? '#c96b64' : '#cbd5e1', lineHeight: 1.35 }}>
+                {v21.finishConfirmBody}
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmFinish(false)}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'transparent',
+                    color: 'inherit',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {v21.finishConfirmCancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setConfirmFinish(false);
+                    onFinishActivity();
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: '#dc2626',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {v21.finishConfirmYes}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <p
+            style={{
+              margin: '2px 0 0',
+              fontSize: '10.5px',
+              lineHeight: 1.35,
+              textAlign: 'center',
+              color: isRed ? '#7a2824' : '#94a3b8',
+            }}
+          >
+            {v21.radarLegalFoot}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};

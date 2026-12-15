@@ -66,6 +66,27 @@ interface MoonWalkerNativePluginAPI {
   setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
   toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
   getCurrentLocation(): Promise<NativeLocationResult>;
+  startCompassAccuracyMonitor(): Promise<{ started: boolean }>;
+  stopCompassAccuracyMonitor(): Promise<{ stopped: boolean }>;
+  startActivityTracking(options?: {
+    title?: string;
+    body?: string;
+    stopLabel?: string;
+  }): Promise<{ active: boolean; reason?: string }>;
+  stopActivityTracking(): Promise<{ active: boolean }>;
+  showActivityHazardAlert(options: {
+    title: string;
+    subtitle: string;
+    kind: string;
+    isDanger: boolean;
+    relBearingDeg: number;
+    wedgeSpanDeg: number;
+    vibratePattern: 'danger' | 'terrain' | 'light';
+    torchLabel?: string;
+    muteLabel?: string;
+  }): Promise<{ shown: boolean }>;
+  dismissActivityHazardAlert(): Promise<{ dismissed: boolean }>;
+  moveAppToBackground(): Promise<{ moved: boolean }>;
 }
 
 const MoonWalkerNative = registerPlugin<MoonWalkerNativePluginAPI>('MoonWalkerNative');
@@ -332,6 +353,86 @@ export async function getNativeCurrentLocation(): Promise<NativeLocationResult |
     return await MoonWalkerNative.getCurrentLocation();
   } catch {
     return null;
+  }
+}
+
+export async function startNativeCompassAccuracyMonitor(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.startCompassAccuracyMonitor();
+    return Boolean(res?.started);
+  } catch {
+    return false;
+  }
+}
+
+export async function stopNativeCompassAccuracyMonitor(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.stopCompassAccuracyMonitor();
+  } catch {
+    // ignore
+  }
+}
+
+export async function startNativeActivityTracking(options?: {
+  title?: string;
+  body?: string;
+  stopLabel?: string;
+}): Promise<{ active: boolean; reason?: string }> {
+  if (!Capacitor.isNativePlatform()) return { active: false, reason: 'web' };
+  try {
+    return await MoonWalkerNative.startActivityTracking(options);
+  } catch {
+    return { active: false };
+  }
+}
+
+export async function stopNativeActivityTracking(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.stopActivityTracking();
+  } catch {
+    // ignore
+  }
+}
+
+export async function showNativeActivityHazardAlert(options: {
+  title: string;
+  subtitle: string;
+  kind: string;
+  isDanger: boolean;
+  relBearingDeg: number;
+  wedgeSpanDeg: number;
+  vibratePattern: 'danger' | 'terrain' | 'light';
+  torchLabel?: string;
+  muteLabel?: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.showActivityHazardAlert(options);
+    return Boolean(res?.shown);
+  } catch {
+    return false;
+  }
+}
+
+export async function dismissNativeActivityHazardAlert(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await MoonWalkerNative.dismissActivityHazardAlert();
+  } catch {
+    // ignore
+  }
+}
+
+export async function moveNativeAppToBackground(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.moveAppToBackground();
+    return Boolean(res?.moved);
+  } catch {
+    return false;
   }
 }
 

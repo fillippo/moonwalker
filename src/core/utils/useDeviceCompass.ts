@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  startNativeCompassAccuracyMonitor,
+  stopNativeCompassAccuracyMonitor,
+} from '@/core/native/moonWalkerNative';
 import { normalizeDegrees } from '@/core/utils/timeUtils';
 
 export type CompassStatus =
@@ -8,6 +12,8 @@ export type CompassStatus =
   | 'active'
   | 'denied'
   | 'unavailable';
+
+export type CompassCalibrationState = 'unknown' | 'needs_calibration' | 'calibrated';
 
 interface IOSDeviceOrientationEvent extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
@@ -133,12 +139,15 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
   const [headingDeg, setHeadingDeg] = useState<number | null>(null);
   const [pitchDeg, setPitchDeg] = useState<number | null>(null);
   const [isAbsolute, setIsAbsolute] = useState(false);
+  const [calibrationState, setCalibrationState] = useState<CompassCalibrationState>('unknown');
+  const [nativeMagAccuracy, setNativeMagAccuracy] = useState<number | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
   const smoothHeadingRef = useRef<number | null>(null);
   const smoothPitchRef = useRef<number | null>(null);
   const receivedReadingRef = useRef(false);
   const hasAbsoluteStreamRef = useRef(false);
+  const listenStartedAtMsRef = useRef(0);
   const activeRef = useRef(false);
   const pausedForBgRef = useRef(false);
   const lastUiCommitMsRef = useRef(0);
@@ -155,16 +164,26 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
 
     let rawHeading: number | null = null;
     let absoluteFlag = false;
+    let iosNeedsCal: boolean | null = null;
 
     if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
       rawHeading = normalizeDegrees(e.webkitCompassHeading);
       absoluteFlag = true;
+      if (typeof e.webkitCompassAccuracy === 'number' && !Number.isNaN(e.webkitCompassAccuracy)) {
+        // iOS: < 0 indica sin calibrar; > 25° indica baja precisión magnética
+        iosNeedsCal = e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 25;
+      }
     } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
       const screenAngle = getScreenOrientationAngle();
       rawHeading = computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma, screenAngle);
       absoluteFlag = isAbsEvent || e.absolute === true;
       if (isAbsEvent) {
         hasAbsoluteStreamRef.current = true;
+      }
+      // En Android evitamos pintar el rumbo relativo (0° donde miraba el móvil -> desvío ~90°)
+      // durante los primeros 1,2 s mientras despierta `deviceorientationabsolute`.
+      if (!absoluteFlag && performance.now() - listenStartedAtMsRef.current < 1200) {
+        return;
       }
     }
 
@@ -203,6 +222,11 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
       setPitchDeg(Number(smoothPitchRef.current.toFixed(1)));
     }
     setIsAbsolute(absoluteFlag);
+    if (iosNeedsCal !== null) {
+      setCalibrationState(iosNeedsCal ? 'needs_calibration' : 'calibrated');
+    } else if (!absoluteFlag) {
+      setCalibrationState('needs_calibration');
+    }
     setHeadingDeg(Number(smoothHeadingRef.current.toFixed(1)));
     setErrorDetail(null);
     setStatus('active');
@@ -212,18 +236,35 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
     if (typeof window === 'undefined') return;
     window.addEventListener('deviceorientationabsolute', handleOrientation, true);
     window.addEventListener('deviceorientation', handleOrientation, true);
+    void startNativeCompassAccuracyMonitor();
   }, [handleOrientation]);
 
   const detachListeners = useCallback(() => {
     if (typeof window === 'undefined') return;
     window.removeEventListener('deviceorientationabsolute', handleOrientation, true);
     window.removeEventListener('deviceorientation', handleOrientation, true);
+    void stopNativeCompassAccuracyMonitor();
   }, [handleOrientation]);
+
+  // Escuchar precisión real del magnetómetro nativo en Android (0=UNRELIABLE, 1=LOW, 2=MEDIUM, 3=HIGH)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onNativeAcc = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ accuracy?: number }>).detail;
+      if (typeof detail?.accuracy === 'number') {
+        setNativeMagAccuracy(detail.accuracy);
+        setCalibrationState(detail.accuracy <= 1 ? 'needs_calibration' : 'calibrated');
+      }
+    };
+    window.addEventListener('mw-compass-accuracy', onNativeAcc);
+    return () => window.removeEventListener('mw-compass-accuracy', onNativeAcc);
+  }, []);
 
   const beginListening = useCallback(() => {
     activeRef.current = true;
     receivedReadingRef.current = false;
     hasAbsoluteStreamRef.current = false;
+    listenStartedAtMsRef.current = performance.now();
     smoothHeadingRef.current = null;
     smoothPitchRef.current = null;
     detachListeners();
@@ -363,6 +404,12 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
     };
   }, [detachListeners]);
 
+  const needsCalibration =
+    status === 'active' &&
+    (calibrationState === 'needs_calibration' ||
+      (nativeMagAccuracy !== null && nativeMagAccuracy <= 1) ||
+      !isAbsolute);
+
   return {
     isSupported,
     needsUserGesture,
@@ -370,6 +417,8 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
     headingDeg,
     pitchDeg,
     isAbsolute,
+    calibrationState,
+    needsCalibration,
     errorDetail,
     start,
     stop,

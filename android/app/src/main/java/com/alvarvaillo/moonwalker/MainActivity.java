@@ -20,22 +20,37 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
 
     public static final String EXTRA_OPEN_RED_MODE = "mw_open_red_mode";
+    public static final String EXTRA_OPEN_ACTIVITY_RADAR = "mw_open_activity_radar";
     private static final int MAX_GPX_BYTES = 4 * 1024 * 1024; // 4 MB max
     private volatile boolean nightVisionImmersive = false;
+    private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MoonWalkerNativePlugin.class);
         super.onCreate(savedInstanceState);
+        activeInstance = new WeakReference<>(this);
         applySafeSystemBarInsets();
         dispatchRedModeIfRequested(getIntent());
+        dispatchActivityRadarIfRequested(getIntent());
         dispatchIncomingGpxIfPresent(getIntent());
         dispatchIncomingSharedTextIfPresent(getIntent());
+    }
+
+    @Override
+    public void onDestroy() {
+        MainActivity current = activeInstance.get();
+        if (current == this) {
+            activeInstance = new WeakReference<>(null);
+        }
+        super.onDestroy();
     }
 
     /**
@@ -134,7 +149,9 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        activeInstance = new WeakReference<>(this);
         dispatchRedModeIfRequested(intent);
+        dispatchActivityRadarIfRequested(intent);
         dispatchIncomingGpxIfPresent(intent);
         dispatchIncomingSharedTextIfPresent(intent);
     }
@@ -170,6 +187,89 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         }, 450L);
+    }
+
+    private void dispatchActivityRadarIfRequested(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_OPEN_ACTIVITY_RADAR, false)) return;
+        intent.removeExtra(EXTRA_OPEN_ACTIVITY_RADAR);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().evaluateJavascript(
+                    "(function(){window.__mwPendingOpenRadar=true;window.dispatchEvent(new CustomEvent('mw-open-activity-radar',{detail:{fromAlert:true}}));})();",
+                    null
+                );
+            }
+        }, 250L);
+    }
+
+    public void moveAppToBackground() {
+        runOnUiThread(() -> {
+            try {
+                moveTaskToBack(true);
+            } catch (Exception ignored) {
+                // ignore
+            }
+        });
+    }
+
+    public static void dispatchActivityGps(
+        final double lat,
+        final double lon,
+        final float accuracy,
+        final boolean hasBearing,
+        final float bearing,
+        final boolean hasSpeed,
+        final float speed,
+        final long tsUtcMs
+    ) {
+        final MainActivity act = activeInstance.get();
+        if (act == null) return;
+        final String bearingJs = hasBearing ? String.format(Locale.US, "%.1f", bearing) : "null";
+        final String speedJs = hasSpeed ? String.format(Locale.US, "%.2f", speed) : "null";
+        final String js = String.format(
+            Locale.US,
+            "window.dispatchEvent(new CustomEvent('mw-activity-gps',{detail:{lat:%.6f,lon:%.6f,accuracyM:%.1f,bearingDeg:%s,speedMs:%s,tsUtcMs:%d}}));",
+            lat,
+            lon,
+            accuracy,
+            bearingJs,
+            speedJs,
+            tsUtcMs
+        );
+        act.runOnUiThread(() -> {
+            if (act.bridge != null && act.bridge.getWebView() != null) {
+                act.bridge.getWebView().evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    public static void dispatchActivityMuteAlert(final String kind) {
+        final MainActivity act = activeInstance.get();
+        if (act == null) return;
+        final String safeKind = (kind != null ? kind : "all").replaceAll("[^a-zA-Z0-9_-]", "");
+        final String js =
+            "window.dispatchEvent(new CustomEvent('mw-activity-mute-alert',{detail:{kind:'" +
+            safeKind +
+            "'}}));";
+        act.runOnUiThread(() -> {
+            if (act.bridge != null && act.bridge.getWebView() != null) {
+                act.bridge.getWebView().evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    public static void dispatchCompassAccuracy(final int accuracy) {
+        final MainActivity act = activeInstance.get();
+        if (act == null) return;
+        final String js =
+            "window.dispatchEvent(new CustomEvent('mw-compass-accuracy',{detail:{accuracy:" +
+            accuracy +
+            "}}));";
+        act.runOnUiThread(() -> {
+            if (act.bridge != null && act.bridge.getWebView() != null) {
+                act.bridge.getWebView().evaluateJavascript(js, null);
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")

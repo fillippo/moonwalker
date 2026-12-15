@@ -32,6 +32,7 @@ import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
+import { getV21Strings } from '@/core/i18n/v21Strings';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -105,9 +106,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
+  const [activityOptInOpen, setActivityOptInOpen] = useState(false);
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
+  const v21 = getV21Strings(lang);
 
   const nvRemainingMin = Math.ceil(
     Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
@@ -1158,6 +1161,249 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         )}
       </GlassCard>
+
+      {/* Actividad nocturna · Herramientas de apoyo gratuitas (opt-in explícito con descargo) */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+          <Compass size={15} color="var(--mw-gold)" />
+          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+            {v21.settingsCardTitle}
+          </span>
+        </div>
+        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
+          {v21.settingsCardDesc}
+        </p>
+
+        {/* Opt-in general: Radar de avisos de entorno */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v21.settingsRadarToggle}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.35 }}>
+              {v21.settingsRadarSub}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.activitySupportRadarEnabled)}
+            onClick={() => {
+              if (settings.activitySupportRadarEnabled) {
+                updateSettings({ activitySupportRadarEnabled: false });
+              } else {
+                setActivityOptInOpen(true);
+              }
+            }}
+            style={{
+              minWidth: '52px',
+              height: '30px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: settings.activitySupportRadarEnabled
+                ? 'var(--mw-gold)'
+                : 'var(--mw-surface-subtle)',
+              padding: '3px',
+              display: 'flex',
+              justifyContent: settings.activitySupportRadarEnabled ? 'flex-end' : 'flex-start',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '9999px',
+                background: settings.activitySupportRadarEnabled
+                  ? '#000000'
+                  : 'var(--mw-text-secondary)',
+              }}
+            />
+          </button>
+        </div>
+
+        {/* Sub-opciones visibles cuando el radar de apoyo está activado */}
+        {settings.activitySupportRadarEnabled && (
+          <div
+            style={{
+              marginTop: '11px',
+              paddingTop: '10px',
+              borderTop: '1px solid var(--mw-border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            {/* Sub-interruptor independiente para avisos de bosque denso */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '12.5px', fontWeight: 600 }}>{v21.settingsForestToggle}</div>
+                <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.35 }}>
+                  {v21.settingsForestSub}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(settings.activityForestAlertsEnabled)}
+                onClick={() =>
+                  updateSettings({ activityForestAlertsEnabled: !settings.activityForestAlertsEnabled })
+                }
+                style={{
+                  minWidth: '48px',
+                  height: '28px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: settings.activityForestAlertsEnabled
+                    ? 'var(--mw-gold)'
+                    : 'var(--mw-surface-subtle)',
+                  padding: '3px',
+                  display: 'flex',
+                  justifyContent: settings.activityForestAlertsEnabled ? 'flex-end' : 'flex-start',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: '9999px',
+                    background: settings.activityForestAlertsEnabled
+                      ? '#000000'
+                      : 'var(--mw-text-secondary)',
+                  }}
+                />
+              </button>
+            </div>
+
+            {/* Preferencia al pulsar "Iniciar actividad" */}
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--mw-text-secondary)', marginBottom: '6px' }}>
+                {v21.settingsModeLabel}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                {(
+                  [
+                    { id: 'ask', label: v21.settingsModeAsk },
+                    { id: 'full', label: v21.settingsModeFull },
+                    { id: 'companion', label: v21.settingsModeCompanion },
+                  ] as const
+                ).map((opt) => {
+                  const active = (settings.activityPreferredMode ?? 'ask') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateSettings({ activityPreferredMode: opt.id })}
+                      style={{
+                        padding: '7px 6px',
+                        borderRadius: '10px',
+                        border: active ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                        background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                        color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </GlassCard>
+
+      {/* Modal de consentimiento obligatorio al activar avisos de apoyo */}
+      {activityOptInOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={v21.optInTitle}
+          onClick={() => setActivityOptInOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px 14px',
+            background: nightVision ? 'rgba(0,0,0,0.94)' : 'rgba(3,8,22,0.86)',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              borderRadius: '20px',
+              padding: '16px',
+              background: nightVision ? '#0A0102' : 'linear-gradient(165deg, #132142 0%, #09132B 100%)',
+              border: '1.5px solid var(--mw-border-hero)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ShieldAlert size={18} color="var(--mw-gold)" />
+              <h3 className="mw-display" style={{ margin: 0, fontSize: '15.5px', fontWeight: 800 }}>
+                {v21.optInTitle}
+              </h3>
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.45, color: 'var(--mw-text-primary)' }}>
+              {v21.optInBody}
+            </p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setActivityOptInOpen(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {v21.optInCancel}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await requestNativeNotificationPermission();
+                  updateSettings({
+                    activitySupportRadarEnabled: true,
+                    activityRadarDisclaimerAcceptedAtUtcMs: Date.now(),
+                  });
+                  setActivityOptInOpen(false);
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: 'none',
+                  background: 'var(--mw-gold)',
+                  color: nightVision ? '#0B0102' : '#081229',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {v21.optInAccept}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets Android */}
       <GlassCard padding="md">
