@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Footprints, MapPin, Moon, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 import {
   initializeBilling,
@@ -110,6 +110,28 @@ export const App: React.FC = () => {
   const activeLocationTz = resolveLocationTimeZone(location);
   setActiveTimeZone(activeLocationTz);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+
+  // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
+  // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
+  const tabScrollPosRef = useRef<Partial<Record<AppTab, number>>>({});
+  const prevActiveTabRef = useRef<AppTab>(activeTab);
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const prevTab = prevActiveTabRef.current;
+    if (prevTab !== activeTab) {
+      tabScrollPosRef.current[prevTab] = window.scrollY;
+      prevActiveTabRef.current = activeTab;
+      // Las pestañas con cabecera fija interna (Ruta, 7d/Mes, Efemérides, Lugares) deben fijar window en top=0;
+      // Inicio y Ajustes restauran su propio scroll independiente (0 la primera vez).
+      const usesInternalScroll =
+        activeTab === 'planner' ||
+        activeTab === 'forecast' ||
+        activeTab === 'ephemerides' ||
+        activeTab === 'favorites';
+      const targetY = usesInternalScroll ? 0 : (tabScrollPosRef.current[activeTab] ?? 0);
+      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [activeTab]);
 
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);

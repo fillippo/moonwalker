@@ -29,6 +29,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
   const mode = settings.forecastViewMode ?? '7d';
   const setMode = (next: '7d' | 'month') => updateSettings({ forecastViewMode: next });
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
@@ -116,199 +117,106 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-        }}
-      >
-        <div>
-          <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
-            {t.forecast.title}
-          </h1>
-          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-            {location.name} · {t.forecast.subtitle}
-          </div>
-        </div>
-        <NightVisionToggle compact />
-      </header>
-
-      {/* 2.2 RADAR: Próxima Noche Mágica (con filtro Solo fines de semana — Pro) */}
-      {magicNight && (
-        <GlassCard variant="hero" padding="sm">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '8px',
-              flexWrap: 'wrap',
-              marginBottom: '6px',
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                fontSize: '11px',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                color: 'var(--mw-gold)',
-              }}
-            >
-              <Radar size={13} />
-              {v12.magicRadarTitle}
-              {!isPro && <ProBadge compact />}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isPro) {
-                  openPaywall('forecast_7d');
-                  return;
-                }
-                setWeekendsOnly((prev) => !prev);
-              }}
-              style={{
-                padding: '3px 9px',
-                borderRadius: '9999px',
-                border: weekendsOnly
-                  ? '1px solid var(--mw-border-hero)'
-                  : '1px solid var(--mw-border)',
-                background: weekendsOnly ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
-                color: weekendsOnly ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                fontSize: '10.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {weekendsOnly ? '✓ ' : ''}
-              {v12.weekendsOnly}
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <div className="mw-display mw-tabular" style={{ fontSize: '15.5px', fontWeight: 700 }}>
-                {v12.magicFound(
-                  formatLocalShortDate(magicNight.summary.bounds.startUtcMs, lang),
-                  magicNight.summary.averageWindowScore,
-                )}
-              </div>
-              {magicNight.summary.optimalWindow && (
-                <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                  {formatLocalTime(magicNight.summary.optimalWindow.startUtcMs, lang)}–
-                  {formatLocalTime(magicNight.summary.optimalWindow.endUtcMs, lang)} ·{' '}
-                  {magicNight.summary.illuminationPercent}% {t.common.lightShort}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isPro && magicNight.summary.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
-                  openPaywall('forecast_7d');
-                  return;
-                }
-                openDateInSimulator(
-                  magicNight.summary.bounds.nightDateKey,
-                  magicNight.summary.optimalWindow?.startUtcMs ?? null,
-                );
-              }}
-              style={{
-                padding: '7px 12px',
-                borderRadius: '10px',
-                border: 'none',
-                background: 'var(--mw-gold)',
-                color: '#081229',
-                fontSize: '11.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-              }}
-            >
-              {v12.magicSimulateBtn}
-            </button>
-          </div>
-        </GlassCard>
-      )}
-
-      {/* Selector segmentado 7 Días / Calendario Mensual */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '6px',
-          padding: '4px',
-          borderRadius: '14px',
-          background: 'var(--mw-surface)',
-          border: '1px solid var(--mw-border)',
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setMode('7d')}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+        minHeight: '380px',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Cabecera fija: título + selector 7d/Mes + carrusel de lunas */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
+        <header
           style={{
-            padding: '9px 12px',
-            borderRadius: '10px',
-            border: 'none',
-            background: mode === '7d' ? 'var(--mw-gold-soft)' : 'transparent',
-            color: mode === '7d' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          {t.forecast.tab7d}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('month')}
-          style={{
-            padding: '9px 12px',
-            borderRadius: '10px',
-            border: 'none',
-            background: mode === 'month' ? 'var(--mw-gold-soft)' : 'transparent',
-            color: mode === 'month' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'inline-flex',
+            display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
+            justifyContent: 'space-between',
+            gap: '10px',
           }}
         >
-          <CalendarDays size={14} />
-          {t.forecast.tabMonth}
-          {!isPro && <ProBadge compact />}
-        </button>
-      </div>
+          <div style={{ minWidth: 0 }}>
+            <h1 className="mw-display" style={{ margin: 0, fontSize: '21px', fontWeight: 700 }}>
+              {t.forecast.title}
+            </h1>
+            <div
+              style={{
+                fontSize: '12px',
+                color: 'var(--mw-text-secondary)',
+                marginTop: '2px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {location.name} · {t.forecast.subtitle}
+            </div>
+          </div>
+          <NightVisionToggle compact />
+        </header>
 
-      {mode === '7d' ? (
-        <>
-          {/* Carrusel horizontal rápido 7 días (Hoy y mañana gratis; días 3-7 Pro) */}
+        {/* Selector segmentado 7 Días / Calendario Mensual — fijo en cabecera */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '6px',
+            padding: '4px',
+            borderRadius: '14px',
+            background: 'var(--mw-surface)',
+            border: '1px solid var(--mw-border)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setMode('7d')}
+            style={{
+              padding: '9px 12px',
+              borderRadius: '10px',
+              border: 'none',
+              background: mode === '7d' ? 'var(--mw-gold-soft)' : 'transparent',
+              color: mode === '7d' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {t.forecast.tab7d}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('month')}
+            style={{
+              padding: '9px 12px',
+              borderRadius: '10px',
+              border: 'none',
+              background: mode === 'month' ? 'var(--mw-gold-soft)' : 'transparent',
+              color: mode === 'month' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+            }}
+          >
+            <CalendarDays size={14} />
+            {t.forecast.tabMonth}
+            {!isPro && <ProBadge compact />}
+          </button>
+        </div>
+
+        {/* Carrusel horizontal de lunas 7 días — fijo en cabecera */}
+        {mode === '7d' && (
           <div
             style={{
               display: 'flex',
               gap: '8px',
               overflowX: 'auto',
-              paddingBottom: '4px',
+              paddingBottom: '2px',
             }}
           >
             {sevenDaySummaries.map((day) => {
@@ -323,7 +231,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                   onClick={() => handleOpenDay(day.dayOffset, day.bounds.nightDateKey)}
                   style={{
                     flex: '0 0 92px',
-                    padding: '10px 8px',
+                    padding: '9px 8px',
                     borderRadius: '16px',
                     border: isSelected
                       ? '1px solid var(--mw-gold)'
@@ -381,6 +289,136 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
               );
             })}
           </div>
+        )}
+      </div>
+
+      {/* Cuerpo scrollable: arranca con Radar Próxima Noche Mágica y después el resto */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          paddingRight: '2px',
+          paddingBottom: '16px',
+        }}
+      >
+        {/* 2.2 RADAR: Próxima Noche Mágica (al inicio del cuerpo scrollable) */}
+        {magicNight && (
+          <GlassCard variant="hero" padding="sm">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+                marginBottom: '6px',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                <Radar size={13} />
+                {v12.magicRadarTitle}
+                {!isPro && <ProBadge compact />}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isPro) {
+                    openPaywall('forecast_7d');
+                    return;
+                  }
+                  setWeekendsOnly((prev) => !prev);
+                }}
+                style={{
+                  padding: '3px 9px',
+                  borderRadius: '9999px',
+                  border: weekendsOnly
+                    ? '1px solid var(--mw-border-hero)'
+                    : '1px solid var(--mw-border)',
+                  background: weekendsOnly ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: weekendsOnly ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {weekendsOnly ? '✓ ' : ''}
+                {v12.weekendsOnly}
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div className="mw-display mw-tabular" style={{ fontSize: '15.5px', fontWeight: 700 }}>
+                  {v12.magicFound(
+                    formatLocalShortDate(magicNight.summary.bounds.startUtcMs, lang),
+                    magicNight.summary.averageWindowScore,
+                  )}
+                </div>
+                {magicNight.summary.optimalWindow && (
+                  <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                    {formatLocalTime(magicNight.summary.optimalWindow.startUtcMs, lang)}–
+                    {formatLocalTime(magicNight.summary.optimalWindow.endUtcMs, lang)} ·{' '}
+                    {magicNight.summary.illuminationPercent}% {t.common.lightShort}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isPro && magicNight.summary.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
+                    openPaywall('forecast_7d');
+                    return;
+                  }
+                  openDateInSimulator(
+                    magicNight.summary.bounds.nightDateKey,
+                    magicNight.summary.optimalWindow?.startUtcMs ?? null,
+                  );
+                }}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: 'var(--mw-gold)',
+                  color: '#081229',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {v12.magicSimulateBtn}
+              </button>
+            </div>
+          </GlassCard>
+        )}
+
+        {mode === '7d' ? (
+          <>
 
           {/* Destacado de mejor noche de la semana */}
           {bestNight && (
@@ -593,6 +631,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
           </div>
         </GlassCard>
       )}
+      </div>
     </div>
   );
 };

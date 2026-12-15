@@ -346,168 +346,202 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
-              {t.planner.title}
-            </h1>
-            {!isPro && <ProBadge />}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-            {location.name} · {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
-          </div>
-        </div>
-        <NightVisionToggle compact />
-      </header>
-
-      {!isPro && (
-        <GlassCard variant="hero" padding="sm" onClick={() => openPaywall('planner')}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-            <div style={{ fontSize: '12px', lineHeight: 1.35, color: 'var(--mw-text-primary)' }}>
-              {t.pro.lockedPlannerHint}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+        minHeight: '380px',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Cabecera fija: título + tarjeta «¿Cuánto quieres caminar?» */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h1 className="mw-display" style={{ margin: 0, fontSize: '21px', fontWeight: 700 }}>
+                {t.planner.title}
+              </h1>
+              {!isPro && <ProBadge />}
             </div>
+            <div
+              style={{
+                fontSize: '12px',
+                color: 'var(--mw-text-secondary)',
+                marginTop: '2px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {location.name} · {t.common.nightOf} {formatLocalShortDate(forecast.bounds.startUtcMs, lang)}
+            </div>
+          </div>
+          <NightVisionToggle compact />
+        </header>
+
+        {/* Selector de duración deseada (30 min a 8h) — fijo en cabecera */}
+        <GlassCard padding="sm">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '4px',
+            }}
+          >
             <span
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
-                padding: '5px 10px',
-                borderRadius: '9999px',
-                background: 'var(--mw-gold)',
-                color: '#081229',
-                fontSize: '11px',
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
+                gap: '6px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: 'var(--mw-text-secondary)',
               }}
             >
-              <Crown size={11} />
-              {t.pro.upgradeBtn}
+              <Footprints size={15} color="var(--mw-gold)" />
+              {t.planner.howLong}
+            </span>
+            <span
+              className="mw-display mw-tabular"
+              style={{ fontSize: '19px', fontWeight: 700, color: 'var(--mw-gold)' }}
+            >
+              {formatDurationMinutes(durationMinutes)}
             </span>
           </div>
-        </GlassCard>
-      )}
 
-      {/* Selector de duración deseada (30 min a 8h) */}
-      <GlassCard padding="md">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '6px',
-          }}
-        >
-          <span
+          <input
+            type="range"
+            className="mw-scrubber"
+            min={30}
+            max={480}
+            step={15}
+            value={sliderDurationValue}
+            onChange={(e) => handleChangeDuration(Number(e.target.value))}
+            aria-label="Duración deseada de la actividad en minutos (30 min a 8h)"
+          />
+
+          <div style={{ display: 'flex', gap: '7px', marginTop: '4px' }}>
+            {DURATION_PRESETS.map((preset) => {
+              const active = preset === durationMinutes;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleChangeDuration(preset)}
+                  style={{
+                    flex: 1,
+                    padding: '6px 0',
+                    borderRadius: '10px',
+                    border: active
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid var(--mw-border)',
+                    background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                    color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {formatDurationMinutes(preset)}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
             style={{
-              display: 'inline-flex',
+              marginTop: '7px',
+              display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
+              justifyContent: 'space-between',
+              gap: '8px',
+              fontSize: '11px',
               color: 'var(--mw-text-secondary)',
             }}
           >
-            <Footprints size={15} color="var(--mw-gold)" />
-            {t.planner.howLong}
-          </span>
-          <span
-            className="mw-display mw-tabular"
-            style={{ fontSize: '20px', fontWeight: 700, color: 'var(--mw-gold)' }}
-          >
-            {formatDurationMinutes(durationMinutes)}
-          </span>
-        </div>
-
-        <input
-          type="range"
-          className="mw-scrubber"
-          min={30}
-          max={480}
-          step={15}
-          value={sliderDurationValue}
-          onChange={(e) => handleChangeDuration(Number(e.target.value))}
-          aria-label="Duración deseada de la actividad en minutos (30 min a 8h)"
-        />
-
-        <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-          {DURATION_PRESETS.map((preset) => {
-            const active = preset === durationMinutes;
-            return (
+            <span>
+              {hasCustomProDuration && plannedDurationMinutes !== null
+                ? t.planner.appliedHint(formatDurationMinutes(plannedDurationMinutes))
+                : t.planner.pickHint}
+            </span>
+            {hasCustomProDuration && (
               <button
-                key={preset}
                 type="button"
-                onClick={() => handleChangeDuration(preset)}
+                onClick={() => setPlannedDurationMinutes(null)}
                 style={{
-                  flex: 1,
-                  padding: '7px 0',
-                  borderRadius: '10px',
-                  border: active
-                    ? '1px solid var(--mw-border-hero)'
-                    : '1px solid var(--mw-border)',
-                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
-                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                  fontSize: '12px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '3px 8px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  fontSize: '11px',
                   fontWeight: 600,
                   cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {formatDurationMinutes(preset)}
+                <RotateCcw size={10} />
+                {t.common.auto}
               </button>
-            );
-          })}
-        </div>
+            )}
+          </div>
+        </GlassCard>
+      </div>
 
-        <div
-          style={{
-            marginTop: '10px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            fontSize: '11.5px',
-            color: 'var(--mw-text-secondary)',
-          }}
-        >
-          <span>
-            {hasCustomProDuration && plannedDurationMinutes !== null
-              ? t.planner.appliedHint(formatDurationMinutes(plannedDurationMinutes))
-              : t.planner.pickHint}
-          </span>
-          {hasCustomProDuration && (
-            <button
-              type="button"
-              onClick={() => setPlannedDurationMinutes(null)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px 8px',
-                borderRadius: '9999px',
-                border: '1px solid var(--mw-border)',
-                background: 'var(--mw-surface-subtle)',
-                color: 'var(--mw-text-secondary)',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <RotateCcw size={10} />
-              {t.common.auto}
-            </button>
-          )}
-        </div>
-      </GlassCard>
+      {/* Cuerpo scrollable independiente de Ruta */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          paddingRight: '2px',
+          paddingBottom: '16px',
+        }}
+      >
+        {!isPro && (
+          <GlassCard variant="hero" padding="sm" onClick={() => openPaywall('planner')}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              <div style={{ fontSize: '12px', lineHeight: 1.35, color: 'var(--mw-text-primary)' }}>
+                {t.pro.lockedPlannerHint}
+              </div>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '5px 10px',
+                  borderRadius: '9999px',
+                  background: 'var(--mw-gold)',
+                  color: '#081229',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                <Crown size={11} />
+                {t.pro.upgradeBtn}
+              </span>
+            </div>
+          </GlassCard>
+        )}
 
       {/* Resultado óptimo para la duración elegida */}
       {plannedWindow && (
@@ -1021,6 +1055,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         }}
       >
         {v18.reportMicroFooter}
+      </div>
       </div>
     </div>
   );

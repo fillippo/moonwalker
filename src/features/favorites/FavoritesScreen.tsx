@@ -32,13 +32,22 @@ interface RankedLocationEntry {
   location: SavedLocation;
   forecast: OperationalNightForecast | null;
   score: number;
+  /** true si es una ubicación temporal/GPS no guardada todavía en la lista fija de favoritos */
+  isUnsaved?: boolean;
+}
+
+function isSamePlace(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): boolean {
+  return Math.abs(a.latitude - b.latitude) < 0.08 && Math.abs(a.longitude - b.longitude) < 0.08;
 }
 
 export const FavoritesScreen: React.FC = () => {
   const { lang, t, v12 } = useI18n();
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
   const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
+  const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
+  const setEphemeralRouteLocation = useMoonWalkerStore((s) => s.setEphemeralRouteLocation);
   const addLocation = useMoonWalkerStore((s) => s.addLocation);
   const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
   const removeLocation = useMoonWalkerStore((s) => s.removeLocation);
@@ -49,6 +58,7 @@ export const FavoritesScreen: React.FC = () => {
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const [ranked, setRanked] = useState<RankedLocationEntry[]>([]);
+  const [detectedGpsLoc, setDetectedGpsLoc] = useState<SavedLocation | null>(null);
   const [isLoadingScores, setIsLoadingScores] = useState(true);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SavedLocation[]>([]);
@@ -57,13 +67,53 @@ export const FavoritesScreen: React.FC = () => {
     'gpsUnavailable' | 'gpsLoading' | 'gpsDenied' | null
   >(null);
 
-  // Evaluar todas las ubicaciones guardadas en paralelo (reutilizando caché geoespacial 6h) y ordenar por mejor Score
+  // Detectar ubicación GPS actual silenciosamente solo si el permiso ya fue concedido (sin popups intrusivos)
+  useEffect(() => {
+    let cancelled = false;
+    const checkSilentGps = async () => {
+      if (ephemeralRouteLocation) return;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+          const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
+          if (perm.state !== 'granted') return;
+          const res = await getDeviceCurrentLocation(t.favorites.myGpsLocation);
+          if (!cancelled && res.ok) {
+            setDetectedGpsLoc({
+              id: `gps_${res.latitude.toFixed(2)}_${res.longitude.toFixed(2)}`,
+              name: res.name,
+              region: res.region,
+              latitude: res.latitude,
+              longitude: res.longitude,
+            });
+          }
+        }
+      } catch {
+        // Silencioso si el navegador no soporta Permissions API
+      }
+    };
+    void checkSilentGps();
+    return () => {
+      cancelled = true;
+    };
+  }, [ephemeralRouteLocation, t.favorites.myGpsLocation]);
+
+  // Determinar ubicación temporal no guardada a mostrar en primer lugar (si existe)
+  const unsavedCurrentLocation: SavedLocation | null = (() => {
+    const candidate = ephemeralRouteLocation ?? detectedGpsLoc;
+    if (!candidate) return null;
+    const alreadyFixed = savedLocations.some(
+      (l) => l.id === candidate.id || isSamePlace(l, candidate),
+    );
+    return alreadyFixed ? null : candidate;
+  })();
+
+  // Evaluar todas las ubicaciones (actual siempre primero + resto ordenadas por mejor Score)
   useEffect(() => {
     let cancelled = false;
     setIsLoadingScores(true);
 
     const evaluateAll = async () => {
-      const entries = await Promise.all(
+      const savedEntries = await Promise.all(
         savedLocations.map(async (loc): Promise<RankedLocationEntry> => {
           const forecast = await moonNightRepository.getOperationalNightForecast({
             latitude: loc.latitude,
@@ -74,13 +124,45 @@ export const FavoritesScreen: React.FC = () => {
             location: loc,
             forecast,
             score: forecast.optimalWindow?.averageScore ?? 0,
+            isUnsaved: false,
           };
         }),
       );
 
+      let unsavedEntry: RankedLocationEntry | null = null;
+      if (unsavedCurrentLocation) {
+        const forecast = await moonNightRepository.getOperationalNightForecast({
+          latitude: unsavedCurrentLocation.latitude,
+          longitude: unsavedCurrentLocation.longitude,
+          twilightThresholdDeg: settings.twilightThresholdDeg,
+        });
+        unsavedEntry = {
+          location: unsavedCurrentLocation,
+          forecast,
+          score: forecast.optimalWindow?.averageScore ?? 0,
+          isUnsaved: true,
+        };
+      }
+
       if (!cancelled) {
-        entries.sort((a, b) => b.score - a.score);
-        setRanked(entries);
+        savedEntries.sort((a, b) => b.score - a.score);
+        if (unsavedEntry) {
+          // La ubicación actual no registrada aparece siempre en 1.ª posición con signo +
+          setRanked([unsavedEntry, ...savedEntries]);
+        } else {
+          // Si la ubicación actual ya está en favoritos, colocarla siempre en 1.ª posición
+          const activeMatchIdx = savedEntries.findIndex((e) => {
+            if (detectedGpsLoc && isSamePlace(e.location, detectedGpsLoc)) return true;
+            if (ephemeralRouteLocation && isSamePlace(e.location, ephemeralRouteLocation)) return true;
+            return e.location.id === selectedLocationId;
+          });
+          if (activeMatchIdx > 0) {
+            const [activeEntry] = savedEntries.splice(activeMatchIdx, 1);
+            setRanked([activeEntry, ...savedEntries]);
+          } else {
+            setRanked(savedEntries);
+          }
+        }
         setIsLoadingScores(false);
       }
     };
@@ -89,7 +171,14 @@ export const FavoritesScreen: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [savedLocations, settings.twilightThresholdDeg]);
+  }, [
+    savedLocations,
+    selectedLocationId,
+    unsavedCurrentLocation,
+    detectedGpsLoc,
+    ephemeralRouteLocation,
+    settings.twilightThresholdDeg,
+  ]);
 
   // Búsqueda con debounce ligero
   useEffect(() => {
@@ -117,21 +206,29 @@ export const FavoritesScreen: React.FC = () => {
     };
   }, [query]);
 
-  const handleAddOrReplaceLocation = (loc: SavedLocation) => {
+  const handleAddOrReplaceLocation = (loc: SavedLocation, stayInFavorites = false) => {
     if (isPro) {
       addLocation(loc, true);
     } else {
       replaceActiveLocation(loc);
     }
-    setActiveTab('home');
+    setDetectedGpsLoc(null);
+    if (!stayInFavorites) {
+      setActiveTab('home');
+    }
   };
 
-  const handleOpenInHome = (locationId: string, isLocked: boolean) => {
+  const handleOpenInHome = (entry: RankedLocationEntry, isLocked: boolean) => {
     if (isLocked) {
       openPaywall('favorites');
       return;
     }
-    selectLocation(locationId);
+    if (entry.isUnsaved) {
+      setEphemeralRouteLocation(entry.location);
+      setActiveTab('home');
+      return;
+    }
+    selectLocation(entry.location.id);
     setActiveTab('home');
   };
 
@@ -147,35 +244,62 @@ export const FavoritesScreen: React.FC = () => {
         longitude: res.longitude,
       };
       setGpsNoticeKey(null);
-      handleAddOrReplaceLocation(gpsLoc);
+      const existingMatch = savedLocations.find((l) => isSamePlace(l, gpsLoc));
+      if (existingMatch) {
+        if (isPro) {
+          selectLocation(existingMatch.id);
+        } else {
+          setEphemeralRouteLocation(existingMatch);
+        }
+        setDetectedGpsLoc(null);
+      } else {
+        // NO registrar automáticamente en favoritos: activar como ubicación actual temporal en 1.ª posición con botón +
+        setDetectedGpsLoc(gpsLoc);
+        setEphemeralRouteLocation(gpsLoc);
+      }
     } else {
       setGpsNoticeKey(res.reason === 'denied' ? 'gpsDenied' : 'gpsUnavailable');
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-        }}
-      >
-        <div>
-          <h1 className="mw-display" style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>
-            {t.favorites.title}
-          </h1>
-          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-            {t.favorites.subtitle}
-          </div>
-        </div>
-        <NightVisionToggle compact />
-      </header>
+  const bestSavedScore = ranked
+    .filter((e) => !e.isUnsaved)
+    .reduce((max, e) => (e.score > max ? e.score : max), -1);
 
-      {/* Buscador de ubicaciones + GPS */}
-      <GlassCard padding="sm">
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+        minHeight: '380px',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Cabecera fija superior: Mis Lugares + Buscador */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <h1 className="mw-display" style={{ margin: 0, fontSize: '21px', fontWeight: 700 }}>
+              {t.favorites.title}
+            </h1>
+            <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+              {t.favorites.subtitle}
+            </div>
+          </div>
+          <NightVisionToggle compact />
+        </header>
+
+        {/* Buscador de ubicaciones + GPS */}
+        <GlassCard padding="sm">
         <div style={{ display: 'flex', gap: '8px' }}>
           <div
             style={{
@@ -287,7 +411,21 @@ export const FavoritesScreen: React.FC = () => {
           </div>
         )}
       </GlassCard>
+      </div>
 
+      {/* Cuerpo scrollable de ubicaciones: la ubicación actual siempre primero */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+          paddingRight: '2px',
+          paddingBottom: '16px',
+        }}
+      >
       {/* Aviso plan Básico (1 ubicación activa libre; comparativa multi-lugar en Pro) */}
       {!isPro && (
         <GlassCard variant="hero" padding="sm" onClick={() => openPaywall('favorites')}>
@@ -327,18 +465,23 @@ export const FavoritesScreen: React.FC = () => {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {ranked.map((entry, idx) => {
-            const { location, forecast, score } = entry;
+            const { location, forecast, score, isUnsaved } = entry;
             const meta = getScoreVisualMeta(score, nightVision, lang);
-            const isSelected = location.id === selectedLocationId;
-            const isLocked = !isPro && !isSelected;
+            const isSelected = Boolean(
+              isUnsaved
+                ? ephemeralRouteLocation && isSamePlace(ephemeralRouteLocation, location)
+                : !ephemeralRouteLocation && location.id === selectedLocationId,
+            );
+            const isLocked = !isPro && !isUnsaved && !isSelected;
+            const isBestSaved = isPro && !isUnsaved && score === bestSavedScore && bestSavedScore > 0;
             const opt = forecast?.optimalWindow;
 
             return (
               <GlassCard
-                key={location.id}
-                variant={isSelected || (isPro && idx === 0) ? 'hero' : 'default'}
+                key={isUnsaved ? `current_${location.id}` : location.id}
+                variant={idx === 0 || isSelected ? 'hero' : 'default'}
                 padding="md"
-                onClick={() => handleOpenInHome(location.id, isLocked)}
+                onClick={() => handleOpenInHome(entry, isLocked)}
                 style={isLocked ? { opacity: 0.72 } : undefined}
               >
                 <div
@@ -350,8 +493,10 @@ export const FavoritesScreen: React.FC = () => {
                   }}
                 >
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isPro && idx === 0 ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {isUnsaved ? (
+                        <LocateFixed size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                      ) : isBestSaved ? (
                         <Trophy size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
                       ) : (
                         <MapPin size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
@@ -368,7 +513,7 @@ export const FavoritesScreen: React.FC = () => {
                       >
                         {location.name}
                       </span>
-                      {isSelected && (
+                      {(isSelected || isUnsaved) && (
                         <span
                           style={{
                             display: 'inline-flex',
@@ -380,9 +525,10 @@ export const FavoritesScreen: React.FC = () => {
                             background: 'var(--mw-gold-soft)',
                             padding: '2px 6px',
                             borderRadius: '9999px',
+                            whiteSpace: 'nowrap',
                           }}
                         >
-                          <Check size={10} /> {t.common.active}
+                          <Check size={10} /> {isUnsaved ? t.favorites.myGpsLocation : t.common.active}
                         </span>
                       )}
                       {isLocked && <ProBadge compact />}
@@ -421,7 +567,7 @@ export const FavoritesScreen: React.FC = () => {
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isLocked ? (
                       <Lock size={17} color="var(--mw-gold)" />
                     ) : (
@@ -436,6 +582,31 @@ export const FavoritesScreen: React.FC = () => {
                           {meta.shortLabel}
                         </div>
                       </div>
+                    )}
+
+                    {isUnsaved && (
+                      <button
+                        type="button"
+                        aria-label={`Añadir ${location.name} a Mis Lugares`}
+                        title={`Añadir ${location.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddOrReplaceLocation(location, true);
+                        }}
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '10px',
+                          border: '1px solid var(--mw-border-hero)',
+                          background: 'var(--mw-gold-soft)',
+                          color: 'var(--mw-gold)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Plus size={16} />
+                      </button>
                     )}
 
                     {!isLocked && (
@@ -463,7 +634,7 @@ export const FavoritesScreen: React.FC = () => {
                       </button>
                     )}
 
-                    {isPro && savedLocations.length > 1 && (
+                    {!isUnsaved && isPro && savedLocations.length > 1 && (
                       <button
                         type="button"
                         aria-label={`Eliminar ${location.name}`}
@@ -493,6 +664,7 @@ export const FavoritesScreen: React.FC = () => {
           })}
         </div>
       )}
+      </div>
     </div>
   );
 };

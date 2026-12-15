@@ -60,6 +60,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   // Filtros seleccionados en la barra compacta + consulta ejecutada
@@ -211,8 +212,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
-        height:
-          'calc(100dvh - 108px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+        height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
         minHeight: '380px',
         overflow: 'hidden',
       }}
