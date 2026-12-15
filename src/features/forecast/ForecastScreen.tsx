@@ -11,6 +11,7 @@ import {
   formatDurationMinutes,
   formatLocalShortDate,
   formatLocalTime,
+  resolveLocationTimeZone,
 } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge, RealisticMoonWidget } from '@/design_system';
 import { CalendarView } from '@/features/calendar';
@@ -80,6 +81,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
     openDateInSimulator(dateKey);
   };
 
+  const locationTimeZone = resolveLocationTimeZone(location);
   const sevenDaySummaries = useMemo(
     () =>
       moonNightRepository.buildMultiDaySummaries({
@@ -87,9 +89,10 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
         longitude: location.longitude,
         daysCount: 7,
         twilightThresholdDeg: settings.twilightThresholdDeg,
+        timeZone: locationTimeZone,
         weatherResult,
       }),
-    [location.latitude, location.longitude, settings.twilightThresholdDeg, weatherResult],
+    [location.latitude, location.longitude, locationTimeZone, settings.twilightThresholdDeg, weatherResult],
   );
 
   const bestNight = useMemo(

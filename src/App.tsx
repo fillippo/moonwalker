@@ -12,6 +12,7 @@ import {
   phaseToMoonEmoji,
   syncNativeEphemerisNotification,
   syncNativeNightVisionImmersive,
+  syncNativeScoreAlertNotification,
   syncNativeTorchGesture,
   syncNativeWidgetsAndStatusBar,
 } from '@/core/native/moonWalkerNative';
@@ -36,9 +37,11 @@ import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
 import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
 import { resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
+  calculateOptimalWindow,
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
+import { AstronomyConstants } from '@/core/constants/appConstants';
 import {
   aggregateAreaCanopyAnalysis,
   aggregateGpxCanopyAnalysis,
@@ -104,12 +107,21 @@ export const App: React.FC = () => {
   const needsSafetyAcceptance =
     settings.safetyDisclaimerAcceptedVersion !== SAFETY_DISCLAIMER_VERSION;
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
+  const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
+  const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
   const simulatorSelectedUtcMs = useMoonWalkerStore((s) => s.simulatorSelectedUtcMs);
   const updateLocationTimeZone = useMoonWalkerStore((s) => s.updateLocationTimeZone);
   const location = useMoonWalkerStore(getSelectedLocation);
+  const primarySavedLocation = useMemo(
+    () => savedLocations.find((l) => l.id === selectedLocationId) ?? savedLocations[0],
+    [savedLocations, selectedLocationId],
+  );
+  const primarySavedTz = resolveLocationTimeZone(primarySavedLocation);
   const activeLocationTz = resolveLocationTimeZone(location);
   setActiveTimeZone(activeLocationTz);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [calendarModalOpenedAtMs, setCalendarModalOpenedAtMs] = useState<number>(() => Date.now());
 
   // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
   // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
@@ -145,6 +157,8 @@ export const App: React.FC = () => {
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const [weatherResult, setWeatherResult] = useState<WeatherSeriesResult>(INITIAL_WEATHER);
+  const [primaryWeatherResult, setPrimaryWeatherResult] =
+    useState<WeatherSeriesResult>(INITIAL_WEATHER);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [horizonProfile, setHorizonProfile] = useState<TerrainHorizonProfile | null>(() =>
     getCachedHorizonProfile(location.latitude, location.longitude),
@@ -481,6 +495,39 @@ export const App: React.FC = () => {
     return () => controller.abort();
   }, [loadWeather, onboardingCompleted]);
 
+  // Mantener la meteorología de la ubicación habitual guardada sincronizada para widgets y alertas
+  // (independiente de si el usuario está explorando temporalmente una ruta externa en otro país).
+  useEffect(() => {
+    if (!onboardingCompleted) return;
+    if (
+      !ephemeralRouteLocation ||
+      (primarySavedLocation.latitude === location.latitude &&
+        primarySavedLocation.longitude === location.longitude)
+    ) {
+      setPrimaryWeatherResult(weatherResult);
+      return;
+    }
+    const controller = new AbortController();
+    void moonNightRepository
+      .getWeatherHourlySeries(primarySavedLocation.latitude, primarySavedLocation.longitude, {
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPrimaryWeatherResult(res);
+        }
+      });
+    return () => controller.abort();
+  }, [
+    onboardingCompleted,
+    ephemeralRouteLocation,
+    primarySavedLocation.latitude,
+    primarySavedLocation.longitude,
+    location.latitude,
+    location.longitude,
+    weatherResult,
+  ]);
+
   // Activación automática del filtro rojo OLED al anochecer (solo MoonWalker Pro)
   // Respeta siempre si el usuario apagó el filtro manualmente durante esta noche (evita bloqueos)
   useEffect(() => {
@@ -548,6 +595,7 @@ export const App: React.FC = () => {
       referenceDate: refDate,
       autoAlignToActiveNight: viewingToday,
       twilightThresholdDeg: settings.twilightThresholdDeg,
+      timeZone: activeLocationTz,
       weatherResult,
     });
 
@@ -576,65 +624,147 @@ export const App: React.FC = () => {
     weatherResult,
   ]);
 
+  // Ventana óptima efectiva sincronizada con Inicio y Ruta (respeta duración personalizada Pro
+  // y jamás propone una hora de hoy que ya haya pasado al abrir el modal de calendario).
+  const effectiveOptimalWindow = useMemo(() => {
+    const viewingToday = isTodayIso(selectedDateIso);
+    const futureCutoffUtcMs = viewingToday
+      ? getFutureMinStartUtcMs(Math.max(Date.now(), calendarModalOpenedAtMs))
+      : undefined;
+
+    if (isPro && plannedDurationMinutes !== null) {
+      return findBestWindowForDuration(
+        forecast.evaluations,
+        plannedDurationMinutes,
+        true,
+        futureCutoffUtcMs,
+      );
+    }
+    if (
+      typeof futureCutoffUtcMs === 'number' &&
+      forecast.optimalWindow &&
+      forecast.optimalWindow.startUtcMs < futureCutoffUtcMs
+    ) {
+      return calculateOptimalWindow(
+        forecast.evaluations,
+        AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
+        futureCutoffUtcMs,
+      );
+    }
+    return forecast.optimalWindow;
+  }, [
+    selectedDateIso,
+    calendarModalOpenedAtMs,
+    isPro,
+    plannedDurationMinutes,
+    forecast.evaluations,
+    forecast.optimalWindow,
+  ]);
+
+  // Pronóstico dedicado de HOY (y mañana) para la ubicación habitual guardada:
+  // alimenta Widgets Android, Barra Fija y Alertas Pro sin contaminarse al curiosear fechas lejanas o rutas temporales.
+  const todayWidgetForecast = useMemo(() => {
+    const nowDate = new Date();
+    const base = moonNightRepository.buildOperationalNightForecast({
+      latitude: primarySavedLocation.latitude,
+      longitude: primarySavedLocation.longitude,
+      referenceDate: nowDate,
+      autoAlignToActiveNight: true,
+      twilightThresholdDeg: settings.twilightThresholdDeg,
+      timeZone: primarySavedTz,
+      weatherResult: primaryWeatherResult,
+    });
+    if (effectiveTerrainMode === 'flat') return base;
+    const primaryHorizon =
+      primarySavedLocation.latitude === location.latitude &&
+      primarySavedLocation.longitude === location.longitude
+        ? horizonProfile
+        : getCachedHorizonProfile(primarySavedLocation.latitude, primarySavedLocation.longitude);
+    const corrected = applyTerrainCorrection(
+      base.evaluations,
+      effectiveTerrainMode,
+      primaryHorizon,
+      getFutureMinStartUtcMs(nowDate.getTime()),
+    );
+    return {
+      ...base,
+      evaluations: corrected.evaluations,
+      optimalWindow: corrected.optimalWindow,
+    };
+  }, [
+    primarySavedLocation.latitude,
+    primarySavedLocation.longitude,
+    primarySavedTz,
+    settings.twilightThresholdDeg,
+    effectiveTerrainMode,
+    horizonProfile,
+    location.latitude,
+    location.longitude,
+    primaryWeatherResult,
+  ]);
+
   // Sincronización automática de Widgets Android (4x1 y 2x2) y Barra Fija Gráfica
-  // Respeta exactamente la duración de ruta elegida (ej. 2h) al igual que la pantalla principal
+  // Siempre refleja HOY de la ubicación habitual guardada y jamás exhibe clima sintético sin datos reales.
   useEffect(() => {
     if (!onboardingCompleted) return;
-    const widgetMinStartUtcMs = isTodayIso(selectedDateIso)
-      ? getFutureMinStartUtcMs(Date.now())
-      : undefined;
+    const widgetMinStartUtcMs = getFutureMinStartUtcMs(Date.now());
     const opt =
       isPro && plannedDurationMinutes !== null
         ? findBestWindowForDuration(
-            forecast.evaluations,
+            todayWidgetForecast.evaluations,
             plannedDurationMinutes,
             true,
             widgetMinStartUtcMs,
           )
-        : forecast.optimalWindow;
+        : todayWidgetForecast.optimalWindow;
     const mid =
       (opt
-        ? forecast.evaluations.find((e) => e.timestampUtcMs >= (opt.startUtcMs + opt.endUtcMs) / 2)
+        ? todayWidgetForecast.evaluations.find(
+            (e) => e.timestampUtcMs >= (opt.startUtcMs + opt.endUtcMs) / 2,
+          )
         : null) ??
-      forecast.evaluations[Math.floor(forecast.evaluations.length / 2)] ??
-      forecast.evaluations[0];
+      todayWidgetForecast.evaluations[Math.floor(todayWidgetForecast.evaluations.length / 2)] ??
+      todayWidgetForecast.evaluations[0];
     if (!mid) return;
 
     const emoji = phaseToMoonEmoji(mid.moon.phase);
     const score = opt?.averageScore ?? 0;
     const winRange = opt
-      ? `${formatLocalTime(opt.startUtcMs, lang)}–${formatLocalTime(opt.endUtcMs, lang)}`
+      ? `${formatLocalTime(opt.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(opt.endUtcMs, lang, primarySavedTz)}`
       : t.common.noWindow;
-    const riseStr = forecast.events.moonriseUtcMs
-      ? formatLocalTime(forecast.events.moonriseUtcMs, lang)
+    const riseStr = todayWidgetForecast.events.moonriseUtcMs
+      ? formatLocalTime(todayWidgetForecast.events.moonriseUtcMs, lang, primarySavedTz)
       : '--:--';
-    const setStr = forecast.events.moonsetUtcMs
-      ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
+    const setStr = todayWidgetForecast.events.moonsetUtcMs
+      ? formatLocalTime(todayWidgetForecast.events.moonsetUtcMs, lang, primarySavedTz)
       : '--:--';
     const riseSet = `↑ ${riseStr} ↓ ${setStr}`;
     const v17Widget = getV17Strings(lang);
-    const midFeelsC =
-      mid.weather.feelsLikeC ??
-      calculateFeelsLikeC(
-        mid.weather.temperatureC,
-        mid.weather.windSpeedMs,
-        mid.weather.relativeHumidityPercent,
-      );
-    const toRoundedTemp = (c: number) =>
-      settings.temperatureUnit === 'F' ? Math.round((c * 9) / 5 + 32) : Math.round(c);
-    const widgetTempVal = toRoundedTemp(mid.weather.temperatureC);
-    const widgetFeelsVal = toRoundedTemp(midFeelsC);
-    const widgetTempStr =
-      widgetFeelsVal !== widgetTempVal
-        ? `${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)} (${v17Widget.feelsLikeShort} ${widgetFeelsVal}°)`
-        : formatTemperature(mid.weather.temperatureC, settings.temperatureUnit);
     const line1 = `${emoji} ${score}/100 · ${winRange} · ${riseSet}`;
-    const line2 = `${location.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${widgetTempStr}`;
+    let line2 = `${primarySavedLocation.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort}`;
+    if (todayWidgetForecast.hasRealWeatherForNight) {
+      const midFeelsC =
+        mid.weather.feelsLikeC ??
+        calculateFeelsLikeC(
+          mid.weather.temperatureC,
+          mid.weather.windSpeedMs,
+          mid.weather.relativeHumidityPercent,
+        );
+      const toRoundedTemp = (c: number) =>
+        settings.temperatureUnit === 'F' ? Math.round((c * 9) / 5 + 32) : Math.round(c);
+      const widgetTempVal = toRoundedTemp(mid.weather.temperatureC);
+      const widgetFeelsVal = toRoundedTemp(midFeelsC);
+      const widgetTempStr =
+        widgetFeelsVal !== widgetTempVal
+          ? `${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)} (${v17Widget.feelsLikeShort} ${widgetFeelsVal}°)`
+          : formatTemperature(mid.weather.temperatureC, settings.temperatureUnit);
+      line2 += ` · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${widgetTempStr}`;
+    }
 
     void syncNativeWidgetsAndStatusBar({
       line1,
       line2,
-      locationName: location.name,
+      locationName: primarySavedLocation.name,
       moonEmoji: emoji,
       windowRange: winRange,
       riseSet,
@@ -643,14 +773,93 @@ export const App: React.FC = () => {
     });
   }, [
     onboardingCompleted,
-    forecast,
+    todayWidgetForecast,
     plannedDurationMinutes,
-    location.name,
+    primarySavedLocation.name,
+    primarySavedTz,
     lang,
     t,
     isPro,
     settings.persistentStatusBarEnabled,
     settings.temperatureUnit,
+  ]);
+
+  // Alertas reales de Noche Mágica (Pro) conectadas al umbral configurado en Ajustes (hoy y mañana)
+  useEffect(() => {
+    if (!onboardingCompleted) return;
+    if (!isPro || !settings.notificationsEnabled) {
+      void syncNativeScoreAlertNotification({
+        enabled: false,
+        title: '',
+        body: '',
+        signature: '',
+      });
+      return;
+    }
+
+    const threshold = settings.notificationScoreThreshold;
+    const tomorrowRef = new Date(todayWidgetForecast.bounds.startUtcMs + 86_400_000 + 3 * 3_600_000);
+    const tomorrowForecast = moonNightRepository.buildOperationalNightForecast({
+      latitude: primarySavedLocation.latitude,
+      longitude: primarySavedLocation.longitude,
+      referenceDate: tomorrowRef,
+      autoAlignToActiveNight: false,
+      twilightThresholdDeg: settings.twilightThresholdDeg,
+      timeZone: primarySavedTz,
+      weatherResult: primaryWeatherResult,
+    });
+
+    const todayScore = todayWidgetForecast.optimalWindow?.averageScore ?? 0;
+    const tomorrowScore = tomorrowForecast.optimalWindow?.averageScore ?? 0;
+
+    const matchingLines: string[] = [];
+    if (todayScore >= threshold && todayWidgetForecast.optimalWindow) {
+      const w = todayWidgetForecast.optimalWindow;
+      matchingLines.push(
+        `${v12.todayWord}: ${todayScore}/100 · ${formatLocalTime(w.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(w.endUtcMs, lang, primarySavedTz)}`,
+      );
+    }
+    if (tomorrowScore >= threshold && tomorrowForecast.optimalWindow) {
+      const w = tomorrowForecast.optimalWindow;
+      matchingLines.push(
+        `${v12.tomorrowWord}: ${tomorrowScore}/100 · ${formatLocalTime(w.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(w.endUtcMs, lang, primarySavedTz)}`,
+      );
+    }
+
+    if (matchingLines.length === 0) {
+      void syncNativeScoreAlertNotification({
+        enabled: false,
+        title: '',
+        body: '',
+        signature: '',
+      });
+      return;
+    }
+
+    const signature = `${todayWidgetForecast.bounds.nightDateKey}|${primarySavedLocation.id}|${threshold}|${matchingLines.join('|')}`;
+    void syncNativeScoreAlertNotification({
+      enabled: true,
+      title: `🌙 ${t.settings.alertsTitle} · ${primarySavedLocation.name}`,
+      body: matchingLines.join('\n'),
+      signature,
+    });
+  }, [
+    onboardingCompleted,
+    isPro,
+    settings.notificationsEnabled,
+    settings.notificationScoreThreshold,
+    settings.twilightThresholdDeg,
+    todayWidgetForecast,
+    primarySavedLocation.id,
+    primarySavedLocation.name,
+    primarySavedLocation.latitude,
+    primarySavedLocation.longitude,
+    primarySavedTz,
+    primaryWeatherResult,
+    lang,
+    t.settings.alertsTitle,
+    v12.todayWord,
+    v12.tomorrowWord,
   ]);
 
   // Notificación diaria silenciosa de efemérides astronómicas de HOY y MAÑANA (si existen)
@@ -713,6 +922,7 @@ export const App: React.FC = () => {
       openPaywall('alerts');
       return;
     }
+    setCalendarModalOpenedAtMs(Date.now());
     setCalendarModalOpen(true);
   }, [isPro, openPaywall]);
 
@@ -758,7 +968,11 @@ export const App: React.FC = () => {
         {activeTab === 'ephemerides' && <EphemeridesScreen location={location} />}
         {activeTab === 'favorites' && <FavoritesScreen />}
         {activeTab === 'settings' && (
-          <SettingsScreen horizonProfile={horizonProfile} forecast={forecast} location={location} />
+          <SettingsScreen
+            horizonProfile={horizonProfile}
+            forecast={todayWidgetForecast}
+            location={primarySavedLocation}
+          />
         )}
       </main>
 
@@ -788,7 +1002,7 @@ export const App: React.FC = () => {
       <SaveCalendarModal
         open={calendarModalOpen}
         location={location}
-        optimalWindow={forecast.optimalWindow}
+        optimalWindow={effectiveOptimalWindow}
         simulatorUtcMs={simulatorSelectedUtcMs}
         defaultDurationMinutes={plannedDurationMinutes}
         hasRealWeather={forecast.hasRealWeatherForNight}

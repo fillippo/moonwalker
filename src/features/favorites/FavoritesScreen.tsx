@@ -24,12 +24,18 @@ import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { openExternalDirections } from '@/core/utils/deepLink';
-import { formatLocalTime } from '@/core/utils/timeUtils';
+import {
+  formatLocalTime,
+  getTimeZoneOffsetLabel,
+  isDifferentFromDeviceTimeZone,
+  resolveLocationTimeZone,
+} from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
 interface RankedLocationEntry {
   location: SavedLocation;
+  timeZone?: string;
   forecast: OperationalNightForecast | null;
   score: number;
   /** true si es una ubicación temporal/GPS no guardada todavía en la lista fija de favoritos */
@@ -115,13 +121,16 @@ export const FavoritesScreen: React.FC = () => {
     const evaluateAll = async () => {
       const savedEntries = await Promise.all(
         savedLocations.map(async (loc): Promise<RankedLocationEntry> => {
+          const locTz = resolveLocationTimeZone(loc);
           const forecast = await moonNightRepository.getOperationalNightForecast({
             latitude: loc.latitude,
             longitude: loc.longitude,
             twilightThresholdDeg: settings.twilightThresholdDeg,
+            timeZone: locTz,
           });
           return {
             location: loc,
+            timeZone: locTz,
             forecast,
             score: forecast.optimalWindow?.averageScore ?? 0,
             isUnsaved: false,
@@ -131,13 +140,16 @@ export const FavoritesScreen: React.FC = () => {
 
       let unsavedEntry: RankedLocationEntry | null = null;
       if (unsavedCurrentLocation) {
+        const unsavedTz = resolveLocationTimeZone(unsavedCurrentLocation);
         const forecast = await moonNightRepository.getOperationalNightForecast({
           latitude: unsavedCurrentLocation.latitude,
           longitude: unsavedCurrentLocation.longitude,
           twilightThresholdDeg: settings.twilightThresholdDeg,
+          timeZone: unsavedTz,
         });
         unsavedEntry = {
           location: unsavedCurrentLocation,
+          timeZone: unsavedTz,
           forecast,
           score: forecast.optimalWindow?.averageScore ?? 0,
           isUnsaved: true,
@@ -557,8 +569,12 @@ export const FavoritesScreen: React.FC = () => {
                         }}
                       >
                         <span>
-                          {t.favorites.windowPrefix} {formatLocalTime(opt.startUtcMs, lang)}–
-                          {formatLocalTime(opt.endUtcMs, lang)}
+                          {t.favorites.windowPrefix}{' '}
+                          {formatLocalTime(opt.startUtcMs, lang, entry.timeZone)}–
+                          {formatLocalTime(opt.endUtcMs, lang, entry.timeZone)}
+                          {isDifferentFromDeviceTimeZone(opt.startUtcMs, entry.timeZone)
+                            ? ` (${getTimeZoneOffsetLabel(opt.startUtcMs, entry.timeZone)})`
+                            : ''}
                         </span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <Cloud size={11} /> {opt.averageCloudsPercent}%

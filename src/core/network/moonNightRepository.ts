@@ -154,6 +154,7 @@ export class MoonNightRepository {
     referenceDate?: Date;
     autoAlignToActiveNight?: boolean;
     twilightThresholdDeg?: number;
+    timeZone?: string;
     weatherResult: WeatherSeriesResult;
   }): OperationalNightForecast {
     const {
@@ -162,10 +163,11 @@ export class MoonNightRepository {
       referenceDate = new Date(),
       autoAlignToActiveNight = true,
       twilightThresholdDeg = AstronomyConstants.NAUTICAL_TWILIGHT_DEG,
+      timeZone,
       weatherResult,
     } = params;
 
-    const bounds = getOperationalNightBounds(referenceDate, autoAlignToActiveNight);
+    const bounds = getOperationalNightBounds(referenceDate, autoAlignToActiveNight, timeZone);
     const { events, series } = computeOperationalNightAstronomySeries(
       bounds.startUtcMs,
       bounds.endUtcMs,
@@ -217,6 +219,7 @@ export class MoonNightRepository {
     referenceDate?: Date;
     autoAlignToActiveNight?: boolean;
     twilightThresholdDeg?: number;
+    timeZone?: string;
     forceRefresh?: boolean;
     signal?: AbortSignal;
   }): Promise<OperationalNightForecast> {
@@ -235,6 +238,7 @@ export class MoonNightRepository {
       referenceDate: params.referenceDate,
       autoAlignToActiveNight: params.autoAlignToActiveNight,
       twilightThresholdDeg: params.twilightThresholdDeg,
+      timeZone: params.timeZone,
       weatherResult,
     });
   }
@@ -249,6 +253,7 @@ export class MoonNightRepository {
     startDate?: Date;
     daysCount?: number;
     twilightThresholdDeg?: number;
+    timeZone?: string;
     weatherResult: WeatherSeriesResult;
   }): DailyNightSummary[] {
     const {
@@ -257,27 +262,34 @@ export class MoonNightRepository {
       startDate = new Date(),
       daysCount = 7,
       twilightThresholdDeg = AstronomyConstants.NAUTICAL_TWILIGHT_DEG,
+      timeZone,
       weatherResult,
     } = params;
 
     const summaries: DailyNightSummary[] = [];
+    const baseBounds = timeZone ? getOperationalNightBounds(startDate, true, timeZone) : null;
 
     for (let offset = 0; offset < daysCount; offset += 1) {
-      const ref = new Date(
-        startDate.getFullYear(),
-        startDate.getMonth(),
-        startDate.getDate() + offset,
-        15,
-        0,
-        0,
-      );
+      const ref = baseBounds
+        ? offset === 0
+          ? startDate
+          : new Date(baseBounds.startUtcMs + offset * 86_400_000 + 3 * 3_600_000)
+        : new Date(
+            startDate.getFullYear(),
+            startDate.getMonth(),
+            startDate.getDate() + offset,
+            15,
+            0,
+            0,
+          );
 
       const night = this.buildOperationalNightForecast({
         latitude,
         longitude,
         referenceDate: ref,
-        autoAlignToActiveNight: offset === 0 && startDate.getHours() < 12,
+        autoAlignToActiveNight: baseBounds ? offset === 0 : offset === 0 && startDate.getHours() < 12,
         twilightThresholdDeg,
+        timeZone,
         weatherResult,
       });
 

@@ -20,11 +20,14 @@ import {
 } from '@/core/utils/externalRouteResolver';
 import {
   buildCustomWalkIcsContent,
+  buildEphemeridesTwoYearIcsContent,
   calculateFeelsLikeC,
   formatWindWithDirection,
   windDirectionArrowChar,
 } from '@/core/utils/formatters';
 import { parseGpxXml } from '@/core/utils/gpxParser';
+import { moonNightRepository } from '@/core/network';
+import { setActiveTimeZone } from '@/core/utils/timeUtils';
 
 describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => {
   it('genera y parsea enlaces profundos interactivos con ubicación, fecha, hora y modo rojo', () => {
@@ -273,5 +276,53 @@ describe('Ola 1 & Ola 2 Integrations (Deep Links, WebCal, GPX Importer)', () => 
     for (const lang of Object.keys(V20_STRINGS) as Array<keyof typeof V20_STRINGS>) {
       expect(V20_STRINGS[lang].guideTips).toHaveLength(10);
     }
+
+    // Verificar que el calendario .ics de 2 años de efemérides es válido y no expone URLs internas workers.dev
+    const ephemIcs = buildEphemeridesTwoYearIcsContent(
+      {
+        id: 'taradell',
+        name: 'Taradell',
+        region: 'Cataluña, ES',
+        latitude: 41.87,
+        longitude: 2.28,
+      },
+      [
+        { id: 'per-2027', label: 'Perseidas', detail: '~100/h', utcMs: Date.UTC(2027, 7, 12, 22, 0), durationMinutes: 240 },
+        { id: 'se-2027', label: 'Eclipse solar total', detail: '100%', utcMs: Date.UTC(2027, 7, 2, 8, 45), durationMinutes: 120 },
+      ],
+    );
+    expect(ephemIcs).toContain('BEGIN:VCALENDAR');
+    expect(ephemIcs).toContain('Perseidas');
+    expect(ephemIcs).toContain('Eclipse solar total');
+    expect(ephemIcs).not.toContain('workers.dev');
+  });
+
+  it('respeta la zona horaria explícita de cada ciudad en buildOperationalNightForecast sin contaminación global', () => {
+    setActiveTimeZone('Europe/Madrid');
+    const ref = new Date('2026-12-15T15:00:00Z');
+    const emptyWeather = { hourly: [], source: 'offline_fallback' as const, updatedAtUtcMs: null };
+
+    const madrid = moonNightRepository.buildOperationalNightForecast({
+      latitude: 41.87,
+      longitude: 2.28,
+      referenceDate: ref,
+      autoAlignToActiveNight: false,
+      timeZone: 'Europe/Madrid',
+      weatherResult: emptyWeather,
+    });
+    const yakutsk = moonNightRepository.buildOperationalNightForecast({
+      latitude: 62.03,
+      longitude: 129.73,
+      referenceDate: ref,
+      autoAlignToActiveNight: false,
+      timeZone: 'Asia/Yakutsk',
+      weatherResult: emptyWeather,
+    });
+
+    // Madrid (UTC+1) inicia su Noche Operativa a las 11:00 UTC del 15 dic;
+    // Yakutsk (UTC+9) ya está en el 16 dic a las 15:00 UTC (00:00 local) -> 12:00 local = 03:00 UTC del 16 dic
+    expect(madrid.bounds.startUtcMs).toBe(Date.UTC(2026, 11, 15, 11, 0));
+    expect(yakutsk.bounds.startUtcMs).toBe(Date.UTC(2026, 11, 16, 3, 0));
+    expect(yakutsk.bounds.startUtcMs).not.toBe(madrid.bounds.startUtcMs);
   });
 });

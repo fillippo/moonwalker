@@ -427,11 +427,23 @@ async function handleEphemeridesIcs(
   if (cached) return cached;
 
   const isEn = lang === 'en';
+  const isCa = lang === 'ca';
+  const isFr = lang === 'fr';
+  const isDe = lang === 'de';
   const now = new Date();
   const endMs = now.getTime() + 730 * 86_400_000;
   const observer = new Astronomy.Observer(lat, lon, 0);
   const vevents: string[] = [];
   const stamp = toIcsUtc(now);
+  const generatedBy = isEn
+    ? 'MoonWalker · Astronomy & Night Hiking'
+    : isCa
+      ? 'MoonWalker · Astronomia i caminades lunars'
+      : isFr
+        ? 'MoonWalker · Astronomie et randonnées lunaires'
+        : isDe
+          ? 'MoonWalker · Astronomie & Mondwanderungen'
+          : 'MoonWalker · Astronomía y caminatas lunares';
 
   const pushEvent = (uid: string, start: Date, durationMin: number, summary: string, desc: string) => {
     const end = new Date(start.getTime() + durationMin * 60_000);
@@ -451,21 +463,47 @@ async function handleEphemeridesIcs(
   };
 
   try {
-    // 1. Eclipses solares locales
+    // 1. Eclipses solares locales (sin URLs internas de desarrollo)
     let se = Astronomy.SearchLocalSolarEclipse(now, observer);
     for (let i = 0; i < 8 && se && se.peak.time.date.getTime() <= endMs; i += 1) {
       if (se.peak.altitude > -1 && se.obscuration > 0.005) {
         const pct = Math.round(se.obscuration * 100);
+        const kindLabel = isEn
+          ? se.kind
+          : isFr
+            ? se.kind === 'total'
+              ? 'totale'
+              : se.kind === 'annular'
+                ? 'annulaire'
+                : 'partielle'
+            : isDe
+              ? se.kind === 'total'
+                ? 'total'
+                : se.kind === 'annular'
+                  ? 'ringförmig'
+                  : 'partiell'
+              : se.kind === 'total'
+                ? 'total'
+                : se.kind === 'annular'
+                  ? isCa
+                    ? 'anul·lar'
+                    : 'anular'
+                  : 'parcial';
         const title = isEn
-          ? `Solar Eclipse (${se.kind} · ${pct}%)`
-          : `Eclipse solar (${se.kind === 'total' ? 'total' : se.kind === 'annular' ? 'anular' : 'parcial'} · ${pct}%)`;
-        const link = `https://moonwalker.alvarvaillo.workers.dev/?lat=${lat}&lon=${lon}&t=${se.peak.time.date.getTime()}&name=${encodeURIComponent(placeName)}`;
+          ? `Solar Eclipse (${kindLabel} · ${pct}%)`
+          : isFr
+            ? `Éclipse solaire (${kindLabel} · ${pct}%)`
+            : isDe
+              ? `Sonnenfinsternis (${kindLabel} · ${pct}%)`
+              : isCa
+                ? `Eclipsi solar (${kindLabel} · ${pct}%)`
+                : `Eclipse solar (${kindLabel} · ${pct}%)`;
         pushEvent(
           `se-${se.peak.time.date.getTime()}`,
           se.partial_begin.time.date,
           Math.max(30, Math.round((se.partial_end.time.date.getTime() - se.partial_begin.time.date.getTime()) / 60_000)),
           `☀️ ${title} — MoonWalker`,
-          `${title} (${placeName})\n${link}`,
+          `${title} · ${placeName}\n${generatedBy}`,
         );
       }
       se = Astronomy.NextLocalSolarEclipse(se.peak.time, observer);
@@ -474,14 +512,21 @@ async function handleEphemeridesIcs(
     // 2. Eclipses lunares
     let le = Astronomy.SearchLunarEclipse(now);
     for (let i = 0; i < 8 && le && le.peak.date.getTime() <= endMs; i += 1) {
-      const title = isEn ? `Lunar Eclipse (${le.kind})` : `Eclipse lunar (${le.kind})`;
-      const link = `https://moonwalker.alvarvaillo.workers.dev/?lat=${lat}&lon=${lon}&t=${le.peak.date.getTime()}&name=${encodeURIComponent(placeName)}`;
+      const title = isEn
+        ? `Lunar Eclipse (${le.kind})`
+        : isFr
+          ? `Éclipse lunaire (${le.kind})`
+          : isDe
+            ? `Mondfinsternis (${le.kind})`
+            : isCa
+              ? `Eclipsi lunar (${le.kind})`
+              : `Eclipse lunar (${le.kind})`;
       pushEvent(
         `le-${le.peak.date.getTime()}`,
         new Date(le.peak.date.getTime() - 60 * 60_000),
         120,
         `🌑 ${title} — MoonWalker`,
-        `${title} (${placeName})\n${link}`,
+        `${title} · ${placeName}\n${generatedBy}`,
       );
       le = Astronomy.NextLunarEclipse(le.peak);
     }
@@ -494,26 +539,87 @@ async function handleEphemeridesIcs(
       const vec = Astronomy.GeoVector(Astronomy.Body.Moon, full.date, true);
       const distKm = vec.Length() * Astronomy.KM_PER_AU;
       if (distKm <= 363_500) {
-        const title = isEn ? `Supermoon (${Math.round(distKm)} km)` : `Superluna (${Math.round(distKm)} km)`;
-        const link = `https://moonwalker.alvarvaillo.workers.dev/?lat=${lat}&lon=${lon}&t=${full.date.getTime()}&name=${encodeURIComponent(placeName)}`;
-        pushEvent(`sm-${full.date.getTime()}`, full.date, 90, `🌕 ${title} — MoonWalker`, `${title}\n${link}`);
+        const kmStr = `${Math.round(distKm)} km`;
+        const title = isEn
+          ? `Supermoon (${kmStr})`
+          : isFr
+            ? `Super Lune (${kmStr})`
+            : isDe
+              ? `Supermond (${kmStr})`
+              : isCa
+                ? `Superlluna (${kmStr})`
+                : `Superluna (${kmStr})`;
+        pushEvent(
+          `sm-${full.date.getTime()}`,
+          full.date,
+          90,
+          `🌕 ${title} — MoonWalker`,
+          `${title} · ${placeName}\n${generatedBy}`,
+        );
       }
       cursor = new Date(full.date.getTime() + 25 * 86_400_000);
     }
 
-    // 4. Equinoccios y Solsticios
+    // 4. Principales lluvias de estrellas anuales
+    const meteorShowers: ReadonlyArray<{
+      id: string;
+      month: number;
+      day: number;
+      zhr: number;
+      names: { es: string; ca: string; en: string; fr: string; de: string };
+    }> = [
+      { id: 'qua', month: 0, day: 3, zhr: 110, names: { es: 'Cuadrántidas', ca: 'Quadràntids', en: 'Quadrantids', fr: 'Quadrantides', de: 'Quadrantiden' } },
+      { id: 'lyr', month: 3, day: 22, zhr: 18, names: { es: 'Líridas', ca: 'Lírids', en: 'Lyrids', fr: 'Lyrides', de: 'Lyriden' } },
+      { id: 'eta', month: 4, day: 5, zhr: 50, names: { es: 'Eta Acuáridas', ca: 'Eta Aquàrids', en: 'Eta Aquariids', fr: 'Êta Aquarides', de: 'Eta-Aquariiden' } },
+      { id: 'per', month: 7, day: 12, zhr: 100, names: { es: 'Perseidas', ca: 'Perseids', en: 'Perseids', fr: 'Perséides', de: 'Perseiden' } },
+      { id: 'ori', month: 9, day: 21, zhr: 20, names: { es: 'Oriónidas', ca: 'Oriònids', en: 'Orionids', fr: 'Orionides', de: 'Orioniden' } },
+      { id: 'leo', month: 10, day: 17, zhr: 15, names: { es: 'Leónidas', ca: 'Leònids', en: 'Leonids', fr: 'Léonides', de: 'Leoniden' } },
+      { id: 'gem', month: 11, day: 13, zhr: 120, names: { es: 'Gemínidas', ca: 'Gemínids', en: 'Geminids', fr: 'Géminides', de: 'Geminiden' } },
+    ];
     const startYear = now.getUTCFullYear();
+    for (let y = startYear; y <= startYear + 2; y += 1) {
+      for (const sh of meteorShowers) {
+        const dt = new Date(Date.UTC(y, sh.month, sh.day, 22, 0, 0));
+        if (dt.getTime() >= now.getTime() && dt.getTime() <= endMs) {
+          const shName = isEn
+            ? sh.names.en
+            : isCa
+              ? sh.names.ca
+              : isFr
+                ? sh.names.fr
+                : isDe
+                  ? sh.names.de
+                  : sh.names.es;
+          const title = `${shName} (~${sh.zhr}/h)`;
+          pushEvent(
+            `met-${sh.id}-${y}`,
+            dt,
+            240,
+            `☄️ ${title} — MoonWalker`,
+            `${title} · ${placeName}\n${generatedBy}`,
+          );
+        }
+      }
+    }
+
+    // 5. Equinoccios y Solsticios
     for (let y = startYear; y <= startYear + 2; y += 1) {
       const s = Astronomy.Seasons(y);
       const list: Array<[Date, string]> = [
-        [s.mar_equinox.date, isEn ? 'March Equinox' : 'Equinoccio de marzo'],
-        [s.jun_solstice.date, isEn ? 'June Solstice' : 'Solsticio de junio'],
-        [s.sep_equinox.date, isEn ? 'September Equinox' : 'Equinoccio de septiembre'],
-        [s.dec_solstice.date, isEn ? 'December Solstice' : 'Solsticio de diciembre'],
+        [s.mar_equinox.date, isEn ? 'March Equinox' : isCa ? 'Equinocci de març' : isFr ? 'Équinoxe de mars' : isDe ? 'März-Tagundnachtgleiche' : 'Equinoccio de marzo'],
+        [s.jun_solstice.date, isEn ? 'June Solstice' : isCa ? 'Solstici de juny' : isFr ? 'Solstice de juin' : isDe ? 'Junisonnenwende' : 'Solsticio de junio'],
+        [s.sep_equinox.date, isEn ? 'September Equinox' : isCa ? 'Equinocci de setembre' : isFr ? 'Équinoxe de septembre' : isDe ? 'September-Tagundnachtgleiche' : 'Equinoccio de septiembre'],
+        [s.dec_solstice.date, isEn ? 'December Solstice' : isCa ? 'Solstici de desembre' : isFr ? 'Solstice de décembre' : isDe ? 'Dezembersonnenwende' : 'Solsticio de diciembre'],
       ];
       for (const [dt, label] of list) {
         if (dt.getTime() >= now.getTime() && dt.getTime() <= endMs) {
-          pushEvent(`sea-${dt.getTime()}`, dt, 60, `✨ ${label} — MoonWalker`, `${label} (${placeName})`);
+          pushEvent(
+            `sea-${dt.getTime()}`,
+            dt,
+            60,
+            `✨ ${label} — MoonWalker`,
+            `${label} · ${placeName}\n${generatedBy}`,
+          );
         }
       }
     }

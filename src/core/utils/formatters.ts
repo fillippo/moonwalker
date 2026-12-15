@@ -1,6 +1,12 @@
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import type { AppLanguage } from '@/core/i18n/translations';
-import { openNativeCalendarEvent } from '@/core/native/moonWalkerNative';
+import {
+  openNativeCalendarEvent,
+  openNativeIcsFile,
+  requestNativeNotificationPermission,
+  scheduleNativeWalkReminders,
+  type NativeWalkReminderItem,
+} from '@/core/native/moonWalkerNative';
 import { azimuthToCardinal, formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
 import type { OptimalWindow, SavedLocation, UserSettings } from '@/domain/models';
 
@@ -258,6 +264,38 @@ export async function saveWalkToCalendar(
   options: CustomWalkIcsOptions,
 ): Promise<'native' | 'downloaded'> {
   const payload = buildCustomWalkCalendarPayload(options);
+  const lang = options.lang ?? getActiveLanguage();
+  const displayName = options.routeName?.trim() || options.location.name;
+  const startTimeStr = formatLocalTime(payload.startUtcMs, lang);
+  const nowMs = Date.now();
+
+  // En Android, Intent.ACTION_INSERT de CalendarContract no admite recordatorios personalizados;
+  // programamos además ambos avisos (día anterior + mismo día) como notificaciones nativas reales.
+  const nativeReminders: NativeWalkReminderItem[] = [];
+  if (options.alarmDayBefore) {
+    const trigger24h = payload.startUtcMs - 24 * 60 * 60_000;
+    if (trigger24h > nowMs + 15_000) {
+      nativeReminders.push({
+        triggerAtUtcMs: trigger24h,
+        title: `🌙 ${displayName} · 24h`,
+        body: `${displayName} · ${startTimeStr}${payload.description ? `\n${payload.description}` : ''}`,
+      });
+    }
+  }
+  if (typeof options.alarmSameDayMinutes === 'number' && options.alarmSameDayMinutes > 0) {
+    const triggerSameDay = payload.startUtcMs - Math.round(options.alarmSameDayMinutes) * 60_000;
+    if (triggerSameDay > nowMs + 15_000) {
+      nativeReminders.push({
+        triggerAtUtcMs: triggerSameDay,
+        title: `🥾 ${displayName} · ${formatDurationMinutes(options.alarmSameDayMinutes)}`,
+        body: `${displayName} · ${startTimeStr}${payload.description ? `\n${payload.description}` : ''}`,
+      });
+    }
+  }
+  if (nativeReminders.length > 0) {
+    await requestNativeNotificationPermission();
+    await scheduleNativeWalkReminders(nativeReminders);
+  }
 
   const openedNative = await openNativeCalendarEvent({
     title: payload.title,
@@ -312,4 +350,106 @@ export function downloadOptimalWindowIcs(
     alarmDayBefore: false,
     alarmSameDayMinutes: 60,
   });
+}
+
+export interface EphemerisIcsItem {
+  readonly id: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly utcMs: number;
+  readonly durationMinutes?: number;
+}
+
+/**
+ * Construye un calendario RFC 5545 `.ics` 100 % offline con los próximos 2 años de efemérides
+ * astronómicas (eclipses solares y lunares, superlunas, lluvias de estrellas y estaciones)
+ * sin exponer ninguna URL interna de servidor.
+ */
+export function buildEphemeridesTwoYearIcsContent(
+  location: SavedLocation,
+  items: readonly EphemerisIcsItem[],
+): string {
+  const toUtcIcs = (ms: number): string => {
+    const d = new Date(ms);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return (
+      d.getUTCFullYear() +
+      pad(d.getUTCMonth() + 1) +
+      pad(d.getUTCDate()) +
+      'T' +
+      pad(d.getUTCHours()) +
+      pad(d.getUTCMinutes()) +
+      pad(d.getUTCSeconds()) +
+      'Z'
+    );
+  };
+  const esc = (s: string) =>
+    s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+  const stamp = toUtcIcs(Date.now());
+  const calName = `MoonWalker · ${location.name}`;
+  const vevents = items.map((it) => {
+    const durMin = it.durationMinutes ?? 90;
+    const endMs = it.utcMs + durMin * 60_000;
+    const summary = `${it.label} — MoonWalker`;
+    const desc = `${it.label} (${it.detail}) · ${location.name}`;
+    return [
+      'BEGIN:VEVENT',
+      `UID:mw-ephem-${it.id.replace(/[^a-zA-Z0-9_-]/g, '')}@moonwalker.app`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${toUtcIcs(it.utcMs)}`,
+      `DTEND:${toUtcIcs(endMs)}`,
+      `SUMMARY:${esc(summary)}`,
+      `DESCRIPTION:${esc(desc)}`,
+      `LOCATION:${esc(location.name)}`,
+      'END:VEVENT',
+    ].join('\r\n');
+  });
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//MoonWalker//Ephemerides//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${esc(calName)}`,
+    ...vevents,
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}
+
+export async function downloadEphemeridesTwoYearIcs(
+  location: SavedLocation,
+  items: readonly EphemerisIcsItem[],
+): Promise<'native' | 'downloaded' | 'empty'> {
+  if (items.length === 0) return 'empty';
+  const ics = buildEphemeridesTwoYearIcsContent(location, items);
+  const slug = location.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 28);
+  const fileName = `moonwalker-efemerides-2a-${slug || 'local'}.ics`;
+
+  const openedNative = await openNativeIcsFile({
+    fileName,
+    icsContent: ics,
+    chooserTitle: `MoonWalker · ${location.name}`,
+  });
+  if (openedNative) {
+    return 'native';
+  }
+
+  if (typeof document === 'undefined') return 'empty';
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return 'downloaded';
 }

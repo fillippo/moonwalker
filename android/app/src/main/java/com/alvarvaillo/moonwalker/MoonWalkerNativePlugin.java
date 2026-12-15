@@ -2,6 +2,8 @@ package com.alvarvaillo.moonwalker;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -26,6 +28,7 @@ import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -36,10 +39,12 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
 
 @CapacitorPlugin(
     name = "MoonWalkerNative",
@@ -162,6 +167,21 @@ public class MoonWalkerNativePlugin extends Plugin {
             String body = call.getString("body", "");
             String signature = call.getString("signature", "");
             MoonWalkerWidgetHelper.syncEphemerisNotification(ctx, enabled, title, body, signature);
+        }
+        JSObject ret = new JSObject();
+        ret.put("synced", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void syncScoreAlertNotification(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+            String title = call.getString("title", "MoonWalker");
+            String body = call.getString("body", "");
+            String signature = call.getString("signature", "");
+            MoonWalkerWidgetHelper.syncScoreAlertNotification(ctx, enabled, title, body, signature);
         }
         JSObject ret = new JSObject();
         ret.put("synced", true);
@@ -328,6 +348,140 @@ public class MoonWalkerNativePlugin extends Plugin {
         } catch (Exception e) {
             ret.put("opened", false);
         }
+        call.resolve(ret);
+    }
+
+    /**
+     * Escribe un archivo .ics en caché y lo abre con FileProvider (text/calendar) para que
+     * Android ofrezca importarlo directamente en la app de calendario del usuario (Google Calendar,
+     * Samsung Calendar, Outlook, etc.) sin depender de descargas blob: ignoradas por WebView.
+     */
+    @PluginMethod
+    public void openIcsFile(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String rawName = call.getString("fileName", "moonwalker-calendar.ics");
+        String icsContent = call.getString("icsContent", "");
+        String chooserTitle = call.getString("chooserTitle", "MoonWalker");
+        if (icsContent == null || icsContent.trim().isEmpty()) {
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String safeName = (rawName != null ? rawName : "moonwalker-calendar.ics")
+            .replaceAll("[^a-zA-Z0-9._-]", "-");
+        if (!safeName.toLowerCase(Locale.US).endsWith(".ics")) {
+            safeName = safeName + ".ics";
+        }
+
+        try {
+            File outFile = new File(ctx.getCacheDir(), safeName);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(icsContent.getBytes(StandardCharsets.UTF_8));
+            }
+            Uri contentUri = FileProvider.getUriForFile(
+                ctx,
+                ctx.getPackageName() + ".fileprovider",
+                outFile
+            );
+
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(contentUri, "text/calendar");
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            if (viewIntent.resolveActivity(ctx.getPackageManager()) != null) {
+                Intent chooser = Intent.createChooser(viewIntent, chooserTitle);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(chooser);
+            } else {
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType("text/calendar");
+                sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                sendIntent.putExtra(Intent.EXTRA_SUBJECT, chooserTitle);
+                sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(sendIntent, chooserTitle);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(chooser);
+            }
+
+            ret.put("opened", true);
+        } catch (Exception e) {
+            ret.put("opened", false);
+        }
+        call.resolve(ret);
+    }
+
+    /**
+     * Programa uno o varios avisos locales nativos (día anterior + mismo día) con AlarmManager
+     * sin requerir SCHEDULE_EXACT_ALARM, garantizando que los recordatorios del modal de calendario
+     * suenen en Android aunque Intent.ACTION_INSERT no soporte alarmas personalizadas.
+     */
+    @PluginMethod
+    public void scheduleWalkReminders(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("scheduled", 0);
+            call.resolve(ret);
+            return;
+        }
+
+        AlarmManager alarmManager = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) {
+            ret.put("scheduled", 0);
+            call.resolve(ret);
+            return;
+        }
+
+        JSArray reminders = call.getArray("reminders");
+        if (reminders == null || reminders.length() == 0) {
+            ret.put("scheduled", 0);
+            call.resolve(ret);
+            return;
+        }
+
+        int scheduled = 0;
+        long nowMs = System.currentTimeMillis();
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+
+        for (int i = 0; i < reminders.length(); i++) {
+            try {
+                JSONObject item = reminders.getJSONObject(i);
+                long triggerAtMs = item.optLong("triggerAtUtcMs", 0L);
+                if (triggerAtMs <= nowMs + 15_000L) continue;
+
+                String title = item.optString("title", "MoonWalker");
+                String body = item.optString("body", "");
+                int reqCode = 4200 + (((title + "|" + triggerAtMs).hashCode() & 0x7fffffff) % 50000);
+
+                Intent intent = new Intent(ctx, MoonWalkerWalkReminderReceiver.class);
+                intent.putExtra(MoonWalkerWalkReminderReceiver.EXTRA_TITLE, title);
+                intent.putExtra(MoonWalkerWalkReminderReceiver.EXTRA_BODY, body);
+                intent.putExtra(MoonWalkerWalkReminderReceiver.EXTRA_NOTIF_ID, reqCode);
+
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, reqCode, intent, piFlags);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                }
+                scheduled += 1;
+            } catch (Exception ignored) {
+                // Ignorar elementos malformados sin abortar el resto
+            }
+        }
+
+        ret.put("scheduled", scheduled);
         call.resolve(ret);
     }
 

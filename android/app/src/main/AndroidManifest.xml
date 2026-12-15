@@ -79,6 +79,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_card_info" />
         </receiver>
+        <!-- Receptor de avisos locales programados para caminatas nocturnas -->
+        <receiver
+            android:name=".MoonWalkerWalkReminderReceiver"
+            android:exported="false" />
+
         <!-- Servicio silencioso de linterna por doble giro de muñeca (MoonWalker Pro) -->
         <service
             android:name=".MoonWalkerTorchGestureService"

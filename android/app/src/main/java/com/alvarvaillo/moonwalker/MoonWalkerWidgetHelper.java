@@ -33,6 +33,9 @@ public final class MoonWalkerWidgetHelper {
     private static final String EPHEMERIS_CHANNEL_ID = "moonwalker_ephemeris";
     private static final int EPHEMERIS_NOTIFICATION_ID = 4109;
     public static final String KEY_LAST_EPHEMERIS_SIG = "last_ephemeris_sig";
+    private static final String SCORE_ALERT_CHANNEL_ID = "moonwalker_score_alerts";
+    private static final int SCORE_ALERT_NOTIFICATION_ID = 4110;
+    public static final String KEY_LAST_SCORE_ALERT_SIG = "last_score_alert_sig";
 
     private MoonWalkerWidgetHelper() {}
 
@@ -231,6 +234,72 @@ public final class MoonWalkerWidgetHelper {
             nm.notify(EPHEMERIS_NOTIFICATION_ID, builder.build());
             if (signature != null && !signature.isEmpty()) {
                 prefs.edit().putString(KEY_LAST_EPHEMERIS_SIG, signature).apply();
+            }
+        } catch (SecurityException ignored) {
+            // Permiso denegado por el usuario
+        }
+    }
+
+    /**
+     * Muestra o cancela la alerta Pro cuando la noche de hoy/mañana alcanza el umbral de Score
+     * configurado en Ajustes. Deduplica por firma diaria para no repetir avisos idénticos.
+     */
+    public static void syncScoreAlertNotification(
+        Context context,
+        boolean enabled,
+        String title,
+        String body,
+        String signature
+    ) {
+        NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+        if (!enabled || body == null || body.trim().isEmpty()) {
+            nm.cancel(SCORE_ALERT_NOTIFICATION_ID);
+            return;
+        }
+
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return;
+        }
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String prevSig = prefs.getString(KEY_LAST_SCORE_ALERT_SIG, "");
+        if (signature != null && !signature.isEmpty() && signature.equals(prevSig)) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager sysNm = context.getSystemService(NotificationManager.class);
+            if (sysNm != null) {
+                NotificationChannel channel = new NotificationChannel(
+                    SCORE_ALERT_CHANNEL_ID,
+                    "MoonWalker Magic Night Alerts",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                channel.setDescription("Alerts when lunar walking score reaches your chosen threshold");
+                channel.setShowBadge(true);
+                sysNm.createNotificationChannel(channel);
+            }
+        }
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, SCORE_ALERT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_moonwalker)
+            .setContentTitle(title != null && !title.isEmpty() ? title : "MoonWalker")
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(buildLaunchPendingIntent(context));
+
+        try {
+            nm.notify(SCORE_ALERT_NOTIFICATION_ID, builder.build());
+            if (signature != null && !signature.isEmpty()) {
+                prefs.edit().putString(KEY_LAST_SCORE_ALERT_SIG, signature).apply();
             }
         } catch (SecurityException ignored) {
             // Permiso denegado por el usuario

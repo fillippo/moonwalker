@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
+import { getV20Strings } from '@/core/i18n/v20Strings';
 import { openNativeCalendarEvent, shareNativeWalkCard } from '@/core/native/moonWalkerNative';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
@@ -13,7 +14,10 @@ import {
   type UpcomingEphemerisHit,
 } from '@/core/utils/celestialEvents';
 import { buildWebcalEphemeridesUrl } from '@/core/utils/deepLink';
-import { triggerSubtleHaptic } from '@/core/utils/formatters';
+import {
+  downloadEphemeridesTwoYearIcs,
+  triggerSubtleHaptic,
+} from '@/core/utils/formatters';
 import { formatLocalTime, getActiveTimeZone } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -57,6 +61,7 @@ const SimulatorWaveIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
 export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }) => {
   const { lang, localeTag, t, v12 } = useI18n();
   const detailStrings = getEphemerisDetailStrings(lang);
+  const v20 = getV20Strings(lang);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
@@ -71,6 +76,8 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
     horizon: 2 | 5 | 10;
   }>({ filter: 'all', horizon: 5 });
   const [webcalToast, setWebcalToast] = useState(false);
+  const [liveCalModalOpen, setLiveCalModalOpen] = useState(false);
+  const [icsImportedToast, setIcsImportedToast] = useState(false);
   const [detailHit, setDetailHit] = useState<UpcomingEphemerisHit | null>(null);
 
   useEffect(() => {
@@ -144,19 +151,51 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
     }
   };
 
-  const handleSubscribeWebcal = () => {
+  const handleOpenLiveCalModal = () => {
     if (!isPro) {
       openPaywall('calendar');
       return;
     }
+    triggerSubtleHaptic();
+    setIcsImportedToast(false);
+    setLiveCalModalOpen(true);
+  };
+
+  const handleImportTwoYearIcs = async () => {
+    triggerSubtleHaptic();
+    const hits2y = searchUpcomingEphemerides({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      filter: 'all',
+      horizonYears: 2,
+      lang,
+      maxResults: 40,
+    });
+    const res = await downloadEphemeridesTwoYearIcs(
+      location,
+      hits2y.map((h) => ({
+        id: h.id,
+        label: h.label,
+        detail: h.detail,
+        utcMs: h.utcMs,
+        durationMinutes: h.kind === 'meteor' ? 240 : 90,
+      })),
+    );
+    if (res !== 'empty') {
+      setIcsImportedToast(true);
+      setTimeout(() => setIcsImportedToast(false), 3200);
+    }
+  };
+
+  const handleSubscribeWebcal = () => {
     triggerSubtleHaptic();
     const webcalUrl = buildWebcalEphemeridesUrl(location, lang, 'webcal');
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(webcalUrl).catch(() => {});
     }
     setWebcalToast(true);
-    setTimeout(() => setWebcalToast(false), 3000);
-    if (typeof window !== 'undefined') {
+    setTimeout(() => setWebcalToast(false), 3200);
+    if (typeof window !== 'undefined' && Capacitor.getPlatform() !== 'android') {
       window.location.href = webcalUrl;
     }
   };
@@ -320,7 +359,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0, marginLeft: 'auto' }}>
             <button
               type="button"
-              onClick={handleSubscribeWebcal}
+              onClick={handleOpenLiveCalModal}
               title={v12.webcalSubscribeBtn}
               style={{
                 display: 'inline-flex',
@@ -960,6 +999,122 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
                 <ChevronRight size={14} />
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal breve explicativo de Calendario Vivo (.ics sin URLs + webcal autoactualizable) */}
+      {liveCalModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={v20.liveCalModalTitle}
+          onClick={() => setLiveCalModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 94,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px 14px',
+            background: nightVision ? 'rgba(0, 0, 0, 0.94)' : 'rgba(3, 8, 22, 0.85)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '410px',
+              borderRadius: '22px',
+              padding: '16px',
+              background: nightVision
+                ? '#0A0102'
+                : 'linear-gradient(165deg, #132142 0%, #09132B 100%)',
+              border: '1.5px solid var(--mw-border-hero)',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.76)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '11px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                <CalendarPlus size={16} color="var(--mw-gold)" />
+                <h2 className="mw-display" style={{ margin: 0, fontSize: '15.5px', fontWeight: 800 }}>
+                  {v20.liveCalModalTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiveCalModalOpen(false)}
+                aria-label="Cerrar"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-secondary)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.45, color: 'var(--mw-text-primary)' }}>
+              {v20.liveCalModalDesc(location.name)}
+            </p>
+
+            <button
+              type="button"
+              onClick={handleImportTwoYearIcs}
+              style={{
+                width: '100%',
+                padding: '11px 12px',
+                borderRadius: '12px',
+                border: 'none',
+                background: 'var(--mw-gold)',
+                color: nightVision ? '#0B0102' : '#081229',
+                fontSize: '13px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <CalendarPlus size={14} />
+              <span>{icsImportedToast ? v20.liveCalImportDone : v20.liveCalImportIcsBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSubscribeWebcal}
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-gold)',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {webcalToast ? v12.webcalCopiedToast : v20.liveCalSubscribeBtn}
+            </button>
+
+            <p style={{ margin: 0, fontSize: '11px', lineHeight: 1.4, color: 'var(--mw-text-muted)' }}>
+              {v20.liveCalAndroidHint}
+            </p>
           </div>
         </div>
       )}

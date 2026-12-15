@@ -50,6 +50,14 @@ export interface V20Strings {
   readonly terrainAvgDemand: (gainM: number, km: number, avgPct: number) => string;
   readonly terrainCanopyNote: string;
   readonly cardTerrainBadge: string;
+
+  // Modal breve de Calendario Vivo de Efemérides
+  readonly liveCalModalTitle: string;
+  readonly liveCalModalDesc: (place: string) => string;
+  readonly liveCalImportIcsBtn: string;
+  readonly liveCalImportDone: string;
+  readonly liveCalSubscribeBtn: string;
+  readonly liveCalAndroidHint: string;
 }
 
 export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
@@ -136,6 +144,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Exigencia media: +${gainM} m en ${km} km (~${avgPct}% pendiente media).`,
     terrainCanopyNote: 'Cubierta arbórea orientativa por satélite (ESA WorldCover 10m) · lleva siempre frontal.',
     cardTerrainBadge: 'TERRENO Y BOSQUE',
+    liveCalModalTitle: 'Calendario vivo de efemérides',
+    liveCalModalDesc: (place) =>
+      `Incluye los próximos 2 años de eclipses solares locales, eclipses lunares, superlunas, lluvias de estrellas y estaciones para ${place}.`,
+    liveCalImportIcsBtn: 'Importar próximos 2 años (.ics)',
+    liveCalImportDone: 'Archivo .ics listo para abrir en tu calendario',
+    liveCalSubscribeBtn: 'Suscripción automática (webcal)',
+    liveCalAndroidHint:
+      'En iPhone/Mac se suscribe en 1 toque. En Android, Google Calendar no abre enlaces webcal desde el móvil: usa «Importar .ics» o pega el enlace copiado en Google Calendar web → Otros calendarios (+) → Desde URL.',
   },
   ca: {
     guideRowTitle: 'Guia d’iniciació nocturna',
@@ -220,6 +236,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Exigència mitjana: +${gainM} m en ${km} km (~${avgPct}% pendent mitjà).`,
     terrainCanopyNote: 'Coberta arbòria orientativa per satèl·lit (ESA WorldCover 10m) · porta sempre frontal.',
     cardTerrainBadge: 'TERRENY I BOSC',
+    liveCalModalTitle: 'Calendari viu d’efemèrides',
+    liveCalModalDesc: (place) =>
+      `Inclou els pròxims 2 anys d’eclipsis solars locals, eclipsis lunars, superllunes, pluges d’estrelles i estacions per a ${place}.`,
+    liveCalImportIcsBtn: 'Importar pròxims 2 anys (.ics)',
+    liveCalImportDone: 'Fitxer .ics llest per obrir al teu calendari',
+    liveCalSubscribeBtn: 'Subscripció automàtica (webcal)',
+    liveCalAndroidHint:
+      'A iPhone/Mac se subscriu en 1 toc. A Android, Google Calendar no obre webcal al mòbil: fes servir «Importar .ics» o enganxa l’enllaç copiat a Google Calendar web → Altres calendaris (+) → Des d’URL.',
   },
   en: {
     guideRowTitle: 'Night Hiking Starter Guide',
@@ -304,6 +328,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Avg effort: +${gainM} m over ${km} km (~${avgPct}% avg grade).`,
     terrainCanopyNote: 'Indicative satellite tree cover (ESA WorldCover 10m) · always carry a headlamp.',
     cardTerrainBadge: 'TERRAIN & CANOPY',
+    liveCalModalTitle: 'Live Ephemerides Calendar',
+    liveCalModalDesc: (place) =>
+      `Includes the next 2 years of local solar eclipses, lunar eclipses, supermoons, major meteor showers & seasons for ${place}.`,
+    liveCalImportIcsBtn: 'Import next 2 years (.ics)',
+    liveCalImportDone: '.ics file ready to open in your calendar app',
+    liveCalSubscribeBtn: 'Auto-updating subscription (webcal)',
+    liveCalAndroidHint:
+      'iPhone/Mac subscribes in 1 tap. On Android, Google Calendar mobile does not open webcal links directly: use "Import .ics" or paste the copied link in Google Calendar web → Other calendars (+) → From URL.',
   },
   fr: {
     guideRowTitle: 'Guide d’initiation nocturne',
@@ -388,6 +420,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Effort moyen : +${gainM} m sur ${km} km (~${avgPct}% pente moy.).`,
     terrainCanopyNote: 'Couvert forestier indicatif par satellite (ESA WorldCover 10m) · gardez une frontale.',
     cardTerrainBadge: 'TERRAIN & FORÊT',
+    liveCalModalTitle: 'Calendrier vivant d’éphémérides',
+    liveCalModalDesc: (place) =>
+      `Inclut 2 ans d’éclipses solaires locales, éclipses lunaires, super lunes, pluies d’étoiles filantes et saisons pour ${place}.`,
+    liveCalImportIcsBtn: 'Importer 2 ans (.ics)',
+    liveCalImportDone: 'Fichier .ics prêt pour votre calendrier',
+    liveCalSubscribeBtn: 'Abonnement automatique (webcal)',
+    liveCalAndroidHint:
+      'Sur iPhone/Mac : abonnement en 1 geste. Sur Android, utilisez « Importer .ics » ou collez le lien copié dans Google Agenda web → Autres agendas (+) → À partir de l’URL.',
   },
   de: {
     guideRowTitle: 'Einsteiger-Guide Nachtwandern',
@@ -472,6 +512,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Ø Anspruch: +${gainM} m auf ${km} km (~${avgPct}% Ø Steigung).`,
     terrainCanopyNote: 'Orientierende Satelliten-Baumdeckung (ESA WorldCover 10m) · Stirnlampe stets mitführen.',
     cardTerrainBadge: 'GELÄNDE & WALD',
+    liveCalModalTitle: 'Live-Ephemeriden-Kalender',
+    liveCalModalDesc: (place) =>
+      `Enthält 2 Jahre lokaler Sonnen- & Mondfinsternisse, Supermonde, Sternschnuppen und Jahreszeiten für ${place}.`,
+    liveCalImportIcsBtn: 'Nächste 2 Jahre importieren (.ics)',
+    liveCalImportDone: '.ics-Datei bereit für deine Kalender-App',
+    liveCalSubscribeBtn: 'Automatisches Abo (webcal)',
+    liveCalAndroidHint:
+      'Auf iPhone/Mac mit 1 Tipp abonnierbar. Unter Android nutze „.ics importieren“ oder füge den kopierten Link in Google Kalender Web → Weitere Kalender (+) → Per URL ein.',
   },
   no: {
     guideRowTitle: 'Nybegynnerguide for natturer',
@@ -556,6 +604,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `Snittbelastning: +${gainM} m på ${km} km (~${avgPct}% snitthelling).`,
     terrainCanopyNote: 'Veiledende satellitt-tredekke (ESA WorldCover 10m) · ha alltid hodelykt med.',
     cardTerrainBadge: 'TERRENG & SKOG',
+    liveCalModalTitle: 'Levende efemeridekalender',
+    liveCalModalDesc: (place) =>
+      `Inkluderer de neste 2 årene med sol- og måneformørkelser, supermåner, meteorsvermer og årstider for ${place}.`,
+    liveCalImportIcsBtn: 'Importer neste 2 år (.ics)',
+    liveCalImportDone: '.ics-fil klar for kalenderappen din',
+    liveCalSubscribeBtn: 'Automatisk abonnement (webcal)',
+    liveCalAndroidHint:
+      'iPhone/Mac abonnerer med 1 trykk. På Android: bruk «Importer .ics» eller lim inn den kopierte lenken i Google Kalender på nett → Andre kalendere (+) → Fra nettadresse.',
   },
   zh: {
     guideRowTitle: '夜间徒步入门指南',
@@ -610,6 +666,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `平均强度：${km} km 累计爬升 +${gainM} m（约 ${avgPct}% 均坡）。`,
     terrainCanopyNote: '基于 ESA WorldCover 10m 卫星林木数据估算 · 请始终携带头灯。',
     cardTerrainBadge: '地形与林区',
+    liveCalModalTitle: '实时天象日历',
+    liveCalModalDesc: (place) =>
+      `包含未来 2 年 ${place} 可见的日食、月食、超级月亮、主要流星雨及二分二至。`,
+    liveCalImportIcsBtn: '导入未来 2 年 (.ics)',
+    liveCalImportDone: '.ics 文件已生成，可直接在日历中打开',
+    liveCalSubscribeBtn: '自动同步订阅 (webcal)',
+    liveCalAndroidHint:
+      'iPhone/Mac 可一键订阅。Android 请点击“导入 .ics”，或在网页版 Google 日历 → 其他日历 (+) → 通过网址添加粘贴已复制的链接。',
   },
   ja: {
     guideRowTitle: 'ナイトハイク入門ガイド',
@@ -664,6 +728,14 @@ export const V20_STRINGS: Record<AppLanguage, V20Strings> = {
     terrainAvgDemand: (gainM, km, avgPct) => `平均負荷：${km} km / 獲得標高 +${gainM} m（平均約${avgPct}%）。`,
     terrainCanopyNote: '衛星データ（ESA WorldCover 10m）による目安 · 必ずライトを携行してください。',
     cardTerrainBadge: '地形・樹林',
+    liveCalModalTitle: 'ライブ天文カレンダー',
+    liveCalModalDesc: (place) =>
+      `${place} の今後2年間の日食・月食・スーパームーン・主要流星群・二十四節気を収録。`,
+    liveCalImportIcsBtn: '今後2年分をインポート (.ics)',
+    liveCalImportDone: '.ics ファイルを生成しました',
+    liveCalSubscribeBtn: '自動更新購読 (webcal)',
+    liveCalAndroidHint:
+      'iPhone/Mac はワンタップ購読可。Android は「.ics をインポート」を使うか、コピーされたURLを Google カレンダーWeb版 → 他のカレンダー(+) → URLで追加に貼り付けてください。',
   },
 };
 

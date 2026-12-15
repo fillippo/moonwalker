@@ -19,6 +19,12 @@ export interface MoonWalkerEphemerisNotificationPayload {
   readonly signature: string;
 }
 
+export interface NativeWalkReminderItem {
+  readonly triggerAtUtcMs: number;
+  readonly title: string;
+  readonly body: string;
+}
+
 export interface NativeLocationResult {
   readonly ok: boolean;
   readonly latitude?: number;
@@ -34,6 +40,7 @@ interface MoonWalkerNativePluginAPI {
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   syncLiveSurface(payload: MoonWalkerLiveSurfacePayload): Promise<{ synced: boolean }>;
   syncEphemerisNotification(payload: MoonWalkerEphemerisNotificationPayload): Promise<{ synced: boolean }>;
+  syncScoreAlertNotification(payload: MoonWalkerEphemerisNotificationPayload): Promise<{ synced: boolean }>;
   openBatterySettings(): Promise<{ opened: boolean }>;
   pinWidget(options: { type: 'compact' | 'card' }): Promise<{ supported: boolean; requested: boolean }>;
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
@@ -47,6 +54,14 @@ interface MoonWalkerNativePluginAPI {
     endUtcMs: number;
     chooserTitle?: string;
   }): Promise<{ opened: boolean }>;
+  openIcsFile(options: {
+    fileName: string;
+    icsContent: string;
+    chooserTitle?: string;
+  }): Promise<{ opened: boolean }>;
+  scheduleWalkReminders(options: {
+    reminders: readonly NativeWalkReminderItem[];
+  }): Promise<{ scheduled: number }>;
   setTorchGestureEnabled(options: { enabled: boolean; brightnessPercent?: number }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
   setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
   toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
@@ -127,6 +142,33 @@ export async function syncNativeWidgetsAndStatusBar(
 }
 
 const WEB_EPHEMERIS_SIG_KEY = 'mw_web_ephemeris_sig_v1';
+const WEB_SCORE_ALERT_SIG_KEY = 'mw_web_score_alert_sig_v1';
+
+export async function syncNativeScoreAlertNotification(
+  payload: MoonWalkerEphemerisNotificationPayload,
+): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await MoonWalkerNative.syncScoreAlertNotification(payload);
+    } catch {
+      // Silencioso si no hay soporte nativo
+    }
+    return;
+  }
+
+  if (!payload.enabled || !payload.body.trim() || typeof window === 'undefined' || !('Notification' in window)) {
+    return;
+  }
+  if (Notification.permission !== 'granted') return;
+  try {
+    const prev = window.localStorage.getItem(WEB_SCORE_ALERT_SIG_KEY);
+    if (prev === payload.signature) return;
+    new Notification(payload.title, { body: payload.body });
+    window.localStorage.setItem(WEB_SCORE_ALERT_SIG_KEY, payload.signature);
+  } catch {
+    // ignore
+  }
+}
 
 export async function syncNativeEphemerisNotification(
   payload: MoonWalkerEphemerisNotificationPayload,
@@ -223,6 +265,32 @@ export async function openNativeCalendarEvent(options: {
     return Boolean(res?.opened);
   } catch {
     return false;
+  }
+}
+
+export async function openNativeIcsFile(options: {
+  fileName: string;
+  icsContent: string;
+  chooserTitle?: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.openIcsFile(options);
+    return Boolean(res?.opened);
+  } catch {
+    return false;
+  }
+}
+
+export async function scheduleNativeWalkReminders(
+  reminders: readonly NativeWalkReminderItem[],
+): Promise<number> {
+  if (!Capacitor.isNativePlatform() || reminders.length === 0) return 0;
+  try {
+    const res = await MoonWalkerNative.scheduleWalkReminders({ reminders });
+    return typeof res?.scheduled === 'number' ? res.scheduled : 0;
+  } catch {
+    return 0;
   }
 }
 

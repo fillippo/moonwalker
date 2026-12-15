@@ -215,7 +215,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       ? formatLocalTime(forecast.events.moonsetUtcMs, lang)
       : '06:12';
     const meta = mid
-      ? `${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`
+      ? forecast?.hasRealWeatherForNight
+        ? `${mid.moon.illuminationPercent}% ${t.common.lightShort} · ${mid.weather.cloudsPercent}% ${t.common.cloudsShort} · ${formatTemperature(mid.weather.temperatureC, settings.temperatureUnit)}`
+        : `${mid.moon.illuminationPercent}% ${t.common.lightShort}`
       : `84% ${t.common.lightShort} · 10% ${t.common.cloudsShort}`;
     return { emoji, score, winRange, riseStr, setStr, meta };
   })();
@@ -231,14 +233,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       return;
     }
 
+    if (Capacitor.isNativePlatform()) {
+      const granted = await requestNativeNotificationPermission();
+      // En Android 13+, requestPermissions es asíncrono la primera vez: activamos el ajuste
+      // tras solicitar el permiso para que al aceptarlo empiece a avisar sin requerir segundo toque.
+      updateSettings({ notificationsEnabled: true });
+      setNotifFeedbackKey(granted ? 'alertsGranted' : null);
+      return;
+    }
+
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setNotifFeedbackKey('alertsUnsupported');
       return;
     }
 
     try {
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
+      const granted = await requestNativeNotificationPermission();
+      if (granted) {
         updateSettings({ notificationsEnabled: true });
         setNotifFeedbackKey('alertsGranted');
       } else {
@@ -830,7 +841,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             max={95}
             step={5}
             value={settings.notificationScoreThreshold}
-            onChange={(e) => updateSettings({ notificationScoreThreshold: Number(e.target.value) })}
+            onChange={(e) => {
+              if (!isPro) {
+                openPaywall('alerts');
+                return;
+              }
+              updateSettings({ notificationScoreThreshold: Number(e.target.value) });
+            }}
             aria-label={t.settings.alertsThreshold}
           />
         </div>
