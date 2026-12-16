@@ -1,36 +1,36 @@
 <es-ES>
-- Modo Rojo OLED inmersivo: oculta la barra blanca superior en la oscuridad (desliza desde arriba para ver hora/batería).
-- Nueva Guía de iniciación nocturna en Ajustes con 10 consejos prácticos de seguridad y visión nocturna.
-- Rutas Wikiloc y .gpx en 1 toque (Compartir → MoonWalker): análisis Pro de bosque y pendientes por 3 tercios en la tarjeta.
-- Nombres locales automáticos en rutas externas, confirmación antes de guardar favoritos y diseño adaptable para foldables.
+- Nuevo modo «Iniciar actividad» gratuito: fija el simulador en vivo, guarda migas de pan locales para regresar al inicio y añade herramientas opcionales de apoyo en Ajustes.
+- Brújula mejorada con aviso automático de calibración.
+- Calendario de efemérides con lluvias de estrellas e importación directa .ics en Android.
+- Mejoras en avisos de calendario, husos horarios por ciudad en Mis Lugares, alertas por umbral, cabeceras fijas y widgets siempre sincronizados con hoy.
 </es-ES>
 <ca>
-- Mode Vermell OLED immersiu: oculta la barra blanca superior per no enlluernar a les fosques (llisca des de dalt per veure hora/bateria).
-- Nova Guia d'iniciació nocturna a Ajustos amb 10 consells pràctics de seguretat i adaptació visual.
-- Rutes Wikiloc i .gpx en 1 toc (Compartir → MoonWalker): anàlisi Pro de bosc i pendents clau en 3 terços a la targeta compartida.
-- Geocodificació inversa de rutes externes, confirmació abans de desar a Els meus llocs i disseny plegable.
+- Nou mode «Iniciar activitat» gratuït: fixa el simulador en viu, desa molles de pa locals per tornar a l'inici i afegeix eines opcionals de suport a Ajustos.
+- Brúixola millorada amb avís automàtic de calibratge.
+- Calendari d'efemèrides amb pluges d'estels i importació directa .ics a Android.
+- Millores en recordatoris de calendari, fusos horaris per ciutat a Els meus llocs, alertes per llindar, capçaleres fixes i ginys sempre d'avui.
 </ca>
 <de-DE>
-- Immersiver OLED-Rotmodus: blendet die weiße Statusleiste im Dunkeln aus (von oben wischen für Uhrzeit/Akku).
-- Neuer Nachtwander-Leitfaden in den Einstellungen mit 10 Praxistipps für Sicherheit & Dunkeladaption.
-- Wikiloc- & .gpx-Routen mit 1 Tipp (Teilen → MoonWalker): Pro-Analyse von Baumdichte & Steigungen in 3 Abschnitten auf der Teilen-Karte.
-- Automatische Ortsnamen für externe Routen, Rückfrage vor dem Speichern & optimiertes Foldable-Layout.
+- Neuer kostenloser Modus „Aktivität starten“: schaltet den Simulator live, speichert lokale Brotkrumen für den Rückweg und bietet optionale Hilfsmittel in den Einstellungen.
+- Verbesserter Kompass mit automatischem Kalibrierungshinweis.
+- Ephemeriden-Kalender mit Sternschnuppen und direktem .ics-Import unter Android.
+- Verbesserte Kalender-Erinnerungen, Zeitzonen pro Ort in Meine Orte, Schwellenwert-Alarme, fixierte Kopfzeilen und Widgets immer für heute.
 </de-DE>
 <en-GB>
-- Immersive OLED Red Mode: hides the bright white status bar in darkness (swipe down from top to peek time/battery).
-- New Night Hiking Starter Guide in Settings with 10 practical field & dark-adaptation tips.
-- 1-tap Wikiloc & .gpx routes (Share → MoonWalker): Pro 3-segment tree canopy & steep slope analysis on shared cards.
-- Reverse geocoding for shared routes, save confirmation prompt for My Locations & adaptive foldable layouts.
+- New free "Start activity" mode: locks the simulator to live time, stores local return breadcrumbs and adds optional support tools in Settings.
+- Improved compass with automatic calibration notice.
+- Ephemerides calendar with meteor showers and direct .ics import on Android.
+- Improved calendar reminders, per-city time zones in My Locations, score threshold alerts, pinned headers and widgets always synced to today.
 </en-GB>
 <en-US>
-- Immersive OLED Red Mode: hides the bright white status bar in darkness (swipe down from top to peek time/battery).
-- New Night Hiking Starter Guide in Settings with 10 practical field & dark-adaptation tips.
-- 1-tap Wikiloc & .gpx routes (Share → MoonWalker): Pro 3-segment tree canopy & steep slope analysis on shared cards.
-- Reverse geocoding for shared routes, save confirmation prompt for My Locations & adaptive foldable layouts.
+- New free "Start activity" mode: locks the simulator to live time, stores local return breadcrumbs and adds optional support tools in Settings.
+- Improved compass with automatic calibration notice.
+- Ephemerides calendar with meteor showers and direct .ics import on Android.
+- Improved calendar reminders, per-city time zones in My Locations, score threshold alerts, pinned headers and widgets always synced to today.
 </en-US>
 <fr-FR>
-- Mode Rouge OLED immersif : masque la barre supérieure blanche dans le noir (glissez depuis le haut pour voir l'heure/batterie).
-- Nouveau Guide d'initiation nocturne dans Paramètres avec 10 conseils pratiques de sécurité et d'adaptation visuelle.
-- Itinéraires Wikiloc & .gpx en 1 geste (Partager → MoonWalker) : analyse Pro du couvert forestier et des pentes en 3 tiers sur la carte partagée.
-- Géocodage inversé des routes externes, confirmation avant ajout à Mes lieux et affichage pliable.
+- Nouveau mode gratuit « Démarrer l'activité » : simulateur en direct, fil d'Ariane local pour revenir au départ et outils d'appui optionnels dans Paramètres.
+- Boussole améliorée avec alerte automatique de calibrage.
+- Calendrier d'éphémérides avec pluies d'étoiles et import .ics direct sur Android.
+- Rappels de calendrier améliorés, fuseaux horaires par ville dans Mes lieux, alertes par seuil, en-têtes fixes et widgets synchronisés sur aujourd'hui.
 </fr-FR>

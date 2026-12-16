@@ -66,8 +66,12 @@ export interface V21Strings {
   readonly optInBody: string;
   readonly optInAccept: string;
   readonly optInCancel: string;
-  // Aviso extra breve para SafetyDisclaimer
+  // Aviso extra breve para SafetyDisclaimer y recordatorios contextuales al iniciar actividad
   readonly safetyExtraActivityNote: string;
+  readonly startNoticeDayTrial: string;
+  readonly startNoticeDayDiscover: string;
+  readonly startNoticeNightCaution: string;
+  readonly openSettingsShort: string;
 }
 
 const ES: V21Strings = {
@@ -133,10 +137,14 @@ const ES: V21Strings = {
   settingsModeFull: 'Completa',
   settingsModeCompanion: 'Compañero',
   optInTitle: 'Activar herramientas de apoyo',
-  optInBody: 'Esta función es orientativa y se basa en cartografía abierta (OpenStreetMap), satélite y GPS con margen de error. No detecta zanjas, desprendimientos ni pequeños taludes, ni garantiza seguridad en ruta. Debes conocer el camino de día y llevar siempre frontal.',
+  optInBody: 'Esta herramienta tiene como único fin servir de apoyo orientativo y no ofrece ninguna garantía de seguridad. Se basa en cartografía abierta (OpenStreetMap), satélite y GPS con margen de error, por lo que pueden faltar zanjas, desprendimientos o pequeños taludes. Te aconsejamos activarla al probar la ruta de día para comprobar qué advertencias aparecen —y sobre todo cuáles NO— antes de hacerla de noche.',
   optInAccept: 'Entendido, activar',
   optInCancel: 'Cancelar',
   safetyExtraActivityNote: 'Las herramientas de actividad (migas de pan y avisos de entorno opcionales) son únicamente de apoyo orientativo y no garantizan la seguridad sobre el terreno.',
+  startNoticeDayTrial: 'Prueba diurna: los avisos de apoyo están activos para que puedas comprobar qué advertencias aparecen (y cuáles no) antes de hacer la ruta de noche.',
+  startNoticeDayDiscover: 'En Ajustes puedes activar herramientas opcionales de apoyo orientativo (sin garantías) y probarlas de día en tu ruta.',
+  startNoticeNightCaution: 'Recuerda: esta ayuda orientativa no garantiza detectar todos los riesgos por falta de cobertura, margen GPS o cartografía incompleta. Conoce el terreno y lleva frontal.',
+  openSettingsShort: 'Ajustes',
 };
 
 const CA: V21Strings = {
@@ -202,10 +210,14 @@ const CA: V21Strings = {
   settingsModeFull: 'Completa',
   settingsModeCompanion: 'Company',
   optInTitle: 'Activar eines de suport',
-  optInBody: 'Aquesta funció és orientativa i es basa en cartografia oberta (OpenStreetMap), satèl·lit i GPS amb marge d’error. No detecta rases, despreniments ni petits talussos ni garanteix seguretat en ruta. Has de conèixer el camí de dia i portar sempre frontal.',
+  optInBody: 'Aquesta eina només té com a finalitat servir de suport orientatiu i no ofereix cap garantia de seguretat. Es basa en cartografia oberta (OpenStreetMap), satèl·lit i GPS amb marge d’error, i poden faltar rases, despreniments o petits talussos. T’aconsellem activar-la en provar la ruta de dia per veure quins avisos apareixen —i sobretot quins NO— abans de fer-la de nit.',
   optInAccept: 'Entès, activar',
   optInCancel: 'Cancel·lar',
   safetyExtraActivityNote: 'Les eines d’activitat (molles de pa i avisos d’entorn opcionals) són només de suport orientatiu i no garanteixen seguretat sobre el terreny.',
+  startNoticeDayTrial: 'Prova diürna: els avisos de suport estan actius perquè comprovis quines advertències apareixen (i quines no) abans de fer la ruta de nit.',
+  startNoticeDayDiscover: 'A Ajustos pots activar eines opcionals de suport orientatiu (sense garanties) i provar-les de dia a la ruta.',
+  startNoticeNightCaution: 'Recorda: aquesta ajuda orientativa no garanteix detectar tots els riscos per falta de cobertura, marge GPS o cartografia incompleta. Coneix el terreny i porta frontal.',
+  openSettingsShort: 'Ajustos',
 };
 
 const EN: V21Strings = {
@@ -271,10 +283,14 @@ const EN: V21Strings = {
   settingsModeFull: 'Full',
   settingsModeCompanion: 'Companion',
   optInTitle: 'Enable support tools',
-  optInBody: 'This feature is an orientation aid based on open map data (OpenStreetMap), satellite canopy and GPS with accuracy margin. It cannot detect ditches, rockfalls or small drop-offs and does not guarantee safety. Know the trail by day and always carry a headlamp.',
+  optInBody: 'This tool is meant strictly as an orientation aid and offers no safety guarantee. It relies on open maps (OpenStreetMap), satellite canopy and GPS with accuracy margin, so ditches, rockfalls or small drop-offs may be missing. We recommend enabling it when testing your route in daylight to see which alerts trigger — and especially which hazards do NOT — before walking it at night.',
   optInAccept: 'Understood, enable',
   optInCancel: 'Cancel',
   safetyExtraActivityNote: 'Activity tools (breadcrumbs and optional environment alerts) are orientation aids only and do not guarantee safety on the terrain.',
+  startNoticeDayTrial: 'Daylight test: support alerts are active so you can check which warnings trigger (and which do not) before walking this route at night.',
+  startNoticeDayDiscover: 'In Settings you can enable optional orientation support tools (no safety guarantee) and test them in daylight.',
+  startNoticeNightCaution: 'Reminder: this orientation aid does not guarantee detecting all hazards due to coverage gaps, GPS margin or incomplete maps. Know the terrain and carry a headlamp.',
+  openSettingsShort: 'Settings',
 };
 
 const FR: V21Strings = {
@@ -340,10 +356,14 @@ const FR: V21Strings = {
   settingsModeFull: 'Complète',
   settingsModeCompanion: 'Compagnon',
   optInTitle: 'Activer les outils d’appui',
-  optInBody: 'Aide indicative basée sur OpenStreetMap, satellite et GPS avec marge d’erreur. Ne détecte pas tous les obstacles et ne garantit pas la sécurité. Connaissez l’itinéraire de jour et portez une frontale.',
+  optInBody: 'Cet outil sert uniquement d’aide indicative et n’offre aucune garantie de sécurité. Basé sur OpenStreetMap, satellite et GPS avec marge d’erreur, il ne détecte pas tous les obstacles. Nous conseillons de l’activer lors d’un repérage de jour pour voir quels avis apparaissent — et surtout lesquels N’apparaissent PAS — avant de sortir de nuit.',
   optInAccept: 'Compris, activer',
   optInCancel: 'Annuler',
   safetyExtraActivityNote: 'Les outils d’activité (fil d’Ariane et alertes optionnelles) sont uniquement indicatifs et ne garantissent pas la sécurité sur le terrain.',
+  startNoticeDayTrial: 'Test de jour : les alertes d’appui sont actives pour vérifier quels avis apparaissent (et lesquels manquent) avant de faire le parcours de nuit.',
+  startNoticeDayDiscover: 'Dans Paramètres, vous pouvez activer des outils d’appui indicatifs (sans garantie) et les tester de jour.',
+  startNoticeNightCaution: 'Rappel : cette aide indicative ne garantit pas la détection de tous les risques (réseau, marge GPS, cartes incomplètes). Connaissez le terrain et portez une frontale.',
+  openSettingsShort: 'Paramètres',
 };
 
 const DE: V21Strings = {
@@ -409,10 +429,14 @@ const DE: V21Strings = {
   settingsModeFull: 'Voll',
   settingsModeCompanion: 'Begleiter',
   optInTitle: 'Hilfsmittel aktivieren',
-  optInBody: 'Nur eine Orientierungshilfe auf Basis von OpenStreetMap, Satellit und GPS mit Fehlermarge. Erkennt nicht alle Hindernisse und garantiert keine Sicherheit. Route bei Tag kennen und Stirnlampe tragen.',
+  optInBody: 'Dieses Werkzeug dient ausschließlich als unverbindliche Orientierungshilfe ohne Sicherheitsgarantie (OpenStreetMap, Satellit und GPS mit Fehlermarge). Wir empfehlen, es bei einer Tagestour auf der Strecke zu testen, um zu sehen, welche Hinweise erscheinen — und welche Gefahren NICHT erkannt werden — bevor du nachts gehst.',
   optInAccept: 'Verstanden, aktivieren',
   optInCancel: 'Abbrechen',
   safetyExtraActivityNote: 'Aktivitätsfunktionen (Brotkrumen und optionale Umfeld-Hinweise) sind reine Orientierungshilfen ohne Sicherheitsgarantie.',
+  startNoticeDayTrial: 'Tagestest: Umfeld-Hinweise sind aktiv, damit du vorab prüfen kannst, welche Warnungen erscheinen (und welche nicht) vor der Nachttour.',
+  startNoticeDayDiscover: 'In den Einstellungen kannst du optionale Orientierungshilfen (ohne Garantie) aktivieren und tagsüber testen.',
+  startNoticeNightCaution: 'Hinweis: Diese Orientierungshilfe garantiert keine Gefahrenerkennung (Netz, GPS-Ungenauigkeit, unvollständige Karten). Strecke kennen und Stirnlampe tragen.',
+  openSettingsShort: 'Einstellungen',
 };
 
 const NO: V21Strings = {
@@ -478,10 +502,14 @@ const NO: V21Strings = {
   settingsModeFull: 'Full',
   settingsModeCompanion: 'Følge',
   optInTitle: 'Aktiver støtteverktøy',
-  optInBody: 'Kun et hjelpemiddel basert på OpenStreetMap, satellitt og GPS med feilmargin. Oppdager ikke alle hindringer og gir ingen sikkerhetsgaranti. Kjenn ruten i dagslys og bruk hodelykt.',
+  optInBody: 'Dette er kun et veiledende hjelpemiddel uten sikkerhetsgaranti (OpenStreetMap, satellitt og GPS med feilmargin). Vi anbefaler å aktivere det når du tester ruten i dagslys, slik at du ser hvilke varsler som dukker opp — og særlig hvilke hindringer som IKKE vises — før du går om natten.',
   optInAccept: 'Forstått, aktiver',
   optInCancel: 'Avbryt',
   safetyExtraActivityNote: 'Aktivitetsverktøy (brødsmuler og valgfrie miljøvarsler) er kun orienteringsstøtte uten sikkerhetsgaranti.',
+  startNoticeDayTrial: 'Dagstest: støttevarsler er aktive slik at du kan se hvilke advarsler som vises (og ikke vises) før natturen.',
+  startNoticeDayDiscover: 'I Innstillinger kan du aktivere valgfrie støtteverktøy (uten garanti) og prøve dem i dagslys.',
+  startNoticeNightCaution: 'Husk: denne støtten garanterer ikke varsling av alle farer (dekning, GPS-margin, ufullstendige kart). Kjenn terrenget og bruk hodelykt.',
+  openSettingsShort: 'Innstillinger',
 };
 
 const ZH: V21Strings = {
@@ -548,10 +576,14 @@ const ZH: V21Strings = {
   settingsModeFull: '完整',
   settingsModeCompanion: '伴随',
   optInTitle: '启用辅助工具',
-  optInBody: '本功能基于开放地图（OpenStreetMap）、卫星植被和含误差的 GPS，仅供参考。无法识别沟渠、落石或小型陡坡，不保证行进安全。请务必白天熟悉路线并携带头灯。',
+  optInBody: '本工具仅供方向参考，不提供任何安全保证（基于 OpenStreetMap、卫星植被和含误差的 GPS，可能遗漏沟渠、落石或小型陡坡）。建议白天探路时开启测试，提前了解哪些提醒会出现、哪些障碍不会被提示，再进行夜间出行。',
   optInAccept: '明白并启用',
   optInCancel: '取消',
   safetyExtraActivityNote: '活动辅助工具（返程足迹与可选环境提醒）仅供参考，不构成实地安全保证。',
+  startNoticeDayTrial: '白天测试：辅助提醒已启用，可在夜行前先查看此路线会触发（以及不会触发）哪些提示。',
+  startNoticeDayDiscover: '可在「设置」中按需开启可选环境辅助工具（无安全保证），建议白天探路时先试用。',
+  startNoticeNightCaution: '提示：受信号、GPS 误差和地图完整度限制，本辅助不保证识别全部风险。请熟悉路况并携带头灯。',
+  openSettingsShort: '设置',
 };
 
 const JA: V21Strings = {
@@ -618,10 +650,14 @@ const JA: V21Strings = {
   settingsModeFull: 'フル',
   settingsModeCompanion: 'コンパニオン',
   optInTitle: '補助ツールを有効化',
-  optInBody: 'OpenStreetMap・衛星データ・誤差を含むGPSに基づく参考機能です。溝や落石、小さな段差は検知できず安全を保証しません。必ず昼間にルートを確認しヘッドライトを持参してください。',
+  optInBody: '本ツールは参考用の補助機能であり、安全を保証するものではありません（OpenStreetMap・衛星データ・誤差を含むGPSを使用するため、溝や落石、小さな段差は検知できない場合があります）。夜間に歩く前に、昼間の下見で有効化して「どの通知が出て、どの危険が出ないか」を事前に確認することをおすすめします。',
   optInAccept: '理解して有効化',
   optInCancel: 'キャンセル',
   safetyExtraActivityNote: 'アクティビティ補助機能（パンくず・任意の周囲通知）は参考用であり、現地での安全を保証しません。',
+  startNoticeDayTrial: '昼間テスト：補助アラートが有効です。夜間に歩く前に、このルートで出る通知・出ない危険を確認できます。',
+  startNoticeDayDiscover: '「設定」で任意の補助アラート（安全保証なし）を有効にし、昼間の下見で試すことができます。',
+  startNoticeNightCaution: 'ご注意：通信状況・GPS誤差・地図情報の不足により全リスクの検知は保証されません。ルートを確認し必ずライトを携行してください。',
+  openSettingsShort: '設定',
 };
 
 export const V21_STRINGS: Record<AppLanguage, V21Strings> = {

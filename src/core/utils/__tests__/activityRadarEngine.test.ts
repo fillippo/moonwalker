@@ -141,6 +141,39 @@ describe('Activity Radar Engine & Breadcrumbs (v1.2.0)', () => {
     for (const lang of Object.keys(V21_STRINGS) as Array<keyof typeof V21_STRINGS>) {
       expect(V21_STRINGS[lang].hazardLabel('cliff').length).toBeGreaterThan(2);
       expect(V21_STRINGS[lang].compassNeedsCal.length).toBeGreaterThan(5);
+      expect(V21_STRINGS[lang].startNoticeDayTrial.length).toBeGreaterThan(10);
+      expect(V21_STRINGS[lang].startNoticeNightCaution.length).toBeGreaterThan(10);
     }
+  });
+
+  it('al pulsar Regresar después de haber desandado un tramo, ignora el bucle desandado y apunta hacia el inicio', () => {
+    // Ruta lineal hacia el Norte: A(0) -> B(1) -> C(2) -> D(3) -> E(4)
+    // Luego el usuario da la vuelta SIN pulsar Regresar aún y graba F(5) encima de D y G(6) encima de C:
+    const breadcrumbs = [
+      { lat: 41.8700, lon: 2.2800, tsUtcMs: 1000 }, // 0: inicio (Sur)
+      { lat: 41.8706, lon: 2.2800, tsUtcMs: 2000 }, // 1: B (~66m N)
+      { lat: 41.8712, lon: 2.2800, tsUtcMs: 3000 }, // 2: C (~133m N)
+      { lat: 41.8718, lon: 2.2800, tsUtcMs: 4000 }, // 3: D (~200m N)
+      { lat: 41.8724, lon: 2.2800, tsUtcMs: 5000 }, // 4: E extremo (~266m N)
+      { lat: 41.8718, lon: 2.28005, tsUtcMs: 6000 }, // 5: F desandado en D
+      { lat: 41.8712, lon: 2.28005, tsUtcMs: 7000 }, // 6: G desandado en C
+    ];
+
+    // El usuario pulsa Regresar estando en C/G (41.8712):
+    // Debe engancharse al índice 2 (C) y apuntar al índice 1 (B, hacia el Sur ~180°), JAMÁS hacia F/E (Norte)!
+    const ev = evaluateActivityRadar({
+      gps: { lat: 41.8712, lon: 2.28005, accuracyM: 10, bearingDeg: 180, speedMs: 1, tsUtcMs: 8000 },
+      hazards: [],
+      canopyPoints: [],
+      breadcrumbs,
+      returningHome: true,
+      radarEnabled: false,
+      forestAlertsEnabled: false,
+    });
+
+    expect(ev.returnGuidance).not.toBeNull();
+    expect(ev.returnGuidance!.targetIndex).toBe(1); // B (hacia inicio 0), descartando D-E-F-G
+    expect(ev.returnGuidance!.bearingDeg).toBeGreaterThan(165);
+    expect(ev.returnGuidance!.bearingDeg).toBeLessThan(195); // ~180° Sur hacia casa
   });
 });

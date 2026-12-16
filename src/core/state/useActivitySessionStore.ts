@@ -70,6 +70,10 @@ function savePersistedActivity(slice: PersistedActivitySlice): void {
 export interface ActivitySessionState extends PersistedActivitySlice {
   radarOpen: boolean;
   openedFromAlert: boolean;
+  /** Índice más bajo alcanzado durante el modo Regresar (evita retroceder hacia el extremo de la ruta) */
+  returnFloorIdx: number | null;
+  /** Aviso contextual de inicio de actividad ('day_trial' | 'day_discover' | 'night_caution' | null) */
+  startNoticeKind: 'day_trial' | 'day_discover' | 'night_caution' | null;
   latestGps: LiveGpsFix | null;
   hazards: readonly HazardFeature[];
   canopyPoints: readonly CanopySamplePoint[];
@@ -81,9 +85,15 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   lastNotifiedAtUtcMs: number;
   torchActive: boolean;
 
-  startActivity: (mode: ActivityRunMode, openRadarImmediately?: boolean) => void;
+  startActivity: (
+    mode: ActivityRunMode,
+    openRadarImmediately?: boolean,
+    startNoticeKind?: 'day_trial' | 'day_discover' | 'night_caution' | null,
+  ) => void;
   stopActivity: () => void;
   toggleReturningHome: () => void;
+  setReturnFloorIdx: (idx: number | null) => void;
+  dismissStartNotice: () => void;
   openRadar: (fromAlert?: boolean) => void;
   minimizeRadarToApp: () => void;
   closeRadarAfterAck: () => void;
@@ -118,6 +128,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     ...initialPersisted,
     radarOpen: false,
     openedFromAlert: false,
+    returnFloorIdx: null,
+    startNoticeKind: null,
     latestGps: null,
     hazards: [],
     canopyPoints: [],
@@ -129,7 +141,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     lastNotifiedAtUtcMs: 0,
     torchActive: false,
 
-    startActivity: (mode, openRadarImmediately = false) => {
+    startActivity: (mode, openRadarImmediately = false, startNoticeKind = null) => {
       // Al iniciar una nueva actividad siempre se limpian las migas de pan anteriores
       set({
         active: true,
@@ -137,6 +149,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         startedAtUtcMs: Date.now(),
         breadcrumbs: [],
         returningHome: false,
+        returnFloorIdx: null,
+        startNoticeKind,
         radarOpen: openRadarImmediately,
         openedFromAlert: false,
         hazards: [],
@@ -157,6 +171,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         startedAtUtcMs: null,
         breadcrumbs: [],
         returningHome: false,
+        returnFloorIdx: null,
+        startNoticeKind: null,
         radarOpen: false,
         openedFromAlert: false,
         latestGps: null,
@@ -175,9 +191,26 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     toggleReturningHome: () => {
       const s = get();
       if (!s.active || s.mode !== 'full') return;
-      set({ returningHome: !s.returningHome, radarOpen: !s.returningHome ? true : s.radarOpen });
+      const nextReturning = !s.returningHome;
+      set({
+        returningHome: nextReturning,
+        returnFloorIdx: null,
+        radarOpen: nextReturning ? true : s.radarOpen,
+      });
       persist();
     },
+
+    setReturnFloorIdx: (idx) => {
+      set((state) => {
+        if (idx === null) return { returnFloorIdx: null };
+        if (state.returnFloorIdx === null || idx < state.returnFloorIdx) {
+          return { returnFloorIdx: idx };
+        }
+        return state;
+      });
+    },
+
+    dismissStartNotice: () => set({ startNoticeKind: null }),
 
     openRadar: (fromAlert = false) => {
       set({

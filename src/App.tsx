@@ -966,7 +966,24 @@ export const App: React.FC = () => {
   const launchActivitySession = useCallback(
     async (mode: ActivityRunMode) => {
       resetToToday();
-      useActivitySessionStore.getState().startActivity(mode, mode === 'companion');
+      const nowMs = Date.now();
+      const sunAltNow = getSunAltitudeDeg(nowMs, location.latitude, location.longitude);
+      const sunsetUtcMs = todayWidgetForecast.events.sunsetUtcMs;
+      const isDayMoreThan2hBeforeSunset =
+        sunAltNow > 0 &&
+        sunsetUtcMs !== null &&
+        sunsetUtcMs - nowMs > 2 * 60 * 60_000;
+
+      const startNoticeKind: 'day_trial' | 'day_discover' | 'night_caution' =
+        isDayMoreThan2hBeforeSunset
+          ? settings.activitySupportRadarEnabled
+            ? 'day_trial'
+            : 'day_discover'
+          : 'night_caution';
+
+      useActivitySessionStore
+        .getState()
+        .startActivity(mode, mode === 'companion', startNoticeKind);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('mw-lock-simulator-now'));
       }
@@ -1010,6 +1027,7 @@ export const App: React.FC = () => {
       linkedRoute?.sampledCoords,
       location.latitude,
       location.longitude,
+      todayWidgetForecast.events.sunsetUtcMs,
     ],
   );
 
@@ -1156,6 +1174,7 @@ export const App: React.FC = () => {
   // Evaluar proximidad del radar en cada fix GPS + disparar tarjeta Heads-Up si estamos en segundo plano
   useEffect(() => {
     if (!activityActive || !activityLatestGps) return;
+    const st = useActivitySessionStore.getState();
     const ev = evaluateActivityRadar({
       gps: activityLatestGps,
       hazards: activityHazards,
@@ -1163,12 +1182,15 @@ export const App: React.FC = () => {
       gpxTrackCoords: linkedRoute?.sampledCoords,
       breadcrumbs: activityBreadcrumbs,
       returningHome: activityReturningHome,
+      returnFloorIdx: st.returnFloorIdx,
       radarEnabled: settings.activitySupportRadarEnabled,
       forestAlertsEnabled: settings.activityForestAlertsEnabled,
       mutedUntilByKind: activityMutedUntilByKind,
     });
-    const st = useActivitySessionStore.getState();
     st.setEvaluation(ev);
+    if (ev.returnGuidance) {
+      st.setReturnFloorIdx(ev.returnGuidance.targetIndex);
+    }
 
     const alert = ev.primaryAlert;
     if (!alert) {

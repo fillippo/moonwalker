@@ -63,6 +63,8 @@ export interface ActiveHazardHit {
 }
 
 export interface ReturnBreadcrumbGuidance {
+  /** Índice objetivo en el array de migas de pan (0 = punto de inicio) */
+  readonly targetIndex: number;
   /** Siguiente miga de pan objetivo hacia atrás */
   readonly targetLat: number;
   readonly targetLon: number;
@@ -240,6 +242,8 @@ export function evaluateActivityRadar(params: {
   readonly gpxTrackCoords?: readonly (readonly [number, number])[];
   readonly breadcrumbs: readonly ActivityBreadcrumb[];
   readonly returningHome: boolean;
+  /** Índice máximo permitido en modo Regresar (monótono decreciente hacia 0 para nunca retroceder) */
+  readonly returnFloorIdx?: number | null;
   readonly radarEnabled: boolean;
   readonly forestAlertsEnabled: boolean;
   readonly mutedUntilByKind?: Readonly<Partial<Record<HazardCategory, number>>>;
@@ -252,6 +256,7 @@ export function evaluateActivityRadar(params: {
     gpxTrackCoords,
     breadcrumbs,
     returningHome,
+    returnFloorIdx = null,
     radarEnabled,
     forestAlertsEnabled,
     mutedUntilByKind = {},
@@ -261,23 +266,45 @@ export function evaluateActivityRadar(params: {
   const accuracyM = Math.max(0, Math.round(gps.accuracyM));
   const gpsWeak = accuracyM > MAX_RELIABLE_GPS_ACCURACY_M;
 
-  // 1) Guía invertida de migas de pan ("Regresar")
+  // 1) Guía invertida de migas de pan ("Regresar"):
+  //    - Entre todas las migas cercanas (≤ 45 m), elige siempre el índice MÁS BAJO (más próximo al inicio 0),
+  //      ignorando automáticamente cualquier bucle que el usuario ya hubiera desandado antes de pulsar "Regresar".
+  //    - Respeta `returnFloorIdx` para avanzar siempre hacia el origen sin retroceder.
   let returnGuidance: ReturnBreadcrumbGuidance | null = null;
   if (returningHome && breadcrumbs.length > 0) {
-    // Encuentra la miga más cercana a la que volver, avanzando hacia el índice 0 (punto de partida)
-    let targetIdx = breadcrumbs.length - 1;
-    let bestDist = Infinity;
-    for (let i = 0; i < breadcrumbs.length; i += 1) {
+    const searchMaxIdx =
+      typeof returnFloorIdx === 'number'
+        ? Math.max(0, Math.min(returnFloorIdx, breadcrumbs.length - 1))
+        : breadcrumbs.length - 1;
+
+    const NEAR_SNAP_RADIUS_M = Math.max(45, Math.min(70, accuracyM + 30));
+    let earliestNearIdx: number | null = null;
+    let closestIdx = searchMaxIdx;
+    let closestDist = Infinity;
+
+    for (let i = 0; i <= searchMaxIdx; i += 1) {
       const d = haversineMeters(gps.lat, gps.lon, breadcrumbs[i].lat, breadcrumbs[i].lon);
-      if (d < bestDist) {
-        bestDist = d;
-        targetIdx = i;
+      if (d <= NEAR_SNAP_RADIUS_M && earliestNearIdx === null) {
+        earliestNearIdx = i;
+      }
+      if (d < closestDist) {
+        closestDist = d;
+        closestIdx = i;
       }
     }
-    // Si ya estamos muy cerca (< 20 m) de esa miga y no es el origen, apuntamos a la anterior hacia el inicio
-    if (bestDist < 20 && targetIdx > 0) {
+
+    let targetIdx = earliestNearIdx !== null ? earliestNearIdx : closestIdx;
+    const distToSelected = haversineMeters(
+      gps.lat,
+      gps.lon,
+      breadcrumbs[targetIdx].lat,
+      breadcrumbs[targetIdx].lon,
+    );
+    // Si ya estamos prácticamente encima (< 22 m) de esa miga y no es el origen, apuntar a la anterior hacia casa
+    if (distToSelected < 22 && targetIdx > 0) {
       targetIdx -= 1;
     }
+
     const target = breadcrumbs[targetIdx];
     const distToNext = Math.round(haversineMeters(gps.lat, gps.lon, target.lat, target.lon));
     let remainingPath = distToNext;
@@ -291,6 +318,7 @@ export function evaluateActivityRadar(params: {
     }
     const distToStart = haversineMeters(gps.lat, gps.lon, breadcrumbs[0].lat, breadcrumbs[0].lon);
     returnGuidance = {
+      targetIndex: targetIdx,
       targetLat: target.lat,
       targetLon: target.lon,
       bearingDeg: bearingDegrees(gps.lat, gps.lon, target.lat, target.lon),

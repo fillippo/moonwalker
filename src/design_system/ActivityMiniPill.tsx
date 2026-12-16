@@ -1,8 +1,9 @@
 import React from 'react';
-import { Compass, RotateCcw } from 'lucide-react';
+import { Compass, RotateCcw, Settings, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { computeBreadcrumbsLengthM } from '@/core/utils/activityRadarEngine';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
@@ -38,10 +39,22 @@ export const ActivityMiniPill: React.FC = () => {
   const returningHome = useActivitySessionStore((s) => s.returningHome);
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
   const evaluation = useActivitySessionStore((s) => s.evaluation);
+  const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
+  const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const openRadar = useActivitySessionStore((s) => s.openRadar);
   const toggleReturningHome = useActivitySessionStore((s) => s.toggleReturningHome);
+  const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
 
   if (!active || radarOpen) return null;
+
+  const startNoticeText =
+    startNoticeKind === 'day_trial'
+      ? v21.startNoticeDayTrial
+      : startNoticeKind === 'day_discover'
+        ? v21.startNoticeDayDiscover
+        : startNoticeKind === 'night_caution'
+          ? v21.startNoticeNightCaution
+          : null;
 
   const alert = evaluation?.primaryAlert ?? null;
   const walkedM = computeBreadcrumbsLengthM(breadcrumbs);
@@ -67,20 +80,20 @@ export const ActivityMiniPill: React.FC = () => {
       : '1px solid rgba(74, 222, 128, 0.42)';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '8px',
-        padding: '6px 10px',
-        borderRadius: '14px',
-        background: bg,
-        border,
-        marginBottom: '8px',
-        boxShadow: nightVision ? 'none' : '0 6px 18px rgba(0, 0, 0, 0.35)',
-      }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '6px 10px',
+          borderRadius: '14px',
+          background: bg,
+          border,
+          boxShadow: nightVision ? 'none' : '0 6px 18px rgba(0, 0, 0, 0.35)',
+        }}
+      >
       <button
         type="button"
         onClick={() => {
@@ -207,6 +220,78 @@ export const ActivityMiniPill: React.FC = () => {
           <span>{v21.radarOpenBtn}</span>
         </button>
       </div>
+      </div>
+
+      {/* Recordatorio contextual al iniciar actividad (prueba diurna >2h o cautela nocturna) */}
+      {startNoticeText && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '7px 10px',
+            borderRadius: '12px',
+            background: nightVision ? 'rgba(18, 3, 5, 0.94)' : 'rgba(13, 24, 48, 0.92)',
+            border: nightVision
+              ? '1px solid rgba(224, 72, 62, 0.36)'
+              : '1px solid rgba(247, 210, 106, 0.3)',
+            fontSize: '11px',
+            lineHeight: 1.38,
+            color: 'var(--mw-text-primary)',
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            {startNoticeKind === 'night_caution' ? '🌙 ' : startNoticeKind === 'day_trial' ? '☀️ ' : '💡 '}
+            {startNoticeText}
+          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+            {startNoticeKind === 'day_discover' && (
+              <button
+                type="button"
+                onClick={() => {
+                  dismissStartNotice();
+                  setActiveTab('settings');
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '3px 8px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Settings size={10} />
+                <span>{v21.openSettingsShort}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={dismissStartNotice}
+              aria-label="Cerrar"
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '9999px',
+                border: 'none',
+                background: 'rgba(255,255,255,0.08)',
+                color: 'var(--mw-text-secondary)',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

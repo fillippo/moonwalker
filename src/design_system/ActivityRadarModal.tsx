@@ -87,12 +87,15 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const v21 = getV21Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
 
   const active = useActivitySessionStore((s) => s.active);
   const mode = useActivitySessionStore((s) => s.mode);
   const radarOpen = useActivitySessionStore((s) => s.radarOpen);
   const openedFromAlert = useActivitySessionStore((s) => s.openedFromAlert);
   const returningHome = useActivitySessionStore((s) => s.returningHome);
+  const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
+  const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
   const latestGps = useActivitySessionStore((s) => s.latestGps);
   const hazardsOffline = useActivitySessionStore((s) => s.hazardsOffline);
@@ -362,6 +365,76 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             {currentIlluminationPercent}%
           </span>
         </div>
+
+        {/* Recordatorio contextual al iniciar (prueba diurna >2h o cautela nocturna) */}
+        {startNoticeKind && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: '12px',
+              background: isRed ? '#120204' : 'rgba(247, 210, 106, 0.1)',
+              border: isRed
+                ? '1px solid rgba(224, 72, 62, 0.36)'
+                : '1px solid rgba(247, 210, 106, 0.32)',
+              fontSize: '11.5px',
+              lineHeight: 1.38,
+            }}
+          >
+            <span style={{ flex: 1 }}>
+              {startNoticeKind === 'night_caution'
+                ? `🌙 ${v21.startNoticeNightCaution}`
+                : startNoticeKind === 'day_trial'
+                  ? `☀️ ${v21.startNoticeDayTrial}`
+                  : `💡 ${v21.startNoticeDayDiscover}`}
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+              {startNoticeKind === 'day_discover' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissStartNotice();
+                    minimizeRadarToApp();
+                    setActiveTab('settings');
+                  }}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: '9999px',
+                    border: 'none',
+                    background: goldCol,
+                    color: isRed ? '#0b0102' : '#081229',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {v21.openSettingsShort}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissStartNotice}
+                aria-label="Cerrar"
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: '9999px',
+                  border: 'none',
+                  background: isRed ? '#1e0407' : 'rgba(255,255,255,0.1)',
+                  color: 'inherit',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Aviso de cuenta atrás al despejarse el peligro si se abrió desde otra app */}
         {autoReturnSec !== null && (
