@@ -139,6 +139,29 @@ function getMoonEquatorialCoords(d: number): EquatorialCoords & { distKm: number
   };
 }
 
+/** Posición solar topocéntrica aparente (altitud con refracción + azimut geográfico 0=N, 90=E, 180=S, 270=O) */
+export function getSunPosition(
+  utcMs: number,
+  latitudeDeg: number,
+  longitudeDeg: number,
+): {
+  altitudeDeg: number;
+  azimuthDeg: number;
+} {
+  const d = toDaysSinceJ2000(utcMs);
+  const lw = -longitudeDeg * RAD;
+  const phi = latitudeDeg * RAD;
+  const sun = getSunEquatorialCoords(d);
+  const H = siderealTime(d, lw) - sun.ra;
+  const hGeo = altitudeRad(H, phi, sun.dec);
+  const hApparent = hGeo > -2 * RAD ? hGeo + astroRefractionRad(hGeo) : hGeo;
+  const azRad = azimuthFromSouthRad(H, phi, sun.dec) + Math.PI;
+  return {
+    altitudeDeg: hApparent * DEG,
+    azimuthDeg: normalizeDegrees(azRad * DEG),
+  };
+}
+
 /** Altitud solar topocéntrica en grados (UTC strict) */
 export function getSunAltitudeDeg(
   utcMs: number,

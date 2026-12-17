@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BellPlus,
   BookMarked,
   CalendarDays,
@@ -36,6 +37,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import {
   formatCacheAgeBadge,
@@ -89,6 +91,7 @@ import {
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
+import { getSolarProximitySafetyForEvaluation } from '@/core/utils/solarProximitySafety';
 import {
   formatAltitudeDeg,
   formatAzimuth,
@@ -160,6 +163,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const v18 = getV18Strings(lang);
   const v19 = getV19Strings(lang);
   const v21 = getV21Strings(lang);
+  const solarSafety = getSolarSafetyStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
@@ -1116,6 +1120,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     (currentSolarEclipseState.stage === 'partial' ||
       currentSolarEclipseState.stage === 'annular' ||
       currentSolarEclipseState.stage === 'total');
+  const currentSolarProximity = useMemo(
+    () =>
+      getSolarProximitySafetyForEvaluation(
+        current,
+        location.latitude,
+        location.longitude,
+        currentSolarEclipseState,
+      ),
+    [current, location.latitude, location.longitude, currentSolarEclipseState],
+  );
 
   // Fotometría natural continua (Luna + estrellas + crepúsculo) y dirección solar (amanecer vs anochecer)
   const currentNaturalLight = calculateNaturalNightLight(
@@ -2550,7 +2564,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               color: 'inherit',
             }}
           >
-            <div style={{ marginTop: '-2px', marginBottom: '2px', maxWidth: '100%', display: 'flex', justifyContent: 'center' }}>
+            <div
+              style={{
+                position: 'relative',
+                marginTop: '-2px',
+                marginBottom: '2px',
+                maxWidth: '100%',
+                display: 'inline-flex',
+                justifyContent: 'center',
+              }}
+            >
               <RealisticMoonWidget
                 phase={current.moon.phase}
                 visualTiltRad={current.moon.position.visualTiltRad}
@@ -2569,8 +2592,68 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 weatherSeverity={current.weather.hasRealWeather === false ? 'clear' : current.weather.severity}
                 eclipseState={currentEclipseState}
                 solarEclipseState={currentSolarEclipseState}
+                solarProximity={currentSolarProximity}
                 size={88}
               />
+              {currentSolarProximity.level !== 'safe' && (() => {
+                const isDanger = currentSolarProximity.level === 'danger';
+                const isTotality = currentSolarProximity.level === 'eclipse_totality';
+                const sepLabel =
+                  currentSolarProximity.separationDeg < 1
+                    ? '<1°'
+                    : currentSolarProximity.separationDeg < 10
+                      ? `${currentSolarProximity.separationDeg.toFixed(1)}°`
+                      : `${Math.round(currentSolarProximity.separationDeg)}°`;
+                const badgeTitle = isDanger
+                  ? solarSafety.badgeDangerTitle
+                  : isTotality
+                    ? solarSafety.badgeTotalityTitle
+                    : solarSafety.badgeCautionTitle;
+                return (
+                  <span
+                    className={isDanger ? 'mw-tabular mw-solar-danger-pulse' : 'mw-tabular'}
+                    title={badgeTitle}
+                    aria-label={badgeTitle}
+                    style={{
+                      position: 'absolute',
+                      top: '5px',
+                      right: '6px',
+                      pointerEvents: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      padding: '2px 5px',
+                      borderRadius: '6px',
+                      fontSize: '9.5px',
+                      fontWeight: 800,
+                      lineHeight: 1.1,
+                      letterSpacing: '0.01em',
+                      background: isDanger
+                        ? nightVision
+                          ? 'rgba(176, 26, 26, 0.94)'
+                          : 'rgba(220, 38, 38, 0.92)'
+                        : isTotality
+                          ? nightVision
+                            ? 'rgba(136, 36, 24, 0.90)'
+                            : 'rgba(180, 120, 18, 0.90)'
+                          : nightVision
+                            ? 'rgba(128, 32, 22, 0.90)'
+                            : 'rgba(217, 119, 6, 0.88)',
+                      border: isDanger
+                        ? nightVision
+                          ? '1px solid rgba(248, 113, 113, 0.72)'
+                          : '1px solid rgba(254, 202, 202, 0.72)'
+                        : nightVision
+                          ? '1px solid rgba(224, 72, 62, 0.55)'
+                          : '1px solid rgba(253, 230, 138, 0.6)',
+                      color: nightVision ? '#FCA5A5' : '#FFFDF7',
+                    }}
+                  >
+                    {isDanger && <AlertTriangle size={9} strokeWidth={2.6} />}
+                    <span>{isTotality ? '☀ 100%' : `☀ ${sepLabel}`}</span>
+                  </span>
+                );
+              })()}
             </div>
             <span
               className="mw-tabular"
@@ -3536,6 +3619,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               )}
 
+              {isCompassActive && currentSolarProximity.level === 'danger' && (
+                <div
+                  className="mw-tabular mw-solar-danger-pulse"
+                  role="alert"
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: nightVision ? '#FCA5A5' : '#FEE2E2',
+                    background: nightVision
+                      ? 'rgba(180, 28, 28, 0.24)'
+                      : 'rgba(220, 38, 38, 0.18)',
+                    border: nightVision
+                      ? '1px solid rgba(239, 68, 68, 0.52)'
+                      : '1px solid rgba(248, 113, 113, 0.48)',
+                    borderRadius: '10px',
+                    padding: '6px 9px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    textAlign: 'center',
+                  }}
+                >
+                  <AlertTriangle size={13} style={{ flexShrink: 0 }} />
+                  <span>
+                    {solarSafety.compassDangerBanner(
+                      currentSolarProximity.separationDeg < 1
+                        ? '<1'
+                        : currentSolarProximity.separationDeg.toFixed(1),
+                    )}
+                  </span>
+                </div>
+              )}
+
               {isCompactActivateOnly ? (
                 <button
                   type="button"
@@ -4354,6 +4471,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         evaluation={current}
         eclipseState={currentEclipseState}
         solarEclipseState={currentSolarEclipseState}
+        solarProximity={currentSolarProximity}
         locationName={location.name}
         temperatureUnit={settings.temperatureUnit}
         windUnit={settings.windUnit}

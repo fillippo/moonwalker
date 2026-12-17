@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import {
+  AlertTriangle,
   Cloud,
   Compass,
   Droplets,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
@@ -27,6 +29,7 @@ import type {
   LunarEclipseVisualState,
   SolarEclipseVisualState,
 } from '@/core/utils/celestialEvents';
+import type { SolarProximityAssessment } from '@/core/utils/solarProximitySafety';
 import {
   calculateFeelsLikeC,
   formatTemperature,
@@ -46,6 +49,7 @@ export interface MoonHeroZoomModalProps {
   readonly evaluation: HourlyMoonEvaluation;
   readonly eclipseState: LunarEclipseVisualState;
   readonly solarEclipseState?: SolarEclipseVisualState | null;
+  readonly solarProximity?: SolarProximityAssessment | null;
   readonly locationName: string;
   readonly temperatureUnit: UserSettings['temperatureUnit'];
   readonly windUnit: UserSettings['windUnit'];
@@ -63,6 +67,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   evaluation,
   eclipseState,
   solarEclipseState = null,
+  solarProximity = null,
   locationName,
   temperatureUnit,
   windUnit,
@@ -73,6 +78,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v19 = getV19Strings(lang);
+  const solarSafety = getSolarSafetyStrings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   useEffect(() => {
@@ -258,10 +264,11 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
         >
           <div
             style={{
+              position: 'relative',
               marginTop: '0px',
               marginBottom: '2px',
               maxWidth: '100%',
-              display: 'flex',
+              display: 'inline-flex',
               justifyContent: 'center',
             }}
           >
@@ -283,8 +290,60 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               weatherSeverity={hasRealWeather ? weather.severity : 'clear'}
               eclipseState={eclipseState}
               solarEclipseState={solarEclipseState}
+              solarProximity={solarProximity}
               size={176}
             />
+            {solarProximity && solarProximity.level !== 'safe' && (() => {
+              const isDanger = solarProximity.level === 'danger';
+              const isTotality = solarProximity.level === 'eclipse_totality';
+              const sepLabel =
+                solarProximity.separationDeg < 1
+                  ? '<1°'
+                  : solarProximity.separationDeg < 10
+                    ? `${solarProximity.separationDeg.toFixed(1)}°`
+                    : `${Math.round(solarProximity.separationDeg)}°`;
+              return (
+                <span
+                  className={isDanger ? 'mw-tabular mw-solar-danger-pulse' : 'mw-tabular'}
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    right: '10px',
+                    pointerEvents: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 7px',
+                    borderRadius: '7px',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    lineHeight: 1.15,
+                    background: isDanger
+                      ? nightVision
+                        ? 'rgba(176, 26, 26, 0.94)'
+                        : 'rgba(220, 38, 38, 0.92)'
+                      : isTotality
+                        ? nightVision
+                          ? 'rgba(136, 36, 24, 0.90)'
+                          : 'rgba(180, 120, 18, 0.90)'
+                        : nightVision
+                          ? 'rgba(128, 32, 22, 0.90)'
+                          : 'rgba(217, 119, 6, 0.88)',
+                    border: isDanger
+                      ? nightVision
+                        ? '1px solid rgba(248, 113, 113, 0.72)'
+                        : '1px solid rgba(254, 202, 202, 0.72)'
+                      : nightVision
+                        ? '1px solid rgba(224, 72, 62, 0.55)'
+                        : '1px solid rgba(253, 230, 138, 0.6)',
+                    color: nightVision ? '#FCA5A5' : '#FFFDF7',
+                  }}
+                >
+                  {isDanger && <AlertTriangle size={10} strokeWidth={2.6} />}
+                  <span>{isTotality ? '☀ 100%' : `☀ ${sepLabel}`}</span>
+                </span>
+              );
+            })()}
           </div>
 
           <h2
@@ -408,6 +467,113 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
         </div>
 
         <div className="mw-moon-hero-details">
+        {solarProximity && solarProximity.level !== 'safe' && (() => {
+          const isDanger = solarProximity.level === 'danger';
+          const isTotality = solarProximity.level === 'eclipse_totality';
+          const degStr =
+            solarProximity.separationDeg < 1
+              ? '<1'
+              : solarProximity.separationDeg.toFixed(1);
+          const headline = isDanger
+            ? solarSafety.zoomDangerHeadline(degStr)
+            : isTotality
+              ? solarSafety.zoomTotalityHeadline
+              : solarSafety.zoomCautionHeadline(degStr);
+          const dirLine =
+            solarProximity.relativeDirection === 'behind' || solarProximity.isSolarEclipse
+              ? solarSafety.zoomBehindNote(degStr)
+              : solarSafety.zoomDirectionNote(
+                  degStr,
+                  solarSafety.directionLabel(solarProximity.relativeDirection),
+                );
+          const advice = isTotality
+            ? solarSafety.zoomTotalityAdvice
+            : isDanger
+              ? solarProximity.isSolarEclipse
+                ? solarSafety.zoomDangerEclipseAdvice
+                : solarSafety.zoomDangerAdvice
+              : solarProximity.lowSunAttenuated
+                ? solarSafety.zoomLowSunAdvice
+                : solarSafety.zoomCautionAdvice;
+
+          return (
+            <div
+              role="alert"
+              style={{
+                marginBottom: '9px',
+                padding: '9px 11px',
+                borderRadius: '14px',
+                background: isDanger
+                  ? nightVision
+                    ? 'rgba(136, 18, 18, 0.36)'
+                    : 'rgba(220, 38, 38, 0.16)'
+                  : nightVision
+                    ? 'rgba(98, 22, 16, 0.30)'
+                    : 'rgba(217, 119, 6, 0.15)',
+                border: isDanger
+                  ? nightVision
+                    ? '1px solid rgba(239, 68, 68, 0.52)'
+                    : '1px solid rgba(248, 113, 113, 0.48)'
+                  : nightVision
+                    ? '1px solid rgba(224, 72, 62, 0.42)'
+                    : '1px solid rgba(251, 191, 36, 0.44)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <div
+                className="mw-tabular"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: isDanger
+                    ? nightVision
+                      ? '#FCA5A5'
+                      : '#FECACA'
+                    : nightVision
+                      ? 'var(--mw-gold)'
+                      : '#FDE68A',
+                }}
+              >
+                <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                <span>{headline}</span>
+              </div>
+              <div
+                style={{
+                  fontSize: '11px',
+                  lineHeight: 1.4,
+                  color: 'var(--mw-text-primary)',
+                  opacity: 0.94,
+                }}
+              >
+                {dirLine} {advice}
+              </div>
+              {solarProximity.hasAtmosphericMaskingNote && (
+                <div
+                  style={{
+                    fontSize: '10.5px',
+                    lineHeight: 1.35,
+                    color: isDanger
+                      ? nightVision
+                        ? '#FCA5A5'
+                        : '#FCA5A5'
+                      : nightVision
+                        ? 'var(--mw-text-secondary)'
+                        : '#FCD34D',
+                    fontWeight: 600,
+                    marginTop: '1px',
+                  }}
+                >
+                  {solarSafety.zoomCloudMaskNote}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {/* Matriz 2x2 de información principal del momento lunar */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           {/* 1. Luz lunar & Score */}

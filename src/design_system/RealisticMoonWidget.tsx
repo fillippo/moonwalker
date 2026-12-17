@@ -4,6 +4,7 @@ import type {
   LunarEclipseVisualState,
   SolarEclipseVisualState,
 } from '@/core/utils/celestialEvents';
+import type { SolarProximityAssessment } from '@/core/utils/solarProximitySafety';
 import type { WeatherSeverity } from '@/domain/models';
 
 export interface RealisticMoonWidgetProps {
@@ -56,6 +57,8 @@ export interface RealisticMoonWidgetProps {
   eclipseState?: LunarEclipseVisualState | null;
   /** Estado instantáneo de eclipse solar / proximidad Sol–Luna (Sol dibujado detrás de la Luna opaca) */
   solarEclipseState?: SolarEclipseVisualState | null;
+  /** Evaluación de proximidad solar fuera de plano (pinta resplandor direccional en el borde del visor) */
+  solarProximity?: SolarProximityAssessment | null;
   /** Etiqueta accesible opcional */
   ariaLabel?: string;
 }
@@ -745,6 +748,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   showCloudyPhaseContour = false,
   eclipseState = null,
   solarEclipseState = null,
+  solarProximity = null,
   ariaLabel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1125,6 +1129,36 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               nightVision,
               tSec,
             );
+          } else if (solarProximity && solarProximity.showOffFrameGlow) {
+            // Resplandor solar direccional muy sutil en el borde del recuadro apuntando hacia donde
+            // se encuentra el Sol justo fuera del marco (2.2°–15° sobre el horizonte)
+            const { directionX, directionY, offFrameGlowIntensity, level } = solarProximity;
+            const isDanger = level === 'danger';
+            const glowCx = cx + directionX * (totalW * 0.49);
+            const glowCy = cy + directionY * (totalH * 0.49);
+            const glowR = Math.max(totalW, totalH) * (isDanger ? 0.68 : 0.56);
+            const strength = clamp01(offFrameGlowIntensity) * (isDanger ? 0.78 : 0.52);
+
+            const edgeGrad = sCtx.createRadialGradient(glowCx, glowCy, 0, glowCx, glowCy, glowR);
+            if (nightVision) {
+              edgeGrad.addColorStop(0, `rgba(232, 72, 62, ${(strength * 0.65).toFixed(3)})`);
+              edgeGrad.addColorStop(0.42, `rgba(185, 38, 34, ${(strength * 0.30).toFixed(3)})`);
+              edgeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            } else if (isDanger) {
+              edgeGrad.addColorStop(0, `rgba(255, 240, 196, ${(strength * 0.92).toFixed(3)})`);
+              edgeGrad.addColorStop(0.28, `rgba(255, 178, 76, ${(strength * 0.62).toFixed(3)})`);
+              edgeGrad.addColorStop(0.62, `rgba(249, 115, 22, ${(strength * 0.24).toFixed(3)})`);
+              edgeGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+            } else {
+              edgeGrad.addColorStop(0, `rgba(255, 232, 172, ${(strength * 0.78).toFixed(3)})`);
+              edgeGrad.addColorStop(0.36, `rgba(247, 186, 86, ${(strength * 0.38).toFixed(3)})`);
+              edgeGrad.addColorStop(1, 'rgba(247, 186, 86, 0)');
+            }
+            sCtx.save();
+            sCtx.globalCompositeOperation = 'screen';
+            sCtx.fillStyle = edgeGrad;
+            sCtx.fillRect(0, 0, totalW, totalH);
+            sCtx.restore();
           }
 
           // Difuminado elegante en los 4 lados del cuadro atmosférico (Propuesta A)
@@ -1744,6 +1778,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     showCloudyPhaseContour,
     eclipseState,
     solarEclipseState,
+    solarProximity,
     photoAlbedo,
     nightVision,
   ]);
