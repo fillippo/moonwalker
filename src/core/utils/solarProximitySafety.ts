@@ -1,14 +1,14 @@
 /**
  * Evaluación física de riesgo ocular por proximidad solar al observar la Luna.
  *
- * Fundamentación óptica y astronómica:
+ * Fundamentación óptica y oftalmológica:
  * - Si el Sol está bajo el horizonte aparente (<= -0.8°), la Tierra bloquea el disco solar: riesgo 0.
- * - Separación angular <= 5° (o eclipse solar parcial/anular): PELIGRO OCULAR (Rojo).
- *   El campo visual de unos prismáticos estándar (8x42 / 10x50) es de 5°–7°, por lo que apuntar
- *   a la Luna introduce el Sol simultáneamente en el ocular; a simple vista la aureola solar ciega
- *   y puede lesionar la retina.
- * - Separación angular 5°–15° con Sol sobre el horizonte: PRECAUCIÓN (Naranja).
- *   Deslumbramiento circumsolar fuerte y riesgo alto al barrer el cielo con prismáticos o teleobjetivo.
+ * - Separación angular <= 8° (o eclipse solar parcial/anular): PELIGRO OCULAR (Rojo).
+ *   La región macular anatómica abarca ~8°–9° alrededor del eje visual y los prismáticos estándar
+ *   (FOV 6°–8°) pueden meter el Sol en el ocular con un mínimo temblor de mano.
+ * - Separación angular 8°–20° (ampliada hasta 25° con atmósfera despejada <35% nubes y Sol >12°):
+ *   PRECAUCIÓN (Naranja). Cono de deslumbramiento incapacitante (Stiles-Holladay), fatiga visual y
+ *   riesgo elevado al barrer el cielo con prismáticos o teleobjetivo.
  * - Regla de seguridad atmosférica: nubes o niebla NUNCA suprimen una alerta ocular (pueden abrirse
  *   claros instantáneos y la radiación IR/UV atraviesa velos nubosos sin activar el reflejo palpebral).
  */
@@ -50,8 +50,12 @@ export interface SolarProximityAssessment {
   readonly showOffFrameGlow: boolean;
   /** Intensidad visual del resplandor de borde [0..1] */
   readonly offFrameGlowIntensity: number;
-  /** true si el Sol está rasante (<= 2°) y el nivel se moderó de rojo a naranja (> 3°) */
+  /** true si el Sol está rasante (<= 2°) y el nivel se moderó de rojo a naranja (> 5°) */
   readonly lowSunAttenuated: boolean;
+  /** true si el umbral naranja se amplió a 25° por atmósfera despejada y Sol alto */
+  readonly clearSkyExtendedCaution: boolean;
+  /** Umbral máximo naranja activo (20° base o 25° con cielo despejado y Sol > 12°) */
+  readonly activeCautionLimitDeg: number;
   /** true si hay nubes/niebla significativas (solo para añadir la nota de que NO protegen la vista) */
   readonly hasAtmosphericMaskingNote: boolean;
   /** true si hay eclipse solar activo (parcial, anular o total) */
@@ -153,6 +157,8 @@ export function evaluateSolarProximitySafety(
       showOffFrameGlow: false,
       offFrameGlowIntensity: 0,
       lowSunAttenuated: false,
+      clearSkyExtendedCaution: false,
+      activeCautionLimitDeg: 20,
       hasAtmosphericMaskingNote: false,
       isSolarEclipse: false,
     };
@@ -171,33 +177,42 @@ export function evaluateSolarProximitySafety(
       showOffFrameGlow: false,
       offFrameGlowIntensity: 0,
       lowSunAttenuated: false,
+      clearSkyExtendedCaution: false,
+      activeCautionLimitDeg: 20,
       hasAtmosphericMaskingNote: false,
       isSolarEclipse: false,
     };
-  }
-
-  let level: SolarSafetyLevel = 'safe';
-  let lowSunAttenuated = false;
-
-  if (hasActiveSolarEclipse && se) {
-    level = se.stage === 'total' || se.obscuration >= 0.999 ? 'eclipse_totality' : 'danger';
-  } else if (separationDeg <= 5.0) {
-    // Sol rasante (<= 2°) y > 3° de separación: gran masa de aire atenúa el deslumbramiento a simple vista,
-    // pero sigue en precaución naranja por riesgo con prismáticos/óptica.
-    if (sunAltDeg <= 2.0 && separationDeg > 3.0) {
-      level = 'caution';
-      lowSunAttenuated = true;
-    } else {
-      level = 'danger';
-    }
-  } else if (separationDeg <= 15.0) {
-    level = 'caution';
   }
 
   const hasWeather = input.hasRealWeather !== false;
   const clouds = input.cloudsPercent ?? 0;
   const fog = input.fogPercent ?? 0;
   const vis = input.visibilityMeters ?? 18_000;
+
+  // Con atmósfera muy despejada (<35% nubes, sin niebla) y Sol alto (>12°), el flujo UV/azul y el
+  // deslumbramiento circumsolar son máximos → ampliamos el margen naranja de 20° a 25°.
+  const clearSkyExtendedCaution =
+    sunAltDeg > 12.0 && (!hasWeather || (clouds < 35 && fog < 20 && vis >= 8000));
+  const activeCautionLimitDeg = clearSkyExtendedCaution ? 25.0 : 20.0;
+
+  let level: SolarSafetyLevel = 'safe';
+  let lowSunAttenuated = false;
+
+  if (hasActiveSolarEclipse && se) {
+    level = se.stage === 'total' || se.obscuration >= 0.999 ? 'eclipse_totality' : 'danger';
+  } else if (separationDeg <= 8.0) {
+    // Sol rasante (<= 2°) y > 5° de separación: gran masa de aire atenúa el deslumbramiento directo,
+    // pero hasta 5° se mantiene en rojo y de 5° a 8° pasa a naranja por riesgo con prismáticos/óptica.
+    if (sunAltDeg <= 2.0 && separationDeg > 5.0) {
+      level = 'caution';
+      lowSunAttenuated = true;
+    } else {
+      level = 'danger';
+    }
+  } else if (separationDeg <= activeCautionLimitDeg) {
+    level = 'caution';
+  }
+
   const hasAtmosphericMaskingNote =
     (level === 'danger' || level === 'caution') &&
     hasWeather &&
@@ -210,9 +225,13 @@ export function evaluateSolarProximitySafety(
 
   let offFrameGlowIntensity = 0;
   if (showOffFrameGlow) {
-    // Máxima cercanía (~2.2°) -> 1.0, borde exterior (15°) -> 0.28
-    const proximityT = clamp((15 - separationDeg) / (15 - 2.2), 0, 1);
-    let intensity = 0.28 + Math.pow(proximityT, 1.15) * 0.72;
+    // Máxima cercanía (~2.2°) -> 1.0, borde exterior (20° o 25°) -> 0.25
+    const proximityT = clamp(
+      (activeCautionLimitDeg - separationDeg) / Math.max(1, activeCautionLimitDeg - 2.2),
+      0,
+      1,
+    );
+    let intensity = 0.25 + Math.pow(proximityT, 1.15) * 0.75;
     if (sunAltDeg <= 2.0) intensity *= 0.8;
     if (hasWeather && clouds >= 85) intensity *= 0.72;
     offFrameGlowIntensity = Number(clamp(intensity, 0.2, 1).toFixed(2));
@@ -229,6 +248,8 @@ export function evaluateSolarProximitySafety(
     showOffFrameGlow,
     offFrameGlowIntensity,
     lowSunAttenuated,
+    clearSkyExtendedCaution,
+    activeCautionLimitDeg,
     hasAtmosphericMaskingNote,
     isSolarEclipse: hasActiveSolarEclipse,
   };

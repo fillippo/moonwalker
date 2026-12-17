@@ -31,7 +31,7 @@ const TOTAL_ECLIPSE: SolarEclipseVisualState = {
   sunOffsetYMoonRadii: 0,
 };
 
-describe('evaluateSolarProximitySafety', () => {
+describe('evaluateSolarProximitySafety (8° rojo / 20°–25° naranja)', () => {
   it('es seguro cuando el Sol está bajo el horizonte aunque la Luna esté a 3°', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: -2.0,
@@ -43,18 +43,17 @@ describe('evaluateSolarProximitySafety', () => {
     expect(res.showOffFrameGlow).toBe(false);
   });
 
-  it('marca PELIGRO ROJO cuando el Sol está sobre el horizonte a <= 5° de la Luna y activa resplandor de borde fuera del marco', () => {
+  it('marca PELIGRO ROJO cuando el Sol está sobre el horizonte a <= 8° de la Luna (p. ej. 6.5°) y activa resplandor de borde', () => {
     const res = evaluateSolarProximitySafety({
-      sunAltitudeDeg: 28,
+      sunAltitudeDeg: 26,
       sunAzimuthDeg: 140,
       moonAltitudeDeg: 31,
-      moonAzimuthDeg: 143,
+      moonAzimuthDeg: 145,
     });
     expect(res.level).toBe('danger');
-    expect(res.separationDeg).toBeLessThanOrEqual(5);
+    expect(res.separationDeg).toBeLessThanOrEqual(8);
     expect(res.showOffFrameGlow).toBe(true);
     expect(res.offFrameGlowIntensity).toBeGreaterThan(0.6);
-    // Sol más bajo (28 < 31 => +Y abajo) y menor azimut (140 < 143 => -X izquierda)
     expect(res.relativeDirection).toBe('bottom_left');
   });
 
@@ -62,8 +61,8 @@ describe('evaluateSolarProximitySafety', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: 32,
       sunAzimuthDeg: 180,
-      moonAltitudeDeg: 35,
-      moonAzimuthDeg: 181,
+      moonAltitudeDeg: 37,
+      moonAzimuthDeg: 182,
       hasRealWeather: true,
       cloudsPercent: 100,
       fogPercent: 95,
@@ -73,48 +72,80 @@ describe('evaluateSolarProximitySafety', () => {
     expect(res.hasAtmosphericMaskingNote).toBe(true);
   });
 
-  it('marca PRECAUCIÓN NARANJA entre 5° y 15° con Sol sobre el horizonte', () => {
+  it('marca PRECAUCIÓN NARANJA entre 8° y 20° con cielo nublado', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: 20,
-      sunAzimuthDeg: 210,
+      sunAzimuthDeg: 215,
       moonAltitudeDeg: 20,
       moonAzimuthDeg: 200,
+      hasRealWeather: true,
+      cloudsPercent: 75,
     });
     expect(res.level).toBe('caution');
-    expect(res.separationDeg).toBeGreaterThan(5);
-    expect(res.separationDeg).toBeLessThanOrEqual(15);
+    expect(res.activeCautionLimitDeg).toBe(20);
+    expect(res.separationDeg).toBeGreaterThan(8);
+    expect(res.separationDeg).toBeLessThanOrEqual(20);
     expect(res.showOffFrameGlow).toBe(true);
-    // Sol a mayor azimut (210 > 200) y misma altitud => derecha
     expect(res.relativeDirection).toBe('right');
   });
 
-  it('modera de rojo a naranja si el Sol está rasante (<= 2°) y a > 3° de la Luna', () => {
+  it('amplía PRECAUCIÓN NARANJA hasta 25° cuando el cielo está despejado y el Sol > 12° (pero no con cielo cubierto)', () => {
+    const clearRes = evaluateSolarProximitySafety({
+      sunAltitudeDeg: 22,
+      sunAzimuthDeg: 204,
+      moonAltitudeDeg: 22,
+      moonAzimuthDeg: 180, // ~22.2° de separación real
+      hasRealWeather: true,
+      cloudsPercent: 10,
+      fogPercent: 0,
+      visibilityMeters: 18_000,
+    });
+    expect(clearRes.clearSkyExtendedCaution).toBe(true);
+    expect(clearRes.activeCautionLimitDeg).toBe(25);
+    expect(clearRes.level).toBe('caution');
+
+    const cloudyRes = evaluateSolarProximitySafety({
+      sunAltitudeDeg: 22,
+      sunAzimuthDeg: 204,
+      moonAltitudeDeg: 22,
+      moonAzimuthDeg: 180,
+      hasRealWeather: true,
+      cloudsPercent: 80,
+    });
+    expect(cloudyRes.clearSkyExtendedCaution).toBe(false);
+    expect(cloudyRes.activeCautionLimitDeg).toBe(20);
+    expect(cloudyRes.level).toBe('safe');
+  });
+
+  it('modera de rojo a naranja si el Sol está rasante (<= 2°) y a > 5° de la Luna (p. ej. 6.5°)', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: 1.0,
       sunAzimuthDeg: 260,
-      moonAltitudeDeg: 5.0,
+      moonAltitudeDeg: 7.5,
       moonAzimuthDeg: 260,
     });
     expect(res.level).toBe('caution');
     expect(res.lowSunAttenuated).toBe(true);
   });
 
-  it('mantiene PELIGRO ROJO si el Sol rasante está a <= 3° de la Luna', () => {
+  it('mantiene PELIGRO ROJO si el Sol rasante está a <= 5° de la Luna', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: 1.0,
       sunAzimuthDeg: 260,
-      moonAltitudeDeg: 3.2,
+      moonAltitudeDeg: 5.2,
       moonAzimuthDeg: 260,
     });
     expect(res.level).toBe('danger');
   });
 
-  it('es seguro cuando la separación supera 15°', () => {
+  it('es seguro cuando la separación supera 25° incluso en cielo despejado', () => {
     const res = evaluateSolarProximitySafety({
       sunAltitudeDeg: 40,
       sunAzimuthDeg: 150,
       moonAltitudeDeg: 40,
-      moonAzimuthDeg: 185,
+      moonAzimuthDeg: 195,
+      hasRealWeather: true,
+      cloudsPercent: 0,
     });
     expect(res.level).toBe('safe');
     expect(res.showOffFrameGlow).toBe(false);

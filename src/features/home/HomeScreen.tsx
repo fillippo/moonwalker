@@ -190,6 +190,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const anySimple = simpleOptimal || simpleSimulator || simpleCompass || simpleMetrics;
   const addMoonLogEntry = useMoonLogStore((s) => s.addEntry);
   const [shareFeedback, setShareFeedback] = useState(false);
+  const [headerToast, setHeaderToast] = useState<string | null>(null);
+  const headerToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showHeaderToast = (message: string) => {
+    setHeaderToast(message);
+    if (headerToastTimerRef.current) clearTimeout(headerToastTimerRef.current);
+    headerToastTimerRef.current = setTimeout(() => {
+      setHeaderToast(null);
+      headerToastTimerRef.current = null;
+    }, 2000);
+  };
+  useEffect(() => {
+    return () => {
+      if (headerToastTimerRef.current) clearTimeout(headerToastTimerRef.current);
+    };
+  }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [logFeedback, setLogFeedback] = useState(false);
   const [arcTrialRemainingSec, setArcTrialRemainingSec] = useState<number>(() => {
@@ -1753,13 +1768,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <ChevronDown size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
             data-tour="simple-mode-btn"
             onClick={() => {
               triggerSubtleHaptic();
-              setAllHomeCardsSimplified(!allSimple);
+              const nextSimple = !allSimple;
+              setAllHomeCardsSimplified(nextSimple);
+              showHeaderToast(nextSimple ? solarSafety.toastSimpleOn : solarSafety.toastSimpleOff);
             }}
             aria-pressed={anySimple}
             aria-label={v12.simpleModeBtnTitle}
@@ -1780,7 +1797,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
           <button
             type="button"
-            onClick={startWelcomeTour}
+            onClick={() => {
+              triggerSubtleHaptic();
+              showHeaderToast(solarSafety.toastTourOpened);
+              startWelcomeTour();
+            }}
             aria-label={tour.helpBtnAria}
             title={tour.helpBtnAria}
             style={{
@@ -1799,7 +1820,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
           <button
             type="button"
-            onClick={onRefresh}
+            onClick={() => {
+              triggerSubtleHaptic();
+              showHeaderToast(solarSafety.toastRefreshing);
+              onRefresh();
+            }}
             disabled={isRefreshing}
             aria-label={t.common.refreshWeather}
             title={cacheBadge}
@@ -1820,7 +1845,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{ animation: isRefreshing ? 'spin 1s linear infinite' : undefined }}
             />
           </button>
-          <NightVisionToggle compact />
+          <NightVisionToggle
+            compact
+            onToggleFeedback={(nextNv) =>
+              showHeaderToast(nextNv ? solarSafety.toastRedVisionOn : solarSafety.toastRedVisionOff)
+            }
+          />
+          {headerToast && (
+            <span
+              role="status"
+              aria-live="polite"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                zIndex: 48,
+                pointerEvents: 'none',
+                whiteSpace: 'nowrap',
+                padding: '5px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                background: nightVision ? 'rgba(26, 4, 6, 0.96)' : 'rgba(14, 24, 48, 0.96)',
+                border: '1px solid var(--mw-border-hero)',
+                color: 'var(--mw-gold)',
+                boxShadow: '0 8px 22px rgba(0, 0, 0, 0.55)',
+                animation: 'mwZoomIn 160ms ease',
+              }}
+            >
+              {headerToast}
+            </span>
+          )}
         </div>
       </header>
 

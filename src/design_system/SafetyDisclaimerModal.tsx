@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ShieldAlert, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
@@ -27,6 +28,7 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
   onClose,
 }) => {
   const { lang } = useI18n();
+  const solarSafety = getSolarSafetyStrings(lang);
   const v18 = getV18Strings(lang);
   const v21 = getV21Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -162,6 +164,21 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
             style={{
               padding: '9px 11px',
               borderRadius: '12px',
+              background: nightVision ? 'rgba(136, 18, 18, 0.28)' : 'rgba(217, 119, 6, 0.12)',
+              border: nightVision
+                ? '1px solid rgba(239, 68, 68, 0.42)'
+                : '1px solid rgba(251, 191, 36, 0.36)',
+              fontSize: '12px',
+              lineHeight: 1.45,
+              color: 'var(--mw-text-primary)',
+            }}
+          >
+            {solarSafety.safetySolarBullet}
+          </div>
+          <div
+            style={{
+              padding: '9px 11px',
+              borderRadius: '12px',
               background: 'var(--mw-surface-subtle)',
               border: '1px solid var(--mw-border)',
               fontSize: '12px',
@@ -170,6 +187,22 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
             }}
           >
             {v21.safetyExtraActivityNote}
+          </div>
+          <div
+            style={{
+              padding: '9px 11px',
+              borderRadius: '12px',
+              background: nightVision ? 'rgba(224, 72, 62, 0.10)' : 'rgba(56, 189, 248, 0.10)',
+              border: nightVision
+                ? '1px solid rgba(224, 72, 62, 0.32)'
+                : '1px solid rgba(56, 189, 248, 0.30)',
+              fontSize: '12px',
+              fontWeight: 600,
+              lineHeight: 1.45,
+              color: nightVision ? 'var(--mw-gold)' : '#BAE6FD',
+            }}
+          >
+            {solarSafety.safetyReadDocsHint}
           </div>
         </div>
 

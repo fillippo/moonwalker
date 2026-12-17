@@ -43,6 +43,8 @@ export { SafetyDisclaimerModal, SAFETY_DISCLAIMER_VERSION } from './SafetyDiscla
 export type { SafetyDisclaimerModalProps } from './SafetyDisclaimerModal';
 export { NightGuideModal } from './NightGuideModal';
 export type { NightGuideModalProps } from './NightGuideModal';
+export { SolarSafetyGuideModal } from './SolarSafetyGuideModal';
+export type { SolarSafetyGuideModalProps } from './SolarSafetyGuideModal';
 export { NaturalNightLightPanel } from './NaturalNightLightPanel';
 export type { NaturalNightLightPanelProps } from './NaturalNightLightPanel';
 export { ActivityRadarModal } from './ActivityRadarModal';

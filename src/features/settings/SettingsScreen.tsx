@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Sun,
   Trash2,
   Wind,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
+import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
@@ -58,6 +60,7 @@ import {
   NightGuideModal,
   ProBadge,
   SafetyDisclaimerModal,
+  SolarSafetyGuideModal,
 } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
 
@@ -106,7 +109,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
+  const [solarSafetyGuideOpen, setSolarSafetyGuideOpen] = useState(false);
   const [activityOptInOpen, setActivityOptInOpen] = useState(false);
+  const solarSafety = getSolarSafetyStrings(lang);
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
@@ -1710,6 +1715,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
+      {/* Seguridad ocular y avisos solares (guía dedicada) */}
+      <GlassCard padding="md" onClick={() => setSolarSafetyGuideOpen(true)}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Sun size={15} color={nightVision ? 'var(--mw-gold)' : '#FBBF24'} style={{ flexShrink: 0 }} />
+              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
+                {solarSafety.docRowTitle}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: '12px',
+                lineHeight: 1.4,
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              {solarSafety.docRowDesc}
+            </p>
+          </div>
+          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+        </div>
+      </GlassCard>
+
       {/* Privacidad y Caché */}
       <GlassCard variant="subtle" padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -1775,6 +1812,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <NightGuideModal
         open={nightGuideOpen}
         onClose={() => setNightGuideOpen(false)}
+      />
+
+      <SolarSafetyGuideModal
+        open={solarSafetyGuideOpen}
+        onClose={() => setSolarSafetyGuideOpen(false)}
       />
     </div>
   );
