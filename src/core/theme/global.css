@@ -316,13 +316,26 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 9.5px;
+  font-size: clamp(8.5px, 2.4vw, 10px);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
   cursor: pointer;
   transition: background 160ms ease, color 160ms ease;
+}
+
+.mw-nav-item > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mw-compass-metrics {
+  padding-right: 26px;
 }
 
 .mw-nav-item.is-active {
@@ -414,6 +427,10 @@ html[data-vision-mode='night-vision'] ::-webkit-scrollbar-thumb {
 
   .mw-scroll-rail {
     display: none !important;
+  }
+
+  .mw-compass-metrics {
+    padding-right: 0;
   }
 
   .mw-fold-2col {

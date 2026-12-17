@@ -8,6 +8,24 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.2.1] — 2026-12-17 (Build 15)
+### Novedades y mejoras
+- **Blindaje responsive y multiidioma (8 idiomas, pantallas estrechas, plegables cerrados y fuentes grandes):**
+  - **Cabecera de la tarjeta Luna:** se elimina el solapamiento entre `LUNA · Fecha [Hora]` y `Altitud · Azimut` reportado en pruebas cerradas mediante `flex-wrap`, tipografía fluida `clamp()`, elipsis segura en la fecha y píldora horaria incompresible.
+  - **Simulador horario y burbuja HUD:** corrección del recorte del reloj derecho bajo el gráfico (`min-width: 0` en el texto de ayuda), ajuste en dos pasos con escalado de seguridad en la burbuja superior de `MoonArcVisualizer` (evita desbordes con `Feels` / `Gef.` / temperaturas negativas extremas) y cabecera/etiquetas inferiores adaptativas.
+  - **Ajustes visuales transversales:** elipsis y `clamp()` en la barra de navegación inferior, tarjetas de 4 métricas, cabecera de condiciones, brújula (sin `padding-right` residual en plegables desplegados), selector `7d / Mes`, lista semanal, tarjeta de mejor tramo en `Ruta`, `Mis Lugares`, `ActivityMiniPill` y toasts de 2 s de cabecera.
+- **Seguridad ocular solar, eje Y integrado y tooltips de 2 s:** incluye el motor calibrado de proximidad solar (`8°` rojo / `20°–25°` naranja), arco y micro-burbuja dinámica en el simulador, guía dedicada en Ajustes y burbujas informativas de 2 s al pulsar los iconos de cabecera.
+
+---
+
+## [1.2.0] — 2026-12-16 (Build 14)
+### Novedades y mejoras
+- **Modo «Iniciar actividad» gratuito:** fija el simulador en vivo, registra migas de pan locales para guiar el regreso al punto de partida (respetando el tramo ya desandado) e incorpora herramientas opcionales de apoyo en Ajustes (radar de entorno opt-in, aviso en bosque denso y notificación Heads-Up con quesito direccional).
+- **Brújula mejorada con detección automática de calibración** y recordatorios contextuales al iniciar la actividad de día (>2 h antes del atardecer) o de noche.
+- **Calendario de efemérides `.ics` nativo en Android** con lluvias de estrellas, husos horarios locales por ciudad en `Mis Lugares`, alertas por umbral de puntuación, cabeceras fijas independientes por pestaña y widgets siempre sincronizados con hoy.
+
+---
+
 ## [1.1.0] — 2026-12-13 (Build 12)
 ### Novedades y mejoras
 - **Desglose real de obstáculos atmosféricos y capas simultáneas en la Luna:** extracción e interpolación de `cloudLow`, `cloudMedium`, `cloudHigh` (cirros) y `fog` de MET Norway descontando la niebla de las nubes bajas para no duplicarla. Ponderación óptica más realista para cirros altos, badge destacado de **Niebla (~km)** bajo la Luna y renderizado por **capas simultáneas** (cirros, nubes densas, velo de niebla con corona difusa y lluvia/nieve).

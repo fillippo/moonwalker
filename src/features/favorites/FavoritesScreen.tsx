@@ -518,6 +518,8 @@ export const FavoritesScreen: React.FC = () => {
                         style={{
                           fontSize: '15.5px',
                           fontWeight: 700,
+                          maxWidth: '100%',
+                          minWidth: 0,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -561,8 +563,10 @@ export const FavoritesScreen: React.FC = () => {
                         className="mw-tabular"
                         style={{
                           display: 'flex',
+                          flexWrap: 'wrap',
                           alignItems: 'center',
-                          gap: '10px',
+                          columnGap: '10px',
+                          rowGap: '2px',
                           fontSize: '11.5px',
                           color: 'var(--mw-text-muted)',
                           marginTop: '6px',
@@ -583,7 +587,7 @@ export const FavoritesScreen: React.FC = () => {
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     {isLocked ? (
                       <Lock size={17} color="var(--mw-gold)" />
                     ) : (
@@ -594,7 +598,7 @@ export const FavoritesScreen: React.FC = () => {
                         >
                           {score}
                         </div>
-                        <div style={{ fontSize: '10px', fontWeight: 700, color: meta.color }}>
+                        <div style={{ fontSize: '10px', fontWeight: 700, color: meta.color, whiteSpace: 'nowrap' }}>
                           {meta.shortLabel}
                         </div>
                       </div>

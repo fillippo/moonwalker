@@ -86,7 +86,9 @@ export const ActivityMiniPill: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '8px',
+          flexWrap: 'wrap',
+          rowGap: '6px',
+          columnGap: '8px',
           padding: '6px 10px',
           borderRadius: '14px',
           background: bg,
@@ -170,7 +172,7 @@ export const ActivityMiniPill: React.FC = () => {
         </div>
       </button>
 
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0, marginLeft: 'auto' }}>
         {mode === 'full' && (
           <button
             type="button"
@@ -190,6 +192,7 @@ export const ActivityMiniPill: React.FC = () => {
               fontSize: '11px',
               fontWeight: 800,
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
           >
             <RotateCcw size={11} />
@@ -214,6 +217,7 @@ export const ActivityMiniPill: React.FC = () => {
             fontSize: '11px',
             fontWeight: 800,
             cursor: 'pointer',
+            whiteSpace: 'nowrap',
           }}
         >
           <Compass size={11} />

@@ -176,13 +176,15 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             type="button"
             onClick={() => setMode('7d')}
             style={{
-              padding: '9px 12px',
+              padding: '8px 6px',
               borderRadius: '10px',
               border: 'none',
               background: mode === '7d' ? 'var(--mw-gold-soft)' : 'transparent',
               color: mode === '7d' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-              fontSize: '13px',
+              fontSize: 'clamp(11.5px, 3.1vw, 13px)',
               fontWeight: 700,
+              lineHeight: 1.2,
+              minWidth: 0,
               cursor: 'pointer',
             }}
           >
@@ -192,22 +194,26 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             type="button"
             onClick={() => setMode('month')}
             style={{
-              padding: '9px 12px',
+              padding: '8px 6px',
               borderRadius: '10px',
               border: 'none',
               background: mode === 'month' ? 'var(--mw-gold-soft)' : 'transparent',
               color: mode === 'month' ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-              fontSize: '13px',
+              fontSize: 'clamp(11.5px, 3.1vw, 13px)',
               fontWeight: 700,
+              lineHeight: 1.2,
+              minWidth: 0,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '6px',
+              gap: '4px',
             }}
           >
-            <CalendarDays size={14} />
-            {t.forecast.tabMonth}
+            <CalendarDays size={13} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {t.forecast.tabMonth}
+            </span>
             {!isPro && <ProBadge compact />}
           </button>
         </div>
@@ -490,7 +496,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                       gap: '10px',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
                       <RealisticMoonWidget
                         phase={day.phase}
                         cloudsPercent={day.hasRealWeather ? day.averageCloudsPercent : 0}
@@ -499,8 +505,8 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                         showGlow={false}
                         showCloudyPhaseContour
                       />
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                           <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
                             {day.dayOffset === 0
                               ? t.common.today
@@ -526,9 +532,11 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                           <div
                             className="mw-tabular"
                             style={{
-                              display: 'inline-flex',
+                              display: 'flex',
+                              flexWrap: 'wrap',
                               alignItems: 'center',
-                              gap: '8px',
+                              columnGap: '8px',
+                              rowGap: '2px',
                               fontSize: '11px',
                               color: 'var(--mw-text-muted)',
                               marginTop: '2px',
@@ -537,7 +545,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                             <span>
                               {t.phases[day.phaseName]} ({day.illuminationPercent}%)
                             </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
                               <Cloud size={11} /> {day.hasRealWeather ? `${day.averageCloudsPercent}%` : '—'}
                             </span>
                           </div>
@@ -545,7 +553,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                       {isLocked ? (
                         <Lock size={17} color="var(--mw-gold)" />
                       ) : (
@@ -557,7 +565,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                             >
                               {day.averageWindowScore}
                             </div>
-                            <div style={{ fontSize: '10px', fontWeight: 600, color: meta.color }}>
+                            <div style={{ fontSize: '10px', fontWeight: 600, color: meta.color, whiteSpace: 'nowrap' }}>
                               {meta.shortLabel}
                             </div>
                           </div>

@@ -1862,6 +1862,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 zIndex: 48,
                 pointerEvents: 'none',
                 whiteSpace: 'nowrap',
+                maxWidth: 'calc(100vw - 32px)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
                 padding: '5px 10px',
                 borderRadius: '10px',
                 fontSize: '11px',
@@ -2510,7 +2513,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '8px',
+            flexWrap: 'wrap',
+            rowGap: '3px',
+            columnGap: '6px',
             marginBottom: '4px',
             color: 'var(--mw-text-secondary)',
           }}
@@ -2524,9 +2529,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
+                  gap: '5px',
                   whiteSpace: 'nowrap',
                   minWidth: 0,
+                  maxWidth: '100%',
                 }}
               >
                 <span
@@ -2536,21 +2542,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     gap: '4px',
                     fontSize: '10.5px',
                     fontWeight: 700,
-                    letterSpacing: '0.07em',
+                    letterSpacing: '0.06em',
                     textTransform: 'uppercase',
                     color: 'var(--mw-text-secondary)',
                     flexShrink: 0,
                   }}
                 >
-                  <Moon size={12} color="var(--mw-gold)" />
+                  <Moon size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
                   {t.common.moonWord}
                 </span>
-                <span style={{ opacity: 0.35, fontSize: '11px' }}>·</span>
+                <span style={{ opacity: 0.35, fontSize: '11px', flexShrink: 0 }}>·</span>
                 <span
                   style={{
-                    fontSize: '13px',
+                    fontSize: 'clamp(11.5px, 3.2vw, 13px)',
                     fontWeight: 700,
                     color: isTodayBlue ? '#7DD3FC' : 'var(--mw-text-primary)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
                   }}
                 >
                   {isLiveTracking ? t.common.live : curDateMeta.label}
@@ -2558,16 +2568,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <strong
                   className="mw-display"
                   style={{
-                    fontSize: '16px',
+                    fontSize: 'clamp(13.5px, 3.9vw, 15.5px)',
                     fontWeight: 800,
                     color: isTodayBlue ? '#7DD3FC' : 'var(--mw-gold)',
                     background: isTodayBlue ? 'rgba(56, 189, 248, 0.16)' : 'var(--mw-gold-soft)',
                     border: isTodayBlue
                       ? '1px solid rgba(56, 189, 248, 0.52)'
                       : '1px solid var(--mw-border-hero)',
-                    padding: '1px 8px',
+                    padding: '1px 7px',
                     borderRadius: '9999px',
                     lineHeight: 1.25,
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {formatLocalTime(current.timestampUtcMs, lang)}
@@ -2579,10 +2591,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <span
             className="mw-tabular"
             style={{
-              fontSize: '11.5px',
+              fontSize: 'clamp(10.5px, 2.9vw, 11.5px)',
               fontWeight: 600,
               whiteSpace: 'nowrap',
               flexShrink: 0,
+              marginLeft: 'auto',
             }}
           >
             {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
@@ -3030,9 +3043,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '6px',
+            flexWrap: 'wrap',
+            rowGap: '4px',
+            columnGap: '6px',
             marginBottom: '4px',
-            flexWrap: 'nowrap',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
@@ -3061,6 +3075,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   padding: '2px 6px',
                   borderRadius: '9999px',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                 }}
               >
                 {v12.arcTrialBadge(arcTrialRemainingSec)}
@@ -3068,7 +3083,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
 
-          <div style={{ display: 'inline-flex', gap: '5px', flexShrink: 0 }}>
+          <div style={{ display: 'inline-flex', gap: '5px', flexShrink: 0, marginLeft: 'auto', maxWidth: '100%' }}>
             {nowIndex !== null && (
               <button
                 type="button"
@@ -3094,17 +3109,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? 'var(--mw-gold)'
                       : '#7DD3FC'
                     : 'var(--mw-text-primary)',
-                  fontSize: '10.5px',
+                  fontSize: 'clamp(10px, 2.7vw, 10.5px)',
                   fontWeight: 700,
-                  padding: '3px 8px',
+                  padding: '3px 7px',
                   borderRadius: '9999px',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
               >
-                <Radio size={10} />
+                <Radio size={10} style={{ flexShrink: 0 }} />
                 <span>{isLiveTracking ? t.common.live : t.common.now}</span>
-                {!isPro && <Crown size={10} color="var(--mw-gold)" />}
+                {!isPro && <Crown size={10} color="var(--mw-gold)" style={{ flexShrink: 0 }} />}
               </button>
             )}
             <button
@@ -3114,9 +3129,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 background: 'var(--mw-gold-soft)',
                 border: '1px solid var(--mw-border-hero)',
                 color: 'var(--mw-gold)',
-                fontSize: '10.5px',
+                fontSize: 'clamp(10px, 2.7vw, 10.5px)',
                 fontWeight: 600,
-                padding: '3px 8px',
+                padding: '3px 7px',
                 borderRadius: '9999px',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -3159,6 +3174,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {!simpleSimulator && (
             <span
               style={{
+                flex: '1 1 auto',
+                minWidth: 0,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -3173,7 +3190,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <strong
                   className="mw-tabular"
                   style={{
-                    fontSize: simpleSimulator ? '14.5px' : '13px',
+                    flexShrink: 0,
+                    fontSize: simpleSimulator
+                      ? 'clamp(13px, 3.8vw, 14.5px)'
+                      : 'clamp(11.5px, 3.3vw, 13px)',
                     fontWeight: 800,
                     color: !nightVision && curDateMeta.isToday ? '#7DD3FC' : 'var(--mw-gold)',
                     whiteSpace: 'nowrap',
@@ -3363,13 +3383,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      fontSize: '11px',
+                      gap: '8px',
+                      fontSize: 'clamp(10px, 2.8vw, 11px)',
                       fontWeight: 700,
                       marginTop: '2px',
                     }}
                   >
                     <span
                       style={{
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                         color: nightVision
                           ? 'var(--mw-text-primary)'
                           : leftDate.isToday
@@ -3382,6 +3407,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     </span>
                     <span
                       style={{
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        textAlign: 'right',
                         color: nightVision
                           ? 'var(--mw-text-primary)'
                           : rightDate.isToday
@@ -3626,31 +3656,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 )}
 
                 <div
+                  className="mw-compass-metrics"
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    paddingRight: '34px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '14px' : '12px' }}>
-                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAltitude}</span>
-                    <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12.5px, 3.5vw, 14px)' : 'clamp(11px, 3vw, 12px)' }}>
+                    <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAltitude}</span>
+                    <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {formatAltitudeDeg(moonAlt)}{simpleCompass ? '' : ` · ${trendText}`}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '14px' : '12px' }}>
-                    <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.moonAzimuth}</span>
-                    <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12.5px, 3.5vw, 14px)' : 'clamp(11px, 3vw, 12px)' }}>
+                    <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAzimuth}</span>
+                    <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {formatAzimuth(current.moon.position.azimuthDeg, lang)}
                     </strong>
                   </div>
                   {effectiveHeadingDeg !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: simpleCompass ? '13.5px' : '12px' }}>
-                      <span style={{ color: 'var(--mw-text-secondary)' }}>{t.home.phoneHeading}</span>
-                      <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.4vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
+                      <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.phoneHeading}</span>
+                      <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap', flexShrink: 0 }}>
                         {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
@@ -3957,16 +3987,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px',
+                    flex: '1 1 auto',
+                    minWidth: 0,
                     fontSize: '11.5px',
                     fontWeight: 700,
                     color: 'var(--mw-text-primary)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
                   }}
                 >
                   <FileText size={12} color={toneAccent} style={{ flexShrink: 0 }} />
-                  {momentNarrative.sectionTitle}
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    {momentNarrative.sectionTitle}
+                  </span>
                   <ZoomIn size={11} style={{ opacity: 0.5, flexShrink: 0 }} />
                 </span>
                 <span
@@ -3979,6 +4017,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     padding: '2px 8px',
                     borderRadius: '9999px',
                     whiteSpace: 'nowrap',
+                    maxWidth: '48%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                     flexShrink: 0,
                   }}
                 >
@@ -4171,15 +4212,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: simpleMetrics ? '15.5px' : '13.5px',
+                fontSize: simpleMetrics
+                  ? 'clamp(13px, 3.7vw, 15.5px)'
+                  : 'clamp(12px, 3.4vw, 13.5px)',
                 fontWeight: 700,
                 color: 'var(--mw-text-primary)',
                 whiteSpace: 'nowrap',
+                overflow: 'hidden',
               }}
               title={t.common.moonWord}
             >
               <Moon size={simpleMetrics ? 13 : 12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-              <span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 ↑{current.moon.moonriseUtcMs ? formatLocalTime(current.moon.moonriseUtcMs, lang) : '--:--'}{' '}
                 ↓{current.moon.moonsetUtcMs ? formatLocalTime(current.moon.moonsetUtcMs, lang) : '--:--'}
               </span>
@@ -4190,14 +4234,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '12.5px',
+                fontSize: 'clamp(11.5px, 3.2vw, 12.5px)',
                 fontWeight: 600,
                 color: 'var(--mw-text-secondary)',
                 whiteSpace: 'nowrap',
+                overflow: 'hidden',
               }}
             >
               <Sun size={12} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
-              <span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 ↑{forecast.events.sunriseUtcMs ? formatLocalTime(forecast.events.sunriseUtcMs, lang) : '--:--'}{' '}
                 ↓{forecast.events.sunsetUtcMs ? formatLocalTime(forecast.events.sunsetUtcMs, lang) : '--:--'}
               </span>
@@ -4237,7 +4282,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
+            style={{
+              fontSize: simpleMetrics
+                ? 'clamp(14px, 4vw, 18px)'
+                : 'clamp(13.5px, 3.8vw, 16px)',
+              fontWeight: 700,
+              marginTop: '6px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
           >
             {current.weather.hasRealWeather !== false && current.weather.visibilityMeters < 4000
               ? v12.airClarityFog
@@ -4301,7 +4355,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <>
                 <div
                   className="mw-display mw-tabular"
-                  style={{ fontSize: simpleMetrics ? '18px' : '16px', fontWeight: 700, marginTop: '6px' }}
+                  style={{
+                    fontSize: simpleMetrics
+                      ? 'clamp(14px, 4vw, 18px)'
+                      : 'clamp(13.5px, 3.8vw, 16px)',
+                    fontWeight: 700,
+                    marginTop: '6px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {!hasReal
                     ? '—'
@@ -4349,7 +4412,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div
             className="mw-display mw-tabular"
-            style={{ fontSize: simpleMetrics ? '17px' : '15.5px', fontWeight: 700, marginTop: '6px' }}
+            style={{
+              fontSize: simpleMetrics
+                ? 'clamp(13.5px, 3.8vw, 17px)'
+                : 'clamp(12.5px, 3.5vw, 15.5px)',
+              fontWeight: 700,
+              marginTop: '6px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
           >
             {current.weather.hasRealWeather === false
               ? '— · —'

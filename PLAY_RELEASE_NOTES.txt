@@ -1,36 +1,36 @@
 <es-ES>
-- Nuevo modo «Iniciar actividad» gratuito: fija el simulador en vivo, guarda migas de pan locales para regresar al inicio y añade herramientas opcionales de apoyo en Ajustes.
-- Brújula mejorada con aviso automático de calibración.
-- Calendario de efemérides con lluvias de estrellas e importación directa .ics en Android.
-- Mejoras en avisos de calendario, husos horarios por ciudad en Mis Lugares, alertas por umbral, cabeceras fijas y widgets siempre sincronizados con hoy.
+- Corrección de solapamientos de texto en la cabecera de la Luna y el Simulador en pantallas estrechas, fuentes grandes y todos los idiomas.
+- Nuevo aviso de seguridad ocular solar en el simulador, miniatura lunar, brújula y guía en Ajustes.
+- Eje de altitud integrado en el gráfico del simulador (alineado 1:1 con el deslizador) y burbujas informativas de 2s en botones de cabecera.
+- Ajustes visuales y responsivos en 7d/Mes, Ruta, Mis Lugares y barra inferior.
 </es-ES>
 <ca>
-- Nou mode «Iniciar activitat» gratuït: fixa el simulador en viu, desa molles de pa locals per tornar a l'inici i afegeix eines opcionals de suport a Ajustos.
-- Brúixola millorada amb avís automàtic de calibratge.
-- Calendari d'efemèrides amb pluges d'estels i importació directa .ics a Android.
-- Millores en recordatoris de calendari, fusos horaris per ciutat a Els meus llocs, alertes per llindar, capçaleres fixes i ginys sempre d'avui.
+- Correcció de solapaments de text a la capçalera de la Lluna i el Simulador en pantalles estretes, lletres grans i tots els idiomes.
+- Nou avís de seguretat ocular solar al simulador, miniatura lunar, brúixola i guia a Ajustos.
+- Eix d'altitud integrat al gràfic del simulador (alineat 1:1 amb el control) i bombolles informatives de 2s als botons de capçalera.
+- Ajustos visuals i responsius a 7d/Mes, Ruta, Els meus llocs i barra inferior.
 </ca>
 <de-DE>
-- Neuer kostenloser Modus „Aktivität starten“: schaltet den Simulator live, speichert lokale Brotkrumen für den Rückweg und bietet optionale Hilfsmittel in den Einstellungen.
-- Verbesserter Kompass mit automatischem Kalibrierungshinweis.
-- Ephemeriden-Kalender mit Sternschnuppen und direktem .ics-Import unter Android.
-- Verbesserte Kalender-Erinnerungen, Zeitzonen pro Ort in Meine Orte, Schwellenwert-Alarme, fixierte Kopfzeilen und Widgets immer für heute.
+- Textüberlappungen im Mond-Header und Simulator auf schmalen Bildschirmen, bei großer Schrift und in allen Sprachen behoben.
+- Neue Sonnenschutz-Hinweise für die Augen im Simulator, Mond-Vorschau, Kompass und Leitfaden in den Einstellungen.
+- Höhenachse direkt im Simulator-Diagramm integriert (1:1 mit dem Regler) sowie 2s-Kurzhinweise bei Kopfzeilen-Buttons.
+- Feinschliff für 7T/Monat, Route, Meine Orte und untere Navigationsleiste.
 </de-DE>
 <en-GB>
-- New free "Start activity" mode: locks the simulator to live time, stores local return breadcrumbs and adds optional support tools in Settings.
-- Improved compass with automatic calibration notice.
-- Ephemerides calendar with meteor showers and direct .ics import on Android.
-- Improved calendar reminders, per-city time zones in My Locations, score threshold alerts, pinned headers and widgets always synced to today.
+- Fixed text overlap in the Moon card header and Simulator on compact screens, large system fonts and all languages.
+- Added solar eye-safety alerts on the Simulator curve, Moon thumbnail, compass and Settings guide.
+- Integrated altitude axis inside the Simulator chart (1:1 aligned with the slider) plus 2s header button tooltips.
+- Responsive visual polish across 7d/Month, Route, Places and bottom navigation.
 </en-GB>
 <en-US>
-- New free "Start activity" mode: locks the simulator to live time, stores local return breadcrumbs and adds optional support tools in Settings.
-- Improved compass with automatic calibration notice.
-- Ephemerides calendar with meteor showers and direct .ics import on Android.
-- Improved calendar reminders, per-city time zones in My Locations, score threshold alerts, pinned headers and widgets always synced to today.
+- Fixed text overlap in the Moon card header and Simulator on compact screens, large system fonts, and all languages.
+- Added solar eye-safety alerts on the Simulator curve, Moon thumbnail, compass, and Settings guide.
+- Integrated altitude axis inside the Simulator chart (1:1 aligned with the slider) plus 2s header button tooltips.
+- Responsive visual polish across 7d/Month, Route, Places, and bottom navigation.
 </en-US>
 <fr-FR>
-- Nouveau mode gratuit « Démarrer l'activité » : simulateur en direct, fil d'Ariane local pour revenir au départ et outils d'appui optionnels dans Paramètres.
-- Boussole améliorée avec alerte automatique de calibrage.
-- Calendrier d'éphémérides avec pluies d'étoiles et import .ics direct sur Android.
-- Rappels de calendrier améliorés, fuseaux horaires par ville dans Mes lieux, alertes par seuil, en-têtes fixes et widgets synchronisés sur aujourd'hui.
+- Correction des chevauchements de texte dans l'en-tête Lune et le Simulateur sur écrans étroits, grandes polices et toutes les langues.
+- Nouvelles alertes de sécurité oculaire solaire sur le simulateur, la miniature lunaire, la boussole et le guide dans Réglages.
+- Axe d'altitude intégré au graphique du simulateur (aligné 1:1 avec le curseur) et infobulles 2s sur les boutons d'en-tête.
+- Ajustements visuels sur 7j/Mois, Parcours, Lieux et barre inférieure.
 </fr-FR>

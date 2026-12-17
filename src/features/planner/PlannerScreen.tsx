@@ -554,7 +554,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
               gap: '12px',
             }}
           >
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
                   display: 'inline-flex',
@@ -567,13 +567,18 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                   color: 'var(--mw-gold)',
                 }}
               >
-                <Sparkles size={13} />
+                <Sparkles size={13} style={{ flexShrink: 0 }} />
                 {t.planner.bestSlotFor(formatDurationMinutes(durationMinutes))}
               </div>
 
               <div
                 className="mw-display mw-tabular"
-                style={{ fontSize: '26px', fontWeight: 700, marginTop: '6px' }}
+                style={{
+                  fontSize: 'clamp(21px, 6vw, 26px)',
+                  fontWeight: 700,
+                  marginTop: '6px',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {formatLocalTime(plannedWindow.startUtcMs, lang)} –{' '}
                 {formatLocalTime(plannedWindow.endUtcMs, lang)}
@@ -612,7 +617,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
               </div>
             </div>
 
-            <ScoreRing score={plannedWindow.averageScore} size={94} strokeWidth={8} compact />
+            <div style={{ flexShrink: 0 }}>
+              <ScoreRing score={plannedWindow.averageScore} size={94} strokeWidth={8} compact />
+            </div>
           </div>
 
           <p

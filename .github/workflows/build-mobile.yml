@@ -15,12 +15,12 @@ on:
       version_code:
         description: 'Android versionCode (entero creciente: 1, 2, 3...)'
         required: true
-        default: '14'
+        default: '15'
         type: string
       version_name:
-        description: 'Versión visible (ej. 1.2.0)'
+        description: 'Versión visible (ej. 1.2.1)'
         required: true
-        default: '1.2.0'
+        default: '1.2.1'
         type: string
 
 jobs:

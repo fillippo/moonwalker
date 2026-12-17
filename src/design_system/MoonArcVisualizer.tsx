@@ -1145,28 +1145,51 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       const sepStr = ' · ';
 
       // Píldora HUD equilibrada (sin grados de altitud): hora + fecha + temperatura + (ST nº) en azul en el mismo cuerpo
-      const isNarrow = width < 360;
-      const timeFont = `800 ${isNarrow ? 15.5 : 17}px Inter, sans-serif`;
-      const dateFont = `700 ${isNarrow ? 11 : 12.5}px Inter, sans-serif`;
-      const metaFont = `600 ${isNarrow ? 10.5 : 11.5}px Inter, sans-serif`;
+      // Ajuste en 2 niveles para pantallas estrechas o idiomas largos (ej. alemán/japonés/inglés "Feels") sin desbordar jamás el borde
+      const maxPillW = width - 8;
+      const measureHudPill = (compactLevel: 0 | 1) => {
+        const isCompact = compactLevel === 1 || width < 360;
+        const tSize = compactLevel === 1 ? 13.5 : isCompact ? 15.5 : 17;
+        const dSize = compactLevel === 1 ? 10.5 : isCompact ? 11 : 12.5;
+        const mSize = compactLevel === 1 ? 10 : isCompact ? 10.5 : 11.5;
+        const tf = `800 ${tSize}px Inter, sans-serif`;
+        const df = `700 ${dSize}px Inter, sans-serif`;
+        const mf = `600 ${mSize}px Inter, sans-serif`;
+        const gAfter = compactLevel === 1 ? 5 : 7;
 
-      ctx.font = timeFont;
-      const timeW = ctx.measureText(timeStr).width;
-      const tempW = ctx.measureText(tempStr).width;
-      const feelsW = feelsStr ? ctx.measureText(feelsStr).width : 0;
-      const gapAfterTime = 7;
-      ctx.font = dateFont;
-      const dateW = ctx.measureText(dateStr).width;
-      ctx.font = metaFont;
-      const sepW = ctx.measureText(sepStr).width;
+        ctx.font = tf;
+        const tw = ctx.measureText(timeStr).width;
+        const tpw = ctx.measureText(tempStr).width;
+        const fw = feelsStr ? ctx.measureText(feelsStr).width : 0;
+        ctx.font = df;
+        const dw = ctx.measureText(dateStr).width;
+        ctx.font = mf;
+        const sw = ctx.measureText(sepStr).width;
+        return {
+          timeFont: tf,
+          dateFont: df,
+          metaFont: mf,
+          gapAfterTime: gAfter,
+          timeW: tw,
+          dateW: dw,
+          sepW: sw,
+          tempW: tpw,
+          feelsW: fw,
+          fullW: tw + gAfter + dw + sw + tpw + fw,
+          noDateW: tw + sw + tpw + fw,
+        };
+      };
 
-      const fullContentW = timeW + gapAfterTime + dateW + sepW + tempW + feelsW;
-      const showDateInPill = fullContentW + 24 <= width - 8;
-      const contentW = showDateInPill
-        ? fullContentW
-        : timeW + sepW + tempW + feelsW;
+      const baseHud = measureHudPill(0);
+      const hud =
+        baseHud.fullW + 22 <= maxPillW
+          ? baseHud
+          : measureHudPill(1);
 
-      const pillW = Math.min(width - 8, contentW + 22);
+      const showDateInPill = hud.fullW + 20 <= maxPillW;
+      const contentW = showDateInPill ? hud.fullW : hud.noDateW;
+      const pillPadX = showDateInPill ? 20 : 18;
+      const pillW = Math.min(maxPillW, contentW + pillPadX);
       const pillH = 35;
       const pillX = Math.max(4, Math.min(width - pillW - 4, curX - pillW / 2));
       const pillY = 2;
@@ -1194,24 +1217,32 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.stroke();
 
       const centerY = pillY + pillH / 2 + 0.5;
-      let cursorX = pillX + (pillW - contentW) / 2;
+      const availTextW = Math.max(1, pillW - 14);
+      const fitScale = contentW > availTextW ? availTextW / contentW : 1;
+
+      ctx.save();
+      ctx.translate(pillX + pillW / 2, centerY);
+      if (fitScale < 1) {
+        ctx.scale(fitScale, fitScale);
+      }
+      let cursorX = -contentW / 2;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
       // 1) Hora destacada en negrita grande
-      ctx.font = timeFont;
+      ctx.font = hud.timeFont;
       ctx.fillStyle = nightVision
         ? palette.accentGold
         : aboveHorizon
           ? '#FFFFFF'
           : palette.starlight;
-      ctx.fillText(timeStr, cursorX, centerY);
-      cursorX += timeW;
+      ctx.fillText(timeStr, cursorX, 0);
+      cursorX += hud.timeW;
 
       // 2) Fecha: HOY en el mismo azul celeste de "Ahora / En Vivo", otros días en dorado/plata con (+N)
       if (showDateInPill) {
-        cursorX += gapAfterTime;
-        ctx.font = dateFont;
+        cursorX += hud.gapAfterTime;
+        ctx.font = hud.dateFont;
         ctx.fillStyle = nightVision
           ? palette.starlight
           : dateMeta.isToday
@@ -1219,18 +1250,18 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
             : aboveHorizon
               ? palette.accentGold
               : palette.moonSilver;
-        ctx.fillText(dateStr, cursorX, centerY + 0.5);
-        cursorX += dateW;
+        ctx.fillText(dateStr, cursorX, 0.5);
+        cursorX += hud.dateW;
       }
 
       // 3) Separador discreto (sin grados de altitud para mantener la burbuja despejada)
-      ctx.font = metaFont;
+      ctx.font = hud.metaFont;
       ctx.fillStyle = palette.cloudGray;
-      ctx.fillText(sepStr, cursorX, centerY + 0.5);
-      cursorX += sepW;
+      ctx.fillText(sepStr, cursorX, 0.5);
+      cursorX += hud.sepW;
 
       // 4) Temperatura destacada con el mismo cuerpo y peso que la hora
-      ctx.font = timeFont;
+      ctx.font = hud.timeFont;
       ctx.fillStyle = !hasRealWeatherNow
         ? palette.cloudGray
         : nightVision
@@ -1238,15 +1269,16 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
           : aboveHorizon
             ? '#FFFFFF'
             : palette.starlight;
-      ctx.fillText(tempStr, cursorX, centerY);
-      cursorX += tempW;
+      ctx.fillText(tempStr, cursorX, 0);
+      cursorX += hud.tempW;
 
       // 5) Sensación térmica (ST nº) en el mismo tamaño, en azul celeste (rojo OLED en visión nocturna)
       if (feelsStr) {
-        ctx.font = timeFont;
+        ctx.font = hud.timeFont;
         ctx.fillStyle = nightVision ? '#C43B35' : '#7DD3FC';
-        ctx.fillText(feelsStr, cursorX, centerY);
+        ctx.fillText(feelsStr, cursorX, 0);
       }
+      ctx.restore();
     }
 
     ctx.restore();
