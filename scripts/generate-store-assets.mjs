@@ -57,12 +57,16 @@ const ICON_SRC = parseArg('--icon');
 const BANNER_SRC = parseArg('--banner');
 const LANGS_ARG = parseArg('--langs');
 const SLIDES_ARG = parseArg('--slides');
+const FOLDABLE_SLIDES_ARG = parseArg('--foldable-slides');
 const FOLDABLES_ONLY = process.argv.includes('--foldables-only');
 const TARGET_LANGS = LANGS_ARG
   ? LANGS_ARG.split(',').map((s) => s.trim()).filter(Boolean)
   : ['es', 'ca', 'en', 'fr', 'de'];
 const TARGET_SLIDE_IDXS = SLIDES_ARG
   ? new Set(SLIDES_ARG.split(',').map((s) => Number(s.trim())).filter(Number.isFinite))
+  : null;
+const TARGET_FOLDABLE_IDXS = FOLDABLE_SLIDES_ARG
+  ? new Set(FOLDABLE_SLIDES_ARG.split(',').map((s) => Number(s.trim())).filter(Number.isFinite))
   : null;
 
 const MIME = {
@@ -112,9 +116,9 @@ const SLIDES = {
     },
     {
       file: '03_ephemerides_finder.png',
-      badge: 'NUEVO · EFEMÉRIDES Y CALENDARIO VIVO',
+      badge: 'EFEMÉRIDES Y AGENDA 2 AÑOS (.ICS)',
       title: 'Eclipses, superlunas y lluvia de estrellas',
-      subtitle: 'Buscador plurianual 100% offline y suscripción viva webcal:// para tu agenda (Pro)',
+      subtitle: 'Buscador plurianual 100% offline con ficha detallada y agenda .ics de 2 años (Pro)',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -180,7 +184,7 @@ const SLIDES = {
         'Puntuación 0–100 + luz natural y guía de frontal',
         'Luna hiperrealista con nubes, cirros, niebla y lluvia',
         'Simulador 48h, pronóstico 3 días y rutas .gpx hoy',
-        'Botón «Cómo llegar» y enviar GPS por WhatsApp',
+        'Modo actividad en vivo, avisos solares y GPS WhatsApp',
         '1.ª efeméride astronómica + 15 min/día Rojo OLED',
       ],
       proHeading: 'MOONWALKER PRO',
@@ -188,8 +192,8 @@ const SLIDES = {
       proAlt: 'o 11,99 € pago único vitalicio',
       proTag: 'Desbloqueo total',
       proItems: [
-        'Informe evolutivo por tramos + rutas 30m–8h',
-        'Eclipses solares y lunares plurianuales + webcal://',
+        'Informe por tramos + análisis de bosque y pendientes (.gpx)',
+        'Eclipses, superlunas y meteoros + agenda 2 años (.ics)',
         'Relieve real 30m, 7 días + simulador arco 5 días',
         'Rojo OLED ilimitado + linterna giro con Volumen +/−',
         'Calendario mensual, Radar mágico y lugares ∞',
@@ -226,9 +230,9 @@ const SLIDES = {
     },
     {
       file: '03_ephemerides_finder.png',
-      badge: 'NOU · EFEMÈRIDES I CALENDARI VIU',
+      badge: 'EFEMÈRIDES I AGENDA 2 ANYS (.ICS)',
       title: 'Eclipsis, superllunes i pluges d’estels',
-      subtitle: 'Cercador plurianual 100% offline i subscripció viva webcal:// per a la teva agenda (Pro)',
+      subtitle: 'Cercador plurianual 100% offline amb fitxa detallada i agenda .ics de 2 anys (Pro)',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -302,11 +306,11 @@ const SLIDES = {
       proAlt: 'o 11,99 € pagament únic vitalici',
       proTag: 'Desbloqueig total',
       proItems: [
-        'Eclipsis solars i lunars plurianuals + webcal://',
+        'Eclipsis, superllunes i meteors + agenda 2 anys (.ics)',
         'Calendari mensual complet + Radar Nit Màgica',
         'Relleu real 30m, 7 dies + simulador arc 5 dies',
         'Vermell OLED il·limitat + llanterna gir de canell',
-        'Targetes Stories 9:16, rutes 30m–8h i llocs ∞',
+        'Anàlisi de bosc/pendents (.gpx), rutes 30m–8h i llocs ∞',
       ],
       footerNote: 'Càlcul astronòmic 100% offline · Funciona sense cobertura a l’alta muntanya',
     },
@@ -340,9 +344,9 @@ const SLIDES = {
     },
     {
       file: '03_ephemerides_finder.png',
-      badge: 'NEW · EPHEMERIS & LIVE CALENDAR',
+      badge: 'EPHEMERIS & 2-YEAR CALENDAR (.ICS)',
       title: 'Eclipses, supermoons & meteor showers',
-      subtitle: '100% offline multi-year finder + live webcal:// feed synced to your calendar (Pro)',
+      subtitle: '100% offline multi-year finder with detailed cards & 2-year .ics calendar export (Pro)',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -416,11 +420,11 @@ const SLIDES = {
       proAlt: 'or €11.99 one-time lifetime unlock',
       proTag: 'Full access',
       proItems: [
-        'Multi-year Solar/Lunar eclipses + live webcal://',
+        'Multi-year eclipses & meteors + 2-year .ics calendar',
         'Full monthly calendar + Magic Night Radar',
         'Real 30m mountain relief, 7-day & 5-day scrubber',
         'Unlimited OLED Red + wrist-twist background torch',
-        '9:16 Stories cards, 30m–8h hikes & unlimited places',
+        'Canopy & slope .gpx analysis, 30m–8h hikes & ∞ places',
       ],
       footerNote: '100% offline astronomical engine · Built for signal-free backcountry trails',
     },
@@ -454,9 +458,9 @@ const SLIDES = {
     },
     {
       file: '03_ephemerides_finder.png',
-      badge: 'NOUVEAU · ÉPHÉMÉRIDES & WEBCAL',
+      badge: 'ÉPHÉMÉRIDES & AGENDA 2 ANS (.ICS)',
       title: 'Éclipses, super-lunes et étoiles filantes',
-      subtitle: 'Moteur pluriannuel 100% hors ligne et flux webcal:// pour votre agenda (Pro)',
+      subtitle: 'Moteur pluriannuel 100% hors ligne avec fiche détaillée et export .ics 2 ans (Pro)',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -530,11 +534,11 @@ const SLIDES = {
       proAlt: 'ou 11,99 € paiement unique à vie',
       proTag: 'Accès complet',
       proItems: [
-        'Éclipses pluriannuelles + agenda vivant webcal://',
+        'Éclipses et météores pluriannuels + agenda 2 ans (.ics)',
         'Calendrier mensuel complet + Radar Nuit Magique',
         'Relief réel 30m, 7 jours + simulateur 5 jours',
         'Rouge OLED illimité + torche rotation du poignet',
-        'Cartes Stories 9:16, sorties 30m–8h et lieux ∞',
+        'Analyse forêt/pentes (.gpx), sorties 30m–8h et lieux ∞',
       ],
       footerNote: 'Calcul astronomique 100% hors ligne · Fonctionne sans réseau en montagne',
     },
@@ -568,9 +572,9 @@ const SLIDES = {
     },
     {
       file: '03_ephemerides_finder.png',
-      badge: 'NEU · EPHEMERIDEN & LIVE-KALENDER',
+      badge: 'EPHEMERIDEN & 2-JAHRES-KALENDER (.ICS)',
       title: 'Finsternisse, Supermonde & Sternschnuppen',
-      subtitle: '100% Offline-Suche über Jahre + Live-webcal://-Abo für deinen Kalender (Pro)',
+      subtitle: '100% Offline-Suche über Jahre mit Infokarten & 2-Jahres-.ics-Export (Pro)',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -644,11 +648,11 @@ const SLIDES = {
       proAlt: 'oder 11,99 € einmalig lebenslang',
       proTag: 'Vollzugriff',
       proItems: [
-        'Mehrjährige Finsternisse + Live-webcal://-Abo',
+        'Mehrjährige Finsternisse & Meteore + 2-Jahres-.ics',
         'Voller Monatskalender + Magische-Nacht-Radar',
         'Echtes 30m-Relief, 7-Tage- & 5-Tage-Simulator',
         'Unbegrenztes OLED-Rotlicht + Handgelenk-Taschenlampe',
-        '9:16 Stories-Karten, 30m–8h-Touren & Orte ∞',
+        'Wald-/Steigungsanalyse (.gpx), 30m–8h-Touren & Orte ∞',
       ],
       footerNote: '100% Offline-Astronomie · Funktioniert auch ohne Mobilfunknetz im Gebirge',
     },
@@ -796,7 +800,7 @@ const FOLDABLE_SLIDES = {
       height: 1920,
       badge: 'PANTALLA PLEGADA (10:16) · EFEMÉRIDES 10 AÑOS',
       title: 'Eclipses, superlunas y meteoros al instante',
-      subtitle: 'Buscador plurianual 100% offline con ficha detallada y suscripción webcal://',
+      subtitle: 'Buscador plurianual 100% offline con ficha detallada y agenda .ics de 2 años',
       tabIndex: 3,
       scrollY: 0,
       nightVision: false,
@@ -1947,7 +1951,7 @@ async function main() {
     }
 
     // 2. Feature Graphics 1024x500 en los idiomas solicitados (omitir si solo se regeneran slides específicos o foldables)
-    if (!TARGET_SLIDE_IDXS && !FOLDABLES_ONLY) {
+    if (!TARGET_SLIDE_IDXS && !TARGET_FOLDABLE_IDXS && !FOLDABLES_ONLY) {
       for (const lang of TARGET_LANGS) {
         if (!FEATURE_COPY[lang]) continue;
         const featOut = path.join(OUT_DIR, `feature_graphic_1024x500_${lang}.png`);
@@ -1965,7 +1969,7 @@ async function main() {
     }
 
     // 3. Capturas promocionales 1080x1920 por idioma
-    if (!FOLDABLES_ONLY) {
+    if (!FOLDABLES_ONLY && (!TARGET_FOLDABLE_IDXS || TARGET_SLIDE_IDXS)) {
       for (const lang of TARGET_LANGS) {
         const list = SLIDES[lang];
         if (!list) continue;
@@ -1998,18 +2002,21 @@ async function main() {
     }
 
     // 3b. Capturas promocionales Foldables / Tablets (4:3 1920x1440 · 1:1 1440x1440 · 10:16 1200x1920)
-    if (!TARGET_SLIDE_IDXS) {
+    if (!TARGET_SLIDE_IDXS || TARGET_FOLDABLE_IDXS) {
       for (const lang of TARGET_LANGS) {
         const flist = FOLDABLE_SLIDES[lang];
         if (!flist) continue;
         const fDir = path.join(OUT_DIR, 'screenshots', `${lang}_foldable`);
         fs.mkdirSync(fDir, { recursive: true });
-        for (const oldFile of fs.readdirSync(fDir)) {
-          if (oldFile.endsWith('.png')) {
-            fs.unlinkSync(path.join(fDir, oldFile));
+        if (!TARGET_FOLDABLE_IDXS) {
+          for (const oldFile of fs.readdirSync(fDir)) {
+            if (oldFile.endsWith('.png')) {
+              fs.unlinkSync(path.join(fDir, oldFile));
+            }
           }
         }
         for (let idx = 0; idx < flist.length; idx += 1) {
+          if (TARGET_FOLDABLE_IDXS && !TARGET_FOLDABLE_IDXS.has(idx)) continue;
           const slide = flist[idx];
           const outFile = path.join(fDir, slide.file);
           await capturePng(
@@ -2028,17 +2035,24 @@ async function main() {
 
     // 4. Sincronizar carpeta lista para subir a Play Console (ES)
     if (TARGET_LANGS.includes('es')) {
+      const isPartialRun = Boolean(TARGET_SLIDE_IDXS || TARGET_FOLDABLE_IDXS);
       fs.mkdirSync(READY_DIR, { recursive: true });
-      for (const old of fs.readdirSync(READY_DIR)) {
-        if (/^\d{2}_.*\.png$/.test(old) || old.startsWith('2_BANNER_') || old.startsWith('FOLDABLE_')) {
-          fs.unlinkSync(path.join(READY_DIR, old));
+      if (!isPartialRun) {
+        for (const old of fs.readdirSync(READY_DIR)) {
+          if (/^\d{2}_.*\.png$/.test(old) || old.startsWith('2_BANNER_') || old.startsWith('FOLDABLE_')) {
+            fs.unlinkSync(path.join(READY_DIR, old));
+          }
         }
       }
-      const esFeature = path.join(OUT_DIR, 'feature_graphic_1024x500_es.png');
-      if (fs.existsSync(esFeature)) {
-        fs.copyFileSync(esFeature, path.join(READY_DIR, '2_BANNER_feature_graphic_1024x500_es.png'));
+      if (!isPartialRun) {
+        const esFeature = path.join(OUT_DIR, 'feature_graphic_1024x500_es.png');
+        if (fs.existsSync(esFeature)) {
+          fs.copyFileSync(esFeature, path.join(READY_DIR, '2_BANNER_feature_graphic_1024x500_es.png'));
+        }
       }
-      for (const slide of SLIDES.es) {
+      for (let idx = 0; idx < SLIDES.es.length; idx += 1) {
+        if (isPartialRun && (!TARGET_SLIDE_IDXS || !TARGET_SLIDE_IDXS.has(idx))) continue;
+        const slide = SLIDES.es[idx];
         const src = path.join(OUT_DIR, 'screenshots', 'es', slide.file);
         if (fs.existsSync(src)) {
           fs.copyFileSync(src, path.join(READY_DIR, slide.file));
@@ -2046,18 +2060,22 @@ async function main() {
       }
       const readyFoldDir = path.join(READY_DIR, 'foldables');
       fs.mkdirSync(readyFoldDir, { recursive: true });
-      for (const oldFold of fs.readdirSync(readyFoldDir)) {
-        if (oldFold.endsWith('.png')) {
-          fs.unlinkSync(path.join(readyFoldDir, oldFold));
+      if (!isPartialRun) {
+        for (const oldFold of fs.readdirSync(readyFoldDir)) {
+          if (oldFold.endsWith('.png')) {
+            fs.unlinkSync(path.join(readyFoldDir, oldFold));
+          }
         }
       }
-      for (const fslide of FOLDABLE_SLIDES.es) {
+      for (let idx = 0; idx < FOLDABLE_SLIDES.es.length; idx += 1) {
+        if (isPartialRun && (!TARGET_FOLDABLE_IDXS || !TARGET_FOLDABLE_IDXS.has(idx))) continue;
+        const fslide = FOLDABLE_SLIDES.es[idx];
         const fsrc = path.join(OUT_DIR, 'screenshots', 'es_foldable', fslide.file);
         if (fs.existsSync(fsrc)) {
           fs.copyFileSync(fsrc, path.join(readyFoldDir, fslide.file));
         }
       }
-      console.log(`OK synced SUBIR_A_PLAY_CONSOLE (ES ${SLIDES.es.length} phone + ${FOLDABLE_SLIDES.es.length} foldable slides + Feature Graphic)`);
+      console.log(`OK synced SUBIR_A_PLAY_CONSOLE (${isPartialRun ? 'partial delta' : `ES ${SLIDES.es.length} phone + ${FOLDABLE_SLIDES.es.length} foldable slides + Feature Graphic`})`);
     }
   } finally {
     server.close();
