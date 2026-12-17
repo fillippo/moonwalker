@@ -802,6 +802,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           selectedIndex={startIndex}
           optimalWindow={plannedWindow}
           height={176}
+          latitudeDeg={location.latitude}
+          longitudeDeg={location.longitude}
         />
       </GlassCard>
 

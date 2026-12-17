@@ -17,6 +17,11 @@ export interface SolarSafetyStrings {
   readonly zoomTotalityAdvice: string;
   readonly zoomCloudMaskNote: string;
   readonly compassDangerBanner: (degStr: string) => string;
+  readonly arcBubbleContext: string;
+  readonly arcBubbleCaution: (degStr: string) => string;
+  readonly arcBubbleDanger: (degStr: string) => string;
+  readonly arcBubbleEclipse: string;
+  readonly arcBubbleTotality: string;
   readonly directionLabel: (dir: SolarRelativeDirection) => string;
 }
 
@@ -42,6 +47,11 @@ const ES: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Las nubes o la niebla NO protegen la retina: un claro momentáneo y la radiación IR/UV pueden dañar la vista igualmente.',
   compassDangerBanner: (d) => `Sol a ${d}° de la Luna · No mires directamente al cielo`,
+  arcBubbleContext: 'Obs. directa Luna:',
+  arcBubbleCaution: (d) => `☀ Precaución · Sol ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Peligro ocular · Sol ${d}°`,
+  arcBubbleEclipse: '⚠ Eclipse solar · usa filtro ISO',
+  arcBubbleTotality: '☀ Totalidad · filtro al salir',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -88,6 +98,11 @@ const CA: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Els núvols o la boira NO protegeixen la retina: una clariana momentània i la radiació IR/UV poden danyar la vista igualment.',
   compassDangerBanner: (d) => `Sol a ${d}° de la Lluna · No miris directament al cel`,
+  arcBubbleContext: 'Obs. directa Lluna:',
+  arcBubbleCaution: (d) => `☀ Precaució · Sol ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Perill ocular · Sol ${d}°`,
+  arcBubbleEclipse: '⚠ Eclipsi solar · usa filtre ISO',
+  arcBubbleTotality: '☀ Totalitat · filtre en sortir',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -134,6 +149,11 @@ const EN: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Clouds or fog do NOT protect your retina: brief gaps and IR/UV radiation can still cause eye injury.',
   compassDangerBanner: (d) => `Sun ${d}° from the Moon · Do not look directly at the sky`,
+  arcBubbleContext: 'Direct Moon view:',
+  arcBubbleCaution: (d) => `☀ Caution · Sun ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Eye hazard · Sun ${d}°`,
+  arcBubbleEclipse: '⚠ Solar eclipse · ISO filter',
+  arcBubbleTotality: '☀ Totality · filter before C3',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -180,6 +200,11 @@ const FR: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Les nuages ou le brouillard ne protègent PAS la rétine : une éclaircie soudaine et les IR/UV restent dangereux.',
   compassDangerBanner: (d) => `Soleil à ${d}° de la Lune · Ne regardez pas directement le ciel`,
+  arcBubbleContext: 'Obs. directe Lune :',
+  arcBubbleCaution: (d) => `☀ Prudence · Soleil ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Danger oculaire · Soleil ${d}°`,
+  arcBubbleEclipse: '⚠ Éclipse solaire · filtre ISO',
+  arcBubbleTotality: '☀ Totalité · filtre avant fin',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -226,6 +251,11 @@ const DE: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Wolken oder Nebel schützen die Netzhaut NICHT: Wolkenlücken sowie IR-/UV-Strahlung bleiben gefährlich.',
   compassDangerBanner: (d) => `Sonne ${d}° vom Mond · Nicht direkt in den Himmel blicken`,
+  arcBubbleContext: 'Direkte Mondbeob.:',
+  arcBubbleCaution: (d) => `☀ Vorsicht · Sonne ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Augengefahr · Sonne ${d}°`,
+  arcBubbleEclipse: '⚠ Sonnenfinsternis · ISO-Filter',
+  arcBubbleTotality: '☀ Totalität · Filter vor Ende',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -272,6 +302,11 @@ const NO: SolarSafetyStrings = {
   zoomCloudMaskNote:
     'Skyer eller tåke beskytter IKKE netthinnen: brå åpninger og IR/UV-stråling kan fortsatt skade øynene.',
   compassDangerBanner: (d) => `Sol ${d}° fra Månen · Ikke se direkte opp på himmelen`,
+  arcBubbleContext: 'Direkte månesyn:',
+  arcBubbleCaution: (d) => `☀ Forsiktig · Sol ${d}°`,
+  arcBubbleDanger: (d) => `⚠ Øyefare · Sol ${d}°`,
+  arcBubbleEclipse: '⚠ Solformørkelse · ISO-filter',
+  arcBubbleTotality: '☀ Totalitet · filter før slutt',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -318,6 +353,11 @@ const ZH: SolarSafetyStrings = {
   zoomCloudMaskNote:
     '云层或大雾并不能保护视网膜：瞬间云隙及红外/紫外辐射仍会灼伤眼睛。',
   compassDangerBanner: (d) => `太阳距月球仅 ${d}° · 请勿直视天空`,
+  arcBubbleContext: '直视月球提示：',
+  arcBubbleCaution: (d) => `☀ 注意 · 太阳 ${d}°`,
+  arcBubbleDanger: (d) => `⚠ 护眼警告 · 太阳 ${d}°`,
+  arcBubbleEclipse: '⚠ 日食 · 务必佩戴滤镜',
+  arcBubbleTotality: '☀ 全食 · 复圆前戴回滤镜',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -364,6 +404,11 @@ const JA: SolarSafetyStrings = {
   zoomCloudMaskNote:
     '雲や霧は網膜を守りません：一瞬の晴れ間や赤外線・紫外線でも目を傷める恐れがあります。',
   compassDangerBanner: (d) => `太陽が月から ${d}° · 空を直接見ないでください`,
+  arcBubbleContext: '月の直接観察：',
+  arcBubbleCaution: (d) => `☀ 注意 · 太陽 ${d}°`,
+  arcBubbleDanger: (d) => `⚠ 目の危険 · 太陽 ${d}°`,
+  arcBubbleEclipse: '⚠ 日食 · ISOフィルター必須',
+  arcBubbleTotality: '☀ 皆既 · 終了前に再着用',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':

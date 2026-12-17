@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppColors, NightVisionColors } from '@/core/constants/appConstants';
 import { useI18n } from '@/core/i18n';
+import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { SolarEclipseVisualState } from '@/core/utils/celestialEvents';
 import { calculateFeelsLikeC } from '@/core/utils/formatters';
+import {
+  getSolarProximitySafetyForEvaluation,
+  type SolarProximityAssessment,
+} from '@/core/utils/solarProximitySafety';
 import {
   formatLocalTime,
   formatShortDateWithOffset,
@@ -33,13 +39,18 @@ export interface MoonArcVisualizerProps {
   temperatureUnit?: UserSettings['temperatureUnit'];
   /** Muestra sensación térmica (ST nº) junto a la temperatura en la burbuja HUD (desactivado en Modo Sencillo) */
   showFeelsLike?: boolean;
+  /** Coordenadas del observador para evaluar proximidad solar sobre la curva diurna */
+  latitudeDeg?: number;
+  longitudeDeg?: number;
+  /** Estado de eclipse solar exacto para el instante seleccionado (opcional) */
+  selectedSolarEclipseState?: SolarEclipseVisualState | null;
 }
 
 const PADDING = {
   top: 44,
   right: 14,
   bottom: 30,
-  left: 40,
+  left: 14,
 } as const;
 
 function lerp(a: number, b: number, t: number): number {
@@ -147,11 +158,19 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   height = 224,
   temperatureUnit: temperatureUnitProp,
   showFeelsLike = true,
+  latitudeDeg: latitudeDegProp,
+  longitudeDeg: longitudeDegProp,
+  selectedSolarEclipseState = null,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const storeTempUnit = useMoonWalkerStore((s) => s.settings.temperatureUnit);
+  const fallbackLocation = useMoonWalkerStore(
+    (s) => s.savedLocations.find((l) => l.id === s.selectedLocationId) ?? s.savedLocations[0],
+  );
   const temperatureUnit = temperatureUnitProp ?? storeTempUnit;
+  const effLatitude = latitudeDegProp ?? fallbackLocation?.latitude;
+  const effLongitude = longitudeDegProp ?? fallbackLocation?.longitude;
 
   const isDraggingRef = useRef(false);
   const didPanRef = useRef(false);
@@ -168,6 +187,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   const [nowUtcMs, setNowUtcMs] = useState(() => Date.now());
   const { lang, t } = useI18n();
   const v17 = getV17Strings(lang);
+  const solarSafety = getSolarSafetyStrings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
 
   const effectiveCount = Math.min(
@@ -369,6 +389,23 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     const visible = evaluations.slice(safeViewStart, safeViewStart + effectiveCount);
     if (visible.length < 2) return;
 
+    const localSelForSolar = selectedIndex - safeViewStart;
+    const hasGeoForSolar =
+      typeof effLatitude === 'number' &&
+      Number.isFinite(effLatitude) &&
+      typeof effLongitude === 'number' &&
+      Number.isFinite(effLongitude);
+    const solarRisks: (SolarProximityAssessment | null)[] = hasGeoForSolar
+      ? visible.map((ev, idx) =>
+          getSolarProximitySafetyForEvaluation(
+            ev,
+            effLatitude,
+            effLongitude,
+            idx === localSelForSolar ? selectedSolarEclipseState : null,
+          ),
+        )
+      : visible.map(() => null);
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -511,7 +548,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
             : 'rgba(164, 176, 192, 0.78)';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(dayInfo.label, mx + 4, plotTop + 4);
+        const dayLabelX = mx < plotLeft + 34 ? plotLeft + 36 : mx + 4;
+        ctx.fillText(dayInfo.label, dayLabelX, plotTop + 4);
       }
     }
 
@@ -547,6 +585,49 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         ctx.lineTo(xOf(last), horizonY);
         ctx.closePath();
         ctx.fillStyle = areaGrad;
+        ctx.fill();
+      }
+    }
+
+    // 3B. Velo atmosférico suave (Propuesta A) bajo los tramos diurnos con proximidad solar (naranja 5°–15° / rojo <=5°)
+    if (hasGeoForSolar) {
+      for (let i = 0; i < visible.length - 1; i += 1) {
+        const r1 = solarRisks[i];
+        const r2 = solarRisks[i + 1];
+        const hasRisk1 = Boolean(r1 && r1.level !== 'safe');
+        const hasRisk2 = Boolean(r2 && r2.level !== 'safe');
+        if (!hasRisk1 && !hasRisk2) continue;
+
+        const alt1 = Math.max(0, visible[i].moon.position.altitudeDeg);
+        const alt2 = Math.max(0, visible[i + 1].moon.position.altitudeDeg);
+        if (alt1 <= 0 && alt2 <= 0) continue;
+
+        const isDangerSeg = r1?.level === 'danger' || r2?.level === 'danger';
+        const veilGrad = ctx.createLinearGradient(0, plotTop + 4, 0, horizonY);
+        if (nightVision) {
+          veilGrad.addColorStop(
+            0,
+            isDangerSeg ? 'rgba(232, 54, 54, 0.34)' : 'rgba(175, 48, 36, 0.20)',
+          );
+          veilGrad.addColorStop(1, 'rgba(180, 30, 30, 0.02)');
+        } else {
+          veilGrad.addColorStop(
+            0,
+            isDangerSeg ? 'rgba(239, 68, 68, 0.32)' : 'rgba(245, 158, 11, 0.22)',
+          );
+          veilGrad.addColorStop(
+            1,
+            isDangerSeg ? 'rgba(239, 68, 68, 0.03)' : 'rgba(245, 158, 11, 0.02)',
+          );
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(xOf(i), horizonY);
+        ctx.lineTo(xOf(i), yOf(alt1));
+        ctx.lineTo(xOf(i + 1), yOf(alt2));
+        ctx.lineTo(xOf(i + 1), horizonY);
+        ctx.closePath();
+        ctx.fillStyle = veilGrad;
         ctx.fill();
       }
     }
@@ -660,6 +741,65 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
+
+    // 6B. Tinte de la propia línea lunar en tramos diurnos con proximidad solar (ámbar 5°–15°, rojo <= 5°)
+    if (hasGeoForSolar) {
+      ctx.lineCap = 'round';
+      // Pasada 1: tramo ámbar continuo (precaución + base del tramo rojo para transición limpia)
+      ctx.strokeStyle = nightVision ? '#C74336' : '#F59E0B';
+      ctx.lineWidth = 3.0;
+      ctx.shadowColor = nightVision
+        ? 'rgba(199, 67, 54, 0.45)'
+        : 'rgba(245, 158, 11, 0.52)';
+      ctx.shadowBlur = nightVision ? 4 : 6;
+      ctx.beginPath();
+      let inCautionSeg = false;
+      visible.forEach((ev, idx) => {
+        const risk = solarRisks[idx];
+        const isWarn = Boolean(risk && risk.level !== 'safe' && ev.moon.position.altitudeDeg > 0);
+        if (isWarn) {
+          const x = xOf(idx);
+          const y = yOf(ev.moon.position.altitudeDeg);
+          if (!inCautionSeg) {
+            ctx.moveTo(x, y);
+            inCautionSeg = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        } else {
+          inCautionSeg = false;
+        }
+      });
+      ctx.stroke();
+
+      // Pasada 2: tramo rojo intenso (peligro ocular <= 5° o eclipse parcial/anular)
+      ctx.strokeStyle = nightVision ? '#FF4D4D' : '#EF4444';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = nightVision
+        ? 'rgba(255, 60, 60, 0.72)'
+        : 'rgba(239, 68, 68, 0.80)';
+      ctx.shadowBlur = nightVision ? 6 : 9;
+      ctx.beginPath();
+      let inDangerSeg = false;
+      visible.forEach((ev, idx) => {
+        const risk = solarRisks[idx];
+        const isDanger = Boolean(risk && risk.level === 'danger' && ev.moon.position.altitudeDeg > 0);
+        if (isDanger) {
+          const x = xOf(idx);
+          const y = yOf(ev.moon.position.altitudeDeg);
+          if (!inDangerSeg) {
+            ctx.moveTo(x, y);
+            inDangerSeg = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        } else {
+          inDangerSeg = false;
+        }
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
     ctx.restore();
 
     // 7. Etiqueta discreta "AHORA" / "NOW" / "MAINT." / "JETZT"
@@ -718,32 +858,25 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       }
     }
 
-    // Indicadores en los bordes al hacer scroll horizontal: rojo vivo en el sentido activo
-    if (canPan) {
-      ctx.textBaseline = 'middle';
-      const normalArrowColor = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.45)';
-      const activeRedColor = '#FF2A2A';
-
-      if (safeViewStart > 0 || panDirection === 'left') {
-        const isLeftActive = panDirection === 'left';
-        ctx.font = isLeftActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
-        ctx.fillStyle = isLeftActive ? activeRedColor : normalArrowColor;
-        ctx.shadowColor = isLeftActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
-        ctx.shadowBlur = isLeftActive ? 8 : 0;
-        ctx.textAlign = 'left';
-        ctx.fillText('‹', plotLeft + 5, plotTop + 14);
-      }
-      if (safeViewStart < maxStart || panDirection === 'right') {
-        const isRightActive = panDirection === 'right';
-        ctx.font = isRightActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
-        ctx.fillStyle = isRightActive ? activeRedColor : normalArrowColor;
-        ctx.shadowColor = isRightActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
-        ctx.shadowBlur = isRightActive ? 8 : 0;
-        ctx.textAlign = 'right';
-        ctx.fillText('›', plotRight - 5, plotTop + 14);
-      }
-      ctx.shadowBlur = 0;
+    // Eje Y integrado dentro del borde izquierdo del gráfico (gana +26px y alinea 1:1 con el slider)
+    ctx.save();
+    ctx.font = '600 9.5px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.shadowColor = nightVision ? 'rgba(0, 0, 0, 0.92)' : 'rgba(5, 11, 26, 0.88)';
+    ctx.shadowBlur = 4;
+    for (const alt of guideAlts) {
+      const gy = yOf(alt);
+      const nearTop = gy - plotTop < 12;
+      ctx.textBaseline = nearTop ? 'top' : 'bottom';
+      ctx.fillStyle = nightVision
+        ? 'rgba(196, 78, 78, 0.78)'
+        : 'rgba(203, 213, 225, 0.72)';
+      ctx.fillText(`${alt > 0 ? '+' : ''}${alt}°`, plotLeft + 5, nearTop ? gy + 2 : gy - 2);
     }
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = nightVision ? 'rgba(224, 96, 96, 0.88)' : 'rgba(241, 245, 249, 0.86)';
+    ctx.fillText('0°', plotLeft + 5, horizonY - 2);
+    ctx.restore();
 
     ctx.strokeStyle = nightVision
       ? 'rgba(52, 10, 16, 0.7)'
@@ -755,18 +888,32 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
 
     ctx.restore(); // Fin clip interior
 
-    // Eje Y (altitud)
-    ctx.font = '500 11px Inter, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (const alt of guideAlts) {
-      ctx.fillStyle = nightVision
-        ? 'rgba(153, 52, 52, 0.78)'
-        : 'rgba(164, 176, 192, 0.74)';
-      ctx.fillText(`${alt > 0 ? '+' : ''}${alt}°`, plotLeft - 6, yOf(alt));
+    // Indicadores discretos en los márgenes simétricos exteriores (14px) al hacer scroll horizontal
+    if (canPan) {
+      const arrowY = plotTop + plotH / 2;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      const normalArrowColor = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.45)';
+      const activeRedColor = '#FF2A2A';
+
+      if (safeViewStart > 0 || panDirection === 'left') {
+        const isLeftActive = panDirection === 'left';
+        ctx.font = isLeftActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
+        ctx.fillStyle = isLeftActive ? activeRedColor : normalArrowColor;
+        ctx.shadowColor = isLeftActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
+        ctx.shadowBlur = isLeftActive ? 8 : 0;
+        ctx.fillText('‹', Math.max(5, plotLeft / 2), arrowY);
+      }
+      if (safeViewStart < maxStart || panDirection === 'right') {
+        const isRightActive = panDirection === 'right';
+        ctx.font = isRightActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
+        ctx.fillStyle = isRightActive ? activeRedColor : normalArrowColor;
+        ctx.shadowColor = isRightActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
+        ctx.shadowBlur = isRightActive ? 8 : 0;
+        ctx.fillText('›', width - Math.max(5, PADDING.right / 2), arrowY);
+      }
+      ctx.shadowBlur = 0;
     }
-    ctx.fillStyle = palette.moonSilver;
-    ctx.fillText('0°', plotLeft - 6, horizonY);
 
     // Eje X (5 marcas dinámicas del tramo visible)
     const tickFractions = [0, 0.25, 0.5, 0.75, 1];
@@ -791,14 +938,25 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       const curAlt = current.moon.position.altitudeDeg;
       const curY = yOf(curAlt);
       const aboveHorizon = curAlt > 0;
+      const selRisk = solarRisks[localSel] ?? null;
+      const hasSelSolarWarn = Boolean(selRisk && selRisk.level !== 'safe');
+      const isSelSolarDanger = selRisk?.level === 'danger';
 
-      ctx.strokeStyle = aboveHorizon
+      ctx.strokeStyle = isSelSolarDanger
         ? nightVision
-          ? 'rgba(224, 72, 62, 0.48)'
-          : 'rgba(247, 210, 106, 0.52)'
-        : nightVision
-          ? 'rgba(104, 33, 33, 0.38)'
-          : 'rgba(164, 176, 192, 0.34)';
+          ? 'rgba(255, 77, 77, 0.58)'
+          : 'rgba(239, 68, 68, 0.62)'
+        : hasSelSolarWarn
+          ? nightVision
+            ? 'rgba(224, 72, 62, 0.52)'
+            : 'rgba(245, 158, 11, 0.58)'
+          : aboveHorizon
+            ? nightVision
+              ? 'rgba(224, 72, 62, 0.48)'
+              : 'rgba(247, 210, 106, 0.52)'
+            : nightVision
+              ? 'rgba(104, 33, 33, 0.38)'
+              : 'rgba(164, 176, 192, 0.34)';
       ctx.lineWidth = 1.2;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
@@ -809,21 +967,157 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
 
       if (aboveHorizon && !nightVision) {
         const orbGlow = ctx.createRadialGradient(curX, curY, 2, curX, curY, 16);
-        orbGlow.addColorStop(0, 'rgba(247, 210, 106, 0.68)');
-        orbGlow.addColorStop(1, 'rgba(247, 210, 106, 0)');
+        if (isSelSolarDanger) {
+          orbGlow.addColorStop(0, 'rgba(239, 68, 68, 0.78)');
+          orbGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        } else if (hasSelSolarWarn) {
+          orbGlow.addColorStop(0, 'rgba(245, 158, 11, 0.72)');
+          orbGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        } else {
+          orbGlow.addColorStop(0, 'rgba(247, 210, 106, 0.68)');
+          orbGlow.addColorStop(1, 'rgba(247, 210, 106, 0)');
+        }
         ctx.fillStyle = orbGlow;
         ctx.beginPath();
         ctx.arc(curX, curY, 16, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.fillStyle = aboveHorizon ? palette.accentGold : palette.mutedSlate;
+      ctx.fillStyle = isSelSolarDanger
+        ? nightVision
+          ? '#FF4D4D'
+          : '#EF4444'
+        : hasSelSolarWarn
+          ? nightVision
+            ? '#E0483E'
+            : '#F59E0B'
+          : aboveHorizon
+            ? palette.accentGold
+            : palette.mutedSlate;
       ctx.strokeStyle = palette.midnightBlue;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(curX, curY, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Micro-burbuja dinámica anclada al cursor SOLO cuando el slider está en zona naranja/rojo/totalidad
+      if (selRisk && selRisk.level !== 'safe') {
+        const isDanger = selRisk.level === 'danger';
+        const isTotality = selRisk.level === 'eclipse_totality';
+        const degStr =
+          selRisk.separationDeg < 1
+            ? '<1'
+            : selRisk.separationDeg < 10
+              ? selRisk.separationDeg.toFixed(1)
+              : String(Math.round(selRisk.separationDeg));
+        const topLine = solarSafety.arcBubbleContext;
+        const mainLine = isTotality
+          ? solarSafety.arcBubbleTotality
+          : isDanger
+            ? selRisk.isSolarEclipse
+              ? solarSafety.arcBubbleEclipse
+              : solarSafety.arcBubbleDanger(degStr)
+            : solarSafety.arcBubbleCaution(degStr);
+
+        const topFont = '600 8.5px Inter, sans-serif';
+        const mainFont = '700 10px Inter, sans-serif';
+        ctx.font = topFont;
+        const topW = ctx.measureText(topLine).width;
+        ctx.font = mainFont;
+        const mainW = ctx.measureText(mainLine).width;
+
+        const bubbleW = Math.min(plotW - 8, Math.max(topW, mainW) + 18);
+        const bubbleH = 29;
+        const pointerH = 4.5;
+        const pointerHalfW = 4.5;
+
+        const aboveY = curY - 9 - pointerH - bubbleH;
+        const placeAbove = aboveY >= plotTop + 2;
+        const bubbleY = placeAbove
+          ? aboveY
+          : Math.min(plotBottom - bubbleH - 3, curY + 9 + pointerH);
+        const bubbleX = Math.max(
+          plotLeft + 4,
+          Math.min(plotRight - bubbleW - 4, curX - bubbleW / 2),
+        );
+        const tipX = Math.max(bubbleX + 10, Math.min(bubbleX + bubbleW - 10, curX));
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(2, 6, 18, 0.58)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+
+        const bgFill = isDanger
+          ? nightVision
+            ? 'rgba(42, 6, 8, 0.96)'
+            : 'rgba(42, 10, 14, 0.95)'
+          : nightVision
+            ? 'rgba(34, 8, 8, 0.95)'
+            : 'rgba(38, 22, 8, 0.95)';
+        const borderCol = isDanger
+          ? nightVision
+            ? 'rgba(248, 113, 113, 0.78)'
+            : 'rgba(239, 68, 68, 0.88)'
+          : nightVision
+            ? 'rgba(224, 72, 62, 0.68)'
+            : 'rgba(245, 158, 11, 0.85)';
+
+        ctx.fillStyle = bgFill;
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.roundRect(bubbleX, bubbleY, bubbleW, bubbleH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Puntero triangular orientado hacia el punto del slider en la curva (sin costura interior)
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.beginPath();
+        if (placeAbove) {
+          const baseY = bubbleY + bubbleH - 0.8;
+          ctx.moveTo(tipX - pointerHalfW, baseY);
+          ctx.lineTo(tipX, baseY + pointerH);
+          ctx.lineTo(tipX + pointerHalfW, baseY);
+        } else {
+          const baseY = bubbleY + 0.8;
+          ctx.moveTo(tipX - pointerHalfW, baseY);
+          ctx.lineTo(tipX, baseY - pointerH);
+          ctx.lineTo(tipX + pointerHalfW, baseY);
+        }
+        ctx.fillStyle = bgFill;
+        ctx.fill();
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+
+        // Texto de contexto (arriba) + factor de riesgo (abajo)
+        const textCenterX = bubbleX + bubbleW / 2;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = topFont;
+        ctx.fillStyle = isDanger
+          ? nightVision
+            ? 'rgba(248, 165, 165, 0.82)'
+            : 'rgba(254, 202, 202, 0.86)'
+          : nightVision
+            ? 'rgba(232, 130, 120, 0.84)'
+            : 'rgba(253, 230, 138, 0.86)';
+        ctx.fillText(topLine, textCenterX, bubbleY + 8.5, bubbleW - 10);
+
+        ctx.font = mainFont;
+        ctx.fillStyle = isDanger
+          ? nightVision
+            ? '#FCA5A5'
+            : '#FEF2F2'
+          : nightVision
+            ? '#F87171'
+            : '#FFFBEB';
+        ctx.fillText(mainLine, textCenterX, bubbleY + 20.5, bubbleW - 10);
+        ctx.restore();
+      }
 
       const timeStr = formatLocalTime(current.timestampUtcMs, lang);
       const dateMeta = formatShortDateWithOffset(current.timestampUtcMs, lang, nowUtcMs);
@@ -967,7 +1261,11 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     width,
     temperatureUnit,
     showFeelsLike,
+    effLatitude,
+    effLongitude,
+    selectedSolarEclipseState,
     v17.feelsLikeShort,
+    solarSafety,
     height,
     nightVision,
     nowUtcMs,

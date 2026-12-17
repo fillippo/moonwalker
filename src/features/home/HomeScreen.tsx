@@ -3083,6 +3083,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           height={166}
           temperatureUnit={settings.temperatureUnit}
           showFeelsLike={!simpleSimulator}
+          latitudeDeg={location.latitude}
+          longitudeDeg={location.longitude}
+          selectedSolarEclipseState={currentSolarEclipseState}
         />
 
         <div style={{ marginTop: '3px' }}>
@@ -3213,7 +3216,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 >
                   <div
                     style={{
-                      width: `${pct}%`,
+                      width: `calc(${pct}% + ${14 - pct * 0.28}px)`,
                       height: '100%',
                       borderRadius: '9999px',
                       background: fillBg,
@@ -3223,7 +3226,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span
                       style={{
                         position: 'absolute',
-                        left: `${daySplitPct}%`,
+                        left: `calc(${daySplitPct}% + ${14 - daySplitPct * 0.28}px)`,
                         top: '-3px',
                         transform: 'translateX(-50%)',
                         width: '2px',
