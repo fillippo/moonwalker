@@ -13,7 +13,9 @@ export interface V18Strings {
   readonly obsCirrus: string;
   readonly obsFog: string;
   readonly obsRain: string;
+  readonly obsSleet: string;
   readonly obsSnow: string;
+  readonly obsFreezingRain: string;
   readonly obsStorm: string;
   readonly obsClear: string;
 
@@ -47,7 +49,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Cirros',
     obsFog: 'Niebla',
     obsRain: 'Lluvia',
+    obsSleet: 'Aguanieve',
     obsSnow: 'Nieve',
+    obsFreezingRain: 'Lluvia helada',
     obsStorm: 'Tormenta',
     obsClear: 'Despejado',
 
@@ -82,7 +86,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Cirrus',
     obsFog: 'Boira',
     obsRain: 'Pluja',
+    obsSleet: 'Aiguaneu',
     obsSnow: 'Neu',
+    obsFreezingRain: 'Pluja gelant',
     obsStorm: 'Tempesta',
     obsClear: 'Serè',
 
@@ -117,7 +123,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Cirrus',
     obsFog: 'Fog',
     obsRain: 'Rain',
+    obsSleet: 'Sleet',
     obsSnow: 'Snow',
+    obsFreezingRain: 'Freezing rain',
     obsStorm: 'Storm',
     obsClear: 'Clear',
 
@@ -152,7 +160,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Cirrus',
     obsFog: 'Brouillard',
     obsRain: 'Pluie',
+    obsSleet: 'Neige fondue',
     obsSnow: 'Neige',
+    obsFreezingRain: 'Pluie verglaçante',
     obsStorm: 'Orage',
     obsClear: 'Dégagé',
 
@@ -187,7 +197,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Zirren',
     obsFog: 'Nebel',
     obsRain: 'Regen',
+    obsSleet: 'Schneeregen',
     obsSnow: 'Schnee',
+    obsFreezingRain: 'Gefrierender Regen',
     obsStorm: 'Gewitter',
     obsClear: 'Klar',
 
@@ -222,7 +234,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: 'Cirrus',
     obsFog: 'Tåke',
     obsRain: 'Regn',
+    obsSleet: 'Sludd',
     obsSnow: 'Snø',
+    obsFreezingRain: 'Underkjølt regn',
     obsStorm: 'Uvær',
     obsClear: 'Klart',
 
@@ -257,7 +271,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: '高卷云',
     obsFog: '大雾',
     obsRain: '降雨',
+    obsSleet: '雨夹雪',
     obsSnow: '降雪',
+    obsFreezingRain: '冻雨',
     obsStorm: '雷暴',
     obsClear: '晴朗',
 
@@ -292,7 +308,9 @@ export const V18_STRINGS: Record<AppLanguage, V18Strings> = {
     obsCirrus: '巻雲',
     obsFog: '霧',
     obsRain: '雨',
+    obsSleet: 'みぞれ',
     obsSnow: '雪',
+    obsFreezingRain: '着氷性の雨',
     obsStorm: '嵐',
     obsClear: '快晴',
 

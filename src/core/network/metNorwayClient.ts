@@ -9,7 +9,11 @@
 import { WeatherServiceFailure } from '@/core/errors/failures';
 import { fetchJsonWithRetry, type FetchJsonOptions } from '@/core/network/httpClient';
 import { calculateFeelsLikeC } from '@/core/utils/formatters';
-import type { WeatherData, WeatherSeverity } from '@/domain/models';
+import {
+  disaggregateSixHourPrecipitation,
+  resolvePrecipitationPhase,
+} from '@/core/utils/precipitationPhysics';
+import type { PrecipitationType, WeatherData, WeatherSeverity } from '@/domain/models';
 
 const PRODUCTION_WEATHER_PROXY_URL = 'https://moonwalker.alvarvaillo.workers.dev/api/weather';
 
@@ -111,75 +115,116 @@ export function estimateVisibilityMeters(params: {
 }
 
 /**
- * Clasifica el `symbol_code` oficial de MET Norway en severidad MoonWalker + código WMO equivalente.
- * Aplica la regla física de nieve bajo cero (`temperatureC < 0`).
+ * Clasifica el `symbol_code` oficial de MET Norway en severidad MoonWalker, fase física
+ * de precipitación (lluvia / aguanieve / nieve / lluvia helada) y código WMO equivalente.
  */
 export function classifyMetNorwaySymbol(params: {
   symbolCode: string;
   cloudsPercent: number;
   temperatureC: number;
+  relativeHumidityPercent?: number;
   fogAreaFraction?: number;
   precipitationMm: number;
   precipitationProbabilityPercent: number;
-}): { severity: WeatherSeverity; isSevereWeather: boolean; weatherCode: number } {
+}): {
+  severity: WeatherSeverity;
+  precipitationType: PrecipitationType;
+  isSevereWeather: boolean;
+  weatherCode: number;
+} {
   const sym = params.symbolCode.toLowerCase();
-  const isSubZero = params.temperatureC < 0;
   const fog = params.fogAreaFraction ?? 0;
 
+  const phase = resolvePrecipitationPhase({
+    temperatureC: params.temperatureC,
+    relativeHumidityPercent: params.relativeHumidityPercent,
+    symbolCode: sym,
+    precipitationMm: params.precipitationMm,
+    precipitationProbabilityPercent: params.precipitationProbabilityPercent,
+  });
+
   if (sym.includes('thunder')) {
-    return { severity: 'storm', isSevereWeather: true, weatherCode: 95 };
+    return {
+      severity: 'storm',
+      precipitationType: phase.precipitationType === 'none' ? 'rain' : phase.precipitationType,
+      isSevereWeather: true,
+      weatherCode: 95,
+    };
   }
-  if (sym.includes('heavysnow') || sym.includes('heavysleet')) {
-    return { severity: 'snow', isSevereWeather: true, weatherCode: 75 };
+  if (sym.includes('heavysnow')) {
+    return {
+      severity: phase.severityHint === 'sleet' ? 'sleet' : 'snow',
+      precipitationType: phase.precipitationType === 'sleet' ? 'sleet' : 'snow',
+      isSevereWeather: true,
+      weatherCode: phase.precipitationType === 'sleet' ? 69 : 75,
+    };
+  }
+  if (sym.includes('heavysleet')) {
+    return {
+      severity: phase.severityHint === 'snow' ? 'snow' : 'sleet',
+      precipitationType: phase.precipitationType === 'snow' ? 'snow' : 'sleet',
+      isSevereWeather: true,
+      weatherCode: phase.precipitationType === 'snow' ? 75 : 69,
+    };
   }
   if (sym.includes('snow') || sym.includes('sleet')) {
+    const isSleet = phase.precipitationType === 'sleet';
     return {
-      severity: 'snow',
-      isSevereWeather: params.precipitationMm >= 4,
-      weatherCode: 71,
+      severity: isSleet ? 'sleet' : 'snow',
+      precipitationType: isSleet ? 'sleet' : 'snow',
+      isSevereWeather: params.precipitationMm >= (isSleet ? 3.5 : 2.5),
+      weatherCode: isSleet ? 68 : 71,
     };
   }
   if (sym.includes('heavyrain')) {
+    const pt = phase.precipitationType === 'none' ? 'rain' : phase.precipitationType;
+    const sev: WeatherSeverity = pt === 'snow' ? 'snow' : pt === 'sleet' || pt === 'freezing_rain' ? 'sleet' : 'rain';
+    const wmo = pt === 'snow' ? 75 : pt === 'freezing_rain' ? 67 : pt === 'sleet' ? 69 : 65;
     return {
-      severity: isSubZero ? 'snow' : 'rain',
+      severity: sev,
+      precipitationType: pt,
       isSevereWeather: true,
-      weatherCode: isSubZero ? 75 : 65,
+      weatherCode: wmo,
     };
   }
   if (sym.includes('rain')) {
+    const pt = phase.precipitationType === 'none' ? 'rain' : phase.precipitationType;
+    const sev: WeatherSeverity = pt === 'snow' ? 'snow' : pt === 'sleet' || pt === 'freezing_rain' ? 'sleet' : 'rain';
+    const wmo = pt === 'snow' ? 71 : pt === 'freezing_rain' ? 66 : pt === 'sleet' ? 68 : 61;
     return {
-      severity: isSubZero ? 'snow' : 'rain',
-      isSevereWeather: params.precipitationMm >= 4,
-      weatherCode: isSubZero ? 71 : 61,
+      severity: sev,
+      precipitationType: pt,
+      isSevereWeather: params.precipitationMm >= 4 || pt === 'freezing_rain',
+      weatherCode: wmo,
     };
   }
   if (sym.startsWith('fog') || fog >= 40) {
-    return { severity: 'fog', isSevereWeather: false, weatherCode: 45 };
+    return { severity: 'fog', precipitationType: 'none', isSevereWeather: false, weatherCode: 45 };
   }
 
-  // Si no viene símbolo explícito pero hay precipitación real o probabilidad alta bajo cero
-  if (isSubZero && (params.precipitationMm >= 0.1 || params.precipitationProbabilityPercent >= 45)) {
+  // Sin símbolo explícito pero con precipitación real o probabilidad alta cerca/bajo 0 °C
+  if (
+    params.precipitationMm >= 0.08 ||
+    (params.temperatureC <= 0 && params.precipitationProbabilityPercent >= 45)
+  ) {
+    const pt = phase.precipitationType === 'none' ? 'rain' : phase.precipitationType;
+    const sev: WeatherSeverity = pt === 'snow' ? 'snow' : pt === 'sleet' || pt === 'freezing_rain' ? 'sleet' : 'rain';
+    const wmo = pt === 'snow' ? 71 : pt === 'freezing_rain' ? 66 : pt === 'sleet' ? 68 : 61;
     return {
-      severity: 'snow',
-      isSevereWeather: params.precipitationMm >= 4,
-      weatherCode: 71,
-    };
-  }
-  if (params.precipitationMm >= 0.1) {
-    return {
-      severity: 'rain',
-      isSevereWeather: params.precipitationMm >= 4,
-      weatherCode: 61,
+      severity: sev,
+      precipitationType: pt,
+      isSevereWeather: params.precipitationMm >= 4 || pt === 'freezing_rain',
+      weatherCode: wmo,
     };
   }
 
   if (params.cloudsPercent >= 75 || (sym.includes('cloudy') && !sym.includes('partly'))) {
-    return { severity: 'overcast', isSevereWeather: false, weatherCode: 3 };
+    return { severity: 'overcast', precipitationType: 'none', isSevereWeather: false, weatherCode: 3 };
   }
   if (params.cloudsPercent >= 30 || sym.includes('partly') || sym.includes('fair')) {
-    return { severity: 'partly_cloudy', isSevereWeather: false, weatherCode: 2 };
+    return { severity: 'partly_cloudy', precipitationType: 'none', isSevereWeather: false, weatherCode: 2 };
   }
-  return { severity: 'clear', isSevereWeather: false, weatherCode: 0 };
+  return { severity: 'clear', precipitationType: 'none', isSevereWeather: false, weatherCode: 0 };
 }
 
 function derivePrecipitationProbability(params: {
@@ -206,9 +251,37 @@ function derivePrecipitationProbability(params: {
   return 5;
 }
 
+function lerpAngleDeg(a: number, b: number, t: number): number {
+  const diff = ((((b - a) % 360) + 540) % 360) - 180;
+  return Math.round((((a + diff * t) % 360) + 360) % 360);
+}
+
+interface ParsedRawBlock {
+  timestampUtcMs: number;
+  symbolCode: string;
+  hasNext1: boolean;
+  hasNext6: boolean;
+  precip6hTotal: number;
+  meanPrecipMmH: number;
+  explicitPop?: number;
+  cloudsPercent: number;
+  cloudLowPercent?: number;
+  cloudMediumPercent?: number;
+  cloudHighPercent?: number;
+  fogPercent?: number;
+  temperatureC: number;
+  windSpeedMs: number;
+  relativeHumidityPercent?: number;
+  windFromDirectionDeg?: number;
+}
+
 /**
  * Convierte la respuesta GeoJSON de MET Norway Locationforecast 2.0 (`complete`)
  * en una serie `WeatherData[]` ordenada cronológicamente en UTC (~9 días).
+ *
+ * Para los bloques de 6 horas consecutivos (días +3..+9 donde no existe `next_1_hours`),
+ * aplica una desagregación horaria progresiva conservativa de masa que evita escalones
+ * planos y elimina el desfase temporal de 3 horas hacia atrás.
  */
 export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherData[] {
   const timeseries = raw.properties?.timeseries;
@@ -216,7 +289,12 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
     throw new WeatherServiceFailure('MET Norway devolvió una serie meteorológica vacía.');
   }
 
-  const points: WeatherData[] = [];
+  const clampLayer = (val: number | undefined): number | undefined =>
+    typeof val === 'number' && Number.isFinite(val)
+      ? Math.max(0, Math.min(100, Math.round(val)))
+      : undefined;
+
+  const rawBlocks: ParsedRawBlock[] = [];
 
   for (const entry of timeseries) {
     const timestampUtcMs = Date.parse(entry.time);
@@ -229,6 +307,9 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
     const next6 = entry.data?.next_6_hours;
     const next12 = entry.data?.next_12_hours;
 
+    const hasNext1 = typeof next1?.details?.precipitation_amount === 'number' || Boolean(next1?.summary?.symbol_code);
+    const hasNext6 = typeof next6?.details?.precipitation_amount === 'number' || Boolean(next6?.summary?.symbol_code);
+
     const symbolCode =
       next1?.summary?.symbol_code ??
       next6?.summary?.symbol_code ??
@@ -239,10 +320,6 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       0,
       Math.min(100, Math.round(instant.cloud_area_fraction ?? 20)),
     );
-    const clampLayer = (val: number | undefined): number | undefined =>
-      typeof val === 'number' && Number.isFinite(val)
-        ? Math.max(0, Math.min(100, Math.round(val)))
-        : undefined;
     const cloudLowPercent = clampLayer(instant.cloud_area_fraction_low);
     const cloudMediumPercent = clampLayer(instant.cloud_area_fraction_medium);
     const cloudHighPercent = clampLayer(instant.cloud_area_fraction_high);
@@ -257,65 +334,227 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       typeof instant.wind_from_direction === 'number' && Number.isFinite(instant.wind_from_direction)
         ? Math.round(((instant.wind_from_direction % 360) + 360) % 360)
         : undefined;
-    const feelsLikeC = calculateFeelsLikeC(temperatureC, windSpeedMs, relativeHumidityPercent);
 
-    // Tasa horaria de precipitación (mm/h): si solo hay bloque de 6h (días 3–9), normalizar dividiendo por 6
-    let rawPrecipMm = 0;
+    let precip6hTotal = 0;
+    let meanPrecipMmH = 0;
     if (typeof next1?.details?.precipitation_amount === 'number') {
-      rawPrecipMm = next1.details.precipitation_amount;
+      meanPrecipMmH = Math.max(0, next1.details.precipitation_amount);
     } else if (typeof next6?.details?.precipitation_amount === 'number') {
-      rawPrecipMm = next6.details.precipitation_amount / 6;
+      precip6hTotal = Math.max(0, next6.details.precipitation_amount);
+      meanPrecipMmH = precip6hTotal / 6;
     }
-    const precipitationMm = Number(Math.max(0, rawPrecipMm).toFixed(2));
 
     const explicitPop =
       next1?.details?.probability_of_precipitation ??
       next6?.details?.probability_of_precipitation ??
       next12?.details?.probability_of_precipitation;
 
-    const precipitationProbabilityPercent = derivePrecipitationProbability({
-      explicitPop,
-      precipitationMm,
-      symbolCode,
-    });
-
-    const visibilityMeters = estimateVisibilityMeters({
-      fogAreaFraction: instant.fog_area_fraction,
-      relativeHumidity: instant.relative_humidity,
-      precipitationMm,
-      symbolCode,
-    });
-
-    const { severity, isSevereWeather, weatherCode } = classifyMetNorwaySymbol({
-      symbolCode,
-      cloudsPercent,
-      temperatureC,
-      fogAreaFraction: instant.fog_area_fraction,
-      precipitationMm,
-      precipitationProbabilityPercent,
-    });
-
-    points.push({
+    rawBlocks.push({
       timestampUtcMs,
+      symbolCode,
+      hasNext1,
+      hasNext6,
+      precip6hTotal,
+      meanPrecipMmH,
+      explicitPop,
       cloudsPercent,
       cloudLowPercent,
       cloudMediumPercent,
       cloudHighPercent,
       fogPercent,
-      visibilityMeters,
       temperatureC,
-      feelsLikeC,
-      relativeHumidityPercent,
       windSpeedMs,
+      relativeHumidityPercent,
       windFromDirectionDeg,
-      precipitationProbabilityPercent,
-      precipitationMm,
+    });
+  }
+
+  rawBlocks.sort((a, b) => a.timestampUtcMs - b.timestampUtcMs);
+
+  const buildPoint = (p: {
+    timestampUtcMs: number;
+    cloudsPercent: number;
+    cloudLowPercent?: number;
+    cloudMediumPercent?: number;
+    cloudHighPercent?: number;
+    fogPercent?: number;
+    temperatureC: number;
+    windSpeedMs: number;
+    relativeHumidityPercent?: number;
+    windFromDirectionDeg?: number;
+    precipitationMm: number;
+    precipitationProbabilityPercent: number;
+    symbolCode: string;
+    isInterpolated: boolean;
+  }): WeatherData => {
+    const feelsLikeC = calculateFeelsLikeC(
+      p.temperatureC,
+      p.windSpeedMs,
+      p.relativeHumidityPercent,
+    );
+    const visibilityMeters = estimateVisibilityMeters({
+      fogAreaFraction: p.fogPercent,
+      relativeHumidity: p.relativeHumidityPercent,
+      precipitationMm: p.precipitationMm,
+      symbolCode: p.symbolCode,
+    });
+    const { severity, precipitationType, isSevereWeather, weatherCode } = classifyMetNorwaySymbol({
+      symbolCode: p.symbolCode,
+      cloudsPercent: p.cloudsPercent,
+      temperatureC: p.temperatureC,
+      relativeHumidityPercent: p.relativeHumidityPercent,
+      fogAreaFraction: p.fogPercent,
+      precipitationMm: p.precipitationMm,
+      precipitationProbabilityPercent: p.precipitationProbabilityPercent,
+    });
+
+    return {
+      timestampUtcMs: p.timestampUtcMs,
+      cloudsPercent: p.cloudsPercent,
+      cloudLowPercent: p.cloudLowPercent,
+      cloudMediumPercent: p.cloudMediumPercent,
+      cloudHighPercent: p.cloudHighPercent,
+      fogPercent: p.fogPercent,
+      visibilityMeters,
+      temperatureC: p.temperatureC,
+      feelsLikeC,
+      relativeHumidityPercent: p.relativeHumidityPercent,
+      windSpeedMs: p.windSpeedMs,
+      windFromDirectionDeg: p.windFromDirectionDeg,
+      precipitationProbabilityPercent: p.precipitationProbabilityPercent,
+      precipitationMm: Number(Math.max(0, p.precipitationMm).toFixed(2)),
       weatherCode,
       severity,
+      precipitationType,
       isSevereWeather,
-      isInterpolated: false,
+      isInterpolated: p.isInterpolated,
       hasRealWeather: true,
-    });
+    };
+  };
+
+  const lerpOpt = (a: number | undefined, b: number | undefined, t: number): number | undefined =>
+    typeof a === 'number' && typeof b === 'number'
+      ? Math.max(0, Math.min(100, Math.round(a + (b - a) * t)))
+      : a ?? b;
+
+  const points: WeatherData[] = [];
+  const SIX_HOURS_MS = 6 * 3_600_000;
+
+  for (let i = 0; i < rawBlocks.length; i += 1) {
+    const curr = rawBlocks[i];
+    const prev = i > 0 ? rawBlocks[i - 1] : null;
+    const next = i + 1 < rawBlocks.length ? rawBlocks[i + 1] : null;
+
+    const isConsecutiveSixHourBlock =
+      !curr.hasNext1 &&
+      curr.hasNext6 &&
+      next !== null &&
+      next.timestampUtcMs - curr.timestampUtcMs === SIX_HOURS_MS;
+
+    if (isConsecutiveSixHourBlock && next) {
+      const prevMean =
+        prev && curr.timestampUtcMs - prev.timestampUtcMs <= SIX_HOURS_MS ? prev.meanPrecipMmH : 0;
+      const hourlyRates = disaggregateSixHourPrecipitation({
+        total6hMm: curr.precip6hTotal,
+        prevBlockMeanMmH: prevMean,
+        nextBlockMeanMmH: next.meanPrecipMmH,
+        cloudsStartPercent: curr.cloudsPercent,
+        cloudsEndPercent: next.cloudsPercent,
+      });
+
+      const basePop = derivePrecipitationProbability({
+        explicitPop: curr.explicitPop,
+        precipitationMm: curr.meanPrecipMmH,
+        symbolCode: curr.symbolCode,
+      });
+
+      const currSymLower = curr.symbolCode.toLowerCase();
+      const currSymIsPrecip =
+        currSymLower.includes('rain') ||
+        currSymLower.includes('snow') ||
+        currSymLower.includes('sleet') ||
+        currSymLower.includes('thunder');
+
+      for (let h = 0; h < 6; h += 1) {
+        const frac = h / 6;
+        const ts = curr.timestampUtcMs + h * 3_600_000;
+        const hourMm = hourlyRates[h];
+        const hourClouds = Math.max(
+          0,
+          Math.min(100, Math.round(curr.cloudsPercent + (next.cloudsPercent - curr.cloudsPercent) * frac)),
+        );
+        const hourTemp = Number(
+          (curr.temperatureC + (next.temperatureC - curr.temperatureC) * frac).toFixed(1),
+        );
+        const hourWind = Number(
+          Math.max(0, curr.windSpeedMs + (next.windSpeedMs - curr.windSpeedMs) * frac).toFixed(1),
+        );
+        const hourRh = lerpOpt(curr.relativeHumidityPercent, next.relativeHumidityPercent, frac);
+        const hourWindDir =
+          typeof curr.windFromDirectionDeg === 'number' && typeof next.windFromDirectionDeg === 'number'
+            ? lerpAngleDeg(curr.windFromDirectionDeg, next.windFromDirectionDeg, frac)
+            : curr.windFromDirectionDeg ?? next.windFromDirectionDeg;
+
+        // Si este tramo de 6h tiene precipitación pero en esta hora concreta del borde es nula (<0.03 mm/h),
+        // no forzar el símbolo de precipitación en el extremo seco para que la entrada/salida sea progresiva.
+        const isDryEdgeOfBlock = curr.precip6hTotal > 0 && hourMm < 0.03;
+        const symbolForHour = isDryEdgeOfBlock && currSymIsPrecip ? '' : curr.symbolCode;
+
+        let hourPop = basePop;
+        if (curr.precip6hTotal > 0 && curr.meanPrecipMmH > 0.01) {
+          const ratio = hourMm / curr.meanPrecipMmH;
+          hourPop = Math.max(
+            isDryEdgeOfBlock ? 10 : 15,
+            Math.min(100, Math.round(basePop * Math.min(1.15, Math.max(0.22, Math.sqrt(ratio))))),
+          );
+        }
+
+        points.push(
+          buildPoint({
+            timestampUtcMs: ts,
+            cloudsPercent: hourClouds,
+            cloudLowPercent: lerpOpt(curr.cloudLowPercent, next.cloudLowPercent, frac),
+            cloudMediumPercent: lerpOpt(curr.cloudMediumPercent, next.cloudMediumPercent, frac),
+            cloudHighPercent: lerpOpt(curr.cloudHighPercent, next.cloudHighPercent, frac),
+            fogPercent: lerpOpt(curr.fogPercent, next.fogPercent, frac),
+            temperatureC: hourTemp,
+            windSpeedMs: hourWind,
+            relativeHumidityPercent: hourRh,
+            windFromDirectionDeg: hourWindDir,
+            precipitationMm: hourMm,
+            precipitationProbabilityPercent: hourPop,
+            symbolCode: symbolForHour,
+            isInterpolated: h > 0,
+          }),
+        );
+      }
+    } else {
+      const precipitationMm = Number(Math.max(0, curr.meanPrecipMmH).toFixed(2));
+      const precipitationProbabilityPercent = derivePrecipitationProbability({
+        explicitPop: curr.explicitPop,
+        precipitationMm,
+        symbolCode: curr.symbolCode,
+      });
+
+      points.push(
+        buildPoint({
+          timestampUtcMs: curr.timestampUtcMs,
+          cloudsPercent: curr.cloudsPercent,
+          cloudLowPercent: curr.cloudLowPercent,
+          cloudMediumPercent: curr.cloudMediumPercent,
+          cloudHighPercent: curr.cloudHighPercent,
+          fogPercent: curr.fogPercent,
+          temperatureC: curr.temperatureC,
+          windSpeedMs: curr.windSpeedMs,
+          relativeHumidityPercent: curr.relativeHumidityPercent,
+          windFromDirectionDeg: curr.windFromDirectionDeg,
+          precipitationMm,
+          precipitationProbabilityPercent,
+          symbolCode: curr.symbolCode,
+          isInterpolated: false,
+        }),
+      );
+    }
   }
 
   return points.sort((a, b) => a.timestampUtcMs - b.timestampUtcMs);

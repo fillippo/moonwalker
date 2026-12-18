@@ -279,8 +279,14 @@ function drawRealisticMoonForCard(
 
   // 3. Capa atmosférica real volumétrica (mismo motor de nubes orgánicas que RealisticMoonWidget)
   const hasClouds = cloudsPercent >= 12;
-  const isSnow = severity === 'snow' || (temperatureC < 0 && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45));
-  const hasRain = !isSnow && (severity === 'rain' || severity === 'storm' || precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45);
+  const isSleet = severity === 'sleet';
+  const isSnow =
+    severity === 'snow' ||
+    isSleet ||
+    (temperatureC < 0 && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45));
+  const hasRain =
+    isSleet ||
+    (!isSnow && (severity === 'rain' || severity === 'storm' || precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45));
   const isFog = severity === 'fog' || visibilityMeters < 4_500;
 
   if (hasClouds || hasRain || isSnow || isFog) {

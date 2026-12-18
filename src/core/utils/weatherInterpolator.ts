@@ -7,6 +7,7 @@
  */
 
 import { calculateFeelsLikeC } from '@/core/utils/formatters';
+import { resolvePrecipitationPhase } from '@/core/utils/precipitationPhysics';
 import type { WeatherData } from '@/domain/models';
 
 function lerp(a: number, b: number, t: number): number {
@@ -35,6 +36,7 @@ export function createAstronomicalReferenceWeather(timestampUtcMs: number): Weat
     precipitationMm: 0,
     weatherCode: 1,
     severity: 'clear',
+    precipitationType: 'none',
     isSevereWeather: false,
     isInterpolated: true,
     hasRealWeather: false,
@@ -160,6 +162,27 @@ export function interpolateWeatherAt(
       ? lerpAngleDeg(p0.windFromDirectionDeg, p1.windFromDirectionDeg, alpha)
       : p0.windFromDirectionDeg ?? p1.windFromDirectionDeg;
   const feelsLikeC = calculateFeelsLikeC(temperatureC, windSpeedMs, relativeHumidityPercent);
+  const precipitationProbabilityPercent = Math.round(
+    lerp(p0.precipitationProbabilityPercent, p1.precipitationProbabilityPercent, alpha),
+  );
+  const precipitationMm = Number(lerp(p0.precipitationMm, p1.precipitationMm, alpha).toFixed(2));
+  const nearestPrecipType = nearest.precipitationType;
+  const resolvedPhase = resolvePrecipitationPhase({
+    temperatureC,
+    relativeHumidityPercent,
+    wmoCode: nearest.weatherCode,
+    precipitationMm,
+    precipitationProbabilityPercent,
+    severity: nearest.severity,
+  });
+  const precipitationType =
+    nearestPrecipType && nearestPrecipType !== 'none'
+      ? nearestPrecipType === 'freezing_rain'
+        ? 'freezing_rain'
+        : resolvedPhase.precipitationType !== 'none'
+          ? resolvedPhase.precipitationType
+          : nearestPrecipType
+      : resolvedPhase.precipitationType;
 
   return {
     withinForecastRange: true,
@@ -176,12 +199,11 @@ export function interpolateWeatherAt(
       relativeHumidityPercent,
       windSpeedMs,
       windFromDirectionDeg,
-      precipitationProbabilityPercent: Math.round(
-        lerp(p0.precipitationProbabilityPercent, p1.precipitationProbabilityPercent, alpha),
-      ),
-      precipitationMm: Number(lerp(p0.precipitationMm, p1.precipitationMm, alpha).toFixed(2)),
+      precipitationProbabilityPercent,
+      precipitationMm,
       weatherCode: nearest.weatherCode,
       severity: nearest.severity,
+      precipitationType,
       // Seguridad en montaña: si cualquiera de las horas adyacentes tiene clima severo, mantener alerta
       isSevereWeather: p0.isSevereWeather || p1.isSevereWeather,
       isInterpolated: true,

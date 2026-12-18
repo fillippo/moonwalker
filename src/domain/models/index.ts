@@ -23,7 +23,17 @@ export type MoonPhaseName =
 
 export type AltitudeTrend = 'rising' | 'culminating' | 'setting';
 
-export type WeatherSeverity = 'clear' | 'partly_cloudy' | 'overcast' | 'rain' | 'storm' | 'snow' | 'fog';
+export type WeatherSeverity =
+  | 'clear'
+  | 'partly_cloudy'
+  | 'overcast'
+  | 'rain'
+  | 'sleet'
+  | 'storm'
+  | 'snow'
+  | 'fog';
+
+export type PrecipitationType = 'none' | 'rain' | 'sleet' | 'snow' | 'freezing_rain';
 
 /**
  * Posición topocéntrica instantánea de la Luna para un (lat, lon, utcMs).
@@ -120,6 +130,8 @@ export interface WeatherData {
   readonly weatherCode: number;
   /** Categoría simplificada */
   readonly severity: WeatherSeverity;
+  /** Fase física de precipitación cerca de 0 °C (lluvia, aguanieve, nieve o lluvia helada) */
+  readonly precipitationType?: PrecipitationType;
   /** true si existe tormenta o nieve intensa (activa veto <= 20) */
   readonly isSevereWeather: boolean;
   /** true si el punto procede de interpolación lineal entre horas enteras */
@@ -145,6 +157,7 @@ export interface ScoreBreakdown {
     | 'none'
     | 'daylight_twilight'
     | 'moon_below_horizon'
+    | 'light_precipitation'
     | 'severe_precipitation_or_weather';
 }
 

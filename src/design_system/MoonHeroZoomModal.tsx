@@ -18,6 +18,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
+import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
   calculateNaturalNightLight,
   formatNightIlluminance,
@@ -42,6 +43,7 @@ import {
   formatLocalTime,
 } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, UserSettings } from '@/domain/models';
+import { PrecipIcon } from './PrecipIcon';
 import { RealisticMoonWidget } from './RealisticMoonWidget';
 
 export interface MoonHeroZoomModalProps {
@@ -96,8 +98,23 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
   const hasRealWeather = weather.hasRealWeather !== false;
   const atm = decomposeAtmosphereObstruction(weather);
   const naturalLight = calculateNaturalNightLight(moon, weather);
-  const isSnow = hasRealWeather && (weather.severity === 'snow' || weather.temperatureC < 0);
-  const precipWord = isSnow ? t.common.snowWord : t.common.rainWord;
+  const precipType = hasRealWeather ? getEffectivePrecipitationType(weather) : 'none';
+  const precipIconKind: 'rain' | 'sleet' | 'snow' | 'freezing_rain' | 'storm' =
+    weather.severity === 'storm'
+      ? 'storm'
+      : precipType !== 'none'
+        ? precipType
+        : weather.temperatureC < 0
+          ? 'snow'
+          : 'rain';
+  const precipWord =
+    precipIconKind === 'freezing_rain'
+      ? v18.obsFreezingRain
+      : precipIconKind === 'sleet'
+        ? v18.obsSleet
+        : precipIconKind === 'snow'
+          ? t.common.snowWord
+          : t.common.rainWord;
   const airClarityText = !hasRealWeather
     ? v12.noWeatherDataShort
     : weather.visibilityMeters < 4000
@@ -288,6 +305,7 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
               temperatureC={weather.temperatureC}
               visibilityMeters={hasRealWeather ? weather.visibilityMeters : 18_000}
               weatherSeverity={hasRealWeather ? weather.severity : 'clear'}
+              precipitationType={hasRealWeather ? weather.precipitationType : 'none'}
               eclipseState={eclipseState}
               solarEclipseState={solarEclipseState}
               solarProximity={solarProximity}
@@ -635,10 +653,14 @@ export const MoonHeroZoomModal: React.FC<MoonHeroZoomModalProps> = ({
             >
               {hasRealWeather ? (
                 <>
-                  <Droplets size={11} color={nightVision ? 'var(--mw-gold)' : '#7DD3FC'} />
+                  {weather.precipitationMm >= 0.08 || weather.precipitationProbabilityPercent >= 40 ? (
+                    <PrecipIcon type={precipIconKind} size={12} nightVision={nightVision} />
+                  ) : (
+                    <Droplets size={11} color={nightVision ? 'var(--mw-gold)' : '#7DD3FC'} />
+                  )}
                   <span>
                     {precipWord} {weather.precipitationProbabilityPercent}%
-                    {weather.precipitationMm >= 0.1 ? ` (${weather.precipitationMm.toFixed(1)}mm)` : ''}
+                    {weather.precipitationMm >= 0.08 ? ` (${weather.precipitationMm.toFixed(1)}mm)` : ''}
                   </span>
                 </>
               ) : (

@@ -52,3 +52,5 @@ export type { ActivityRadarModalProps } from './ActivityRadarModal';
 export { ActivityMiniPill } from './ActivityMiniPill';
 export { StartActivityModal } from './StartActivityModal';
 export type { StartActivityModalProps } from './StartActivityModal';
+export { PrecipIcon, SleetIcon } from './PrecipIcon';
+export type { PrecipIconProps } from './PrecipIcon';

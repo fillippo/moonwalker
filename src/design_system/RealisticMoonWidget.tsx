@@ -5,7 +5,7 @@ import type {
   SolarEclipseVisualState,
 } from '@/core/utils/celestialEvents';
 import type { SolarProximityAssessment } from '@/core/utils/solarProximitySafety';
-import type { WeatherSeverity } from '@/domain/models';
+import type { PrecipitationType, WeatherSeverity } from '@/domain/models';
 
 export interface RealisticMoonWidgetProps {
   /**
@@ -39,8 +39,10 @@ export interface RealisticMoonWidgetProps {
   temperatureC?: number;
   /** Visibilidad horizontal en metros (baja visibilidad añade bruma/niebla realista) */
   visibilityMeters?: number;
-  /** Condición meteorológica simplificada (rain, storm, snow, fog, etc.) */
+  /** Condición meteorológica simplificada (rain, sleet, storm, snow, fog, etc.) */
   weatherSeverity?: WeatherSeverity;
+  /** Fase física exacta de precipitación (rain, sleet, snow, freezing_rain, none) */
+  precipitationType?: PrecipitationType;
   /** Anima suavemente nubes, lluvia y nieve en el visor principal */
   animateAtmosphere?: boolean;
   /** Diámetro visual del disco lunar en px (el aura ocupa un pequeño margen adicional) */
@@ -582,37 +584,59 @@ function resolvePrecipitationVisual(
   precipitationProbabilityPercent: number,
   severity: WeatherSeverity,
   temperatureC = 10,
-): { kind: 'none' | 'rain' | 'snow'; intensity: number; isStorm: boolean } {
+  precipitationType?: PrecipitationType,
+): { kind: 'none' | 'rain' | 'sleet' | 'snow' | 'freezing_rain'; intensity: number; isStorm: boolean } {
   const isStorm = severity === 'storm';
   const hasAnyPrecip =
     severity === 'rain' ||
+    severity === 'sleet' ||
     severity === 'snow' ||
     isStorm ||
+    (precipitationType !== undefined && precipitationType !== 'none') ||
     precipitationMm >= 0.05 ||
     precipitationProbabilityPercent >= 45;
 
-  if (severity === 'snow' || (temperatureC < 0 && hasAnyPrecip && !isStorm)) {
-    const mmFactor = Math.min(1, precipitationMm / 2.2);
-    const popFactor = Math.max(0, (precipitationProbabilityPercent - 20) / 80);
-    return {
-      kind: 'snow',
-      intensity: Math.max(0.28, Math.min(1, Math.max(mmFactor, popFactor * 0.75))),
-      isStorm: false,
-    };
+  if (!hasAnyPrecip) {
+    return { kind: 'none', intensity: 0, isStorm: false };
   }
 
-  if (hasAnyPrecip) {
-    const mmFactor = Math.min(1, Math.sqrt(Math.max(0, precipitationMm) / 3.5));
-    const popFactor = Math.max(0, (precipitationProbabilityPercent - 35) / 65);
-    const base = isStorm ? 0.78 : severity === 'rain' ? 0.38 : 0.16;
+  const mmFactor = Math.min(1, Math.sqrt(Math.max(0, precipitationMm) / 2.6));
+  const popFactor = Math.max(0, (precipitationProbabilityPercent - 20) / 80);
+
+  if (precipitationType === 'freezing_rain') {
     return {
-      kind: temperatureC < 0 ? 'snow' : 'rain',
-      intensity: Math.max(base, Math.min(1, Math.max(mmFactor, popFactor * 0.72))),
+      kind: 'freezing_rain',
+      intensity: Math.max(0.45, Math.min(1, Math.max(mmFactor, popFactor * 0.78))),
       isStorm,
     };
   }
 
-  return { kind: 'none', intensity: 0, isStorm: false };
+  if (precipitationType === 'sleet' || severity === 'sleet') {
+    return {
+      kind: 'sleet',
+      intensity: Math.max(0.38, Math.min(1, Math.max(mmFactor, popFactor * 0.78))),
+      isStorm,
+    };
+  }
+
+  if (
+    precipitationType === 'snow' ||
+    severity === 'snow' ||
+    (temperatureC < 0 && !isStorm)
+  ) {
+    return {
+      kind: 'snow',
+      intensity: Math.max(0.36, Math.min(1, Math.max(mmFactor, popFactor * 0.78))),
+      isStorm: false,
+    };
+  }
+
+  const base = isStorm ? 0.78 : severity === 'rain' ? 0.42 : 0.22;
+  return {
+    kind: temperatureC < 0 ? 'snow' : 'rain',
+    intensity: Math.max(base, Math.min(1, Math.max(mmFactor, popFactor * 0.74))),
+    isStorm,
+  };
 }
 
 /**
@@ -740,6 +764,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   temperatureC = 10,
   visibilityMeters = 12_000,
   weatherSeverity = 'clear',
+  precipitationType,
   animateAtmosphere = true,
   size = 136,
   textureUrl = '/images/moon_full_hd.png',
@@ -803,6 +828,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
       precipitationProbabilityPercent,
       weatherSeverity,
       temperatureC,
+      precipitationType,
     );
     const hasCloudLayerData =
       typeof cloudLowPercent === 'number' ||
@@ -962,8 +988,21 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     }
 
     // 2. Capas atmosféricas simultáneas (cirros altos + nubes medias/bajas + niebla + precipitación)
+    // Cuando hay precipitación activa (especialmente nieve/aguanieve), garantizar velo nuboso realista
+    const precipCloudFloor =
+      precip.kind === 'none'
+        ? 0
+        : precip.kind === 'snow' || precip.kind === 'sleet' || precip.kind === 'freezing_rain'
+          ? Math.round(48 + precip.intensity * 26)
+          : Math.round(44 + precip.intensity * 24);
     const effectiveClouds =
-      precip.kind !== 'none' ? Math.max(denseCloudsPct, 38) : denseCloudsPct;
+      precip.kind !== 'none' ? Math.max(denseCloudsPct, precipCloudFloor) : denseCloudsPct;
+    const precipHazeFactor =
+      precip.kind === 'none'
+        ? 0
+        : precip.kind === 'snow' || precip.kind === 'sleet' || precip.kind === 'freezing_rain'
+          ? Math.min(0.55, 0.22 + precip.intensity * 0.32)
+          : Math.min(0.42, 0.14 + precip.intensity * 0.24);
     const hasClouds = effectiveClouds >= 5;
     const hasCirrus = cirrusFactor >= 0.12;
     const hasAtmosphereOverlay =
@@ -1066,9 +1105,18 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           sCtx.roundRect(0, 0, totalW, totalH, 16);
           sCtx.fill();
 
-          // Campo estelar realista: las estrellas están detrás de la Luna y JAMÁS atraviesan el disco lunar opaco
+          // Campo estelar realista: las estrellas están detrás de la Luna y JAMÁS atraviesan el disco lunar opaco.
+          // Si hay precipitación activa, atenuar drásticamente el fondo estelar para evitar contradicción visual
+          // (estrellas reluciendo como noche despejada mientras nieva o cae aguanieve).
+          const precipStarAtten =
+            precip.kind === 'none'
+              ? 1
+              : Math.max(0.08, 1 - (0.48 + precip.intensity * 0.44));
           const clearStarWeight =
-            starSkyFactor * (1 - fogFactor * 0.85) * (1 - Math.pow(cov, 1.35) * 0.86);
+            starSkyFactor *
+            (1 - fogFactor * 0.85) *
+            (1 - Math.pow(cov, 1.35) * 0.86) *
+            precipStarAtten;
           if (clearStarWeight > 0.04) {
             const moonGlareDim = 1 - illumination * 0.16;
             const occlusionRadius = radius + 1.5;
@@ -1100,7 +1148,13 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               sCtx.arc(sx, sy, Math.max(0.5, sr), 0, Math.PI * 2);
               sCtx.fill();
 
-              if (st.hasGlint && clearStarWeight > 0.45 && !nightVision && size >= 84) {
+              if (
+                st.hasGlint &&
+                precip.kind === 'none' &&
+                clearStarWeight > 0.45 &&
+                !nightVision &&
+                size >= 84
+              ) {
                 const arm = sr * (2.3 + twinkle * 0.7);
                 sCtx.strokeStyle = `rgba(240, 247, 255, ${(alpha * 0.48).toFixed(2)})`;
                 sCtx.lineWidth = 0.65;
@@ -1336,6 +1390,12 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           const cloudMoonDim = cov > 0.35 ? 1 - (cov - 0.35) * 0.82 : 1;
           const cirrusMoonDim = 1 - cirrusFactor * 0.24;
           const fogMoonDim = 1 - fogFactor * 0.38;
+          const precipMoonDim =
+            precip.kind === 'none'
+              ? 1
+              : precip.kind === 'snow' || precip.kind === 'sleet' || precip.kind === 'freezing_rain'
+                ? 1 - (0.18 + precip.intensity * 0.28)
+                : 1 - (0.12 + precip.intensity * 0.22);
           const belowDim = isBelowHorizon ? 0.42 : 1.0;
           // En pleno mediodía con fases muy finas, el contraste frente al cielo azul se atenúa suavemente
           const sunWashout =
@@ -1343,7 +1403,9 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               ? clamp01(sunAltitudeDeg / 60) * 0.26 * daylightFactor * (1 - illumination * 0.78)
               : 0;
           const moonLightStrength = clamp01(
-            belowDim * Math.max(0.24, cloudMoonDim * cirrusMoonDim * fogMoonDim) * (1 - sunWashout),
+            belowDim *
+              Math.max(0.22, cloudMoonDim * cirrusMoonDim * fogMoonDim * precipMoonDim) *
+              (1 - sunWashout),
           );
 
           ctx.globalCompositeOperation = nightVision ? 'source-over' : 'screen';
@@ -1528,38 +1590,53 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             }
           }
 
-          // Capa 3C: Niebla / bruma superficial (velo lechoso homogéneo + bandas bajas suaves)
-          if (fogFactor > 0.05) {
+          // Capa 3C: Niebla / bruma superficial + difusión atmosférica por precipitación (nieve/aguanieve/lluvia)
+          const effectiveVeilFactor = Math.max(fogFactor, precipHazeFactor);
+          if (effectiveVeilFactor > 0.05) {
             const mistGrad = aCtx.createLinearGradient(0, 0, 0, totalH);
+            const isColdPrecipVeil =
+              precip.kind === 'snow' || precip.kind === 'sleet' || precip.kind === 'freezing_rain';
             if (nightVision) {
-              mistGrad.addColorStop(0, `rgba(62, 12, 14, ${(fogFactor * 0.24).toFixed(3)})`);
-              mistGrad.addColorStop(0.55, `rgba(78, 15, 18, ${(fogFactor * 0.44).toFixed(3)})`);
-              mistGrad.addColorStop(1, `rgba(98, 19, 23, ${(fogFactor * 0.58).toFixed(3)})`);
+              mistGrad.addColorStop(0, `rgba(62, 12, 14, ${(effectiveVeilFactor * 0.24).toFixed(3)})`);
+              mistGrad.addColorStop(0.55, `rgba(78, 15, 18, ${(effectiveVeilFactor * 0.42).toFixed(3)})`);
+              mistGrad.addColorStop(1, `rgba(98, 19, 23, ${(effectiveVeilFactor * 0.56).toFixed(3)})`);
             } else {
-              const fogTopRgb = mixRgb([146, 166, 198], [198, 206, 216], daylightFactor);
-              const fogMidRgb = mixRgb([138, 162, 196], [208, 215, 224], daylightFactor);
-              const fogBotRgb = mixRgb([124, 150, 188], [218, 224, 232], daylightFactor);
+              const fogTopRgb = mixRgb(
+                isColdPrecipVeil ? [126, 152, 190] : [146, 166, 198],
+                [198, 206, 216],
+                daylightFactor,
+              );
+              const fogMidRgb = mixRgb(
+                isColdPrecipVeil ? [118, 148, 188] : [138, 162, 196],
+                [208, 215, 224],
+                daylightFactor,
+              );
+              const fogBotRgb = mixRgb(
+                isColdPrecipVeil ? [108, 138, 182] : [124, 150, 188],
+                [218, 224, 232],
+                daylightFactor,
+              );
               mistGrad.addColorStop(
                 0,
-                `rgba(${fogTopRgb[0]}, ${fogTopRgb[1]}, ${fogTopRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.42 : 0.26)).toFixed(3)})`,
+                `rgba(${fogTopRgb[0]}, ${fogTopRgb[1]}, ${fogTopRgb[2]}, ${(effectiveVeilFactor * (daylightFactor > 0.35 ? 0.40 : 0.24)).toFixed(3)})`,
               );
               mistGrad.addColorStop(
                 0.58,
-                `rgba(${fogMidRgb[0]}, ${fogMidRgb[1]}, ${fogMidRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.58 : 0.44)).toFixed(3)})`,
+                `rgba(${fogMidRgb[0]}, ${fogMidRgb[1]}, ${fogMidRgb[2]}, ${(effectiveVeilFactor * (daylightFactor > 0.35 ? 0.54 : 0.40)).toFixed(3)})`,
               );
               mistGrad.addColorStop(
                 1,
-                `rgba(${fogBotRgb[0]}, ${fogBotRgb[1]}, ${fogBotRgb[2]}, ${(fogFactor * (daylightFactor > 0.35 ? 0.68 : 0.56)).toFixed(3)})`,
+                `rgba(${fogBotRgb[0]}, ${fogBotRgb[1]}, ${fogBotRgb[2]}, ${(effectiveVeilFactor * (daylightFactor > 0.35 ? 0.64 : 0.52)).toFixed(3)})`,
               );
             }
             aCtx.globalAlpha = 1;
             aCtx.fillStyle = mistGrad;
             aCtx.fillRect(0, 0, totalW, totalH);
 
-            // Halo lechoso difuso extra sobre la Luna cuando la niebla envuelve el astro
+            // Halo lechoso difuso extra sobre la Luna cuando la niebla o precipitación difuminan el astro
             if (illumination > 0.08 && !isSolarEclipseActive) {
-              const fogHaloR = radius * (1.42 + fogFactor * 0.45);
-              const fogHaloAlpha = fogFactor * (0.14 + illumination * 0.24);
+              const fogHaloR = radius * (1.42 + effectiveVeilFactor * 0.45);
+              const fogHaloAlpha = effectiveVeilFactor * (0.14 + illumination * 0.24);
               const fhGrad = aCtx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, fogHaloR);
               if (nightVision) {
                 fhGrad.addColorStop(0, `rgba(175, 42, 38, ${(fogHaloAlpha * 0.55).toFixed(3)})`);
@@ -1592,9 +1669,10 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
             aCtx.fillRect(0, 0, totalW, totalH);
           }
 
-          if (precip.kind === 'rain') {
-            const activeCount = Math.max(8, Math.round(PRECIP_PARTICLES.length * precip.intensity));
-            const fallSpeed = 145 + precip.intensity * 115;
+          if (precip.kind === 'rain' || precip.kind === 'freezing_rain') {
+            const isFreezing = precip.kind === 'freezing_rain';
+            const activeCount = Math.max(12, Math.round(PRECIP_PARTICLES.length * precip.intensity));
+            const fallSpeed = (isFreezing ? 165 : 145) + precip.intensity * 115;
             const dropLenBase = Math.max(7, size * (0.095 + precip.intensity * 0.06));
             const dxPerPx = -windSlantFactor;
 
@@ -1609,33 +1687,91 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
               const xEnd = xPos + len * dxPerPx;
               const yEnd = yProgress + len;
 
-              const dropAlpha = p.alpha * (0.38 + precip.intensity * 0.55);
+              const dropAlpha = p.alpha * (0.44 + precip.intensity * 0.52);
               aCtx.strokeStyle = nightVision
                 ? `rgba(195, 58, 52, ${dropAlpha * 0.72})`
-                : `rgba(186, 218, 252, ${dropAlpha})`;
-              aCtx.lineWidth = precip.intensity > 0.65 ? 1.25 : 1.0;
+                : isFreezing
+                  ? `rgba(165, 243, 252, ${Math.min(0.95, dropAlpha * 1.08)})`
+                  : `rgba(186, 218, 252, ${dropAlpha})`;
+              aCtx.lineWidth = precip.intensity > 0.65 || isFreezing ? 1.3 : 1.05;
 
               aCtx.beginPath();
               aCtx.moveTo(xPos, yProgress);
               aCtx.lineTo(xEnd, yEnd);
               aCtx.stroke();
             }
+          } else if (precip.kind === 'sleet') {
+            // Aguanieve mixta: combina trazos de lluvia fría azulada + copos húmedos blancos
+            const activeCount = Math.max(18, Math.round(PRECIP_PARTICLES.length * (0.45 + precip.intensity * 0.55)));
+            const dxPerPx = -Math.max(0.14, windSlantFactor);
+            const dropLenBase = Math.max(6, size * (0.075 + precip.intensity * 0.045));
+            aCtx.lineCap = 'round';
+
+            for (let i = 0; i < activeCount; i += 1) {
+              const p = PRECIP_PARTICLES[i];
+              if (i % 2 === 0) {
+                // Trazo húmedo frío (gota azulada)
+                const fallSpeed = 96 + precip.intensity * 78;
+                const yPos = ((p.y0 * totalH + tSec * fallSpeed * p.speed) % (totalH + 20)) - 10;
+                const xShift = (yPos * dxPerPx) % totalW;
+                const xPos = (((p.x0 * totalW + xShift) % totalW) + totalW) % totalW;
+                const len = dropLenBase * p.length;
+                const alpha = p.alpha * (0.48 + precip.intensity * 0.45);
+                aCtx.strokeStyle = nightVision
+                  ? `rgba(216, 74, 74, ${alpha * 0.75})`
+                  : `rgba(125, 211, 252, ${Math.min(0.92, alpha)})`;
+                aCtx.lineWidth = 1.25;
+                aCtx.beginPath();
+                aCtx.moveTo(xPos, yPos);
+                aCtx.lineTo(xPos + len * dxPerPx, yPos + len);
+                aCtx.stroke();
+              } else {
+                // Copo húmedo blanco con halo sutil de contraste sobre la Luna brillante
+                const fallSpeed = 38 + precip.intensity * 36;
+                const yPos = ((p.y0 * totalH + tSec * fallSpeed * p.speed) % (totalH + 14)) - 7;
+                const sway = Math.sin(tSec * 2.1 + p.swayPhase) * 4.5;
+                const windDrift = -tSec * (10 + windSpeedMs * 3.0) * p.speed;
+                const xPos = (((p.x0 * totalW + sway + windDrift) % totalW) + totalW) % totalW;
+                const flakeR = 1.55 + p.length * 1.45;
+                const flakeAlpha = Math.min(0.94, p.alpha * (0.68 + precip.intensity * 0.34));
+
+                if (!nightVision) {
+                  aCtx.fillStyle = `rgba(15, 32, 62, ${(flakeAlpha * 0.38).toFixed(3)})`;
+                  aCtx.beginPath();
+                  aCtx.arc(xPos, yPos, flakeR + 0.9, 0, Math.PI * 2);
+                  aCtx.fill();
+                }
+                aCtx.fillStyle = nightVision
+                  ? `rgba(228, 84, 80, ${flakeAlpha * 0.82})`
+                  : `rgba(240, 248, 255, ${flakeAlpha})`;
+                aCtx.beginPath();
+                aCtx.arc(xPos, yPos, flakeR, 0, Math.PI * 2);
+                aCtx.fill();
+              }
+            }
           } else if (precip.kind === 'snow') {
-            const activeCount = Math.max(10, Math.round(PRECIP_PARTICLES.length * precip.intensity));
+            const activeCount = Math.max(18, Math.round(PRECIP_PARTICLES.length * (0.42 + precip.intensity * 0.58)));
             const fallSpeed = 24 + precip.intensity * 26;
 
             for (let i = 0; i < activeCount; i += 1) {
               const p = PRECIP_PARTICLES[i];
               const yPos = ((p.y0 * totalH + tSec * fallSpeed * p.speed) % (totalH + 12)) - 6;
-              const sway = Math.sin(tSec * 1.8 + p.swayPhase) * 6;
+              const sway = Math.sin(tSec * 1.8 + p.swayPhase) * 6.5;
               const windDrift = -tSec * (6 + windSpeedMs * 2.5) * p.speed;
               const xPos = (((p.x0 * totalW + sway + windDrift) % totalW) + totalW) % totalW;
-              const flakeR = 1.2 + p.length * 1.4;
-              const flakeAlpha = p.alpha * (0.55 + precip.intensity * 0.42);
+              const flakeR = 1.45 + p.length * 1.6;
+              const flakeAlpha = Math.min(0.96, p.alpha * (0.70 + precip.intensity * 0.34));
 
+              // Sombra fría muy sutil alrededor del copo para que sea legible incluso delante de la Luna llena brillante
+              if (!nightVision) {
+                aCtx.fillStyle = `rgba(15, 28, 56, ${(flakeAlpha * 0.36).toFixed(3)})`;
+                aCtx.beginPath();
+                aCtx.arc(xPos, yPos, flakeR + 0.9, 0, Math.PI * 2);
+                aCtx.fill();
+              }
               aCtx.fillStyle = nightVision
-                ? `rgba(216, 74, 74, ${flakeAlpha * 0.75})`
-                : `rgba(236, 244, 255, ${flakeAlpha})`;
+                ? `rgba(226, 82, 78, ${flakeAlpha * 0.80})`
+                : `rgba(242, 248, 255, ${flakeAlpha})`;
               aCtx.beginPath();
               aCtx.arc(xPos, yPos, flakeR, 0, Math.PI * 2);
               aCtx.fill();
@@ -1771,6 +1907,7 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     temperatureC,
     visibilityMeters,
     weatherSeverity,
+    precipitationType,
     animateAtmosphere,
     size,
     earthshineOpacity,

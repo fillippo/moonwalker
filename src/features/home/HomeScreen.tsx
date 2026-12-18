@@ -109,6 +109,7 @@ import {
   useDeviceCompass,
 } from '@/core/utils/useDeviceCompass';
 import { interpolateWeatherAt } from '@/core/utils/weatherInterpolator';
+import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
   AzimuthCompass,
   ELEVATION_TOLERANCE_DEG,
@@ -118,6 +119,7 @@ import {
   MoonHeroZoomModal,
   NaturalNightLightPanel,
   NightVisionToggle,
+  PrecipIcon,
   RealisticMoonWidget,
   ScoreRing,
   ShareWalkModal,
@@ -1377,8 +1379,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const openCloudsRainZoom = () => {
     const hasRealWeatherNow = current.weather.hasRealWeather !== false;
-    const isSnow = hasRealWeatherNow && (current.weather.severity === 'snow' || current.weather.temperatureC < 0);
-    const precipLabel = isSnow ? t.common.snowWord : t.common.rainWord;
+    const precipTypeNow = hasRealWeatherNow ? getEffectivePrecipitationType(current.weather) : 'none';
+    const precipLabel =
+      precipTypeNow === 'freezing_rain'
+        ? v18.obsFreezingRain
+        : precipTypeNow === 'sleet'
+          ? v18.obsSleet
+          : precipTypeNow === 'snow' || (hasRealWeatherNow && current.weather.temperatureC < 0)
+            ? t.common.snowWord
+            : t.common.rainWord;
     const pop = current.weather.precipitationProbabilityPercent;
     const mm = current.weather.precipitationMm;
     const atm = decomposeAtmosphereObstruction(current.weather);
@@ -2664,6 +2673,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 temperatureC={current.weather.temperatureC}
                 visibilityMeters={current.weather.hasRealWeather === false ? 18_000 : current.weather.visibilityMeters}
                 weatherSeverity={current.weather.hasRealWeather === false ? 'clear' : current.weather.severity}
+                precipitationType={current.weather.hasRealWeather === false ? 'none' : current.weather.precipitationType}
                 eclipseState={currentEclipseState}
                 solarEclipseState={currentSolarEclipseState}
                 solarProximity={currentSolarProximity}
@@ -2763,12 +2773,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   : moonBelowNow
                     ? '0%'
                     : `${current.moon.illuminationPercent}%`;
-              const isSnowNow =
-                current.weather.severity === 'snow' || current.weather.temperatureC < 0;
+              const precipTypeNow = hasRealNow
+                ? getEffectivePrecipitationType(current.weather)
+                : 'none';
               const hasPrecipNow =
                 hasRealNow &&
-                (current.weather.precipitationMm >= 0.1 ||
-                  current.weather.precipitationProbabilityPercent >= 45);
+                (current.weather.precipitationMm >= 0.08 ||
+                  current.weather.precipitationProbabilityPercent >= 45 ||
+                  current.weather.severity === 'rain' ||
+                  current.weather.severity === 'sleet' ||
+                  current.weather.severity === 'snow' ||
+                  current.weather.severity === 'storm');
+              const precipIconType: 'rain' | 'sleet' | 'snow' | 'freezing_rain' | 'storm' =
+                current.weather.severity === 'storm'
+                  ? 'storm'
+                  : precipTypeNow !== 'none'
+                    ? precipTypeNow
+                    : current.weather.temperatureC < 0
+                      ? 'snow'
+                      : 'rain';
+              const precipShortLabel =
+                precipIconType === 'storm'
+                  ? v18.obsStorm
+                  : precipIconType === 'freezing_rain'
+                    ? v18.obsFreezingRain
+                    : precipIconType === 'sleet'
+                      ? v18.obsSleet
+                      : precipIconType === 'snow'
+                        ? v18.obsSnow
+                        : v18.obsRain;
               const hasFogHighlight =
                 hasRealNow && (atm.fogPercent >= 25 || current.weather.visibilityMeters < 4000);
               const obsParts: string[] = [];
@@ -2779,18 +2812,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     : t.common.cloudsShort;
                   obsParts.push(`${atm.nonFogCloudsPercent}% ${lbl}`);
                 }
-                if (hasFogHighlight) {
+                if (hasFogHighlight && !hasPrecipNow) {
                   obsParts.push(
                     atm.fogPercent >= 15
                       ? `${atm.fogPercent}% ${v18.obsFog.toLowerCase()}`
                       : v18.obsFog,
-                  );
-                }
-                if (hasPrecipNow) {
-                  obsParts.push(
-                    current.weather.precipitationMm >= 0.1
-                      ? `${isSnowNow ? v18.obsSnow : v18.obsRain} ${current.weather.precipitationMm.toFixed(1)}mm`
-                      : `${current.weather.precipitationProbabilityPercent}% ${(isSnowNow ? v18.obsSnow : v18.obsRain).toLowerCase()}`,
                   );
                 }
               }
@@ -2825,12 +2851,58 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </>
                     ) : (
                       <>
-                        {lightDisplayStr} {t.common.lightShort} ·{' '}
-                        {obsParts.join(' · ')}
+                        {lightDisplayStr} {t.common.lightShort}
+                        {obsParts.length > 0 ? ` · ${obsParts.join(' · ')}` : ''}
                       </>
                     )}
                   </span>
-                  {hasFogHighlight && !simpleSimulator && (
+                  {hasPrecipNow && !simpleSimulator && (
+                    <span
+                      className="mw-tabular"
+                      style={{
+                        marginTop: '3px',
+                        padding: '1.5px 7px',
+                        borderRadius: '9999px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        background: nightVision
+                          ? 'rgba(224, 72, 62, 0.16)'
+                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                            ? 'rgba(245, 158, 11, 0.18)'
+                            : precipIconType === 'sleet'
+                              ? 'rgba(56, 189, 248, 0.16)'
+                              : 'rgba(148, 163, 184, 0.18)',
+                        border: nightVision
+                          ? '1px solid rgba(224, 72, 62, 0.36)'
+                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                            ? '1px solid rgba(251, 191, 36, 0.38)'
+                            : precipIconType === 'sleet'
+                              ? '1px solid rgba(125, 211, 252, 0.38)'
+                              : '1px solid rgba(186, 230, 253, 0.32)',
+                        color: nightVision
+                          ? 'var(--mw-gold)'
+                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                            ? '#FDE68A'
+                            : '#E0F2FE',
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <PrecipIcon type={precipIconType} size={11} nightVision={nightVision} />
+                      <span>
+                        {precipShortLabel}
+                        {current.weather.precipitationMm >= 0.08
+                          ? ` · ${current.weather.precipitationMm.toFixed(1)} mm/h`
+                          : ` · ${current.weather.precipitationProbabilityPercent}%`}
+                      </span>
+                    </span>
+                  )}
+                  {hasFogHighlight && !hasPrecipNow && !simpleSimulator && (
                     <span
                       className="mw-tabular"
                       style={{

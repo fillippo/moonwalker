@@ -15,6 +15,10 @@ import { AstronomyConstants } from '@/core/constants/appConstants';
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import type { AppLanguage } from '@/core/i18n/translations';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
+import {
+  getEffectivePrecipitationType,
+  getPrecipitationIntensityTier,
+} from '@/core/utils/precipitationPhysics';
 import type {
   DaytimeVisibilityInfo,
   HourlyMoonEvaluation,
@@ -386,21 +390,38 @@ export function calculateMoonWalkingScore(
     rawScore = 0;
     vetoReason = 'moon_below_horizon';
   }
-  // Veto 3 (Hard Cap): Precipitación activa (lluvia/nieve/tormenta), PoP > 60% o clima severo
-  else if (
-    weather.precipitationProbabilityPercent > AstronomyConstants.SEVERE_POP_THRESHOLD_PERCENT ||
-    weather.isSevereWeather ||
-    weather.severity === 'rain' ||
-    weather.severity === 'snow' ||
-    weather.severity === 'storm' ||
-    weather.precipitationMm >= 0.2
-  ) {
-    const cap =
-      weather.severity === 'storm' || weather.precipitationMm >= 4
-        ? 10
-        : AstronomyConstants.SEVERE_WEATHER_SCORE_CAP;
-    rawScore = Math.min(rawScore, cap);
-    vetoReason = 'severe_precipitation_or_weather';
+  // Veto 3: Diferenciar precipitación fuerte/activa o hielo (Hard Cap <= 20 / <= 10)
+  // frente a trazas débiles (0.08..0.24 mm/h con PoP <= 60 %, Soft Cap <= 42) para evitar
+  // hundir a "MUY MALA (20)" una noche con claros y aguanieve/llovizna muy débil.
+  else {
+    const precipType = getEffectivePrecipitationType(weather);
+    const precipTier = getPrecipitationIntensityTier(weather.precipitationMm, precipType);
+    const isFreezingRain = precipType === 'freezing_rain';
+    const isHardPrecipVeto =
+      weather.precipitationProbabilityPercent > AstronomyConstants.SEVERE_POP_THRESHOLD_PERCENT ||
+      weather.isSevereWeather ||
+      weather.severity === 'storm' ||
+      isFreezingRain ||
+      weather.precipitationMm >= 0.25;
+    const isLightPrecipSoftCap =
+      !isHardPrecipVeto &&
+      (precipTier === 'light' ||
+        weather.severity === 'rain' ||
+        weather.severity === 'sleet' ||
+        weather.severity === 'snow');
+
+    if (isHardPrecipVeto) {
+      const cap =
+        weather.severity === 'storm' || weather.precipitationMm >= 4
+          ? 10
+          : AstronomyConstants.SEVERE_WEATHER_SCORE_CAP;
+      rawScore = Math.min(rawScore, cap);
+      vetoReason = 'severe_precipitation_or_weather';
+    } else if (isLightPrecipSoftCap) {
+      const softCap = precipType === 'snow' || precipType === 'sleet' ? 40 : 44;
+      rawScore = Math.min(rawScore, softCap);
+      vetoReason = 'light_precipitation';
+    }
   }
 
   const finalScore = Math.round(clamp(rawScore, 0, 100));

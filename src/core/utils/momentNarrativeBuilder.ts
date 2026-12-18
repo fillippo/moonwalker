@@ -15,6 +15,10 @@ import {
   formatTemperature,
   formatWindWithDirection,
 } from '@/core/utils/formatters';
+import {
+  getEffectivePrecipitationType,
+  getPrecipitationIntensityTier,
+} from '@/core/utils/precipitationPhysics';
 import { azimuthToCardinal, formatLocalTime } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, UserSettings } from '@/domain/models';
 
@@ -637,6 +641,176 @@ const LOCALE_STRINGS: Record<AppLanguage, NarrativeLocaleStrings> = {
   },
 };
 
+interface PrecipExtLocaleStrings {
+  readonly badgeSleet: string;
+  readonly badgeSleetLight: string;
+  readonly badgeSnowLight: string;
+  readonly badgeFreezingRain: string;
+  readonly badgeRainLight: string;
+  readonly skySleetActive: (mm: string, clouds: number) => string;
+  readonly skySleetLight: (mm: string, clouds: number) => string;
+  readonly skySnowLight: (mm: string, clouds: number) => string;
+  readonly skyFreezingRain: (mm: string) => string;
+  readonly skyRainLight: (mm: string, clouds: number) => string;
+  readonly sleetRisk: (pop: number) => string;
+  readonly chipIceRisk: string;
+}
+
+const PRECIP_EXT_STRINGS: Record<AppLanguage, PrecipExtLocaleStrings> = {
+  es: {
+    badgeSleet: 'Aguanieve en ruta',
+    badgeSleetLight: 'Aguanieve débil',
+    badgeSnowLight: 'Nieve débil',
+    badgeFreezingRain: 'Lluvia helada · Hielo',
+    badgeRainLight: 'Lluvia débil',
+    skySleetActive: (mm, c) =>
+      `Aguanieve activa (${mm} mm/h) con ${c}% de nubes; terreno húmedo y frío con luz lunar reducida.`,
+    skySleetLight: (mm, c) =>
+      `Aguanieve débil (${mm} mm/h) con ${c}% de nubes; visibilidad lunar irregular y suelo frío y húmedo.`,
+    skySnowLight: (mm, c) =>
+      `Nieve débil o copos sueltos (${mm} mm/h) con ${c}% de nubes; la luz lunar se difumina y el contraste baja.`,
+    skyFreezingRain: (mm) =>
+      `Lluvia helada (${mm} mm/h) con riesgo alto de placas de hielo en el sendero y visibilidad muy reducida.`,
+    skyRainLight: (mm, c) =>
+      `Lluvia débil (${mm} mm/h) con ${c}% de nubes; la luz lunar llega atenuada al terreno.`,
+    sleetRisk: (p) => `Riesgo de aguanieve (${p}%) cerca de 0 °C.`,
+    chipIceRisk: 'Riesgo de hielo',
+  },
+  ca: {
+    badgeSleet: 'Aiguaneu en ruta',
+    badgeSleetLight: 'Aiguaneu feble',
+    badgeSnowLight: 'Neu feble',
+    badgeFreezingRain: 'Pluja gelant · Gel',
+    badgeRainLight: 'Pluja feble',
+    skySleetActive: (mm, c) =>
+      `Aiguaneu activa (${mm} mm/h) amb ${c}% de núvols; terreny humit i fred amb llum lunar reduïda.`,
+    skySleetLight: (mm, c) =>
+      `Aiguaneu feble (${mm} mm/h) amb ${c}% de núvols; visibilitat lunar irregular i terra fred i humit.`,
+    skySnowLight: (mm, c) =>
+      `Neu feble o flocs dispersos (${mm} mm/h) amb ${c}% de núvols; la llum lunar es difumina i baixa el contrast.`,
+    skyFreezingRain: (mm) =>
+      `Pluja gelant (${mm} mm/h) amb alt risc de plaques de gel al camí i visibilitat molt reduïda.`,
+    skyRainLight: (mm, c) =>
+      `Pluja feble (${mm} mm/h) amb ${c}% de núvols; la llum lunar arriba atenuada a terra.`,
+    sleetRisk: (p) => `Risc d’aiguaneu (${p}%) prop de 0 °C.`,
+    chipIceRisk: 'Risc de gel',
+  },
+  en: {
+    badgeSleet: 'Active sleet',
+    badgeSleetLight: 'Light sleet',
+    badgeSnowLight: 'Light snow',
+    badgeFreezingRain: 'Freezing rain · Ice',
+    badgeRainLight: 'Light rain',
+    skySleetActive: (mm, c) =>
+      `Active sleet (${mm} mm/h) with ${c}% clouds; wet, cold footing and reduced moonlight.`,
+    skySleetLight: (mm, c) =>
+      `Light sleet (${mm} mm/h) with ${c}% clouds; uneven moonlight and cold, damp trail surfaces.`,
+    skySnowLight: (mm, c) =>
+      `Light snow flurries (${mm} mm/h) with ${c}% clouds; diffused moonlight and lower trail contrast.`,
+    skyFreezingRain: (mm) =>
+      `Freezing rain (${mm} mm/h) creating black-ice hazards on trails and sharply reduced visibility.`,
+    skyRainLight: (mm, c) =>
+      `Light rain (${mm} mm/h) with ${c}% clouds; moonlight reaches the ground softened.`,
+    sleetRisk: (p) => `Sleet risk (${p}%) near 0 °C.`,
+    chipIceRisk: 'Ice hazard',
+  },
+  fr: {
+    badgeSleet: 'Neige fondue',
+    badgeSleetLight: 'Neige fondue faible',
+    badgeSnowLight: 'Neige faible',
+    badgeFreezingRain: 'Pluie verglaçante',
+    badgeRainLight: 'Pluie faible',
+    skySleetActive: (mm, c) =>
+      `Neige fondue active (${mm} mm/h) et ${c}% de nuages ; sol froid et humide, clair de lune réduit.`,
+    skySleetLight: (mm, c) =>
+      `Neige fondue faible (${mm} mm/h) avec ${c}% de nuages ; lumière lunaire irrégulière et sol humide.`,
+    skySnowLight: (mm, c) =>
+      `Faibles flocons (${mm} mm/h) avec ${c}% de nuages ; le clair de lune se diffuse et le contraste baisse.`,
+    skyFreezingRain: (mm) =>
+      `Pluie verglaçante (${mm} mm/h) avec risque élevé de verglas sur le sentier et visibilité très faible.`,
+    skyRainLight: (mm, c) =>
+      `Pluie faible (${mm} mm/h) et ${c}% de nuages ; lumière lunaire atténuée au sol.`,
+    sleetRisk: (p) => `Risque de neige fondue (${p}%) près de 0 °C.`,
+    chipIceRisk: 'Risque de verglas',
+  },
+  de: {
+    badgeSleet: 'Schneeregen',
+    badgeSleetLight: 'Leichter Schneeregen',
+    badgeSnowLight: 'Leichter Schnee',
+    badgeFreezingRain: 'Gefrierender Regen',
+    badgeRainLight: 'Leichter Regen',
+    skySleetActive: (mm, c) =>
+      `Aktiver Schneeregen (${mm} mm/h) bei ${c}% Wolken; nasser, kalter Untergrund und gedämpftes Mondlicht.`,
+    skySleetLight: (mm, c) =>
+      `Leichter Schneeregen (${mm} mm/h) bei ${c}% Wolken; wechselhafte Mondsicht und feuchtkalter Weg.`,
+    skySnowLight: (mm, c) =>
+      `Leichter Schneefall (${mm} mm/h) bei ${c}% Wolken; Mondlicht wird gestreut und Wegkontrast sinkt.`,
+    skyFreezingRain: (mm) =>
+      `Gefrierender Regen (${mm} mm/h) mit hoher Glatteisgefahr auf Wegen und stark reduzierter Sicht.`,
+    skyRainLight: (mm, c) =>
+      `Leichter Regen (${mm} mm/h) bei ${c}% Wolken; Mondlicht erreicht den Boden abgeschwächt.`,
+    sleetRisk: (p) => `Schneeregenrisiko (${p}%) nahe 0 °C.`,
+    chipIceRisk: 'Glatteisgefahr',
+  },
+  no: {
+    badgeSleet: 'Sludd på ruta',
+    badgeSleetLight: 'Lett sludd',
+    badgeSnowLight: 'Lett snø',
+    badgeFreezingRain: 'Underkjølt regn · Is',
+    badgeRainLight: 'Lett regn',
+    skySleetActive: (mm, c) =>
+      `Aktivt sludd (${mm} mm/t) med ${c}% skyer; vått og kaldt underlag med redusert månelys.`,
+    skySleetLight: (mm, c) =>
+      `Lett sludd (${mm} mm/t) med ${c}% skyer; ujevn månesikt og kaldt, fuktig underlag.`,
+    skySnowLight: (mm, c) =>
+      `Lett snøfall (${mm} mm/t) med ${c}% skyer; månelyset dempes og stikontrasten faller.`,
+    skyFreezingRain: (mm) =>
+      `Underkjølt regn (${mm} mm/t) med høy fare for glatt is på stien og svært lav sikt.`,
+    skyRainLight: (mm, c) =>
+      `Lett regn (${mm} mm/t) med ${c}% skyer; månelyset når bakken dempet.`,
+    sleetRisk: (p) => `Sluddfare (${p}%) nær 0 °C.`,
+    chipIceRisk: 'Isfare',
+  },
+  zh: {
+    badgeSleet: '雨夹雪路段',
+    badgeSleetLight: '小雨夹雪',
+    badgeSnowLight: '零星小雪',
+    badgeFreezingRain: '冻雨 · 结冰预警',
+    badgeRainLight: '小雨',
+    skySleetActive: (mm, c) =>
+      `雨夹雪（${mm} mm/h），云量 ${c}%；路面湿冷且月光亮度明显下降。`,
+    skySleetLight: (mm, c) =>
+      `微弱雨夹雪（${mm} mm/h），云量 ${c}%；月光时隐时现且路面湿冷。`,
+    skySnowLight: (mm, c) =>
+      `零星小雪（${mm} mm/h），云量 ${c}%；月光略有散射，山路对比度下降。`,
+    skyFreezingRain: (mm) =>
+      `冻雨（${mm} mm/h），路面极易形成暗冰，能见度极差。`,
+    skyRainLight: (mm, c) =>
+      `小雨（${mm} mm/h），云量 ${c}%；月光到达地面明显减弱。`,
+    sleetRisk: (p) => `0 °C 附近雨夹雪概率 ${p}%。`,
+    chipIceRisk: '防滑/防结冰',
+  },
+  ja: {
+    badgeSleet: 'みぞれ注意',
+    badgeSleetLight: '弱いみぞれ',
+    badgeSnowLight: '小雪',
+    badgeFreezingRain: '着氷性の雨・凍結',
+    badgeRainLight: '小雨',
+    skySleetActive: (mm, c) =>
+      `みぞれ（${mm} mm/h・雲量${c}%）のため足元が冷えて滑りやすく、月明かりも減少します。`,
+    skySleetLight: (mm, c) =>
+      `弱いみぞれ（${mm} mm/h・雲量${c}%）で月明かりが不安定になり、路面が冷たく湿ります。`,
+    skySnowLight: (mm, c) =>
+      `弱い雪（${mm} mm/h・雲量${c}%）で月明かりが拡散し、足元のコントラストが下がります。`,
+    skyFreezingRain: (mm) =>
+      `着氷性の雨（${mm} mm/h）により路面凍結の危険が高く、視界も大きく低下します。`,
+    skyRainLight: (mm, c) =>
+      `小雨（${mm} mm/h・雲量${c}%）のため月明かりが弱まって届きます。`,
+    sleetRisk: (p) => `0 °C 付近でみぞれの確率 ${p}%。`,
+    chipIceRisk: '凍結注意',
+  },
+};
+
 export function buildMomentNarrative(
   evaluation: HourlyMoonEvaluation,
   units: Pick<UserSettings, 'temperatureUnit' | 'windUnit'>,
@@ -728,14 +902,27 @@ export function buildMomentNarrative(
     };
   }
 
+  const ext = PRECIP_EXT_STRINGS[lang] ?? PRECIP_EXT_STRINGS.es;
   const isStorm = weather.severity === 'storm';
   const isSubZero = weather.temperatureC < 0;
-  const hasActivePrecip = weather.precipitationMm >= 0.1;
+  const precipType = getEffectivePrecipitationType(weather);
+  const precipTier = getPrecipitationIntensityTier(weather.precipitationMm, precipType);
+  const hasActivePrecip = weather.precipitationMm >= 0.08;
+  const isLightPrecip = precipTier === 'light';
+  const isFreezingRain = !isStorm && precipType === 'freezing_rain' && hasActivePrecip;
+  const isSleet =
+    !isStorm &&
+    !isFreezingRain &&
+    (precipType === 'sleet' || weather.severity === 'sleet') &&
+    hasActivePrecip;
   const isSnow =
     !isStorm &&
-    ((weather.severity === 'snow' && (hasActivePrecip || weather.precipitationProbabilityPercent >= 45)) ||
-      (isSubZero && (hasActivePrecip || weather.severity === 'rain')));
-  const isRaining = !isStorm && !isSnow && hasActivePrecip;
+    !isFreezingRain &&
+    !isSleet &&
+    (precipType === 'snow' || weather.severity === 'snow' || isSubZero) &&
+    hasActivePrecip;
+  const isRaining = !isStorm && !isFreezingRain && !isSleet && !isSnow && hasActivePrecip;
+  const hasAnyPrecipEvent = isStorm || isFreezingRain || isSleet || isSnow || isRaining;
   const isDenseFog = weather.severity === 'fog' || weather.visibilityMeters < 2000;
   const isStrongWind = windKmh >= 42;
   const isModerateWind = windKmh >= 28 && windKmh < 42;
@@ -749,14 +936,28 @@ export function buildMomentNarrative(
     skySentence = L.sky.storm;
     badge = L.badges.storm;
     tone = 'alert';
+  } else if (isFreezingRain) {
+    skySentence = ext.skyFreezingRain(weather.precipitationMm.toFixed(1));
+    badge = ext.badgeFreezingRain;
+    tone = 'alert';
+  } else if (isSleet) {
+    skySentence = isLightPrecip
+      ? ext.skySleetLight(weather.precipitationMm.toFixed(1), weather.cloudsPercent)
+      : ext.skySleetActive(weather.precipitationMm.toFixed(1), weather.cloudsPercent);
+    badge = isLightPrecip ? ext.badgeSleetLight : ext.badgeSleet;
+    tone = isLightPrecip ? 'caution' : 'alert';
   } else if (isSnow) {
-    skySentence = L.sky.snow(weather.precipitationMm.toFixed(1));
-    badge = L.badges.snow;
-    tone = 'alert';
+    skySentence = isLightPrecip
+      ? ext.skySnowLight(weather.precipitationMm.toFixed(1), weather.cloudsPercent)
+      : L.sky.snow(weather.precipitationMm.toFixed(1));
+    badge = isLightPrecip ? ext.badgeSnowLight : L.badges.snow;
+    tone = isLightPrecip ? 'caution' : 'alert';
   } else if (isRaining) {
-    skySentence = L.sky.rainActive(weather.precipitationMm.toFixed(1), weather.cloudsPercent);
-    badge = L.badges.rain;
-    tone = 'alert';
+    skySentence = isLightPrecip
+      ? ext.skyRainLight(weather.precipitationMm.toFixed(1), weather.cloudsPercent)
+      : L.sky.rainActive(weather.precipitationMm.toFixed(1), weather.cloudsPercent);
+    badge = isLightPrecip ? ext.badgeRainLight : L.badges.rain;
+    tone = isLightPrecip ? 'caution' : 'alert';
   } else if (isDenseFog) {
     skySentence = L.sky.fog(visKm);
     badge = L.badges.fog;
@@ -822,15 +1023,21 @@ export function buildMomentNarrative(
         : L.comfort.windCalm;
 
   const rainRiskPart =
-    !isRaining && !isSnow && !isStorm && weather.precipitationProbabilityPercent >= 35
-      ? ` ${isSubZero ? L.comfort.snowRisk(weather.precipitationProbabilityPercent) : L.comfort.rainRisk(weather.precipitationProbabilityPercent)}`
+    !hasAnyPrecipEvent && weather.precipitationProbabilityPercent >= 35
+      ? ` ${
+          isSubZero
+            ? L.comfort.snowRisk(weather.precipitationProbabilityPercent)
+            : precipType === 'sleet' || weather.temperatureC <= 2.2
+              ? ext.sleetRisk(weather.precipitationProbabilityPercent)
+              : L.comfort.rainRisk(weather.precipitationProbabilityPercent)
+        }`
       : '';
 
   let headlampSentence = '';
   if (!isDaylight) {
-    if (score >= 81 && !isStorm && !isRaining && !isDenseFog) {
+    if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
       headlampSentence = ` ${L.comfort.headlampMinimal}`;
-    } else if (score >= 55 && !isStorm && !isRaining) {
+    } else if (score >= 55 && !hasAnyPrecipEvent) {
       headlampSentence = ` ${L.comfort.headlampBackup}`;
     } else {
       headlampSentence = ` ${L.comfort.headlampRequired}`;
@@ -845,16 +1052,19 @@ export function buildMomentNarrative(
   if (isStorm) {
     chips.push(L.chips.avoidStorm);
   } else if (!isDaylight) {
-    if (score >= 81 && !isRaining && !isDenseFog) {
+    if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
       chips.push(L.chips.headlampOptional);
-    } else if (score >= 55 && !isRaining) {
+    } else if (score >= 55 && !hasAnyPrecipEvent) {
       chips.push(L.chips.headlampBackup);
     } else {
       chips.push(L.chips.headlampRequired);
     }
   }
 
-  if (isRaining || isSnow || weather.precipitationProbabilityPercent >= 45) {
+  if (isFreezingRain || (isSleet && weather.temperatureC <= 1.0)) {
+    chips.push(ext.chipIceRisk);
+  }
+  if (hasAnyPrecipEvent || weather.precipitationProbabilityPercent >= 45) {
     chips.push(L.chips.rainShell);
   }
   if (isStrongWind) {

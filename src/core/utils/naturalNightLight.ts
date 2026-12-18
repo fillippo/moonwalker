@@ -16,6 +16,7 @@
  */
 
 import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
+import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import type { MoonData, WeatherData } from '@/domain/models';
 
 export type HeadlampSupportLevel =
@@ -126,9 +127,14 @@ function computeWeatherTransmissions(weather: WeatherData): {
   }
 
   const atm = decomposeAtmosphereObstruction(weather);
+  const precipType = getEffectivePrecipitationType(weather);
+  const isSolidOrMixed =
+    precipType === 'snow' || precipType === 'sleet' || precipType === 'freezing_rain';
   const precipFactor =
-    weather.precipitationMm >= 0.2
-      ? clamp(1 - weather.precipitationMm * 0.11, 0.52, 1)
+    weather.precipitationMm >= 0.08
+      ? isSolidOrMixed
+        ? clamp(1 - 0.14 - weather.precipitationMm * 0.16, 0.44, 0.88)
+        : clamp(1 - 0.07 - weather.precipitationMm * 0.11, 0.52, 0.93)
       : weather.precipitationProbabilityPercent >= 75
         ? 0.85
         : 1;

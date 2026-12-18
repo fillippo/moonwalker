@@ -120,23 +120,23 @@ describe('GeospatialWeatherCache & MoonNightRepository (Offline-First)', () => {
   });
 
   it('clasifica correctamente códigos WMO severos y formatea el badge de frescura', () => {
-    expect(classifyWmoWeatherCode(95, 80)).toEqual({
+    expect(classifyWmoWeatherCode(95, 80)).toMatchObject({
       severity: 'storm',
       isSevereWeather: true,
     });
-    expect(classifyWmoWeatherCode(75, 90)).toEqual({
+    expect(classifyWmoWeatherCode(75, 90)).toMatchObject({
       severity: 'snow',
       isSevereWeather: true,
     });
-    expect(classifyWmoWeatherCode(0, 5)).toEqual({
+    expect(classifyWmoWeatherCode(0, 5)).toMatchObject({
       severity: 'clear',
       isSevereWeather: false,
     });
-    expect(classifyWmoWeatherCode(61, 80, -1.5)).toEqual({
+    expect(classifyWmoWeatherCode(61, 80, -1.5)).toMatchObject({
       severity: 'snow',
       isSevereWeather: false,
     });
-    expect(classifyWmoWeatherCode(65, 90, -3.0)).toEqual({
+    expect(classifyWmoWeatherCode(65, 90, -3.0)).toMatchObject({
       severity: 'snow',
       isSevereWeather: true,
     });

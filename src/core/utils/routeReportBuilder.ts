@@ -18,6 +18,7 @@ import {
   formatWindSpeed,
 } from '@/core/utils/formatters';
 import { decomposeAtmosphereObstruction } from '@/core/utils/moonScoreCalculator';
+import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, UserSettings } from '@/domain/models';
 
@@ -35,6 +36,8 @@ export interface RouteSegmentSummary {
   readonly maxPrecipPop: number;
   readonly maxPrecipMm: number;
   readonly isSnow: boolean;
+  readonly isSleet?: boolean;
+  readonly isFreezingRain?: boolean;
   readonly isStorm: boolean;
   readonly minFeelsLikeC: number;
   readonly maxWindMs: number;
@@ -254,6 +257,8 @@ function summarizeSlice(
   let maxPop = 0;
   let maxMm = 0;
   let isSnow = false;
+  let isSleet = false;
+  let isFreezingRain = false;
   let isStorm = false;
   let minFL = Infinity;
   let maxWind = 0;
@@ -272,7 +277,14 @@ function summarizeSlice(
       maxMm = ev.weather.precipitationMm;
     }
     if (ev.weather.severity === 'storm') isStorm = true;
-    if (ev.weather.severity === 'snow' || (ev.weather.temperatureC < 0 && (ev.weather.precipitationMm >= 0.1 || ev.weather.precipitationProbabilityPercent >= 45))) {
+    const pType = getEffectivePrecipitationType(ev.weather);
+    if (pType === 'freezing_rain') isFreezingRain = true;
+    else if (pType === 'sleet' || ev.weather.severity === 'sleet') isSleet = true;
+    else if (
+      pType === 'snow' ||
+      ev.weather.severity === 'snow' ||
+      (ev.weather.temperatureC < 0 && (ev.weather.precipitationMm >= 0.08 || ev.weather.precipitationProbabilityPercent >= 45))
+    ) {
       isSnow = true;
     }
     const fl =
@@ -293,8 +305,8 @@ function summarizeSlice(
 
   let skyState: SegmentSkyState = 'clear';
   if (isStorm) skyState = 'storm';
-  else if (isSnow && (maxMm >= 0.1 || maxPop >= 45)) skyState = 'snow';
-  else if (maxMm >= 0.1 || maxPop >= 50) skyState = 'rain';
+  else if ((isSnow || isSleet || isFreezingRain) && (maxMm >= 0.08 || maxPop >= 45)) skyState = 'snow';
+  else if (maxMm >= 0.08 || maxPop >= 50) skyState = 'rain';
   else if (avgFogPercent >= 40) skyState = 'fog';
   else if (avgOpticalObstructionPercent >= 60) skyState = 'cloudy';
   else if (avgOpticalObstructionPercent >= 28) skyState = 'partly';
@@ -311,6 +323,8 @@ function summarizeSlice(
     maxPrecipPop: maxPop,
     maxPrecipMm: Number(maxMm.toFixed(1)),
     isSnow,
+    isSleet,
+    isFreezingRain,
     isStorm,
     minFeelsLikeC: Number((Number.isFinite(minFL) ? minFL : 10).toFixed(1)),
     maxWindMs: Number(maxWind.toFixed(1)),
@@ -399,9 +413,13 @@ export function buildProRouteReport(input: RouteReportInput): ProRouteReport | n
       const worstP = precipSegs[0];
       const kind = worstP.isStorm
         ? v18.obsStorm.toLowerCase()
-        : worstP.isSnow
-          ? v18.obsSnow.toLowerCase()
-          : v18.obsRain.toLowerCase();
+        : worstP.isFreezingRain
+          ? v18.obsFreezingRain.toLowerCase()
+          : worstP.isSleet
+            ? v18.obsSleet.toLowerCase()
+            : worstP.isSnow
+              ? v18.obsSnow.toLowerCase()
+              : v18.obsRain.toLowerCase();
       const where = precipSegs.map((s) => s.label.toLowerCase()).join(' / ');
       sentences.push(ph.precipPart(kind, where));
     } else if (fog0 && !fog2 && seg0.avgFogPercent - seg2.avgFogPercent >= 25) {

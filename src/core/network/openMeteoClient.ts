@@ -10,7 +10,8 @@ import { DefaultPresetLocations } from '@/core/constants/appConstants';
 import { WeatherServiceFailure } from '@/core/errors/failures';
 import { getActiveLanguage } from '@/core/i18n/activeLanguage';
 import { fetchJsonWithRetry, type FetchJsonOptions } from '@/core/network/httpClient';
-import type { SavedLocation, WeatherData, WeatherSeverity } from '@/domain/models';
+import { resolvePrecipitationPhase } from '@/core/utils/precipitationPhysics';
+import type { PrecipitationType, SavedLocation, WeatherData, WeatherSeverity } from '@/domain/models';
 
 const OPEN_METEO_FORECAST_BASE = 'https://api.open-meteo.com/v1/forecast';
 const OPEN_METEO_GEOCODING_BASE = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -49,42 +50,79 @@ export function classifyWmoWeatherCode(
   code: number,
   cloudsPercent: number,
   temperatureC = 10,
-): { severity: WeatherSeverity; isSevereWeather: boolean } {
-  const isSubZero = temperatureC < 0;
+): { severity: WeatherSeverity; precipitationType: PrecipitationType; isSevereWeather: boolean } {
+  const phase = resolvePrecipitationPhase({
+    temperatureC,
+    wmoCode: code,
+    precipitationMm: code >= 51 ? 0.5 : 0,
+    precipitationProbabilityPercent: code >= 51 ? 60 : 0,
+  });
 
   // Tormentas eléctricas (95, 96, 99)
   if (code >= 95) {
-    return { severity: 'storm', isSevereWeather: true };
+    return {
+      severity: 'storm',
+      precipitationType: phase.precipitationType === 'none' ? 'rain' : phase.precipitationType,
+      isSevereWeather: true,
+    };
   }
   // Nieve intensa o ventisca (75, 86)
   if (code === 75 || code === 86) {
-    return { severity: 'snow', isSevereWeather: true };
+    return {
+      severity: phase.precipitationType === 'sleet' ? 'sleet' : 'snow',
+      precipitationType: phase.precipitationType === 'sleet' ? 'sleet' : 'snow',
+      isSevereWeather: true,
+    };
   }
   // Nieve ligera/moderada (71-77, 85)
   if ((code >= 71 && code <= 77) || code === 85) {
-    return { severity: 'snow', isSevereWeather: false };
+    const isSleet = phase.precipitationType === 'sleet';
+    return {
+      severity: isSleet ? 'sleet' : 'snow',
+      precipitationType: isSleet ? 'sleet' : 'snow',
+      isSevereWeather: false,
+    };
   }
-  // Lluvia intensa, lluvia helada fuerte o chubascos violentos (65, 67, 82)
-  // Si la temperatura es < 0°C, tratar precipitación como nieve
-  if (code === 65 || code === 67 || code === 82) {
-    return { severity: isSubZero ? 'snow' : 'rain', isSevereWeather: true };
+  // Aguanieve (68, 69)
+  if (code === 68 || code === 69) {
+    return {
+      severity: phase.precipitationType === 'snow' ? 'snow' : 'sleet',
+      precipitationType: phase.precipitationType === 'snow' ? 'snow' : 'sleet',
+      isSevereWeather: code === 69,
+    };
   }
-  // Llovizna o lluvia ligera/moderada (51-66, 80-81) -> nieve si < 0°C
-  if ((code >= 51 && code <= 66) || code === 80 || code === 81) {
-    return { severity: isSubZero ? 'snow' : 'rain', isSevereWeather: false };
+  // Lluvia helada / llovizna helada (56, 57, 66, 67) -> alto riesgo de hielo negro
+  if (code === 56 || code === 57 || code === 66 || code === 67) {
+    return {
+      severity: 'sleet',
+      precipitationType: 'freezing_rain',
+      isSevereWeather: true,
+    };
+  }
+  // Lluvia intensa o chubascos violentos (65, 82)
+  if (code === 65 || code === 82) {
+    const pt = phase.precipitationType === 'none' ? 'rain' : phase.precipitationType;
+    const sev: WeatherSeverity = pt === 'snow' ? 'snow' : pt === 'sleet' || pt === 'freezing_rain' ? 'sleet' : 'rain';
+    return { severity: sev, precipitationType: pt, isSevereWeather: true };
+  }
+  // Llovizna o lluvia ligera/moderada (51-64, 80-81)
+  if ((code >= 51 && code <= 64) || code === 80 || code === 81) {
+    const pt = phase.precipitationType === 'none' ? 'rain' : phase.precipitationType;
+    const sev: WeatherSeverity = pt === 'snow' ? 'snow' : pt === 'sleet' || pt === 'freezing_rain' ? 'sleet' : 'rain';
+    return { severity: sev, precipitationType: pt, isSevereWeather: pt === 'freezing_rain' };
   }
   // Niebla (45, 48)
   if (code === 45 || code === 48) {
-    return { severity: 'fog', isSevereWeather: false };
+    return { severity: 'fog', precipitationType: 'none', isSevereWeather: false };
   }
   // Cielo cubierto / parcialmente nublado / despejado (0-3)
   if (code === 3 || cloudsPercent >= 75) {
-    return { severity: 'overcast', isSevereWeather: false };
+    return { severity: 'overcast', precipitationType: 'none', isSevereWeather: false };
   }
   if (code === 2 || cloudsPercent >= 30) {
-    return { severity: 'partly_cloudy', isSevereWeather: false };
+    return { severity: 'partly_cloudy', precipitationType: 'none', isSevereWeather: false };
   }
-  return { severity: 'clear', isSevereWeather: false };
+  return { severity: 'clear', precipitationType: 'none', isSevereWeather: false };
 }
 
 /** Parsea cadenas ISO UTC sin sufijo "Z" devueltas por Open-Meteo (`YYYY-MM-DDTHH:mm`) */
@@ -144,18 +182,33 @@ export async function fetchOpenMeteoHourlyForecast(
     );
     const precipitationMm = Number(Math.max(0, hourly.precipitation?.[i] ?? 0).toFixed(2));
     const weatherCode = hourly.weather_code?.[i] ?? (cloudsPercent < 25 ? 0 : 2);
-    const { severity: rawSeverity, isSevereWeather } = classifyWmoWeatherCode(
+    const {
+      severity: rawSeverity,
+      precipitationType: rawPrecipType,
+      isSevereWeather,
+    } = classifyWmoWeatherCode(
       weatherCode,
       cloudsPercent,
       temperatureC,
     );
+    const refined = resolvePrecipitationPhase({
+      temperatureC,
+      wmoCode: weatherCode,
+      precipitationMm,
+      precipitationProbabilityPercent,
+      severity: rawSeverity,
+    });
+    const precipitationType: PrecipitationType =
+      rawPrecipType !== 'none' ? rawPrecipType : refined.precipitationType;
     const severity: WeatherSeverity =
-      temperatureC < 0 &&
-      (rawSeverity === 'rain' ||
-        precipitationMm >= 0.1 ||
-        precipitationProbabilityPercent >= 45)
-        ? 'snow'
-        : rawSeverity;
+      rawSeverity === 'storm'
+        ? 'storm'
+        : precipitationType === 'snow' && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45)
+          ? 'snow'
+          : (precipitationType === 'sleet' || precipitationType === 'freezing_rain') &&
+              (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45)
+            ? 'sleet'
+            : rawSeverity;
 
     points.push({
       timestampUtcMs,
@@ -167,6 +220,7 @@ export async function fetchOpenMeteoHourlyForecast(
       precipitationMm,
       weatherCode,
       severity,
+      precipitationType,
       isSevereWeather,
       isInterpolated: false,
     });

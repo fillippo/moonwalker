@@ -90,6 +90,7 @@ export interface TranslationDict {
   readonly vetos: {
     daylight_twilight: string;
     moon_below_horizon: string;
+    light_precipitation: string;
     severe_precipitation_or_weather: string;
   };
   readonly daytime: {
@@ -383,7 +384,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Día o crepúsculo solar (Sol sobre el umbral de oscuridad)',
       moon_below_horizon: 'Luna bajo el horizonte en esta hora',
-      severe_precipitation_or_weather: 'Límite aplicado (≤ 20) por alta probabilidad de lluvia o clima severo',
+      light_precipitation: 'Límite moderado (≤ 40–44) por precipitación débil en ruta',
+      severe_precipitation_or_weather: 'Límite aplicado (≤ 20) por precipitación activa o clima severo',
     },
     daytime: {
       twilightPill: 'CREPÚSCULO',
@@ -691,7 +693,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Dia o crepuscle solar (Sol per sobre del llindar de foscor)',
       moon_below_horizon: 'La Lluna és sota l’horitzó a aquesta hora',
-      severe_precipitation_or_weather: 'Límit aplicat (≤ 20) per alta probabilitat de pluja o mal temps',
+      light_precipitation: 'Límit moderat (≤ 40–44) per precipitació feble en ruta',
+      severe_precipitation_or_weather: 'Límit aplicat (≤ 20) per precipitació activa o mal temps',
     },
     daytime: {
       twilightPill: 'CREPUSCLE',
@@ -999,7 +1002,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Daylight or twilight (Sun above darkness threshold)',
       moon_below_horizon: 'Moon is below the horizon at this hour',
-      severe_precipitation_or_weather: 'Score capped (≤ 20) due to high rain probability or severe weather',
+      light_precipitation: 'Moderate cap (≤ 40–44) due to light precipitation on trail',
+      severe_precipitation_or_weather: 'Score capped (≤ 20) due to active precipitation or severe weather',
     },
     daytime: {
       twilightPill: 'TWILIGHT',
@@ -1307,7 +1311,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Jour ou crépuscule (Soleil au-dessus du seuil d’obscurité)',
       moon_below_horizon: 'Lune sous l’horizon à cette heure',
-      severe_precipitation_or_weather: 'Plafonné (≤ 20) en raison de fortes pluies ou météo sévère',
+      light_precipitation: 'Plafond modéré (≤ 40–44) en raison de faibles précipitations',
+      severe_precipitation_or_weather: 'Plafonné (≤ 20) en raison de précipitations actives ou météo sévère',
     },
     daytime: {
       twilightPill: 'CRÉPUSCULE',
@@ -1615,7 +1620,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Tageslicht oder Dämmerung (Sonne über Dunkelheitsschwelle)',
       moon_below_horizon: 'Mond steht zu dieser Uhrzeit unter dem Horizont',
-      severe_precipitation_or_weather: 'Begrenzt (≤ 20) wegen hoher Regenwahrscheinlichkeit oder Unwetter',
+      light_precipitation: 'Moderat begrenzt (≤ 40–44) wegen leichtem Niederschlag',
+      severe_precipitation_or_weather: 'Begrenzt (≤ 20) wegen aktivem Niederschlag oder Unwetter',
     },
     daytime: {
       twilightPill: 'DÄMMERUNG',
@@ -1923,7 +1929,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: 'Dagslys eller skumring (Sol over mørketerskelen)',
       moon_below_horizon: 'Månen er under horisonten på dette tidspunktet',
-      severe_precipitation_or_weather: 'Begrenset (≤ 20) grunnet mye regn eller uvær',
+      light_precipitation: 'Moderat begrensning (≤ 40–44) grunnet lett nedbør',
+      severe_precipitation_or_weather: 'Begrenset (≤ 20) grunnet aktiv nedbør eller uvær',
     },
     daytime: {
       twilightPill: 'SKUMRING',
@@ -2231,6 +2238,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: '白天或暮光时段（太阳高于暗夜阈值）',
       moon_below_horizon: '此时月亮位于地平线以下',
+      light_precipitation: '因微弱降水触发温和上限（≤ 40–44）',
       severe_precipitation_or_weather: '因强降水或恶劣天气触发上限（≤ 20）',
     },
     daytime: {
@@ -2539,6 +2547,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     vetos: {
       daylight_twilight: '日中または薄明（太陽が暗夜基準より上）',
       moon_below_horizon: 'この時刻、月は地平線の下にあります',
+      light_precipitation: '弱い降水のためスコアを緩やかに制限（≤ 40–44）',
       severe_precipitation_or_weather: '強い雨や悪天候のためスコア上限（≤ 20）',
     },
     daytime: {
