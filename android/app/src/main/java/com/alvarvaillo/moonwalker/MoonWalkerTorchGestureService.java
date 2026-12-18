@@ -57,21 +57,33 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static final long VOLUME_DIMMER_WINDOW_MS = 10_000L;
     private static final int[] BRIGHTNESS_STEPS = new int[] { 15, 35, 60, 85, 100 };
 
-    private static final float GYRO_TWIST_THRESHOLD_RAD_S = 4.8f;
-    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 13.5f;
+    private static final float GYRO_TWIST_THRESHOLD_RAD_S = 5.4f;
+    /** Exige que el giro en el eje longitudinal Y domine sobre cabeceo (X) y guiñada (Z), evitando volteretas al lanzar el móvil */
+    private static final float GYRO_Y_DOMINANCE_RATIO = 1.35f;
+    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 14.0f;
+    /** Protección anti-caída / lanzamiento a cama: < 4.5 m/s² (caída libre) o > 22 m/s² (rebote/golpe) bloquea 1,2 s */
+    private static final float FREEFALL_ACCEL_THRESHOLD_MS2 = 4.5f;
+    private static final float IMPACT_ACCEL_THRESHOLD_MS2 = 22.0f;
+    private static final long MOTION_GUARD_SUPPRESS_MS = 1200L;
     private static final long MIN_REVERSAL_GAP_MS = 75L;
-    private static final long MAX_REVERSAL_GAP_MS = 550L;
+    private static final long MAX_REVERSAL_GAP_MS = 520L;
     private static final long TOGGLE_COOLDOWN_MS = 1150L;
     /** Frecuencia optimizada (~28,5 Hz = 35 ms): detecta el giro igual de rápido con ~40% menos despertares CPU */
     private static final int SENSOR_SAMPLING_PERIOD_US = 35_000;
+    private static final int ACCEL_GUARD_SAMPLING_PERIOD_US = 60_000;
     /** Auto-apagado de seguridad tras 6 horas sin usar el gesto (evita drenaje de batería por despiste) */
     private static final long IDLE_AUTO_STOP_MS = 6L * 60L * 60L * 1000L;
     private static final long WAKELOCK_TIMEOUT_MS = IDLE_AUTO_STOP_MS + 60_000L;
 
     private SensorManager sensorManager;
     private Sensor activeSensor;
+    private Sensor proximitySensor;
+    private Sensor accelGuardSensor;
     private boolean usingGyroscope = false;
     private float gravityX = 0f;
+    private float proximityMaxRange = 5.0f;
+    private volatile boolean isProximityNear = false;
+    private volatile long motionGuardBlockedUntilMs = 0L;
 
     private PowerManager.WakeLock partialWakeLock;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -243,12 +255,20 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager != null) {
             Sensor gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+            Sensor accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             if (gyro != null) {
                 activeSensor = gyro;
+                accelGuardSensor = accel;
                 usingGyroscope = true;
             } else {
-                activeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+                activeSensor = accel;
+                accelGuardSensor = null;
                 usingGyroscope = false;
+            }
+            proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+            if (proximitySensor != null) {
+                float maxR = proximitySensor.getMaximumRange();
+                proximityMaxRange = maxR > 0f ? maxR : 5.0f;
             }
             registerActiveSensorListener();
         }
@@ -272,10 +292,22 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             sensorManager.unregisterListener(this);
             // ~28,5 Hz con maxReportLatencyUs = 0: latencia mínima sin despertar la CPU a 50 Hz
             sensorManager.registerListener(this, activeSensor, SENSOR_SAMPLING_PERIOD_US, 0);
+            if (proximitySensor != null) {
+                sensorManager.registerListener(this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
+            }
+            if (accelGuardSensor != null) {
+                sensorManager.registerListener(this, accelGuardSensor, ACCEL_GUARD_SAMPLING_PERIOD_US, 0);
+            }
         } catch (Exception ignored) {
             // Fallback estándar
             try {
                 sensorManager.registerListener(this, activeSensor, SENSOR_SAMPLING_PERIOD_US);
+                if (proximitySensor != null) {
+                    sensorManager.registerListener(this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
+                }
+                if (accelGuardSensor != null) {
+                    sensorManager.registerListener(this, accelGuardSensor, SensorManager.SENSOR_DELAY_GAME);
+                }
             } catch (Exception ignored2) {
                 // ignore
             }
@@ -397,16 +429,62 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event == null || event.values == null || event.values.length < 3) return;
+        if (event == null || event.values == null || event.values.length < 1) return;
+        int type = event.sensor.getType();
         long now = System.currentTimeMillis();
-        if (now < cooldownUntilMs) return;
+
+        // 1. Sensor de proximidad (antipocket / boca abajo): bloquea encender dentro del bolsillo o mochila
+        if (type == Sensor.TYPE_PROXIMITY) {
+            float dist = event.values[0];
+            isProximityNear = dist < proximityMaxRange && dist <= 4.0f;
+            if (isProximityNear && !torchEnabledState) {
+                lastPeakSign = 0;
+                reversalCount = 0;
+            }
+            return;
+        }
+
+        if (event.values.length < 3) return;
+
+        // 2. Guardia de acelerómetro (caída libre al lanzar el móvil a la cama o rebote/golpe)
+        if (type == Sensor.TYPE_ACCELEROMETER) {
+            float ax = event.values[0];
+            float ay = event.values[1];
+            float az = event.values[2];
+            float mag = (float) Math.sqrt(ax * ax + ay * ay + az * az);
+            if (mag < FREEFALL_ACCEL_THRESHOLD_MS2 || mag > IMPACT_ACCEL_THRESHOLD_MS2) {
+                motionGuardBlockedUntilMs = now + MOTION_GUARD_SUPPRESS_MS;
+                lastPeakSign = 0;
+                reversalCount = 0;
+                if (usingGyroscope) return;
+            }
+            if (usingGyroscope) return;
+        }
+
+        if (now < cooldownUntilMs || now < motionGuardBlockedUntilMs) return;
+
+        // Si el sensor de proximidad detecta bolsillo/superficie, impedir ENCENDER (sí permite apagar si ya estaba encendida)
+        if (!torchEnabledState && isProximityNear) {
+            lastPeakSign = 0;
+            reversalCount = 0;
+            return;
+        }
 
         float signal;
         float threshold;
-        if (usingGyroscope && event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
-            signal = event.values[1];
+        if (usingGyroscope && type == Sensor.TYPE_GYROSCOPE) {
+            float wx = Math.abs(event.values[0]);
+            float wy = event.values[1];
+            float wz = Math.abs(event.values[2]);
+            float absWy = Math.abs(wy);
+            float crossMax = Math.max(wx, wz);
+            // Rechazar volteretas multi-eje (ej. tirar el móvil a la cama): el giro de muñeca domina el eje Y
+            if (absWy < GYRO_TWIST_THRESHOLD_RAD_S || (crossMax > 2.2f && absWy < crossMax * GYRO_Y_DOMINANCE_RATIO)) {
+                return;
+            }
+            signal = wy;
             threshold = GYRO_TWIST_THRESHOLD_RAD_S;
-        } else if (!usingGyroscope && event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+        } else if (!usingGyroscope && type == Sensor.TYPE_ACCELEROMETER) {
             gravityX = 0.8f * gravityX + 0.2f * event.values[0];
             signal = event.values[0] - gravityX;
             threshold = ACCEL_FALLBACK_THRESHOLD_MS2;

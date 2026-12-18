@@ -15,6 +15,11 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
   - **Simulador horario y burbuja HUD:** corrección del recorte del reloj derecho bajo el gráfico (`min-width: 0` en el texto de ayuda), ajuste en dos pasos con escalado de seguridad en la burbuja superior de `MoonArcVisualizer` (evita desbordes con `Feels` / `Gef.` / temperaturas negativas extremas) y cabecera/etiquetas inferiores adaptativas.
   - **Ajustes visuales transversales:** elipsis y `clamp()` en la barra de navegación inferior, tarjetas de 4 métricas, cabecera de condiciones, brújula (sin `padding-right` residual en plegables desplegados), selector `7d / Mes`, lista semanal, tarjeta de mejor tramo en `Ruta`, `Mis Lugares`, `ActivityMiniPill` y toasts de 2 s de cabecera.
 - **Seguridad ocular solar, eje Y integrado y tooltips de 2 s:** incluye el motor calibrado de proximidad solar (`8°` rojo / `20°–25°` naranja), arco y micro-burbuja dinámica en el simulador, guía dedicada en Ajustes y burbujas informativas de 2 s al pulsar los iconos de cabecera.
+- **Experiencia gratuita sin fricciones, botón Atrás nativo, soporte y linterna antipocket/anti-caída:**
+  - Simulador Básico libre sin cronómetro en las 72 h gratuitas (`Hoy + 2 días`, tope Pro solo al explorar días 4–5), Calendario Mensual Básico ampliado a **3 min/día** (`MM:SS`) con navegación libre entre meses durante la cuota, botón `Ahora` siempre gratuito, Modo Rojo OLED manual libre sin apagados bruscos nocturnos, Tour no repetitivo por defecto y botón «Escribir al desarrollador» en Ajustes.
+  - Calendarios semanal (`7d`) y mensual: recuadro **azul celeste** permanente para **Hoy** (combinado con el dorado cuando coincide con la fecha seleccionada) y salto automático a la hora exacta de la efeméride al pulsar cualquier día con evento astronómico.
+  - Gesto/botón **Atrás** nativo de Android (`OnBackPressedCallback`) que cierra primero modales/zooms/tour/radar y regresa a `Inicio` antes de minimizar la app.
+  - **Linterna por doble giro (Android):** sensor de proximidad **antipocket** (no se enciende en bolsillo/mochila/boca abajo), guardia de acelerómetro **anti-caída/rebote** (bloquea 1,2 s al lanzar el móvil a la cama) y exigencia de giro dominante en eje longitudinal Y.
 
 ---
 

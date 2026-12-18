@@ -13,6 +13,7 @@ import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -38,6 +39,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         activeInstance = new WeakReference<>(this);
         applySafeSystemBarInsets();
+        setupAndroidBackNavigation();
         dispatchRedModeIfRequested(getIntent());
         dispatchActivityRadarIfRequested(getIntent());
         dispatchIncomingGpxIfPresent(getIntent());
@@ -208,6 +210,37 @@ public class MainActivity extends BridgeActivity {
                 moveTaskToBack(true);
             } catch (Exception ignored) {
                 // ignore
+            }
+        });
+    }
+
+    /**
+     * Intercepta el gesto/botón físico Atrás de Android para delegarlo a la interfaz web:
+     * 1) Cierra cualquier modal, zoom, tour o radar abierto.
+     * 2) Si está en una pestaña secundaria, regresa a Inicio.
+     * 3) Solo si ya está en Inicio sin ventanas abiertas, minimiza la aplicación de forma natural.
+     */
+    private void setupAndroidBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (bridge == null || bridge.getWebView() == null) {
+                    moveAppToBackground();
+                    return;
+                }
+                try {
+                    bridge.getWebView().evaluateJavascript(
+                        "(function(){return typeof window.__mwHandleAndroidBack==='function'?Boolean(window.__mwHandleAndroidBack()):false;})();",
+                        result -> {
+                            final boolean handled = "true".equals(result);
+                            if (!handled) {
+                                moveAppToBackground();
+                            }
+                        }
+                    );
+                } catch (Exception e) {
+                    moveAppToBackground();
+                }
             }
         });
     }

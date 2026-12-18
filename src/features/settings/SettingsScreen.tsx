@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   Bell,
@@ -12,6 +12,7 @@ import {
   Focus,
   Globe,
   Link2,
+  Mail,
   Moon,
   Mountain,
   RotateCcw,
@@ -24,7 +25,6 @@ import {
   Wind,
 } from 'lucide-react';
 import {
-  BASIC_LIMITS,
   openManageSubscriptions,
   restoreProPurchases,
   useEntitlementsStore,
@@ -89,7 +89,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const isDebugBuild = useEntitlementsStore((s) => s.isDebugBuild);
   const debugProOverride = useEntitlementsStore((s) => s.debugProOverride);
   const setDebugProOverride = useEntitlementsStore((s) => s.setDebugProOverride);
-  const nightVisionUsedSeconds = useEntitlementsStore((s) => s.nightVisionUsedSeconds);
   const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
   const getCompass3dRemainingSeconds = useEntitlementsStore(
     (s) => s.getCompass3dRemainingSeconds,
@@ -111,15 +110,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
   const [solarSafetyGuideOpen, setSolarSafetyGuideOpen] = useState(false);
   const [activityOptInOpen, setActivityOptInOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onAndroidBack = (e: Event) => {
+      if (activityOptInOpen) {
+        e.preventDefault();
+        setActivityOptInOpen(false);
+        return;
+      }
+      if (solarSafetyGuideOpen) {
+        e.preventDefault();
+        setSolarSafetyGuideOpen(false);
+        return;
+      }
+      if (nightGuideOpen) {
+        e.preventDefault();
+        setNightGuideOpen(false);
+        return;
+      }
+      if (safetyModalOpen) {
+        e.preventDefault();
+        setSafetyModalOpen(false);
+        return;
+      }
+      if (connectivityHelpOpen) {
+        e.preventDefault();
+        setConnectivityHelpOpen(false);
+      }
+    };
+    window.addEventListener('mw-android-back', onAndroidBack);
+    return () => window.removeEventListener('mw-android-back', onAndroidBack);
+  }, [
+    activityOptInOpen,
+    solarSafetyGuideOpen,
+    nightGuideOpen,
+    safetyModalOpen,
+    connectivityHelpOpen,
+  ]);
   const solarSafety = getSolarSafetyStrings(lang);
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
   const v21 = getV21Strings(lang);
 
-  const nvRemainingMin = Math.ceil(
-    Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds) / 60,
-  );
   const compassRemSec = getCompass3dRemainingSeconds();
   const compassAvail = canStartCompass3dTrial();
 
@@ -326,7 +360,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <span style={{ fontWeight: 600, color: 'var(--mw-text-primary)' }}>
               {t.pro.dailyQuotasLabel}
             </span>
-            <span className="mw-tabular">• {t.pro.nightVisionQuota(nvRemainingMin)}</span>
             <span className="mw-tabular">• {t.pro.compassQuota(compassAvail, compassRemSec)}</span>
           </div>
         )}
@@ -1776,26 +1809,48 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             MET Norway (CC BY 4.0)
           </a>
         </p>
-        <button
-          type="button"
-          onClick={handleClearCache}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '7px 12px',
-            borderRadius: '10px',
-            border: '1px solid var(--mw-border)',
-            background: 'var(--mw-surface)',
-            color: 'var(--mw-text-secondary)',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          <Trash2 size={13} />
-          <span>{cacheClearedMsg ? t.settings.cacheCleared : t.settings.clearCacheBtn}</span>
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <a
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.1 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '10px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-gold-soft)',
+              color: 'var(--mw-gold)',
+              fontSize: '12px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+            title={solarSafety.supportDesc}
+          >
+            <Mail size={13} />
+            <span>{solarSafety.supportEmailBtn}</span>
+          </a>
+          <button
+            type="button"
+            onClick={handleClearCache}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '10px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface)',
+              color: 'var(--mw-text-secondary)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Trash2 size={13} />
+            <span>{cacheClearedMsg ? t.settings.cacheCleared : t.settings.clearCacheBtn}</span>
+          </button>
+        </div>
       </GlassCard>
 
       <ConnectivityHelpModal

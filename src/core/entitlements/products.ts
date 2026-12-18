@@ -26,8 +26,8 @@ export const BASIC_LIMITS = {
   MAX_SAVED_LOCATIONS: 1,
   /** Noches gratuitas en pronóstico (Hoy + 2 días siguientes = 3 días) */
   FORECAST_FREE_DAYS: 3,
-  /** 1 minuto diario gratuito en la pestaña Calendario Mensual (plan Básico) */
-  MONTH_TAB_SECONDS_PER_DAY: 60,
+  /** 3 minutos diarios gratuitos en la pestaña Calendario Mensual (plan Básico) */
+  MONTH_TAB_SECONDS_PER_DAY: 3 * 60,
 } as const;
 
 export interface PlatformFallbackPricing {

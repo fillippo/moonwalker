@@ -919,32 +919,56 @@ export function getCelestialEventsForNight(params: {
   // 3. Superlunas, Microlunas, Luna Azul y Luna Negra
   if (prefs.supermoons) {
     const illum = getMoonIlluminationInfo(midNightUtcMs);
+    let exactFullMoonUtcMs: number | undefined;
+    const findExactPhaseNear = (phaseDeg: 0 | 180): number | undefined => {
+      try {
+        const hit = Astronomy.SearchMoonPhase(
+          phaseDeg,
+          new Date(midNightUtcMs - 36 * 3600_000),
+          4,
+        );
+        if (hit) {
+          const ms = hit.date.getTime();
+          if (Math.abs(ms - midNightUtcMs) <= 24 * 3600_000) return ms;
+        }
+      } catch {
+        // ignore
+      }
+      return undefined;
+    };
+
     if (illum.illuminationPercent >= 97) {
       const pos = getMoonPosition(midNightUtcMs, latitude, longitude);
       if (pos.distanceKm <= 363_500) {
+        exactFullMoonUtcMs = exactFullMoonUtcMs ?? findExactPhaseNear(180);
         events.push({
           kind: 'supermoon',
           label: SUPERMOON_LABEL[lang] ?? 'Supermoon',
           detail: `${Math.round(pos.distanceKm).toLocaleString()} km`,
           color: '#F7D26A',
+          jumpUtcMs: exactFullMoonUtcMs ?? midNightUtcMs,
         });
       } else if (pos.distanceKm >= 404_000) {
+        exactFullMoonUtcMs = exactFullMoonUtcMs ?? findExactPhaseNear(180);
         events.push({
           kind: 'micromoon',
           label: MICROMOON_LABEL[lang] ?? 'Micromoon',
           detail: `${Math.round(pos.distanceKm).toLocaleString()} km`,
           color: '#CBD5E1',
+          jumpUtcMs: exactFullMoonUtcMs ?? midNightUtcMs,
         });
       }
     }
 
     const doublePhases = getMonthDoublePhaseDates(year, month - 1);
     if (doublePhases.blueMoonDateIso === dateIso) {
+      exactFullMoonUtcMs = exactFullMoonUtcMs ?? findExactPhaseNear(180);
       events.push({
         kind: 'blue_moon',
         label: BLUE_MOON_LABEL[lang] ?? 'Blue Moon',
         detail: '2.ª 🌕',
         color: '#60A5FA',
+        jumpUtcMs: exactFullMoonUtcMs ?? midNightUtcMs,
       });
     }
     if (doublePhases.blackMoonDateIso === dateIso) {
@@ -953,6 +977,7 @@ export function getCelestialEventsForNight(params: {
         label: BLACK_MOON_LABEL[lang] ?? 'Black Moon',
         detail: '2.ª 🌑',
         color: '#A78BFA',
+        jumpUtcMs: findExactPhaseNear(0) ?? midNightUtcMs,
       });
     }
   }
@@ -984,12 +1009,43 @@ export function getCelestialEventsForNight(params: {
           label: shower.names[lang] ?? shower.names.en,
           detail: `~${shower.zhr}/h`,
           color: '#7DD3FC',
+          jumpUtcMs: midNightUtcMs,
         });
       }
     }
   }
 
   return events;
+}
+
+const EPHEMERIS_JUMP_PRIORITY: readonly CelestialEventKind[] = [
+  'solar_eclipse',
+  'eclipse',
+  'season',
+  'supermoon',
+  'micromoon',
+  'blue_moon',
+  'black_moon',
+  'meteor',
+];
+
+/**
+ * Devuelve el instante UTC recomendado para posicionar el simulador al seleccionar
+ * un día con efemérides desde el calendario semanal o mensual (priorizando eclipses,
+ * solsticios/equinoccios, superlunas y lluvias de estrellas).
+ */
+export function getPrimaryEphemerisJumpUtcMs(
+  events: readonly CelestialEvent[],
+): number | null {
+  if (!events || events.length === 0) return null;
+  for (const kind of EPHEMERIS_JUMP_PRIORITY) {
+    const match = events.find((e) => e.kind === kind && typeof e.jumpUtcMs === 'number');
+    if (match && typeof match.jumpUtcMs === 'number') {
+      return match.jumpUtcMs;
+    }
+  }
+  const fallback = events.find((e) => typeof e.jumpUtcMs === 'number');
+  return typeof fallback?.jumpUtcMs === 'number' ? fallback.jumpUtcMs : null;
 }
 
 /**

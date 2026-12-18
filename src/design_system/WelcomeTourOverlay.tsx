@@ -99,7 +99,7 @@ export const WelcomeTourOverlay: React.FC = () => {
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
 
   const [stepIdx, setStepIdx] = useState(0);
-  const [dontShowAgain, setDontShowAgain] = useState<boolean>(welcomeTourCompleted);
+  const [dontShowAgain, setDontShowAgain] = useState<boolean>(true);
   const [targetRect, setTargetRect] = useState<RectBox | null>(null);
   const [ripplePoint, setRipplePoint] = useState<{ x: number; y: number } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -108,11 +108,11 @@ export const WelcomeTourOverlay: React.FC = () => {
     typeof window !== 'undefined' ? window.innerHeight : 760,
   );
 
-  // Reiniciar al paso 0 y sincronizar el checkbox cada vez que se abre el tour
+  // Reiniciar al paso 0 y dejar marcada por defecto "No volver a mostrar" para evitar saltos repetitivos al pulsar X
   useEffect(() => {
     if (open) {
       setStepIdx(0);
-      setDontShowAgain(welcomeTourCompleted);
+      setDontShowAgain(true);
     }
   }, [open, welcomeTourCompleted]);
 

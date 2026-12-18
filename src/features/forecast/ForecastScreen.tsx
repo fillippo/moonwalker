@@ -6,6 +6,11 @@ import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import {
+  getCelestialEventsForNight,
+  getPrimaryEphemerisJumpUtcMs,
+  type CelestialEvent,
+} from '@/core/utils/celestialEvents';
 import { findNextMagicNight } from '@/core/utils/magicNightFinder';
 import {
   formatDurationMinutes,
@@ -73,14 +78,6 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
   const monthTrialRemainingSec = isPro ? Infinity : getMonthTrialRemainingSeconds(monthClockMs);
   const monthTabUnlocked = isPro || monthTrialRemainingSec > 0;
 
-  const handleOpenDay = (dayOffset: number, dateKey: string) => {
-    if (!isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
-      openPaywall('forecast_7d');
-      return;
-    }
-    openDateInSimulator(dateKey);
-  };
-
   const locationTimeZone = resolveLocationTimeZone(location);
   const sevenDaySummaries = useMemo(
     () =>
@@ -94,6 +91,36 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
       }),
     [location.latitude, location.longitude, locationTimeZone, settings.twilightThresholdDeg, weatherResult],
   );
+
+  // Efemérides celestes de los próximos 7 días (para posicionar el simulador en la hora exacta al pulsar el día)
+  const sevenDayEventsMap = useMemo(() => {
+    const map = new Map<string, readonly CelestialEvent[]>();
+    for (const day of sevenDaySummaries) {
+      const midUtcMs = (day.bounds.startUtcMs + day.bounds.endUtcMs) / 2;
+      const evs = getCelestialEventsForNight({
+        dateIso: day.bounds.nightDateKey,
+        midNightUtcMs: midUtcMs,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        prefs: settings.celestialEvents,
+        lang,
+      });
+      if (evs.length > 0) {
+        map.set(day.bounds.nightDateKey, evs);
+      }
+    }
+    return map;
+  }, [sevenDaySummaries, location.latitude, location.longitude, settings.celestialEvents, lang]);
+
+  const handleOpenDay = (dayOffset: number, dateKey: string) => {
+    if (!isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS) {
+      openPaywall('forecast_7d');
+      return;
+    }
+    const dayEvents = sevenDayEventsMap.get(dateKey) ?? [];
+    const ephemerisJumpUtcMs = getPrimaryEphemerisJumpUtcMs(dayEvents);
+    openDateInSimulator(dateKey, ephemerisJumpUtcMs);
+  };
 
   const bestNight = useMemo(
     () =>
@@ -231,7 +258,13 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
             {sevenDaySummaries.map((day) => {
               const meta = getScoreVisualMeta(day.averageWindowScore, nightVision, lang);
               const isSelected = day.bounds.nightDateKey === selectedDateIso;
+              const isToday = day.dayOffset === 0;
               const isLocked = !isPro && day.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
+              const dayEvents = sevenDayEventsMap.get(day.bounds.nightDateKey) ?? [];
+              const todayBlueBorder = nightVision ? '#FF6B61' : '#38BDF8';
+              const todayBlueBg = nightVision
+                ? 'rgba(224, 72, 62, 0.14)'
+                : 'rgba(56, 189, 248, 0.13)';
 
               return (
                 <button
@@ -243,9 +276,21 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     padding: '9px 8px',
                     borderRadius: '16px',
                     border: isSelected
-                      ? '1px solid var(--mw-gold)'
-                      : '1px solid var(--mw-border)',
-                    background: isSelected ? 'var(--mw-gold-soft)' : 'var(--mw-surface)',
+                      ? '1.5px solid var(--mw-gold)'
+                      : isToday
+                        ? `1.5px solid ${todayBlueBorder}`
+                        : '1px solid var(--mw-border)',
+                    boxShadow:
+                      isSelected && isToday
+                        ? nightVision
+                          ? 'inset 0 0 0 1.5px rgba(255, 107, 97, 0.78)'
+                          : 'inset 0 0 0 1.5px rgba(56, 189, 248, 0.92)'
+                        : undefined,
+                    background: isSelected
+                      ? 'var(--mw-gold-soft)'
+                      : isToday
+                        ? todayBlueBg
+                        : 'var(--mw-surface)',
                     opacity: isLocked ? 0.68 : 1,
                     display: 'flex',
                     flexDirection: 'column',
@@ -254,10 +299,36 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                     cursor: 'pointer',
                   }}
                 >
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-text-secondary)' }}>
-                    {day.dayOffset === 0
-                      ? t.common.today
-                      : formatLocalShortDate(day.bounds.startUtcMs, lang)}
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: isToday ? 700 : 600,
+                      color: isToday
+                        ? nightVision
+                          ? 'var(--mw-gold)'
+                          : '#7DD3FC'
+                        : 'var(--mw-text-secondary)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <span>
+                      {isToday
+                        ? t.common.today
+                        : formatLocalShortDate(day.bounds.startUtcMs, lang)}
+                    </span>
+                    {dayEvents.length > 0 && (
+                      <span
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: '9999px',
+                          background: nightVision ? 'var(--mw-gold)' : dayEvents[0].color,
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
                   </span>
                   <RealisticMoonWidget
                     phase={day.phase}
@@ -479,14 +550,37 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {sevenDaySummaries.map((day) => {
               const meta = getScoreVisualMeta(day.averageWindowScore, nightVision, lang);
+              const isSelected = day.bounds.nightDateKey === selectedDateIso;
+              const isToday = day.dayOffset === 0;
               const isLocked = !isPro && day.dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
+              const dayEvents = sevenDayEventsMap.get(day.bounds.nightDateKey) ?? [];
+              const todayBlueBorder = nightVision ? '#FF6B61' : '#38BDF8';
 
               return (
                 <GlassCard
                   key={day.bounds.nightDateKey}
                   padding="sm"
                   onClick={() => handleOpenDay(day.dayOffset, day.bounds.nightDateKey)}
-                  style={isLocked ? { opacity: 0.78 } : undefined}
+                  style={{
+                    ...(isLocked ? { opacity: 0.78 } : {}),
+                    ...(isSelected
+                      ? {
+                          borderColor: 'var(--mw-gold)',
+                          boxShadow: isToday
+                            ? nightVision
+                              ? 'inset 0 0 0 1.5px rgba(255, 107, 97, 0.78)'
+                              : 'inset 0 0 0 1.5px rgba(56, 189, 248, 0.92)'
+                            : undefined,
+                        }
+                      : isToday
+                        ? {
+                            borderColor: todayBlueBorder,
+                            boxShadow: nightVision
+                              ? undefined
+                              : '0 0 0 1px rgba(56, 189, 248, 0.22)',
+                          }
+                        : {}),
+                  }}
                 >
                   <div
                     style={{
@@ -507,11 +601,40 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                       />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                            {day.dayOffset === 0
+                          <span
+                            className="mw-display"
+                            style={{
+                              fontSize: '14.5px',
+                              fontWeight: 700,
+                              color: isToday
+                                ? nightVision
+                                  ? 'var(--mw-gold)'
+                                  : '#7DD3FC'
+                                : undefined,
+                            }}
+                          >
+                            {isToday
                               ? t.common.today
                               : formatLocalShortDate(day.bounds.startUtcMs, lang)}
                           </span>
+                          {!isLocked && dayEvents.length > 0 && (
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                color: nightVision ? 'var(--mw-gold)' : dayEvents[0].color,
+                                background: nightVision
+                                  ? 'var(--mw-gold-soft)'
+                                  : `${dayEvents[0].color}1C`,
+                                border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${dayEvents[0].color}55`}`,
+                                padding: '1px 6px',
+                                borderRadius: '9999px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              ★ {dayEvents[0].label}
+                            </span>
+                          )}
                           {isLocked && <ProBadge compact />}
                         </div>
                         <div

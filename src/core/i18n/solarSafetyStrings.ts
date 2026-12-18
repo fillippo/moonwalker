@@ -42,6 +42,10 @@ export interface SolarSafetyStrings {
   readonly toastRefreshing: string;
   readonly toastRedVisionOn: string;
   readonly toastRedVisionOff: string;
+  readonly supportTitle: string;
+  readonly supportDesc: string;
+  readonly supportEmailBtn: string;
+  readonly supportEmailSubject: string;
   readonly directionLabel: (dir: SolarRelativeDirection) => string;
 }
 
@@ -99,6 +103,10 @@ const ES: SolarSafetyStrings = {
   toastRefreshing: 'Actualizando datos y clima…',
   toastRedVisionOn: 'Modo Rojo OLED activado',
   toastRedVisionOff: 'Modo Rojo OLED desactivado',
+  supportTitle: 'Soporte y sugerencias',
+  supportDesc: '¿Has encontrado un fallo o tienes una idea? Escríbenos antes de valorar en la tienda.',
+  supportEmailBtn: 'Escribir al desarrollador',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Soporte / sugerencia',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -177,6 +185,10 @@ const CA: SolarSafetyStrings = {
   toastRefreshing: 'Actualitzant dades i temps…',
   toastRedVisionOn: 'Mode Vermell OLED activat',
   toastRedVisionOff: 'Mode Vermell OLED desactivat',
+  supportTitle: 'Suport i suggeriments',
+  supportDesc: 'Has trobat un error o tens una idea? Escriu-nos directament abans de valorar a la botiga.',
+  supportEmailBtn: 'Escriure al desenvolupador',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Suport / suggeriment',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -255,6 +267,10 @@ const EN: SolarSafetyStrings = {
   toastRefreshing: 'Refreshing weather & data…',
   toastRedVisionOn: 'OLED Red mode enabled',
   toastRedVisionOff: 'OLED Red mode disabled',
+  supportTitle: 'Support & feedback',
+  supportDesc: 'Spotted a bug or have an idea? Reach out directly and we will help quickly.',
+  supportEmailBtn: 'Email the developer',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Support / feedback',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -333,6 +349,10 @@ const FR: SolarSafetyStrings = {
   toastRefreshing: 'Actualisation météo et données…',
   toastRedVisionOn: 'Mode Rouge OLED activé',
   toastRedVisionOff: 'Mode Rouge OLED désactivé',
+  supportTitle: 'Support et suggestions',
+  supportDesc: 'Un bug ou une idée d’amélioration ? Écrivez-nous directement pour une aide rapide.',
+  supportEmailBtn: 'Écrire au développeur',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Support / suggestion',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -411,6 +431,10 @@ const DE: SolarSafetyStrings = {
   toastRefreshing: 'Wetter & Daten aktualisieren…',
   toastRedVisionOn: 'OLED-Rotmodus aktiviert',
   toastRedVisionOff: 'OLED-Rotmodus deaktiviert',
+  supportTitle: 'Support & Feedback',
+  supportDesc: 'Fehler entdeckt oder eine Idee? Schreib uns direkt – wir helfen schnell weiter.',
+  supportEmailBtn: 'Entwickler schreiben',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Support / Feedback',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -489,6 +513,10 @@ const NO: SolarSafetyStrings = {
   toastRefreshing: 'Oppdaterer vær og data…',
   toastRedVisionOn: 'OLED Rød-modus aktivert',
   toastRedVisionOff: 'OLED Rød-modus deaktivert',
+  supportTitle: 'Støtte og tilbakemelding',
+  supportDesc: 'Funnet en feil eller har en idé? Skriv direkte til oss for rask hjelp.',
+  supportEmailBtn: 'Skriv til utvikleren',
+  supportEmailSubject: 'MoonWalker v1.2.1 · Støtte / tilbakemelding',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -567,6 +595,10 @@ const ZH: SolarSafetyStrings = {
   toastRefreshing: '正在更新天气与数据…',
   toastRedVisionOn: '已开启 OLED 红光模式',
   toastRedVisionOff: '已关闭 OLED 红光模式',
+  supportTitle: '反馈与技术支持',
+  supportDesc: '遇到问题或有改进建议？欢迎直接发邮件联系开发者。',
+  supportEmailBtn: '联系开发者',
+  supportEmailSubject: 'MoonWalker v1.2.1 · 反馈与支持',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -645,6 +677,10 @@ const JA: SolarSafetyStrings = {
   toastRefreshing: '天気とデータを更新中…',
   toastRedVisionOn: 'OLED赤色モードをオンにしました',
   toastRedVisionOff: 'OLED赤色モードをオフにしました',
+  supportTitle: 'サポート・ご意見',
+  supportDesc: '不具合やご要望がありましたら、開発者へ直接メールでご連絡ください。',
+  supportEmailBtn: '開発者にメールする',
+  supportEmailSubject: 'MoonWalker v1.2.1 · サポート・ご意見',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':

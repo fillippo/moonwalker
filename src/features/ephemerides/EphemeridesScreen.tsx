@@ -81,13 +81,25 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
   const [detailHit, setDetailHit] = useState<UpcomingEphemerisHit | null>(null);
 
   useEffect(() => {
-    if (!detailHit) return;
+    if (!detailHit && !liveCalModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDetailHit(null);
+      if (e.key === 'Escape') {
+        if (liveCalModalOpen) setLiveCalModalOpen(false);
+        else setDetailHit(null);
+      }
+    };
+    const onAndroidBack = (e: Event) => {
+      e.preventDefault();
+      if (liveCalModalOpen) setLiveCalModalOpen(false);
+      else setDetailHit(null);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [detailHit]);
+    window.addEventListener('mw-android-back', onAndroidBack);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mw-android-back', onAndroidBack);
+    };
+  }, [detailHit, liveCalModalOpen]);
 
   const handleDownloadSingleIcs = async (hit: UpcomingEphemerisHit) => {
     const title = `✨ ${hit.label} — MoonWalker`;

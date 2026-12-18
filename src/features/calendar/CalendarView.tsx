@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Crown, Lock, X, ZoomIn } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Crown, X, ZoomIn } from 'lucide-react';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { moonNightRepository, type WeatherSeriesResult } from '@/core/network';
 import { parseLocalDateIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { getScoreVisualMeta } from '@/core/theme/appTheme';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import { getCelestialEventsForNight, type CelestialEvent } from '@/core/utils/celestialEvents';
+import {
+  getCelestialEventsForNight,
+  getPrimaryEphemerisJumpUtcMs,
+  type CelestialEvent,
+} from '@/core/utils/celestialEvents';
 import { getCalendarDayOffsetFromToday } from '@/core/utils/timeUtils';
 import { GlassCard, RealisticMoonWidget } from '@/design_system';
 import type { SavedLocation } from '@/domain/models';
@@ -51,8 +55,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setEventsZoomOpen(false);
     };
+    const onAndroidBack = (e: Event) => {
+      e.preventDefault();
+      setEventsZoomOpen(false);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('mw-android-back', onAndroidBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mw-android-back', onAndroidBack);
+    };
   }, [eventsZoomOpen]);
 
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -127,8 +139,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     [days],
   );
 
+  // En plan Básico se permite navegar libremente entre meses mientras dure la cuota diaria de 3 min
+  // (tocar un día fuera de los 3 días gratis sigue abriendo MoonWalker Pro).
   const prevMonth = () => {
-    if (!isPro) {
+    if (!isPro && trialRemainingSec !== null && trialRemainingSec <= 0) {
       openPaywall('calendar');
       return;
     }
@@ -141,7 +155,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const nextMonth = () => {
-    if (!isPro) {
+    if (!isPro && trialRemainingSec !== null && trialRemainingSec <= 0) {
       openPaywall('calendar');
       return;
     }
@@ -176,7 +190,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
             <Clock size={12} />
-            {`00:${String(Math.max(0, trialRemainingSec)).padStart(2, '0')}`}
+            {`${String(Math.floor(Math.max(0, trialRemainingSec) / 60)).padStart(2, '0')}:${String(Math.max(0, trialRemainingSec) % 60).padStart(2, '0')}`}
           </span>
           <button
             type="button"
@@ -221,20 +235,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             borderRadius: '10px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
-            opacity: isPro ? 1 : 0.72,
             display: 'grid',
             placeItems: 'center',
             cursor: 'pointer',
           }}
         >
           <ChevronLeft size={16} />
-          {!isPro && (
-            <Lock
-              size={9}
-              color="var(--mw-gold)"
-              style={{ position: 'absolute', bottom: '2px', right: '2px' }}
-            />
-          )}
         </button>
 
         <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
@@ -252,20 +258,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             borderRadius: '10px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
-            opacity: isPro ? 1 : 0.72,
             display: 'grid',
             placeItems: 'center',
             cursor: 'pointer',
           }}
         >
           <ChevronRight size={16} />
-          {!isPro && (
-            <Lock
-              size={9}
-              color="var(--mw-gold)"
-              style={{ position: 'absolute', bottom: '2px', right: '2px' }}
-            />
-          )}
         </button>
       </div>
 
@@ -302,23 +300,43 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {days.map(({ dayNumber, dateIso, summary, events }) => {
           const meta = getScoreVisualMeta(summary.averageWindowScore, nightVision, lang);
           const isSelected = dateIso === selectedDateIso;
-          const jumpAllowed = canJumpToDate(dateIso);
+          const isToday =
+            getCalendarDayOffsetFromToday(parseLocalDateIso(dateIso).getTime()) === 0;
+          const primaryEventJumpMs = getPrimaryEphemerisJumpUtcMs(events);
+          const todayBlueBorder = nightVision ? '#FF6B61' : '#38BDF8';
+          const todayBlueBg = nightVision
+            ? 'rgba(224, 72, 62, 0.16)'
+            : 'rgba(56, 189, 248, 0.15)';
 
           return (
             <button
               key={dateIso}
               type="button"
-              onClick={() => handleSelectDate(dateIso)}
+              onClick={() => handleSelectDate(dateIso, primaryEventJumpMs)}
               title={`${dayNumber} · ${t.home.scoreBreakdown} ${summary.averageWindowScore}/100 · ${summary.illuminationPercent}% ${t.common.lightShort}${events.length > 0 ? ` · ${events.map((e) => e.label).join(', ')}` : ''}`}
               style={{
                 padding: '5px 2px',
                 borderRadius: '11px',
                 border: isSelected
-                  ? '1px solid var(--mw-gold)'
-                  : jumpAllowed && !isPro
-                    ? '1px solid rgba(56, 189, 248, 0.55)'
+                  ? '1.5px solid var(--mw-gold)'
+                  : isToday
+                    ? `1.5px solid ${todayBlueBorder}`
                     : `1px solid ${meta.color}40`,
-                background: isSelected ? 'var(--mw-gold-soft)' : meta.glowColor,
+                boxShadow:
+                  isSelected && isToday
+                    ? nightVision
+                      ? 'inset 0 0 0 1.5px rgba(255, 107, 97, 0.78)'
+                      : 'inset 0 0 0 1.5px rgba(56, 189, 248, 0.92)'
+                    : isToday
+                      ? nightVision
+                        ? 'none'
+                        : '0 0 0 1px rgba(56, 189, 248, 0.25)'
+                      : undefined,
+                background: isSelected
+                  ? 'var(--mw-gold-soft)'
+                  : isToday
+                    ? todayBlueBg
+                    : meta.glowColor,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -331,7 +349,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 style={{
                   fontSize: '11.5px',
                   fontWeight: 700,
-                  color: 'var(--mw-text-primary)',
+                  color: isToday
+                    ? nightVision
+                      ? 'var(--mw-gold)'
+                      : '#7DD3FC'
+                    : 'var(--mw-text-primary)',
                   lineHeight: 1.1,
                 }}
               >

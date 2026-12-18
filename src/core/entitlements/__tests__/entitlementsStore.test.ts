@@ -17,9 +17,9 @@ describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
     useEntitlementsStore.getState().resetDailyUsageForTests(day1Noon);
   });
 
-  it('mantiene los límites Básico actualizados (3 días gratis, 1 min/día Mes) y precios Pro por plataforma (Android vs iOS)', () => {
+  it('mantiene los límites Básico actualizados (3 días gratis, 3 min/día Mes) y precios Pro por plataforma (Android vs iOS)', () => {
     expect(BASIC_LIMITS.FORECAST_FREE_DAYS).toBe(3);
-    expect(BASIC_LIMITS.MONTH_TAB_SECONDS_PER_DAY).toBe(60);
+    expect(BASIC_LIMITS.MONTH_TAB_SECONDS_PER_DAY).toBe(180);
     expect(FALLBACK_PRICING.annualPriceString).toBe('3,99 €');
     expect(FALLBACK_PRICING.lifetimePriceString).toBe('11,99 €');
     expect(getFallbackPricing('android')).toEqual(ANDROID_FALLBACK_PRICING);
@@ -28,21 +28,21 @@ describe('entitlementsStore (Básico vs MoonWalker Pro)', () => {
     expect(IOS_FALLBACK_PRICING.lifetimePriceString).toBe('14,99 €');
   });
 
-  it('permite 1 minuto diario de vista Mes en Básico y bloquea hasta el día siguiente tras expirar', () => {
+  it('permite 3 minutos diarios de vista Mes en Básico y bloquea hasta el día siguiente tras expirar', () => {
     const store = useEntitlementsStore.getState();
     expect(store.canStartMonthTrial(day1Noon)).toBe(true);
     expect(store.isMonthTrialActive(day1Noon)).toBe(false);
 
     expect(store.startMonthTrial(day1Noon)).toBe(true);
     expect(useEntitlementsStore.getState().isMonthTrialActive(day1Noon + 20_000)).toBe(true);
-    expect(useEntitlementsStore.getState().getMonthTrialRemainingSeconds(day1Noon + 20_000)).toBe(40);
+    expect(useEntitlementsStore.getState().getMonthTrialRemainingSeconds(day1Noon + 20_000)).toBe(160);
 
-    const afterExpiry = day1Noon + 65_000;
+    const afterExpiry = day1Noon + 185_000;
     expect(useEntitlementsStore.getState().isMonthTrialActive(afterExpiry)).toBe(false);
     expect(useEntitlementsStore.getState().canStartMonthTrial(afterExpiry)).toBe(false);
     expect(useEntitlementsStore.getState().startMonthTrial(afterExpiry)).toBe(false);
 
-    // Al día siguiente vuelve a tener 1 minuto
+    // Al día siguiente vuelve a tener 3 minutos
     expect(useEntitlementsStore.getState().canStartMonthTrial(day2Noon)).toBe(true);
   });
 

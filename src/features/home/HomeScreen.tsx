@@ -99,6 +99,7 @@ import {
   formatLocalShortDate,
   formatLocalTime,
   formatShortDateWithOffset,
+  getCalendarDayOffsetFromToday,
   getLocalDateKey,
   getTimeZoneOffsetLabel,
   isDifferentFromDeviceTimeZone,
@@ -143,9 +144,6 @@ const VISIBLE_COUNT = VISIBLE_STEPS + 1;
 const PAST_BUFFER_STEPS = 48;
 const FUTURE_BUFFER_STEPS = 336;
 const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
-/** Prueba gratuita de 30 segundos del arco 5 días por cada arranque de la app (plan Básico) */
-const ARC_72H_TRIAL_MS = 30_000;
-let arc72hSessionTrialStartedAtMs: number | null = null;
 const SCROLL_RAIL_STORAGE_KEY = 'mw_scroll_rail_bottom_v1';
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -207,10 +205,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [logFeedback, setLogFeedback] = useState(false);
-  const [arcTrialRemainingSec, setArcTrialRemainingSec] = useState<number>(() => {
-    if (arc72hSessionTrialStartedAtMs === null) return 0;
-    return Math.max(0, Math.ceil((arc72hSessionTrialStartedAtMs + ARC_72H_TRIAL_MS - Date.now()) / 1000));
-  });
   const lastArcPaywallPromptRef = useRef<number>(0);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
@@ -688,46 +682,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     maxViewStart,
   ]);
 
-  // Contador de 1s mientras dure la prueba gratuita de 30s del arco 72h en plan Básico
-  useEffect(() => {
-    if (isPro || arcTrialRemainingSec <= 0) return;
-    const id = setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
-      if (arc72hSessionTrialStartedAtMs === null) {
-        setArcTrialRemainingSec(0);
-        return;
-      }
-      const rem = Math.max(
-        0,
-        Math.ceil((arc72hSessionTrialStartedAtMs + ARC_72H_TRIAL_MS - Date.now()) / 1000),
+  // En plan Básico, permitir explorar sin temporizador ni cortes todo el horizonte gratuito de 3 días (Hoy + 2 días);
+  // solo hace tope elegante y ofrece MoonWalker Pro si el usuario intenta arrastrar hacia los días 4-5.
+  const freeMaxViewStart = useMemo(() => {
+    if (isPro || extendedEvaluations.length === 0) return maxViewStart;
+    let allowed = defaultViewStart;
+    for (let s = defaultViewStart; s <= maxViewStart; s += 1) {
+      const rightEdgeIdx = Math.min(extendedEvaluations.length - 1, s + VISIBLE_STEPS);
+      const edgeOffset = getCalendarDayOffsetFromToday(
+        extendedEvaluations[rightEdgeIdx].timestampUtcMs,
+        liveNowUtcMs,
       );
-      setArcTrialRemainingSec(rem);
-    }, 500);
-    return () => clearInterval(id);
-  }, [isPro, arcTrialRemainingSec]);
+      if (edgeOffset < BASIC_LIMITS.FORECAST_FREE_DAYS) {
+        allowed = s;
+      } else {
+        break;
+      }
+    }
+    return Math.max(defaultViewStart, allowed);
+  }, [isPro, extendedEvaluations, maxViewStart, defaultViewStart, liveNowUtcMs]);
 
   // Al hacer scroll horizontal en el gráfico, adaptar el rango del slider y mantener el cursor dentro de la ventana visible
   const handlePanViewStart = (nextStart: number) => {
-    if (!isPro) {
-      if (Math.abs(nextStart - defaultViewStart) >= 2) {
-        const now = Date.now();
-        if (arc72hSessionTrialStartedAtMs === null) {
-          arc72hSessionTrialStartedAtMs = now;
-          setArcTrialRemainingSec(Math.ceil(ARC_72H_TRIAL_MS / 1000));
-        }
-        const elapsed = now - arc72hSessionTrialStartedAtMs;
-        if (elapsed >= ARC_72H_TRIAL_MS) {
-          setArcTrialRemainingSec(0);
-          if (now - lastArcPaywallPromptRef.current > 700) {
-            lastArcPaywallPromptRef.current = now;
-            openPaywall('arc_72h');
-          }
-          return;
-        }
-        setArcTrialRemainingSec(Math.max(1, Math.ceil((ARC_72H_TRIAL_MS - elapsed) / 1000)));
+    let clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
+    if (!isPro && clampedStart > freeMaxViewStart) {
+      clampedStart = freeMaxViewStart;
+      const now = Date.now();
+      if (now - lastArcPaywallPromptRef.current > 900) {
+        lastArcPaywallPromptRef.current = now;
+        openPaywall('arc_72h');
       }
     }
-    const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
     setViewStartIndex(clampedStart);
     setSelectedIndex((prev) => {
       const clampedSel = Math.max(clampedStart, Math.min(clampedStart + VISIBLE_STEPS, prev));
@@ -771,15 +756,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [nowIndex, maxViewStart]);
 
   const handleToggleLiveNow = () => {
-    if (!isPro) {
-      openPaywall('live_tracking');
-      return;
-    }
     if (nowIndex === null) return;
     const now = Date.now();
     setExactMomentUtcMs(null);
     setLiveNowUtcMs(now);
-    setIsLiveTracking(true);
+    // En plan Básico, volver al botón "Ahora" SIEMPRE funciona gratis sin muro de pago;
+    // en Pro además mantiene el enganche en vivo cada 15 s.
+    setIsLiveTracking(isPro);
     setSelectedIndex(nowIndex);
     // Si "Ahora" está muy pegado al borde derecho (ej. 11:00h), dar al menos 6h de margen visible hacia el día
     setViewStartIndex((prev) => {
@@ -790,6 +773,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     });
     triggerSubtleHaptic();
   };
+
+  // Cerrar modales locales de Inicio al pulsar el botón/gesto Atrás de Android
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onAndroidBack = (e: Event) => {
+      if (shareModalOpen) {
+        e.preventDefault();
+        setShareModalOpen(false);
+        return;
+      }
+      if (moonHeroZoomOpen) {
+        e.preventDefault();
+        setMoonHeroZoomOpen(false);
+        return;
+      }
+      if (zoomDetail) {
+        e.preventDefault();
+        setZoomDetail(null);
+      }
+    };
+    window.addEventListener('mw-android-back', onAndroidBack);
+    return () => window.removeEventListener('mw-android-back', onAndroidBack);
+  }, [shareModalOpen, moonHeroZoomOpen, zoomDetail]);
 
   // Sincronización con el Tour Interactivo de Bienvenida (scroll limpio + demo reversible de slider y pan del arco)
   const tourSavedIdxRef = useRef<number | null>(null);
@@ -3063,24 +3069,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {t.home.simulatorTitle}
             </span>
-            {!isPro && arcTrialRemainingSec > 0 && (
-              <span
-                className="mw-tabular"
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  color: 'var(--mw-gold)',
-                  background: 'var(--mw-gold-soft)',
-                  border: '1px solid var(--mw-border-hero)',
-                  padding: '2px 6px',
-                  borderRadius: '9999px',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {v12.arcTrialBadge(arcTrialRemainingSec)}
-              </span>
-            )}
           </div>
 
           <div style={{ display: 'inline-flex', gap: '5px', flexShrink: 0, marginLeft: 'auto', maxWidth: '100%' }}>
@@ -3119,7 +3107,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <Radio size={10} style={{ flexShrink: 0 }} />
                 <span>{isLiveTracking ? t.common.live : t.common.now}</span>
-                {!isPro && <Crown size={10} color="var(--mw-gold)" style={{ flexShrink: 0 }} />}
               </button>
             )}
             <button

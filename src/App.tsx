@@ -475,33 +475,56 @@ export const App: React.FC = () => {
     void syncNativeNightVisionImmersive(nightVision);
   }, [nightVision]);
 
-  // Cuota de 15 min/día de Modo Visión Nocturna en plan Básico (ilimitado en MoonWalker Pro)
+  // Modo Visión Nocturna (Rojo OLED manual): siempre libre y sin apagados bruscos para no deslumbrar
+  // al usuario en mitad de una caminata nocturna. (El encendido automático al anochecer sigue siendo Pro.)
+  void getNightVisionRemainingSeconds;
+  void consumeNightVisionSeconds;
+
+  // Gestor global del botón/gesto Atrás de Android:
+  // 1) Cierra modales locales de pantallas hijas ('mw-android-back')
+  // 2) Cierra modales globales (Paywall, Tour, Radar, Iniciar actividad, Calendario)
+  // 3) Vuelve a Inicio si está en otra pestaña; solo sale de la app si ya está en Inicio sin overlays
   useEffect(() => {
-    if (!nightVision || isPro) return;
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as { __mwHandleAndroidBack?: () => boolean };
+    win.__mwHandleAndroidBack = () => {
+      const childEvt = new CustomEvent('mw-android-back', { cancelable: true });
+      window.dispatchEvent(childEvt);
+      if (childEvt.defaultPrevented) return true;
 
-    if (getNightVisionRemainingSeconds() <= 0) {
-      setNightVision(false);
-      return;
-    }
-
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
-      const limitReached = consumeNightVisionSeconds(1);
-      if (limitReached) {
-        setNightVision(false);
-        openPaywall('night_vision');
+      const ent = useEntitlementsStore.getState();
+      if (ent.paywallOpen) {
+        if (!ent.isBusy) ent.closePaywall();
+        return true;
       }
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [
-    nightVision,
-    isPro,
-    getNightVisionRemainingSeconds,
-    consumeNightVisionSeconds,
-    setNightVision,
-    openPaywall,
-  ]);
+      const mw = useMoonWalkerStore.getState();
+      if (mw.welcomeTourOpen) {
+        mw.finishWelcomeTour(true);
+        return true;
+      }
+      const act = useActivitySessionStore.getState();
+      if (act.radarOpen) {
+        act.minimizeRadarToApp();
+        return true;
+      }
+      if (startActivityModalOpen) {
+        setStartActivityModalOpen(false);
+        return true;
+      }
+      if (calendarModalOpen) {
+        setCalendarModalOpen(false);
+        return true;
+      }
+      if (mw.activeTab !== 'home') {
+        mw.setActiveTab('home');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete win.__mwHandleAndroidBack;
+    };
+  }, [startActivityModalOpen, calendarModalOpen]);
 
   // Carga Offline-First de meteorología (caché geoespacial 6h -> Open-Meteo -> fallback)
   const loadWeather = useCallback(

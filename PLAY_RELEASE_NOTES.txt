@@ -1,36 +1,36 @@
 <es-ES>
-- Corrección de solapamientos de texto en la cabecera de la Luna y el Simulador en pantallas estrechas, fuentes grandes y todos los idiomas.
-- Nuevo aviso de seguridad ocular solar en el simulador, miniatura lunar, brújula y guía en Ajustes.
-- Eje de altitud integrado en el gráfico del simulador (alineado 1:1 con el deslizador) y burbujas informativas de 2s en botones de cabecera.
-- Ajustes visuales y responsivos en 7d/Mes, Ruta, Mis Lugares y barra inferior.
+- Corrección de solapamientos de texto en la Luna y el Simulador en pantallas estrechas, fuentes grandes y todos los idiomas.
+- Seguridad ocular solar (curva, miniatura, brújula y guía) y eje de altitud integrado 1:1 en el Simulador.
+- Plan Básico más generoso: simulador libre en los 3 días gratis, botón «Ahora» y Modo Rojo OLED manual libres, y 3 min/día en Calendario Mensual.
+- Gesto Atrás nativo en Android, soporte en Ajustes y linterna por gesto con protección antipocket y anti-caída.
 </es-ES>
 <ca>
-- Correcció de solapaments de text a la capçalera de la Lluna i el Simulador en pantalles estretes, lletres grans i tots els idiomes.
-- Nou avís de seguretat ocular solar al simulador, miniatura lunar, brúixola i guia a Ajustos.
-- Eix d'altitud integrat al gràfic del simulador (alineat 1:1 amb el control) i bombolles informatives de 2s als botons de capçalera.
-- Ajustos visuals i responsius a 7d/Mes, Ruta, Els meus llocs i barra inferior.
+- Correcció de solapaments de text a la Lluna i el Simulador en pantalles estretes, lletres grans i tots els idiomes.
+- Seguretat ocular solar (corba, miniatura, brúixola i guia) i eix d'altitud integrat 1:1 al Simulador.
+- Pla Bàsic més generós: simulador lliure dins els 3 dies gratis, botó «Ara» i Mode Vermell OLED manual lliures, i 3 min/dia al Calendari Mensual.
+- Gest Enrere nadiu a Android, suport a Ajustos i llanterna per gest amb protecció antibutxaca i anticaiguda.
 </ca>
 <de-DE>
-- Textüberlappungen im Mond-Header und Simulator auf schmalen Bildschirmen, bei großer Schrift und in allen Sprachen behoben.
-- Neue Sonnenschutz-Hinweise für die Augen im Simulator, Mond-Vorschau, Kompass und Leitfaden in den Einstellungen.
-- Höhenachse direkt im Simulator-Diagramm integriert (1:1 mit dem Regler) sowie 2s-Kurzhinweise bei Kopfzeilen-Buttons.
-- Feinschliff für 7T/Monat, Route, Meine Orte und untere Navigationsleiste.
+- Textüberlappungen im Mond-Header und Simulator auf schmalen Displays, großer Schrift und allen Sprachen behoben.
+- Sonnen-Augenschutz (Kurve, Vorschau, Kompass & Guide) sowie 1:1 integrierte Höhenachse im Simulator.
+- Großzügigerer Basisplan: freier 3-Tage-Simulator, „Jetzt“-Taste & manueller OLED-Rotmodus frei, 3 Min./Tag Monatskalender.
+- Native Android-Zurück-Geste, Support in Einstellungen sowie Taschen- und Fallschutz für die Taschenlampen-Geste.
 </de-DE>
 <en-GB>
-- Fixed text overlap in the Moon card header and Simulator on compact screens, large system fonts and all languages.
-- Added solar eye-safety alerts on the Simulator curve, Moon thumbnail, compass and Settings guide.
-- Integrated altitude axis inside the Simulator chart (1:1 aligned with the slider) plus 2s header button tooltips.
-- Responsive visual polish across 7d/Month, Route, Places and bottom navigation.
+- Fixed text overlaps in the Moon header and Simulator across compact screens, large system fonts and all languages.
+- Added solar eye-safety warnings (arc, thumbnail, compass & guide) and 1:1 integrated Simulator altitude axis.
+- More generous Basic plan: timer-free 3-day Simulator, free "Now" button & manual OLED Red mode, and 3 min/day Monthly calendar.
+- Native Android Back gesture, in-app support button, and pocket + drop/toss protection for wrist-twist torch.
 </en-GB>
 <en-US>
-- Fixed text overlap in the Moon card header and Simulator on compact screens, large system fonts, and all languages.
-- Added solar eye-safety alerts on the Simulator curve, Moon thumbnail, compass, and Settings guide.
-- Integrated altitude axis inside the Simulator chart (1:1 aligned with the slider) plus 2s header button tooltips.
-- Responsive visual polish across 7d/Month, Route, Places, and bottom navigation.
+- Fixed text overlaps in the Moon header and Simulator across compact screens, large system fonts, and all languages.
+- Added solar eye-safety warnings (arc, thumbnail, compass & guide) and 1:1 integrated Simulator altitude axis.
+- More generous Basic plan: timer-free 3-day Simulator, free "Now" button & manual OLED Red mode, and 3 min/day Monthly calendar.
+- Native Android Back gesture, in-app support button, and pocket + drop/toss protection for wrist-twist torch.
 </en-US>
 <fr-FR>
-- Correction des chevauchements de texte dans l'en-tête Lune et le Simulateur sur écrans étroits, grandes polices et toutes les langues.
-- Nouvelles alertes de sécurité oculaire solaire sur le simulateur, la miniature lunaire, la boussole et le guide dans Réglages.
-- Axe d'altitude intégré au graphique du simulateur (aligné 1:1 avec le curseur) et infobulles 2s sur les boutons d'en-tête.
-- Ajustements visuels sur 7j/Mois, Parcours, Lieux et barre inférieure.
+- Correction des chevauchements dans l'en-tête Lune et le Simulateur sur écrans étroits, grandes polices et toutes langues.
+- Sécurité oculaire solaire (courbe, miniature, boussole et guide) et axe d'altitude intégré 1:1 au Simulateur.
+- Plan Basique plus souple : simulateur libre sur 3 jours, bouton « Maintenant » et Mode Rouge OLED manuel gratuits, 3 min/j en Calendrier mensuel.
+- Geste Retour natif Android, contact support dans Réglages et lampe anti-poche/anti-chute.
 </fr-FR>

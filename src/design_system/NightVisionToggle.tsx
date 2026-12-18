@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Lock } from 'lucide-react';
-import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
+import { Eye, EyeOff } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
@@ -14,7 +13,8 @@ export interface NightVisionToggleProps {
 /**
  * Botón táctil rápido (1 toque con el pulgar) para activar el
  * Modo Visión Nocturna (Filtro Rojo OLED anti-deslumbramiento).
- * En plan Básico: 15 min diarios gratuitos con contador visible; ilimitado en MoonWalker Pro.
+ * Libre y sin cortes en plan Básico para proteger la adaptación ocular nocturna en todo momento
+ * (el encendido automático al anochecer sigue siendo exclusivo de MoonWalker Pro).
  */
 export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
   compact = false,
@@ -24,13 +24,6 @@ export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
   const s = getSolarSafetyStrings(lang);
   const nightVision = useVisionModeStore((st) => st.nightVision);
   const setNightVision = useVisionModeStore((st) => st.setNightVision);
-
-  const isPro = useEntitlementsStore((st) => st.isPro);
-  const nightVisionUsedSeconds = useEntitlementsStore((st) => st.nightVisionUsedSeconds);
-  const getNightVisionRemainingSeconds = useEntitlementsStore(
-    (st) => st.getNightVisionRemainingSeconds,
-  );
-  const openPaywall = useEntitlementsStore((st) => st.openPaywall);
 
   const [localToast, setLocalToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -50,26 +43,11 @@ export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
     }, 2000);
   };
 
-  const remainingSec = isPro
-    ? Infinity
-    : Math.max(0, BASIC_LIMITS.NIGHT_VISION_SECONDS_PER_DAY - nightVisionUsedSeconds);
-  const remainingMin = Math.ceil(remainingSec / 60);
-  const exhausted = !isPro && remainingSec <= 0;
-
   const handleClick = () => {
-    if (nightVision) {
-      setNightVision(false);
-      if (onToggleFeedback) onToggleFeedback(false);
-      else if (compact) triggerLocalToast(s.toastRedVisionOff);
-      return;
-    }
-    if (!isPro && getNightVisionRemainingSeconds() <= 0) {
-      openPaywall('night_vision');
-      return;
-    }
-    setNightVision(true);
-    if (onToggleFeedback) onToggleFeedback(true);
-    else if (compact) triggerLocalToast(s.toastRedVisionOn);
+    const next = !nightVision;
+    setNightVision(next);
+    if (onToggleFeedback) onToggleFeedback(next);
+    else if (compact) triggerLocalToast(next ? s.toastRedVisionOn : s.toastRedVisionOff);
   };
 
   return (
@@ -79,7 +57,7 @@ export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
         onClick={handleClick}
         aria-pressed={nightVision}
         aria-label={t.settings.redFilterLabel}
-        title={exhausted ? t.pro.nightVisionLimitReached : t.settings.redFilterLabel}
+        title={t.settings.redFilterLabel}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -89,13 +67,11 @@ export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
           borderRadius: '9999px',
           border: nightVision
             ? '1px solid rgba(224, 72, 62, 0.55)'
-            : exhausted
-              ? '1px solid var(--mw-border-hero)'
-              : '1px solid var(--mw-border)',
+            : '1px solid var(--mw-border)',
           background: nightVision
             ? 'rgba(224, 72, 62, 0.16)'
             : 'rgba(19, 28, 51, 0.72)',
-          color: nightVision || exhausted ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+          color: nightVision ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
           fontSize: '12px',
           fontWeight: 600,
           cursor: 'pointer',
@@ -103,23 +79,8 @@ export const NightVisionToggle: React.FC<NightVisionToggleProps> = ({
           whiteSpace: 'nowrap',
         }}
       >
-        {exhausted ? <Lock size={13} /> : nightVision ? <EyeOff size={14} /> : <Eye size={14} />}
+        {nightVision ? <EyeOff size={14} /> : <Eye size={14} />}
         {!compact && <span>{nightVision ? t.common.redVisionBtn : t.common.nightModeBtn}</span>}
-        {!isPro && nightVision && (
-          <span
-            className="mw-tabular"
-            style={{
-              fontSize: '10px',
-              fontWeight: 700,
-              padding: '1px 5px',
-              borderRadius: '9999px',
-              background: 'rgba(224, 72, 62, 0.25)',
-              color: 'var(--mw-gold)',
-            }}
-          >
-            {remainingMin}m
-          </span>
-        )}
       </button>
       {localToast && (
         <span
