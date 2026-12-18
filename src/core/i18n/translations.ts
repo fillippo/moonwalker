@@ -582,7 +582,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Accede a todas las herramientas avanzadas de planificación y navegación nocturna.',
       },
       benefits: [
-        'Modo Visión Nocturna Rojo OLED ilimitado + automático al anochecer',
+        'Rojo OLED automático al anochecer + linterna por giro de muñeca',
         'Brújula 3D en vivo + inclinómetro de elevación sin límite diario',
         'Planificador de Ruta personalizado (30 min a 8 horas)',
         'Pronóstico completo de 7 días y Calendario Mensual interactivo',
@@ -891,7 +891,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Accedeix a totes les eines avançades de planificació i navegació nocturna.',
       },
       benefits: [
-        'Mode Visió Nocturna Vermell OLED il·limitat + automàtic al vespre',
+        'Vermell OLED automàtic al vespre + llanterna per gir de canell',
         'Brúixola 3D en directe + inclinòmetre d’elevació sense límit diari',
         'Planificador de Ruta personalitzat (30 min a 8 hores)',
         'Previsió completa de 7 dies i Calendari Mensual interactiu',
@@ -1200,7 +1200,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Unlock all advanced night hiking planning and 3D navigation tools.',
       },
       benefits: [
-        'Unlimited OLED Red Night Vision + auto-enable at dusk',
+        'Auto OLED Red at dusk + wrist-twist flashlight gesture',
         'Unlimited live 3D Compass + elevation inclinometer guidance',
         'Custom Route Planner (30 min to 8 hours)',
         'Full 7-day forecast and interactive Monthly Calendar',
@@ -1509,7 +1509,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Débloquez tous les outils avancés de planification et de guidage nocturne.',
       },
       benefits: [
-        'Vision Nocturne Rouge OLED illimitée + activation auto au crépuscule',
+        'Rouge OLED auto au crépuscule + torche par rotation du poignet',
         'Boussole 3D en direct + inclinomètre sans limite quotidienne',
         'Planificateur de Parcours sur mesure (30 min à 8 heures)',
         'Prévisions complètes 7 jours et Calendrier Mensuel interactif',
@@ -1818,7 +1818,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Schalte alle Profi-Werkzeuge für Nachtwanderungen und 3D-Navigation frei.',
       },
       benefits: [
-        'Unbegrenztes OLED-Rotlicht + automatisch bei Dämmerung',
+        'Auto-Rotlicht bei Dämmerung + Handgelenk-Taschenlampe',
         'Unbegrenzter Live-3D-Kompass + Neigungsmesser',
         'Individueller Routenplaner (30 Min. bis 8 Stunden)',
         'Komplette 7-Tage-Vorhersage & interaktiver Monatskalender',
@@ -2127,7 +2127,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'Lås opp alle avanserte verktøy for nattvandring og 3D-navigasjon.',
       },
       benefits: [
-        'Ubegrenset OLED rødt nattsyn + automatisk ved skumring',
+        'Automatisk rødt nattsyn ved skumring + håndleddslykt',
         'Ubegrenset live 3D-kompass + helningsmåler',
         'Tilpasset turplanlegger (30 min til 8 timer)',
         'Full 7-dagers prognose og interaktiv månedskalender',
@@ -2436,7 +2436,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: '解锁全部专业夜行规划与 3D 天空导航功能。',
       },
       benefits: [
-        '无限时长 OLED 纯黑红光夜视 + 黄昏自动开启',
+        '黄昏自动开启 OLED 红光夜视 + 甩腕快捷手电',
         '无限次实时 3D 指南针 + 仰角锁定引导',
         '自定义路线规划器（30 分钟至 8 小时）',
         '完整 7 天预报与交互式月相日历',
@@ -2745,7 +2745,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         general: 'すべての高度な夜間計画・3Dナビゲーション機能を解放します。',
       },
       benefits: [
-        '無制限のOLED純黒赤色視覚＋日没後の自動切替',
+        '日没時の自動レッド夜視＋手首ひねりライト',
         '無制限のライブ3Dコンパス＆高度ロック案内',
         'カスタム行動時間ルートプランナー（30分〜8時間）',
         '7日間詳細予報＆インタラクティブ月間カレンダー',

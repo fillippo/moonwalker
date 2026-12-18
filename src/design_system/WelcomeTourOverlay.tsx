@@ -193,15 +193,37 @@ export const WelcomeTourOverlay: React.FC = () => {
     const t1 = setTimeout(measureTarget, 160);
     const t2 = setTimeout(measureTarget, 420);
 
+    let rafMeasure = 0;
+    const scheduleMeasure = () => {
+      if (rafMeasure) return;
+      rafMeasure = requestAnimationFrame(() => {
+        rafMeasure = 0;
+        measureTarget();
+      });
+    };
+
     const onUpdate = () => {
       setViewportH(window.innerHeight);
-      measureTarget();
+      scheduleMeasure();
     };
     window.addEventListener('scroll', onUpdate, { passive: true });
     window.addEventListener('resize', onUpdate);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && meta.target) {
+      const targetEl = document.querySelector<HTMLElement>(`[data-tour="${meta.target}"]`);
+      if (targetEl) {
+        ro = new ResizeObserver(scheduleMeasure);
+        ro.observe(targetEl);
+        if (targetEl.parentElement) ro.observe(targetEl.parentElement);
+      }
+    }
+
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      if (rafMeasure) cancelAnimationFrame(rafMeasure);
+      ro?.disconnect();
       window.removeEventListener('scroll', onUpdate);
       window.removeEventListener('resize', onUpdate);
     };

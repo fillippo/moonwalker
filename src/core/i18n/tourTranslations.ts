@@ -74,7 +74,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Tu ubicación y Modo Sencillo',
         body: 'Arriba cambias de lugar en 1 toque y activas el Modo Sencillo (icono de enfoque) para despejar la pantalla y leer solo lo esencial con letras más grandes. A la derecha también tienes el Modo Visión Nocturna Rojo OLED (#000) para consultar el móvil a oscuras sin deslumbrarte.',
-        proHint: 'Pro: Rojo OLED ilimitado y automático al anochecer',
+        proHint: 'Gratis en manual · Pro: activación automática al anochecer',
       },
       {
         title: 'Ventana Óptima Lunar™',
@@ -96,7 +96,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrastra el gráfico para viajar en el tiempo',
         body: 'Desliza horizontalmente el propio gráfico del simulador para avanzar o retroceder días y ver los cambios con (+1), (+2)… Toca «Inicio Ventana» o «Ahora» para volver al instante.',
-        proHint: 'Pro: arco deslizable de 5 días + seguimiento En Vivo',
+        proHint: 'Básico: 3 días gratis · Pro: arco de 5 días + seguimiento En Vivo',
       },
       {
         title: 'Brújula 3D, condiciones y flechas ↑/↓',
@@ -110,8 +110,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestaña 7d / Mes · Calendario y Eventos',
-        body: 'Consulta 3 días gratis en la semana, prueba 1 min/día el calendario mensual con porcentajes, miniaturas y eventos destacados (eclipses, meteoros, superlunas) ampliables con zoom.',
-        proHint: 'Pro: 7 días completos y calendario ilimitado entre meses',
+        body: 'Consulta 3 días gratis en la semana y prueba 3 min/día el calendario mensual (incluyendo navegar entre meses) con porcentajes, miniaturas y eventos destacados (eclipses, meteoros, superlunas) ampliables con zoom.',
+        proHint: 'Pro: 7 días completos, calendario ilimitado y salto a cualquier fecha',
       },
       {
         title: 'Pestaña Efemérides · Buscador celeste',
@@ -159,7 +159,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'La teva ubicació i Mode Senzill',
         body: "A dalt canvies de lloc amb 1 toc i actives el Mode Senzill (icona d'enfocament) per alleugerir la pantalla i llegir l'essencial en gran. A la dreta també tens la Visió Nocturna Vermella OLED (#000) per consultar el mòbil a les fosques sense enlluernar-te.",
-        proHint: 'Pro: Vermell OLED il·limitat i automàtic al vespre',
+        proHint: 'Gratis en manual · Pro: activació automàtica al vespre',
       },
       {
         title: 'Finestra Òptima Lunar™',
@@ -181,7 +181,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrossega el gràfic per moure el temps',
         body: "Llisca horitzontalment el gràfic del simulador per avançar o retrocedir dies i veure el canvi amb (+1), (+2)… Toca «Inici Finestra» o «Ara» per tornar-hi a l'instant.",
-        proHint: 'Pro: arc lliscable de 5 dies + seguiment En Viu',
+        proHint: 'Bàsic: 3 dies gratis · Pro: arc de 5 dies + seguiment En Viu',
       },
       {
         title: 'Brúixola 3D, condicions i fletxes ↑/↓',
@@ -195,8 +195,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Pestanya 7d / Mes · Calendari i Esdeveniments',
-        body: "Consulta 3 dies gratis a la setmana i prova 1 min/dia el calendari mensual amb percentatges, miniatures i esdeveniments destacats (eclipsis, meteors, superllunes) amb zoom.",
-        proHint: 'Pro: 7 dies complets i navegació il·limitada entre mesos',
+        body: "Consulta 3 dies gratis a la setmana i prova 3 min/dia el calendari mensual (incloent-hi navegar entre mesos) amb percentatges, miniatures i esdeveniments destacats (eclipsis, meteors, superllunes) amb zoom.",
+        proHint: 'Pro: 7 dies complets, calendari il·limitat i salt a qualsevol data',
       },
       {
         title: 'Pestanya Efemèrides · Cercador celeste',
@@ -244,7 +244,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Your Location & Easy Mode',
         body: 'Switch locations in 1 tap at the top and toggle Easy / Simplified Mode (focus icon) for a cleaner, larger-text view of the essentials. On the far right you can also turn on OLED Red Night Vision (#000) to check your phone in the dark without losing night adaptation.',
-        proHint: 'Pro: unlimited OLED Red + automatic at dusk',
+        proHint: 'Free manually · Pro: automatic OLED Red at dusk',
       },
       {
         title: 'Optimal Lunar Window™',
@@ -266,7 +266,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Drag the Chart to Shift Days',
         body: 'Swipe the simulator graph horizontally to move forward or back across days—other dates show (+1), (+2)… Tap "Window Start" or "Now" to jump back anytime.',
-        proHint: 'Pro: 5-day scrollable arc + Live tracking',
+        proHint: 'Basic: 3 free days · Pro: 5-day arc + continuous Live tracking',
       },
       {
         title: '3D Compass, Conditions & Draggable ↑/↓',
@@ -280,8 +280,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '7d / Month Tab · Calendar & Events',
-        body: 'Get 3 free days in the weekly view plus a 1-min/day preview of the monthly calendar with moon thumbnails, percentages, and zoomable celestial events (eclipses, meteors, supermoons).',
-        proHint: 'Pro: full 7-day forecast & unlimited month browsing',
+        body: 'Get 3 free days in the weekly view plus a 3-min/day preview of the monthly calendar (including browsing between months) with moon thumbnails, percentages, and zoomable celestial events.',
+        proHint: 'Pro: full 7-day forecast, unlimited calendar & tap any date',
       },
       {
         title: 'Events Tab · Ephemerides Finder',
@@ -329,7 +329,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Votre lieu et Mode Simple',
         body: "Changez de lieu en 1 clic en haut et activez le Mode Simple (icône de mise au point) pour alléger l'écran et lire l'essentiel en plus grand. Tout à droite, vous pouvez aussi activer la Vision Nocturne Rouge OLED (#000) pour consulter l'écran dans le noir sans vous éblouir.",
-        proHint: 'Pro : Rouge OLED illimité et automatique au crépuscule',
+        proHint: 'Gratuit en manuel · Pro : activation auto au crépuscule',
       },
       {
         title: 'Fenêtre Optimale Lunaire™',
@@ -351,7 +351,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Faites glisser le graphique sur plusieurs jours',
         body: "Glissez le graphique horizontalement pour avancer ou reculer dans le temps : les autres jours affichent (+1), (+2)… Touchez « Début fenêtre » ou « Maintenant » pour revenir.",
-        proHint: 'Pro : arc glissant sur 5 jours + suivi En Direct',
+        proHint: 'Basique : 3 jours gratuits · Pro : arc 5 jours + suivi En Direct',
       },
       {
         title: 'Boussole 3D, conseils et barre ↑/↓',
@@ -365,8 +365,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Onglet 7j / Mois · Calendrier & Événements',
-        body: "Profitez de 3 jours gratuits sur la semaine et d'1 min/jour sur le calendrier mensuel avec miniatures lunaires, pourcentages et événements célestes zoomables.",
-        proHint: 'Pro : prévisions 7 jours et navigation illimitée entre mois',
+        body: "Profitez de 3 jours gratuits sur la semaine et de 3 min/jour sur le calendrier mensuel (navigation entre mois incluse) avec miniatures lunaires, pourcentages et événements célestes zoomables.",
+        proHint: 'Pro : prévisions 7 jours, calendrier illimité et accès à toute date',
       },
       {
         title: 'Onglet Éphém. · Recherche céleste',
@@ -414,7 +414,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Standort & Einfacher Modus',
         body: 'Wechsle oben mit 1 Tipp deinen Ort und aktiviere den Einfachen Modus (Fokus-Symbol) für eine aufgeräumte Ansicht mit größeren Zahlen. Ganz rechts findest du außerdem den OLED-Rotlicht-Nachtsichtmodus (#000) für blendfreies Ablesen im Dunkeln.',
-        proHint: 'Pro: unbegrenztes Rotlicht + automatisch bei Dämmerung',
+        proHint: 'Manuell gratis · Pro: automatisches Rotlicht bei Dämmerung',
       },
       {
         title: 'Optimales Mondfenster™',
@@ -436,7 +436,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Ziehe die Kurve über mehrere Tage',
         body: 'Wische das Diagramm seitlich, um Tage vor- oder zurückzuschieben – andere Tage zeigen (+1), (+2)… Mit „Fensterstart“ oder „Jetzt“ springst du sofort zurück.',
-        proHint: 'Pro: 5-Tage-Kurve + Live-Modus',
+        proHint: 'Basis: 3 Tage gratis · Pro: 5-Tage-Kurve + Live-Modus',
       },
       {
         title: '3D-Kompass, Tipps & verschiebbare ↑/↓',
@@ -450,8 +450,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Tab 7T / Monat · Kalender & Events',
-        body: '3 Tage gratis in der Woche plus 1 Min./Tag Vorschau im Monatskalender mit Mond-Miniaturen, Prozentwerten und zoombaren Himmelsereignissen.',
-        proHint: 'Pro: volle 7-Tage-Vorschau & unbegrenzter Monatswechsel',
+        body: '3 Tage gratis in der Woche plus 3 Min./Tag Vorschau im Monatskalender (inkl. Monatswechsel) mit Mond-Miniaturen, Prozentwerten und zoombaren Himmelsereignissen.',
+        proHint: 'Pro: volle 7-Tage-Vorschau, unbegrenzter Kalender & jedes Datum öffnen',
       },
       {
         title: 'Tab Events · Ephemeriden-Suche',
@@ -499,7 +499,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Stedet ditt og Enkel modus',
         body: 'Bytt sted med 1 trykk øverst og slå på Enkel modus (fokusikonet) for å rydde skjermen og lese det viktigste i større skrift. Helt til høyre finner du også Rødt OLED-nattsyn (#000) for mørkebruk uten blending.',
-        proHint: 'Pro: ubegrenset rødt nattsyn + automatisk ved skumring',
+        proHint: 'Gratis manuelt · Pro: automatisk rødt nattsyn ved skumring',
       },
       {
         title: 'Optimalt Månevindu™',
@@ -521,7 +521,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Dra grafen for å flytte i tid',
         body: 'Sveip grafen sideveis for å utforske flere dager fremover – andre dager viser (+1), (+2)… Trykk «Vindustart» eller «Nå» for å hoppe rett tilbake.',
-        proHint: 'Pro: 5 dagers rullbar bue + Direkte-modus',
+        proHint: 'Basis: 3 gratis dager · Pro: 5-dagers bue + Direkte-modus',
       },
       {
         title: '3D-kompass, råd og flyttbare ↑/↓',
@@ -535,8 +535,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '7d / Måned · Kalender og hendelser',
-        body: 'Se 3 gratis dager i ukevisningen pluss 1 min/dag forhåndsvisning av månedskalenderen med måneminiatyrer, prosenter og hendelser med zoom.',
-        proHint: 'Pro: full 7-dagersprognose og ubegrenset månedsbytte',
+        body: 'Se 3 gratis dager i ukevisningen pluss 3 min/dag forhåndsvisning av månedskalenderen (inkl. månedsbytte) med måneminiatyrer, prosenter og hendelser med zoom.',
+        proHint: 'Pro: full 7-dagersprognose, ubegrenset kalender og valg av alle datoer',
       },
       {
         title: 'Himmel-fane · Efemeridesøk',
@@ -584,7 +584,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '切换位置与简洁模式',
         body: '顶部一键切换地点，点击聚焦图标即可开启简洁模式，精简界面并放大核心数据。最右侧还可随时开启纯黑 OLED 红光夜视 (#000)，夜间查看不刺眼。',
-        proHint: 'Pro：不限时红光夜视 + 黄昏自动开启',
+        proHint: '手动红光免费不限时 · Pro：黄昏自动开启',
       },
       {
         title: '最佳月光窗口™',
@@ -606,7 +606,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '左右拖动曲线穿越多天',
         body: '横向拖动模拟器曲线可前后切换日期，非今天日期会显示 (+1)、(+2)… 点击“窗口起点”或“当前”可随时一键返回。',
-        proHint: 'Pro：5 天可滑动弧线 + 实时追踪',
+        proHint: '基础版免费看 3 天 · Pro：5 天滑动弧线 + 实时追踪',
       },
       {
         title: '3D 罗盘、建议与可拖动 ↑/↓',
@@ -620,8 +620,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '7天 / 月 · 日历与天象',
-        body: '周视图免费看 3 天；月历每天免费体验 1 分钟，可浏览整月月相缩略图、百分比及可放大天象事件（月食、流星雨、超级月亮）。',
-        proHint: 'Pro：完整 7 天预报与自由切换任意月份',
+        body: '周视图免费看 3 天；月历每天免费体验 3 分钟（含切换月份），可浏览整月月相缩略图、百分比及可放大天象事件（月食、流星雨、超级月亮）。',
+        proHint: 'Pro：完整 7 天预报、无限月历并可点击任意日期模拟',
       },
       {
         title: '天象标签 · 快捷检索',
@@ -669,7 +669,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '地点切替とシンプルモード',
         body: '上部で場所を1タップ切替でき、フォーカスアイコンでシンプルモードをオンにすると重要な情報だけ大きく見やすく表示できます。右端には暗闇でも眩しくない純黒 OLED レッド夜視 (#000) もあります。',
-        proHint: 'Pro：無制限レッド夜視＋日没時自動オン',
+        proHint: '手動レッド夜視は無料無制限 · Pro：日没時に自動オン',
       },
       {
         title: '最適ムーンウィンドウ™',
@@ -691,7 +691,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'グラフを横にドラッグして日付移動',
         body: 'シミュレーターのグラフ自体を横へドラッグすると前後の日へ移動でき、(+1)・(+2) で日差を表示します。「最適開始」や「現在」で即戻れます。',
-        proHint: 'Pro：5日間スクロール軌道＋ライブ追従',
+        proHint: '基本プラン3日間無料 · Pro：5日間軌道＋ライブ追従',
       },
       {
         title: '3Dコンパス・装備目安・移動できる ↑/↓',
@@ -705,8 +705,8 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '7日 / 月タブ · カレンダーと天文イベント',
-        body: '週間予報は3日間無料、月間カレンダーは1日1分無料で月サムネイル・パーセント・注目イベント（拡大対応）を体験できます。',
-        proHint: 'Pro：7日間完全予報＆月移動を無制限開放',
+        body: '週間予報は3日間無料、月間カレンダーは1日3分無料（月移動も可）で月サムネイル・パーセント・注目イベント（拡大対応）を体験できます。',
+        proHint: 'Pro：7日間完全予報・無制限カレンダー・任意の日付へジャンプ',
       },
       {
         title: '天象タブ · 天文イベント検索',

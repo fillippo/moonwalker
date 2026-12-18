@@ -2528,9 +2528,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            rowGap: '3px',
-            columnGap: '6px',
+            flexWrap: 'nowrap',
+            gap: '6px',
+            height: '24px',
+            overflow: 'hidden',
             marginBottom: '4px',
             color: 'var(--mw-text-secondary)',
           }}
@@ -2544,10 +2545,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '5px',
+                  gap: '4px',
                   whiteSpace: 'nowrap',
+                  flex: '1 1 auto',
                   minWidth: 0,
-                  maxWidth: '100%',
+                  overflow: 'hidden',
                 }}
               >
                 <span
@@ -2569,7 +2571,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span style={{ opacity: 0.35, fontSize: '11px', flexShrink: 0 }}>·</span>
                 <span
                   style={{
-                    fontSize: 'clamp(11.5px, 3.2vw, 13px)',
+                    fontSize: 'clamp(11px, 3vw, 13px)',
                     fontWeight: 700,
                     color: isTodayBlue ? '#7DD3FC' : 'var(--mw-text-primary)',
                     overflow: 'hidden',
@@ -2583,16 +2585,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <strong
                   className="mw-display"
                   style={{
-                    fontSize: 'clamp(13.5px, 3.9vw, 15.5px)',
+                    fontSize: 'clamp(13px, 3.6vw, 15px)',
                     fontWeight: 800,
                     color: isTodayBlue ? '#7DD3FC' : 'var(--mw-gold)',
                     background: isTodayBlue ? 'rgba(56, 189, 248, 0.16)' : 'var(--mw-gold-soft)',
                     border: isTodayBlue
                       ? '1px solid rgba(56, 189, 248, 0.52)'
                       : '1px solid var(--mw-border-hero)',
-                    padding: '1px 7px',
+                    padding: '1px 6px',
                     borderRadius: '9999px',
-                    lineHeight: 1.25,
+                    lineHeight: 1.2,
                     flexShrink: 0,
                     whiteSpace: 'nowrap',
                   }}
@@ -2606,11 +2608,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <span
             className="mw-tabular"
             style={{
-              fontSize: 'clamp(10.5px, 2.9vw, 11.5px)',
+              fontSize: 'clamp(10px, 2.75vw, 11.5px)',
               fontWeight: 600,
               whiteSpace: 'nowrap',
               flexShrink: 0,
-              marginLeft: 'auto',
+              marginLeft: '4px',
             }}
           >
             {formatAltitudeDeg(current.moon.position.altitudeDeg)} ·{' '}
@@ -2856,76 +2858,91 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </>
                     )}
                   </span>
-                  {hasPrecipNow && !simpleSimulator && (
-                    <span
-                      className="mw-tabular"
+                  {/* Espacio fijo reservado (22px) para píldora de precipitación/niebla: 0px de salto al arrastrar el simulador */}
+                  {!simpleSimulator && (
+                    <div
                       style={{
+                        height: '22px',
                         marginTop: '3px',
-                        padding: '1.5px 7px',
-                        borderRadius: '9999px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        display: 'inline-flex',
+                        width: '100%',
+                        maxWidth: '100%',
+                        display: 'flex',
                         alignItems: 'center',
-                        gap: '4px',
-                        background: nightVision
-                          ? 'rgba(224, 72, 62, 0.16)'
-                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
-                            ? 'rgba(245, 158, 11, 0.18)'
-                            : precipIconType === 'sleet'
-                              ? 'rgba(56, 189, 248, 0.16)'
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {hasPrecipNow ? (
+                        <span
+                          className="mw-tabular"
+                          style={{
+                            padding: '1.5px 7px',
+                            borderRadius: '9999px',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            lineHeight: 1.25,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: nightVision
+                              ? 'rgba(224, 72, 62, 0.16)'
+                              : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                                ? 'rgba(245, 158, 11, 0.18)'
+                                : precipIconType === 'sleet'
+                                  ? 'rgba(56, 189, 248, 0.16)'
+                                  : 'rgba(148, 163, 184, 0.18)',
+                            border: nightVision
+                              ? '1px solid rgba(224, 72, 62, 0.36)'
+                              : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                                ? '1px solid rgba(251, 191, 36, 0.38)'
+                                : precipIconType === 'sleet'
+                                  ? '1px solid rgba(125, 211, 252, 0.38)'
+                                  : '1px solid rgba(186, 230, 253, 0.32)',
+                            color: nightVision
+                              ? 'var(--mw-gold)'
+                              : precipIconType === 'freezing_rain' || precipIconType === 'storm'
+                                ? '#FDE68A'
+                                : '#E0F2FE',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <PrecipIcon type={precipIconType} size={11} nightVision={nightVision} />
+                          <span>
+                            {precipShortLabel}
+                            {current.weather.precipitationMm >= 0.08
+                              ? ` · ${current.weather.precipitationMm.toFixed(1)} mm/h`
+                              : ` · ${current.weather.precipitationProbabilityPercent}%`}
+                          </span>
+                        </span>
+                      ) : hasFogHighlight ? (
+                        <span
+                          className="mw-tabular"
+                          style={{
+                            padding: '1.5px 7px',
+                            borderRadius: '9999px',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            lineHeight: 1.25,
+                            background: nightVision
+                              ? 'rgba(224, 72, 62, 0.16)'
                               : 'rgba(148, 163, 184, 0.18)',
-                        border: nightVision
-                          ? '1px solid rgba(224, 72, 62, 0.36)'
-                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
-                            ? '1px solid rgba(251, 191, 36, 0.38)'
-                            : precipIconType === 'sleet'
-                              ? '1px solid rgba(125, 211, 252, 0.38)'
-                              : '1px solid rgba(186, 230, 253, 0.32)',
-                        color: nightVision
-                          ? 'var(--mw-gold)'
-                          : precipIconType === 'freezing_rain' || precipIconType === 'storm'
-                            ? '#FDE68A'
-                            : '#E0F2FE',
-                        maxWidth: '100%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <PrecipIcon type={precipIconType} size={11} nightVision={nightVision} />
-                      <span>
-                        {precipShortLabel}
-                        {current.weather.precipitationMm >= 0.08
-                          ? ` · ${current.weather.precipitationMm.toFixed(1)} mm/h`
-                          : ` · ${current.weather.precipitationProbabilityPercent}%`}
-                      </span>
-                    </span>
-                  )}
-                  {hasFogHighlight && !hasPrecipNow && !simpleSimulator && (
-                    <span
-                      className="mw-tabular"
-                      style={{
-                        marginTop: '3px',
-                        padding: '1px 7px',
-                        borderRadius: '9999px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        background: nightVision
-                          ? 'rgba(224, 72, 62, 0.16)'
-                          : 'rgba(148, 163, 184, 0.18)',
-                        border: nightVision
-                          ? '1px solid rgba(224, 72, 62, 0.35)'
-                          : '1px solid rgba(148, 163, 184, 0.32)',
-                        color: nightVision ? 'var(--mw-gold)' : '#CBD5E1',
-                        maxWidth: '100%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      🌫 {v18.obsFog} · ~{(current.weather.visibilityMeters / 1000).toFixed(1)} km
-                    </span>
+                            border: nightVision
+                              ? '1px solid rgba(224, 72, 62, 0.35)'
+                              : '1px solid rgba(148, 163, 184, 0.32)',
+                            color: nightVision ? 'var(--mw-gold)' : '#CBD5E1',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          🌫 {v18.obsFog} · ~{(current.weather.visibilityMeters / 1000).toFixed(1)} km
+                        </span>
+                      ) : null}
+                    </div>
                   )}
                 </>
               );
@@ -3121,9 +3138,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            rowGap: '4px',
-            columnGap: '6px',
+            flexWrap: 'nowrap',
+            gap: '6px',
+            height: '26px',
+            overflow: 'hidden',
             marginBottom: '4px',
           }}
         >
