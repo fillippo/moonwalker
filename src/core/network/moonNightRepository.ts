@@ -104,7 +104,12 @@ export class MoonNightRepository {
 
     if (cached && cached.isFresh && !options?.forceRefresh) {
       return {
-        hourly: cached.entry.hourly,
+        hourly: this.cache.getHourlyWithNearbyHistory(
+          latitude,
+          longitude,
+          cached.entry.hourly,
+          nowUtcMs,
+        ),
         source: 'cache',
         updatedAtUtcMs: cached.entry.fetchedAtUtcMs,
       };
@@ -116,7 +121,12 @@ export class MoonNightRepository {
       });
       const stored = this.cache.set(latitude, longitude, hourly, nowUtcMs);
       return {
-        hourly: stored.hourly,
+        hourly: this.cache.getHourlyWithNearbyHistory(
+          latitude,
+          longitude,
+          stored.hourly,
+          nowUtcMs,
+        ),
         source: 'live',
         updatedAtUtcMs: stored.fetchedAtUtcMs,
       };
@@ -128,7 +138,12 @@ export class MoonNightRepository {
 
       if (cached) {
         return {
-          hourly: cached.entry.hourly,
+          hourly: this.cache.getHourlyWithNearbyHistory(
+            latitude,
+            longitude,
+            cached.entry.hourly,
+            nowUtcMs,
+          ),
           source: 'stale_cache',
           updatedAtUtcMs: cached.entry.fetchedAtUtcMs,
           errorMessage: message,

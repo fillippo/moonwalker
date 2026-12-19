@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Check, Crown, RotateCcw, Sparkles, X } from 'lucide-react';
 import {
   purchaseProPlan,
@@ -13,7 +14,7 @@ import { useVisionModeStore } from '@/core/theme/useVisionMode';
  * Compatible con Google Play Billing (Android), StoreKit 2 (iOS) y modo Visión Nocturna OLED.
  */
 export const ProPaywallModal: React.FC = () => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const paywallOpen = useEntitlementsStore((s) => s.paywallOpen);
   const paywallFeature = useEntitlementsStore((s) => s.paywallFeature);
@@ -364,6 +365,55 @@ export const ProPaywallModal: React.FC = () => {
           >
             {t.pro.legalNote}
           </p>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px',
+              fontSize: '10.5px',
+              color: 'var(--mw-text-secondary)',
+            }}
+          >
+            <a
+              href="https://moonwalker.alvarvaillo.workers.dev/privacy.html"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.85 }}
+            >
+              {lang === 'ca'
+                ? 'Privacitat'
+                : lang === 'en'
+                  ? 'Privacy Policy'
+                  : lang === 'fr'
+                    ? 'Confidentialité'
+                    : lang === 'de'
+                      ? 'Datenschutz'
+                      : lang === 'no'
+                        ? 'Personvern'
+                        : lang === 'zh'
+                          ? '隐私政策'
+                          : lang === 'ja'
+                            ? 'プライバシー'
+                            : 'Privacidad'}
+            </a>
+            {Capacitor.getPlatform() === 'ios' && (
+              <>
+                <span aria-hidden="true" style={{ opacity: 0.4 }}>
+                  ·
+                </span>
+                <a
+                  href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.85 }}
+                >
+                  {lang === 'en' ? 'Terms (EULA)' : lang === 'ca' ? 'Termes (EULA)' : 'Términos (EULA)'}
+                </a>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

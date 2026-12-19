@@ -142,8 +142,9 @@ export interface HomeScreenProps {
 /** Ventana visible simultánea en el gráfico: 24h = 96 intervalos = 97 puntos */
 const VISIBLE_STEPS = 96;
 const VISIBLE_COUNT = VISIBLE_STEPS + 1;
-/** Margen scrollable hacia el pasado (12h = 48 pasos) y futuro (84h = 336 pasos) -> 5 días continuos (120h) */
+/** Margen scrollable hacia el pasado (Básico: 12h = 48 pasos; Pro: 72h / 3 días = 288 pasos) y futuro (84h = 336 pasos) */
 const PAST_BUFFER_STEPS = 48;
+const PAST_BUFFER_STEPS_PRO = 288;
 const FUTURE_BUFFER_STEPS = 336;
 const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
 const SCROLL_RAIL_STORAGE_KEY = 'mw_scroll_rail_bottom_v1';
@@ -247,12 +248,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
   void compass3dSessionsUsed;
 
-  // Buffer continuo de 72h (-12h antes hasta +36h después de la Noche Operativa) + corrección de relieve
+  // Buffer continuo: Básico (-12h .. +84h), Pro (-72h / 3 días .. +84h) + corrección de relieve
+  const pastBufferSteps = isPro ? PAST_BUFFER_STEPS_PRO : PAST_BUFFER_STEPS;
   const effectiveTerrainMode =
     settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
 
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
-    const extStartUtcMs = forecast.bounds.startUtcMs - PAST_BUFFER_STEPS * STEP_MS;
+    const extStartUtcMs = forecast.bounds.startUtcMs - pastBufferSteps * STEP_MS;
     const extEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
     const { series } = computeOperationalNightAstronomySeries(
       extStartUtcMs,
@@ -275,6 +277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [
     forecast.bounds.startUtcMs,
     forecast.bounds.endUtcMs,
+    pastBufferSteps,
     location.latitude,
     location.longitude,
     settings.twilightThresholdDeg,
@@ -284,7 +287,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     weatherResult.hourly,
   ]);
 
-  const defaultViewStart = PAST_BUFFER_STEPS;
+  const defaultViewStart = pastBufferSteps;
   const maxViewStart = Math.max(0, extendedEvaluations.length - VISIBLE_COUNT);
 
   // Si el usuario Pro fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella.
@@ -363,6 +366,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const [viewStartIndex, setViewStartIndex] = useState<number>(initialViewStart);
   const [selectedIndex, setSelectedIndex] = useState<number>(initialAnchorIndex);
+  const prevPastBufferRef = useRef<number>(pastBufferSteps);
+  useEffect(() => {
+    const delta = pastBufferSteps - prevPastBufferRef.current;
+    if (delta === 0) return;
+    prevPastBufferRef.current = pastBufferSteps;
+    setViewStartIndex((prev) => Math.max(0, Math.min(maxViewStart, prev + delta)));
+    setSelectedIndex((prev) =>
+      Math.max(0, Math.min(Math.max(0, extendedEvaluations.length - 1), prev + delta)),
+    );
+  }, [pastBufferSteps, maxViewStart, extendedEvaluations.length]);
   const lastHapticIdxRef = useRef<number>(initialAnchorIndex);
   const optimalStartIndexRef = useRef<number>(optimalStartIndex);
   optimalStartIndexRef.current = optimalStartIndex;

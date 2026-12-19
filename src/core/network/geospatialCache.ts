@@ -15,11 +15,62 @@ import type { WeatherData } from '@/domain/models';
 
 const STORAGE_PREFIX = 'mw_geo_cache::';
 const MAX_CACHED_LOCATIONS = 20;
+/** Retención de histórico meteorológico acumulado para poder retroceder 3 días (+margen de huso) */
+export const WEATHER_HISTORY_RETENTION_MS = 4 * 24 * 60 * 60 * 1000;
+/** Radio máximo (km) para aprovechar el histórico reciente de una ubicación cercana */
+export const NEARBY_HISTORY_MAX_KM = 15;
 
 export interface CachedWeatherEntry {
   readonly cacheKey: string;
   readonly fetchedAtUtcMs: number;
+  readonly latitude?: number;
+  readonly longitude?: number;
   readonly hourly: readonly WeatherData[];
+}
+
+function parseCoordsFromCacheKey(cacheKey: string): { lat: number; lon: number } | null {
+  const m = /^weather_(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)$/.exec(cacheKey);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  return { lat, lon };
+}
+
+function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Fusiona el histórico local previo con la nueva previsión descargada:
+ * - Conserva horas pasadas dentro de los últimos 4 días (para poder retroceder 3 días en Pro).
+ * - Sobrescribe cualquier hora solapada o futura con los datos frescos recién descargados.
+ */
+export function mergeWeatherHistory(
+  previous: readonly WeatherData[],
+  incoming: readonly WeatherData[],
+  nowUtcMs: number = Date.now(),
+): WeatherData[] {
+  const cutoffUtcMs = nowUtcMs - WEATHER_HISTORY_RETENTION_MS;
+  const byTime = new Map<number, WeatherData>();
+  for (const item of previous) {
+    if (item && Number.isFinite(item.timestampUtcMs) && item.timestampUtcMs >= cutoffUtcMs) {
+      byTime.set(item.timestampUtcMs, item);
+    }
+  }
+  for (const item of incoming) {
+    if (item && Number.isFinite(item.timestampUtcMs) && item.timestampUtcMs >= cutoffUtcMs) {
+      byTime.set(item.timestampUtcMs, item);
+    }
+  }
+  return Array.from(byTime.values()).sort((a, b) => a.timestampUtcMs - b.timestampUtcMs);
 }
 
 export interface CacheLookupResult {
@@ -100,10 +151,16 @@ export class GeospatialWeatherCache {
     fetchedAtUtcMs: number = Date.now(),
   ): CachedWeatherEntry {
     const cacheKey = this.getKey(latitude, longitude);
+    const existing = this.get(latitude, longitude, fetchedAtUtcMs)?.entry;
+    const mergedHourly = existing
+      ? mergeWeatherHistory(existing.hourly, hourly, fetchedAtUtcMs)
+      : mergeWeatherHistory([], hourly, fetchedAtUtcMs);
     const entry: CachedWeatherEntry = {
       cacheKey,
       fetchedAtUtcMs,
-      hourly,
+      latitude,
+      longitude,
+      hourly: mergedHourly.length > 0 ? mergedHourly : hourly,
     };
 
     this.memory.set(cacheKey, entry);
@@ -124,6 +181,74 @@ export class GeospatialWeatherCache {
     }
 
     return entry;
+  }
+
+  /**
+   * Enriquece (solo en lectura, sin contaminar la caché de la ubicación actual) con horas
+   * pasadas acumuladas de la ubicación en caché más cercana dentro de `maxDistanceKm` (def. 15 km).
+   */
+  public getHourlyWithNearbyHistory(
+    latitude: number,
+    longitude: number,
+    baseHourly: readonly WeatherData[],
+    nowUtcMs: number = Date.now(),
+    maxDistanceKm: number = NEARBY_HISTORY_MAX_KM,
+  ): readonly WeatherData[] {
+    if (baseHourly.length === 0) return baseHourly;
+    const earliestBaseMs = baseHourly[0].timestampUtcMs;
+    const cutoffUtcMs = nowUtcMs - WEATHER_HISTORY_RETENTION_MS;
+    if (earliestBaseMs <= cutoffUtcMs + 60 * 60_000) return baseHourly;
+
+    const candidates = new Map<string, CachedWeatherEntry>();
+    for (const [k, v] of this.memory.entries()) {
+      candidates.set(k, v);
+    }
+    if (this.storage) {
+      try {
+        for (let i = 0; i < this.storage.length; i += 1) {
+          const storageKey = this.storage.key(i);
+          if (!storageKey || !storageKey.startsWith(STORAGE_PREFIX)) continue;
+          const cacheKey = storageKey.slice(STORAGE_PREFIX.length);
+          if (candidates.has(cacheKey)) continue;
+          const raw = this.storage.getItem(storageKey);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw) as CachedWeatherEntry;
+          if (parsed && Array.isArray(parsed.hourly) && parsed.hourly.length > 0) {
+            candidates.set(cacheKey, parsed);
+          }
+        }
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    }
+
+    let bestDistanceKm = Infinity;
+    let bestPastHours: WeatherData[] = [];
+
+    for (const entry of candidates.values()) {
+      const coords =
+        typeof entry.latitude === 'number' && typeof entry.longitude === 'number'
+          ? { lat: entry.latitude, lon: entry.longitude }
+          : parseCoordsFromCacheKey(entry.cacheKey);
+      if (!coords) continue;
+      const distKm = haversineDistanceKm(latitude, longitude, coords.lat, coords.lon);
+      if (distKm > maxDistanceKm || distKm >= bestDistanceKm) continue;
+
+      const older = entry.hourly.filter(
+        (h) =>
+          h &&
+          Number.isFinite(h.timestampUtcMs) &&
+          h.timestampUtcMs >= cutoffUtcMs &&
+          h.timestampUtcMs < earliestBaseMs,
+      );
+      if (older.length > 0) {
+        bestDistanceKm = distKm;
+        bestPastHours = older;
+      }
+    }
+
+    if (bestPastHours.length === 0) return baseHourly;
+    return mergeWeatherHistory(bestPastHours, baseHourly, nowUtcMs);
   }
 
   public clearAll(): void {

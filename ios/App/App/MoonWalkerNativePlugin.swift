@@ -22,9 +22,28 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static let configKey = "moonwalker_app_state_v1"
     private let motionManager = CMMotionManager()
-    private var lastTwistTime: TimeInterval = 0
-    private var firstTwistSign: Double = 0
+    private var lastGyroSampleTime: TimeInterval = 0
+    private var activeSwingSign: Double = 0
+    private var activeSwingAngleRad: Double = 0
+    private var activeSwingPeakRadS: Double = 0
+    private var lastActiveSampleTime: TimeInterval = 0
+    private var lastPeakSign: Double = 0
+    private var lastPeakTime: TimeInterval = 0
+    private var gestureStartTime: TimeInterval = 0
+    private var reversalCount: Int = 0
+    private var totalGestureAngleRad: Double = 0
     private var lastToggleTime: TimeInterval = 0
+
+    private func resetGestureState() {
+        activeSwingSign = 0
+        activeSwingAngleRad = 0
+        activeSwingPeakRadS = 0
+        lastPeakSign = 0
+        lastPeakTime = 0
+        gestureStartTime = 0
+        reversalCount = 0
+        totalGestureAngleRad = 0
+    }
 
     @objc func getBuildInfo(_ call: CAPPluginCall) {
         #if DEBUG
@@ -80,21 +99,77 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
 
-        motionManager.gyroUpdateInterval = 0.05
+        resetGestureState()
+        lastGyroSampleTime = 0
+        motionManager.gyroUpdateInterval = 0.035
         motionManager.startGyroUpdates(to: .main) { [weak self] data, _ in
-            guard let self = self, let rotY = data?.rotationRate.y else { return }
+            guard let self = self, let rate = data?.rotationRate else { return }
             let now = Date().timeIntervalSince1970
-            if now - self.lastToggleTime < 1.1 { return }
-            if abs(rotY) < 4.5 { return }
+            if now - self.lastToggleTime < 1.15 { return }
 
-            let sign: Double = rotY > 0 ? 1 : -1
-            if self.firstTwistSign == 0 || (now - self.lastTwistTime) > 0.75 {
-                self.firstTwistSign = sign
-                self.lastTwistTime = now
-            } else if sign != self.firstTwistSign && (now - self.lastTwistTime) >= 0.08 {
-                self.firstTwistSign = 0
-                self.lastToggleTime = now
-                _ = MoonWalkerTorchController.shared.toggleTorch()
+            let dt: Double
+            if self.lastGyroSampleTime > 0 && now > self.lastGyroSampleTime {
+                dt = max(0.005, min(0.12, now - self.lastGyroSampleTime))
+            } else {
+                dt = 0.035
+            }
+            self.lastGyroSampleTime = now
+
+            let absWy = abs(rate.y)
+            let crossMax = max(abs(rate.x), abs(rate.z))
+
+            if self.reversalCount > 0 && (now - self.gestureStartTime) > 1.2 {
+                self.resetGestureState()
+            }
+
+            if absWy < 2.0 {
+                if self.activeSwingSign != 0 && (now - self.lastActiveSampleTime) > 0.48 {
+                    self.activeSwingSign = 0
+                    self.activeSwingAngleRad = 0
+                    self.activeSwingPeakRadS = 0
+                }
+                return
+            }
+
+            if crossMax > 2.8 && absWy < crossMax * 1.10 { return }
+
+            self.lastActiveSampleTime = now
+            let sign: Double = rate.y > 0 ? 1 : -1
+
+            if sign != self.activeSwingSign {
+                self.activeSwingSign = sign
+                self.activeSwingAngleRad = absWy * dt
+                self.activeSwingPeakRadS = absWy
+            } else {
+                self.activeSwingAngleRad += absWy * dt
+                if absWy > self.activeSwingPeakRadS {
+                    self.activeSwingPeakRadS = absWy
+                }
+            }
+
+            // 4 movimientos alternos en < 1,2 s proyectando ~90° (mín. cómodo 65°/giro, ≥259° total)
+            if self.activeSwingAngleRad >= 1.13 && self.activeSwingPeakRadS >= 3.6 {
+                if self.lastPeakSign == 0 || (now - self.gestureStartTime) > 1.2 {
+                    self.lastPeakSign = sign
+                    self.lastPeakTime = now
+                    self.gestureStartTime = now
+                    self.reversalCount = 1
+                    self.totalGestureAngleRad = self.activeSwingAngleRad
+                } else if sign != self.lastPeakSign && (now - self.lastPeakTime) >= 0.065 {
+                    self.lastPeakSign = sign
+                    self.lastPeakTime = now
+                    self.reversalCount += 1
+                    self.totalGestureAngleRad += self.activeSwingAngleRad
+                }
+
+                self.activeSwingAngleRad = 0
+                self.activeSwingPeakRadS = 0
+
+                if self.reversalCount >= 4 && (now - self.gestureStartTime) <= 1.2 && self.totalGestureAngleRad >= 4.52 {
+                    self.resetGestureState()
+                    self.lastToggleTime = now
+                    _ = MoonWalkerTorchController.shared.toggleTorch()
+                }
             }
         }
         call.resolve(["active": true, "maxStrengthLevel": 10])

@@ -1443,7 +1443,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       )}
 
-      {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets Android */}
+      {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets (solo Android / Web) */}
+      {Capacitor.getPlatform() !== 'ios' && (
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
           <Smartphone size={15} color="var(--mw-gold)" />
@@ -1583,6 +1584,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         )}
       </GlassCard>
+      )}
 
       {/* 2.4 Diario de Caminatas Lunares (Moon Log) */}
       <GlassCard padding="md">
