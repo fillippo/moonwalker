@@ -43,7 +43,7 @@ final class MoonWalkerTorchController {
                 return false
             } else {
                 let rawLevel = Float(savedBrightnessPercent) / 100.0
-                let clamped = max(0.05, min(device.maxAvailableTorchLevel, rawLevel))
+                let clamped = max(0.05, min(AVCaptureDevice.maxAvailableTorchLevel, rawLevel))
                 try device.setTorchModeOn(level: clamped)
                 triggerHaptic()
                 return true
@@ -64,7 +64,7 @@ final class MoonWalkerTorchController {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
             let rawLevel = Float(savedBrightnessPercent) / 100.0
-            let clamped = max(0.05, min(device.maxAvailableTorchLevel, rawLevel))
+            let clamped = max(0.05, min(AVCaptureDevice.maxAvailableTorchLevel, rawLevel))
             try device.setTorchModeOn(level: clamped)
         } catch {
             // ignore
