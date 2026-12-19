@@ -121,6 +121,9 @@ jobs:
           CERT_B64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
           PROFILE_B64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: |
           if [ -n "$CERT_B64" ] && [ -n "$PROFILE_B64" ] && [ -n "$TEAM_ID" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -128,6 +131,11 @@ jobs:
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "Sin secrets Apple: se ejecutará compilación Release sin firma para verificar errores de Xcode/Swift."
+          fi
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8_B64" ]; then
+            echo "asc_upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "asc_upload=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build iOS App (unsigned archive verification)
@@ -190,7 +198,7 @@ jobs:
           path: ${{ runner.temp }}/export/*.ipa
 
       - name: Upload to TestFlight / App Store Connect (optional)
-        if: steps.apple_signing.outputs.signed == 'true' && secrets.ASC_API_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_API_KEY_P8_BASE64 != ''
+        if: steps.apple_signing.outputs.signed == 'true' && steps.apple_signing.outputs.asc_upload == 'true'
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
