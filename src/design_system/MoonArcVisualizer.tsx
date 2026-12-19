@@ -5,7 +5,10 @@ import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import type { SolarEclipseVisualState } from '@/core/utils/celestialEvents';
+import type {
+  SimulatorEphemerisMarker,
+  SolarEclipseVisualState,
+} from '@/core/utils/celestialEvents';
 import { calculateFeelsLikeC } from '@/core/utils/formatters';
 import {
   getSolarProximitySafetyForEvaluation,
@@ -44,6 +47,8 @@ export interface MoonArcVisualizerProps {
   longitudeDeg?: number;
   /** Estado de eclipse solar exacto para el instante seleccionado (opcional) */
   selectedSolarEclipseState?: SolarEclipseVisualState | null;
+  /** Marcadores priorizados de efemérides celestes para dibujar su línea y burbuja en el simulador */
+  ephemerisMarkers?: readonly SimulatorEphemerisMarker[];
 }
 
 const PADDING = {
@@ -52,6 +57,18 @@ const PADDING = {
   bottom: 30,
   left: 14,
 } as const;
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(247, 210, 106, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+    return `rgba(247, 210, 106, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -161,6 +178,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   latitudeDeg: latitudeDegProp,
   longitudeDeg: longitudeDegProp,
   selectedSolarEclipseState = null,
+  ephemerisMarkers = [],
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -669,6 +687,52 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.fill();
     }
 
+    // 4B. Franja y línea discontinua de la efeméride principal visible en la ventana
+    let activeEventMarker: SimulatorEphemerisMarker | null = null;
+    let eventX: number | null = null;
+    if (ephemerisMarkers.length > 0) {
+      for (const mk of ephemerisMarkers) {
+        if (mk.timestampUtcMs >= startTs && mk.timestampUtcMs <= endTs) {
+          activeEventMarker = mk;
+          break;
+        }
+      }
+      if (activeEventMarker) {
+        const evRatio =
+          (activeEventMarker.timestampUtcMs - startTs) / Math.max(1, endTs - startTs);
+        eventX = plotLeft + evRatio * plotW;
+        const evColor = nightVision ? '#E0483E' : activeEventMarker.color;
+
+        const evBandW = 10;
+        const evBandGrad = ctx.createLinearGradient(eventX - evBandW / 2, 0, eventX + evBandW / 2, 0);
+        evBandGrad.addColorStop(0, hexToRgba(evColor, 0));
+        evBandGrad.addColorStop(0.5, hexToRgba(evColor, nightVision ? 0.16 : 0.14));
+        evBandGrad.addColorStop(1, hexToRgba(evColor, 0));
+        ctx.fillStyle = evBandGrad;
+        ctx.fillRect(eventX - evBandW / 2, plotTop, evBandW, plotH);
+
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(evColor, nightVision ? 0.72 : 0.88);
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(eventX, plotTop);
+        ctx.lineTo(eventX, plotBottom);
+        ctx.stroke();
+        ctx.restore();
+
+        // Rombo discreto en el horizonte (distinto al punto circular de "AHORA")
+        ctx.fillStyle = evColor;
+        ctx.beginPath();
+        ctx.moveTo(eventX, horizonY - 3.5);
+        ctx.lineTo(eventX + 3.5, horizonY);
+        ctx.lineTo(eventX, horizonY + 3.5);
+        ctx.lineTo(eventX - 3.5, horizonY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     // 5. Línea del horizonte (0°)
     ctx.strokeStyle = nightVision
       ? 'rgba(184, 57, 57, 0.44)'
@@ -802,30 +866,76 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     }
     ctx.restore();
 
-    // 7. Etiqueta discreta "AHORA" / "NOW" / "MAINT." / "JETZT"
-    if (nowX !== null) {
-      const nowLabel = t.home.nowBadge;
-      const labelW = Math.max(40, nowLabel.length * 6.5 + 10);
+    // 7. Burbujas "AHORA" y Efeméride (apiladas solo si coinciden horizontalmente: AHORA arriba, efeméride abajo)
+    if (nowX !== null || (eventX !== null && activeEventMarker !== null)) {
       const labelH = 14;
-      const lx = Math.max(plotLeft + 4, Math.min(plotRight - labelW - 4, nowX - labelW / 2));
-      const ly = plotBottom - labelH - 4;
-      ctx.fillStyle = nightVision
-        ? 'rgba(28, 5, 8, 0.92)'
-        : 'rgba(8, 25, 48, 0.88)';
-      ctx.strokeStyle = nightVision
-        ? 'rgba(216, 74, 74, 0.5)'
-        : 'rgba(56, 189, 248, 0.55)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(lx, ly, labelW, labelH, 999);
-      ctx.fill();
-      ctx.stroke();
-
+      const baseLy = plotBottom - labelH - 4;
       ctx.font = '700 8.5px Inter, sans-serif';
-      ctx.fillStyle = nightVision ? '#D84A4A' : '#7DD3FC';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(nowLabel, lx + labelW / 2, ly + labelH / 2 + 0.5);
+
+      const nowLabel = t.home.nowBadge;
+      const nowW = nowX !== null ? Math.max(40, ctx.measureText(nowLabel).width + 12) : 0;
+      const nowLx =
+        nowX !== null
+          ? Math.max(plotLeft + 4, Math.min(plotRight - nowW - 4, nowX - nowW / 2))
+          : 0;
+
+      const evLabel = activeEventMarker ? activeEventMarker.label : '';
+      const evW =
+        eventX !== null && activeEventMarker !== null
+          ? Math.max(42, Math.min(104, ctx.measureText(evLabel).width + 12))
+          : 0;
+      const evLx =
+        eventX !== null && activeEventMarker !== null
+          ? Math.max(plotLeft + 4, Math.min(plotRight - evW - 4, eventX - evW / 2))
+          : 0;
+
+      const pillsOverlap =
+        nowX !== null &&
+        eventX !== null &&
+        activeEventMarker !== null &&
+        !(nowLx + nowW + 6 <= evLx || evLx + evW + 6 <= nowLx);
+
+      const nowLy = pillsOverlap ? baseLy - labelH - 2 : baseLy;
+      const evLy = baseLy;
+
+      if (eventX !== null && activeEventMarker !== null) {
+        const evColor = nightVision ? '#E0483E' : activeEventMarker.color;
+        ctx.fillStyle = nightVision
+          ? 'rgba(28, 5, 8, 0.94)'
+          : 'rgba(10, 16, 32, 0.92)';
+        ctx.strokeStyle = hexToRgba(evColor, nightVision ? 0.65 : 0.78);
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.roundRect(evLx, evLy, evW, labelH, 999);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '700 8.5px Inter, sans-serif';
+        ctx.fillStyle = evColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(evLabel, evLx + evW / 2, evLy + labelH / 2 + 0.5, evW - 6);
+      }
+
+      if (nowX !== null) {
+        ctx.fillStyle = nightVision
+          ? 'rgba(28, 5, 8, 0.94)'
+          : 'rgba(8, 25, 48, 0.90)';
+        ctx.strokeStyle = nightVision
+          ? 'rgba(216, 74, 74, 0.55)'
+          : 'rgba(56, 189, 248, 0.60)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.roundRect(nowLx, nowLy, nowW, labelH, 999);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '700 8.5px Inter, sans-serif';
+        ctx.fillStyle = nightVision ? '#D84A4A' : '#7DD3FC';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(nowLabel, nowLx + nowW / 2, nowLy + labelH / 2 + 0.5);
+      }
     }
 
     // 8. Marcadores de Salida y Puesta lunar visibles en el tramo actual
@@ -1296,6 +1406,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     effLatitude,
     effLongitude,
     selectedSolarEclipseState,
+    ephemerisMarkers,
     v17.feelsLikeShort,
     solarSafety,
     height,

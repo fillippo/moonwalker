@@ -967,7 +967,7 @@ export function getCelestialEventsForNight(params: {
         kind: 'blue_moon',
         label: BLUE_MOON_LABEL[lang] ?? 'Blue Moon',
         detail: '2.ª 🌕',
-        color: '#60A5FA',
+        color: '#818CF8',
         jumpUtcMs: exactFullMoonUtcMs ?? midNightUtcMs,
       });
     }
@@ -1008,7 +1008,7 @@ export function getCelestialEventsForNight(params: {
           kind: 'meteor',
           label: shower.names[lang] ?? shower.names.en,
           detail: `~${shower.zhr}/h`,
-          color: '#7DD3FC',
+          color: '#F472B6',
           jumpUtcMs: midNightUtcMs,
         });
       }
@@ -1016,6 +1016,62 @@ export function getCelestialEventsForNight(params: {
   }
 
   return events;
+}
+
+const CELESTIAL_KIND_PRIORITY: Record<CelestialEventKind, number> = {
+  solar_eclipse: 100,
+  eclipse: 90,
+  supermoon: 75,
+  blue_moon: 70,
+  black_moon: 68,
+  micromoon: 60,
+  season: 50,
+  meteor: 40,
+};
+
+export interface SimulatorEphemerisMarker {
+  readonly timestampUtcMs: number;
+  readonly label: string;
+  readonly color: string;
+  readonly kind: CelestialEventKind;
+  readonly priority: number;
+}
+
+/**
+ * Acorta la etiqueta de una efeméride para la micro-burbuja del simulador (≤ 12 caracteres aprox.).
+ */
+export function compactEphemerisBadgeLabel(label: string, maxChars = 12): string {
+  const cleaned = label.trim().replace(/\s+/g, ' ');
+  if (cleaned.length <= maxChars) return cleaned;
+  // Intentar conservar palabras significativas completas (ej. "Eclipse solar total" -> "Eclipse")
+  const firstWord = cleaned.split(' ')[0];
+  if (firstWord.length >= 4 && firstWord.length <= maxChars) return firstWord;
+  return `${cleaned.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+/**
+ * Convierte eventos celestes en marcadores priorizados para la línea/burbuja del simulador.
+ */
+export function toSimulatorEphemerisMarkers(
+  events: readonly CelestialEvent[],
+): SimulatorEphemerisMarker[] {
+  const seen = new Set<string>();
+  const markers: SimulatorEphemerisMarker[] = [];
+  for (const ev of events) {
+    if (typeof ev.jumpUtcMs !== 'number' || !Number.isFinite(ev.jumpUtcMs)) continue;
+    const key = `${ev.kind}|${Math.round(ev.jumpUtcMs / 60_000)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    markers.push({
+      timestampUtcMs: ev.jumpUtcMs,
+      label: compactEphemerisBadgeLabel(ev.label),
+      color: ev.color,
+      kind: ev.kind,
+      priority: CELESTIAL_KIND_PRIORITY[ev.kind] ?? 10,
+    });
+  }
+  markers.sort((a, b) => b.priority - a.priority || a.timestampUtcMs - b.timestampUtcMs);
+  return markers;
 }
 
 const EPHEMERIS_JUMP_PRIORITY: readonly CelestialEventKind[] = [
@@ -1260,7 +1316,7 @@ export function searchUpcomingEphemerides(params: {
             utcMs: ms,
             label: BLUE_MOON_LABEL[lang] ?? 'Blue Moon',
             detail: '2.ª 🌕',
-            color: '#60A5FA',
+            color: '#818CF8',
             daysFromNow: daysFrom(ms),
             lockedCategoryLabel: BLUE_MOON_LABEL[lang] ?? 'Blue Moon',
             visibleLocally: true,
@@ -1317,7 +1373,7 @@ export function searchUpcomingEphemerides(params: {
           utcMs: ms,
           label: shower.names[lang] ?? shower.names.en,
           detail: `~${shower.zhr}/h`,
-          color: '#7DD3FC',
+          color: '#F472B6',
           daysFromNow: daysFrom(ms),
           lockedCategoryLabel: METEOR_SHOWERS[3].names[lang] ?? 'Meteor shower',
           visibleLocally: true,

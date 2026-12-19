@@ -6,6 +6,7 @@ import {
   getSolarEclipseStateAt,
   getTodayAndTomorrowEphemerides,
   searchUpcomingEphemerides,
+  toSimulatorEphemerisMarkers,
 } from '@/core/utils/celestialEvents';
 
 describe('CelestialEvents (Eclipses solares y lunares a largo plazo + Efemérides Sol–Luna)', () => {
@@ -103,5 +104,49 @@ describe('CelestialEvents (Eclipses solares y lunares a largo plazo + Efeméride
       expect(hit.lockedCategoryLabel).not.toMatch(/\d{4}/);
       expect(hit.lockedCategoryLabel).not.toMatch(/\d{1,2}:\d{2}/);
     }
+  });
+
+  it('usa colores distintos al azul de AHORA para meteoros (#F472B6) y Luna Azul (#818CF8) y prioriza marcadores', () => {
+    // Perseidas (agosto) no debe usar #7DD3FC/#38BDF8
+    const perseids = getCelestialEventsForNight({
+      dateIso: '2026-08-12',
+      midNightUtcMs: Date.UTC(2026, 7, 12, 23, 0, 0),
+      latitude: 41.3874,
+      longitude: 2.1686,
+      prefs: DEFAULT_CELESTIAL_PREFS,
+      lang: 'es',
+    }).find((e) => e.kind === 'meteor');
+    expect(perseids).toBeDefined();
+    expect(perseids!.color).toBe('#F472B6');
+
+    const blueMoonHits = searchUpcomingEphemerides({
+      latitude: 41.3874,
+      longitude: 2.1686,
+      filter: 'supermoon',
+      horizonYears: 5,
+      lang: 'es',
+      nowMs: Date.UTC(2026, 0, 1, 12, 0, 0),
+    }).filter((h) => h.kind === 'blue_moon');
+    expect(blueMoonHits.length).toBeGreaterThanOrEqual(1);
+    expect(blueMoonHits[0].color).toBe('#818CF8');
+
+    const markers = toSimulatorEphemerisMarkers([
+      {
+        kind: 'meteor',
+        label: 'Perseidas',
+        detail: '~100/h',
+        color: '#F472B6',
+        jumpUtcMs: Date.UTC(2026, 7, 12, 23, 0, 0),
+      },
+      {
+        kind: 'solar_eclipse',
+        label: 'Eclipse solar total',
+        detail: '100% · 10:48',
+        color: '#FBBF24',
+        jumpUtcMs: Date.UTC(2026, 7, 12, 18, 30, 0),
+      },
+    ]);
+    expect(markers[0].kind).toBe('solar_eclipse');
+    expect(markers[0].label).toBe('Eclipse');
   });
 });

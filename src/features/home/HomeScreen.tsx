@@ -61,6 +61,7 @@ import {
   getCelestialEventsForNight,
   getLunarEclipseStateAt,
   getSolarEclipseStateAt,
+  toSimulatorEphemerisMarkers,
 } from '@/core/utils/celestialEvents';
 import {
   calculateFeelsLikeC,
@@ -103,6 +104,7 @@ import {
   getLocalDateKey,
   getTimeZoneOffsetLabel,
   isDifferentFromDeviceTimeZone,
+  parseDateIsoAtNoon,
 } from '@/core/utils/timeUtils';
 import {
   computeSignedAngleDelta,
@@ -1088,6 +1090,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   ]);
 
   // 2.3 Eventos celestes y Hora Dorada / Azul para la noche activa
+  const simulatorEphemerisMarkers = useMemo(() => {
+    if (extendedEvaluations.length === 0) return [];
+    const seenDates = new Set<string>();
+    const allEvents = [];
+    for (let i = 0; i < extendedEvaluations.length; i += 4) {
+      const ts = extendedEvaluations[i].timestampUtcMs;
+      const dateIso = getLocalDateKey(ts);
+      if (seenDates.has(dateIso)) continue;
+      seenDates.add(dateIso);
+      const dayEvents = getCelestialEventsForNight({
+        dateIso,
+        midNightUtcMs: parseDateIsoAtNoon(dateIso).getTime() + 11 * 3_600_000,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        prefs: settings.celestialEvents,
+        lang,
+      });
+      allEvents.push(...dayEvents);
+    }
+    return toSimulatorEphemerisMarkers(allEvents);
+  }, [
+    extendedEvaluations,
+    location.latitude,
+    location.longitude,
+    settings.celestialEvents,
+    lang,
+  ]);
+
   const nightCelestialEvents = useMemo(() => {
     const midUtcMs = (forecast.bounds.startUtcMs + forecast.bounds.endUtcMs) / 2;
     return getCelestialEventsForNight({
@@ -3246,6 +3276,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           latitudeDeg={location.latitude}
           longitudeDeg={location.longitude}
           selectedSolarEclipseState={currentSolarEclipseState}
+          ephemerisMarkers={simulatorEphemerisMarkers}
         />
 
         <div style={{ marginTop: '3px' }}>
