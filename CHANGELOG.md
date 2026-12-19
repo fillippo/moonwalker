@@ -8,6 +8,16 @@ Todas las versiones y notas de lanzamiento listas para copiar o automatizar en G
 
 ---
 
+## [1.2.2] — 2026-12-19 (Build 16)
+### Novedades y mejoras
+- **Física real de precipitación cercana a 0 °C y progresión de 6 h:** temperatura de bulbo húmedo (Stull) para distinguir lluvia, **aguanieve** (`<SleetIcon />`), nieve y lluvia helada; desagregación progresiva de bloques de 6 h de MET Norway; atenuación óptica coherente en la miniatura lunar (sin estrellas ni brillos con lluvia/nieve activa) y diferenciación entre precipitación débil (límite moderado) y activa (≤ 20).
+- **Layout estático sin saltos en el Tour y Simulador:** cabecera de tarjeta `Luna` y `Simulador` fijadas a 1 línea, espacio reservado fijo (`22 px`) para píldoras de lluvia/nieve/niebla y `ResizeObserver` en el Tour. Textos de planes Básico/Pro actualizados en los 8 idiomas (3 días gratis, 3 min/día en Calendario Mensual, Modo Rojo OLED manual libre).
+- **Linterna por gesto rediseñada (4 giros ~90° en 1,2 s):** reemplaza el bloqueo brusco de acelerómetro (`22 m/s²`) por integración angular real (`event.timestamp`) en 4 medios giros alternos, manteniendo protección antipocket con *debounce* de 250 ms y anti-caída sostenida.
+- **Histórico de −3 días en modo Pro (radio 15 km):** el simulador permite retroceder 72 h en Pro acumulando un histórico meteorológico rodante local (hasta 4 días) y reutilizando datos cercanos a ≤ 15 km solo en lectura.
+- **Preparación avanzada para iOS / App Store:** `PrivacyInfo.xcprivacy` (`CA92.1`), `InfoPlist.strings` en 8 idiomas, `Info.plist` (`arm64` + soporte `.gpx`), `MainViewController.swift`, registro de `MoonWalkerNativePlugin` y `MoonWalkerTorchIntent` en Xcode, `CapgoNativePurchases` (StoreKit 2) en SPM, `ExportOptions.plist`, firma opcional de `.ipa` en GitHub Actions, ocultación de controles Android en iOS, enlaces de Privacidad/EULA en el paywall y guía completa `store_assets/apple_app_store/IOS_LAUNCH_CHECKLIST.md`.
+
+---
+
 ## [1.2.1] — 2026-12-17 (Build 15)
 ### Novedades y mejoras
 - **Blindaje responsive y multiidioma (8 idiomas, pantallas estrechas, plegables cerrados y fuentes grandes):**

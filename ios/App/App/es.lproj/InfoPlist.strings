@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "MoonWalker";
+"NSLocationWhenInUseUsageDescription" = "MoonWalker usa tu ubicación aproximada en el dispositivo para calcular salidas y puestas de Luna, altitud lunar y previsión meteorológica nocturna.";
+"NSMotionUsageDescription" = "MoonWalker usa la brújula y el inclinómetro para guiarte hacia el azimut y la elevación exactos de la Luna en el cielo.";

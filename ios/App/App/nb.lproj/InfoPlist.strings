@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "MoonWalker";
+"NSLocationWhenInUseUsageDescription" = "MoonWalker bruker din omtrentlige posisjon på enheten til å beregne måneoppgang, månenedgang, månehøyde og nattvær.";
+"NSMotionUsageDescription" = "MoonWalker bruker kompass og hellingssensor for å vise månens nøyaktige azimut og høyde på himmelen.";

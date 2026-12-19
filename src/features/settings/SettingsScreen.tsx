@@ -1139,9 +1139,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               onChange={(e) => handleTorchBrightnessChange(Number(e.target.value))}
               aria-label={v12.torchBrightnessLabel}
             />
-            <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '-4px' }}>
-              {v12.torchBrightnessHint}
-            </div>
+            {Capacitor.getPlatform() !== 'ios' && (
+              <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '-4px' }}>
+                {v12.torchBrightnessHint}
+              </div>
+            )}
           </div>
         )}
 

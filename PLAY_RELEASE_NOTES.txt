@@ -1,36 +1,36 @@
 <es-ES>
-- Corrección de solapamientos de texto en la Luna y el Simulador en pantallas estrechas, fuentes grandes y todos los idiomas.
-- Seguridad ocular solar (curva, miniatura, brújula y guía) y eje de altitud integrado 1:1 en el Simulador.
-- Plan Básico más generoso: simulador libre en los 3 días gratis, botón «Ahora» y Modo Rojo OLED manual libres, y 3 min/día en Calendario Mensual.
-- Gesto Atrás nativo en Android, soporte en Ajustes y linterna por gesto con protección antipocket y anti-caída.
+- Física de precipitación cerca de 0 °C (aguanieve con icono propio, nieve y lluvia helada) y previsión horaria progresiva.
+- Miniatura lunar y simulador más estables (cero saltos en el tour) con textos de plan Básico/Pro actualizados.
+- Linterna por gesto mejorada: 4 giros rápidos de muñeca (~90° en 1,2 s) con protección antipocket y anti-caída real.
+- Modo Pro: hasta 3 días de histórico hacia atrás acumulado localmente (radio de 15 km).
 </es-ES>
 <ca>
-- Correcció de solapaments de text a la Lluna i el Simulador en pantalles estretes, lletres grans i tots els idiomes.
-- Seguretat ocular solar (corba, miniatura, brúixola i guia) i eix d'altitud integrat 1:1 al Simulador.
-- Pla Bàsic més generós: simulador lliure dins els 3 dies gratis, botó «Ara» i Mode Vermell OLED manual lliures, i 3 min/dia al Calendari Mensual.
-- Gest Enrere nadiu a Android, suport a Ajustos i llanterna per gest amb protecció antibutxaca i anticaiguda.
+- Física de precipitació prop de 0 °C (aiguaneu amb icona pròpia, neu i pluja gelada) i previsió horària progressiva.
+- Miniatura lunar i simulador més estables (sense salts al tour) amb textos del pla Bàsic/Pro actualitzats.
+- Llanterna per gest millorada: 4 girs ràpids de canell (~90° en 1,2 s) amb protecció antibutxaca i anticaiguda real.
+- Mode Pro: fins a 3 dies d'històric cap enrere acumulat localment (radi de 15 km).
 </ca>
 <de-DE>
-- Textüberlappungen im Mond-Header und Simulator auf schmalen Displays, großer Schrift und allen Sprachen behoben.
-- Sonnen-Augenschutz (Kurve, Vorschau, Kompass & Guide) sowie 1:1 integrierte Höhenachse im Simulator.
-- Großzügigerer Basisplan: freier 3-Tage-Simulator, „Jetzt“-Taste & manueller OLED-Rotmodus frei, 3 Min./Tag Monatskalender.
-- Native Android-Zurück-Geste, Support in Einstellungen sowie Taschen- und Fallschutz für die Taschenlampen-Geste.
+- Niederschlagsphysik nahe 0 °C (Schneeregen mit eigenem Icon, Schnee, Gefrierregen) & weichere 6h-Prognose.
+- Stabileres Layout ohne Sprünge in Tour & Simulator sowie aktualisierte Basis-/Pro-Hinweise.
+- Verbesserte Taschenlampen-Geste: 4 schnelle Handgelenkdrehungen (~90° in 1,2 s) mit Taschen- & Fallschutz.
+- Pro: bis zu 3 Tage lokaler Rückblick (15 km Umkreis).
 </de-DE>
 <en-GB>
-- Fixed text overlaps in the Moon header and Simulator across compact screens, large system fonts and all languages.
-- Added solar eye-safety warnings (arc, thumbnail, compass & guide) and 1:1 integrated Simulator altitude axis.
-- More generous Basic plan: timer-free 3-day Simulator, free "Now" button & manual OLED Red mode, and 3 min/day Monthly calendar.
-- Native Android Back gesture, in-app support button, and pocket + drop/toss protection for wrist-twist torch.
+- Near-0 °C precipitation physics (custom sleet icon, snow & freezing rain) and smoother progressive 6h forecasts.
+- Zero-jump Moon card & Simulator layout during the tour, plus updated Basic/Pro copy across all 8 languages.
+- Upgraded flashlight gesture: 4 quick wrist turns (~90° in 1.2 s) with pocket & real freefall protection.
+- Pro: scroll up to 3 days back using locally accumulated weather history (15 km radius).
 </en-GB>
 <en-US>
-- Fixed text overlaps in the Moon header and Simulator across compact screens, large system fonts, and all languages.
-- Added solar eye-safety warnings (arc, thumbnail, compass & guide) and 1:1 integrated Simulator altitude axis.
-- More generous Basic plan: timer-free 3-day Simulator, free "Now" button & manual OLED Red mode, and 3 min/day Monthly calendar.
-- Native Android Back gesture, in-app support button, and pocket + drop/toss protection for wrist-twist torch.
+- Near-0 °C precipitation physics (custom sleet icon, snow & freezing rain) and smoother progressive 6h forecasts.
+- Zero-jump Moon card & Simulator layout during the tour, plus updated Basic/Pro copy across all 8 languages.
+- Upgraded flashlight gesture: 4 quick wrist turns (~90° in 1.2 s) with pocket & real freefall protection.
+- Pro: scroll up to 3 days back using locally accumulated weather history (15 km radius).
 </en-US>
 <fr-FR>
-- Correction des chevauchements dans l'en-tête Lune et le Simulateur sur écrans étroits, grandes polices et toutes langues.
-- Sécurité oculaire solaire (courbe, miniature, boussole et guide) et axe d'altitude intégré 1:1 au Simulateur.
-- Plan Basique plus souple : simulateur libre sur 3 jours, bouton « Maintenant » et Mode Rouge OLED manuel gratuits, 3 min/j en Calendrier mensuel.
-- Geste Retour natif Android, contact support dans Réglages et lampe anti-poche/anti-chute.
+- Physique des précipitations vers 0 °C (neige fondue avec icône dédiée, neige, pluie verglaçante) et prévision 6 h progressive.
+- Mise en page stable sans sauts dans le tour et le simulateur, textes Basique/Pro mis à jour.
+- Geste lampe amélioré : 4 rotations rapides (~90° en 1,2 s) avec protection poche et chute réelle.
+- Pro : jusqu'à 3 jours d'historique local (rayon 15 km).
 </fr-FR>

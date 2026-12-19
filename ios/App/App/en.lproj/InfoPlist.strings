@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "MoonWalker";
+"NSLocationWhenInUseUsageDescription" = "MoonWalker uses your approximate location on-device to calculate local moonrise, moonset, lunar altitude, and night weather forecasts.";
+"NSMotionUsageDescription" = "MoonWalker uses the compass and tilt sensor to guide you toward the Moon's exact azimuth and elevation in the sky.";

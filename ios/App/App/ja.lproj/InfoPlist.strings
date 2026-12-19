@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "MoonWalker";
+"NSLocationWhenInUseUsageDescription" = "MoonWalker は端末上でおおよその位置情報を使用し、月の出・月の入り・月の高度・夜間天気予報を計算します。";
+"NSMotionUsageDescription" = "MoonWalker はコンパスと傾きセンサーを使い、空の正確な方位角と高度へ案内します。";
