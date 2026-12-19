@@ -90,11 +90,11 @@
 			<string>com.topografix.gpx</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
-				<string>public.filename-extension</string>
+				<key>public.filename-extension</key>
 				<array>
 					<string>gpx</string>
 				</array>
-				<string>public.mime-type</string>
+				<key>public.mime-type</key>
 				<array>
 					<string>application/gpx+xml</string>
 				</array>
