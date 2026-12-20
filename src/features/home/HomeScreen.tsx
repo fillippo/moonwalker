@@ -37,6 +37,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import {
@@ -62,6 +63,7 @@ import {
   getLunarEclipseStateAt,
   getSolarEclipseStateAt,
   toSimulatorEphemerisMarkers,
+  type SimulatorEphemerisMarker,
 } from '@/core/utils/celestialEvents';
 import {
   calculateFeelsLikeC,
@@ -167,6 +169,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const v19 = getV19Strings(lang);
   const v21 = getV21Strings(lang);
   const solarSafety = getSolarSafetyStrings(lang);
+  const ephemerisDetailStrings = getEphemerisDetailStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
@@ -1119,16 +1122,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   ]);
 
   const nightCelestialEvents = useMemo(() => {
-    const midUtcMs = (forecast.bounds.startUtcMs + forecast.bounds.endUtcMs) / 2;
+    const fallbackMidUtcMs = (forecast.bounds.startUtcMs + forecast.bounds.endUtcMs) / 2;
+    const activeTs = current?.timestampUtcMs ?? fallbackMidUtcMs;
+    const activeDateIso = getLocalDateKey(activeTs);
     return getCelestialEventsForNight({
-      dateIso: forecast.bounds.nightDateKey,
-      midNightUtcMs: midUtcMs,
+      dateIso: activeDateIso,
+      midNightUtcMs:
+        activeDateIso === forecast.bounds.nightDateKey
+          ? fallbackMidUtcMs
+          : parseDateIsoAtNoon(activeDateIso).getTime() + 11 * 3_600_000,
       latitude: location.latitude,
       longitude: location.longitude,
       prefs: settings.celestialEvents,
       lang,
     });
   }, [
+    current?.timestampUtcMs,
     forecast.bounds.nightDateKey,
     forecast.bounds.startUtcMs,
     forecast.bounds.endUtcMs,
@@ -1137,6 +1146,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     settings.celestialEvents,
     lang,
   ]);
+
+  const activeWindowEphemeris = useMemo<SimulatorEphemerisMarker | null>(() => {
+    if (extendedEvaluations.length === 0 || simulatorEphemerisMarkers.length === 0) return null;
+    const startTs = extendedEvaluations[safeViewStart]?.timestampUtcMs ?? -Infinity;
+    const endIdx = Math.min(extendedEvaluations.length - 1, safeViewStart + VISIBLE_STEPS);
+    const endTs = extendedEvaluations[endIdx]?.timestampUtcMs ?? Infinity;
+    for (const mk of simulatorEphemerisMarkers) {
+      if (mk.timestampUtcMs >= startTs && mk.timestampUtcMs <= endTs) {
+        return mk;
+      }
+    }
+    return null;
+  }, [extendedEvaluations, simulatorEphemerisMarkers, safeViewStart]);
+
+  const openEphemerisZoom = (marker: SimulatorEphemerisMarker) => {
+    const eventTimeStr = formatLocalTime(marker.timestampUtcMs, lang);
+    const eventDateStr = formatLocalShortDate(marker.timestampUtcMs, lang);
+    setZoomDetail({
+      title: marker.fullLabel,
+      badge: eventDateStr,
+      accentColor: marker.color,
+      primaryValue: eventTimeStr,
+      rows: [
+        {
+          label: ephemerisDetailStrings.dateTimeLabel,
+          value: `${eventDateStr} · ${eventTimeStr}`,
+        },
+        ...(marker.detail
+          ? [
+              {
+                label: ephemerisDetailStrings.detailsLabel,
+                value: marker.detail,
+                highlight: true,
+              },
+            ]
+          : []),
+      ],
+      bodyText: ephemerisDetailStrings.kindDescriptions[marker.kind],
+    });
+  };
 
   const goldenBlueHours = useMemo(() => {
     if (!settings.celestialEvents.goldenBlueHour) return null;
@@ -3188,13 +3237,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             marginBottom: '4px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0, flex: '1 1 auto' }}>
             <Compass size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
             <span
               className="mw-display"
               style={{
                 fontSize: '13.5px',
                 fontWeight: 600,
+                flex: '0 1 auto',
+                minWidth: 0,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -3202,6 +3253,44 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {t.home.simulatorTitle}
             </span>
+            {activeWindowEphemeris && (
+              <button
+                type="button"
+                onClick={() => openEphemerisZoom(activeWindowEphemeris)}
+                title={activeWindowEphemeris.fullLabel}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  flexShrink: 0,
+                  maxWidth: '108px',
+                  padding: '2px 7px',
+                  borderRadius: '9999px',
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  lineHeight: 1.2,
+                  color: nightVision ? 'var(--mw-gold)' : activeWindowEphemeris.color,
+                  background: nightVision ? 'rgba(224, 72, 62, 0.14)' : `${activeWindowEphemeris.color}1F`,
+                  border: `1px solid ${nightVision ? 'rgba(224, 72, 62, 0.45)' : `${activeWindowEphemeris.color}66`}`,
+                  cursor: 'pointer',
+                  overflow: 'hidden',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span aria-hidden="true" style={{ flexShrink: 0 }}>
+                  {activeWindowEphemeris.kind === 'solar_eclipse' ? '☀' : '★'}
+                </span>
+                <span
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {activeWindowEphemeris.label}
+                </span>
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'inline-flex', gap: '5px', flexShrink: 0, marginLeft: 'auto', maxWidth: '100%' }}>
@@ -3277,6 +3366,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           longitudeDeg={location.longitude}
           selectedSolarEclipseState={currentSolarEclipseState}
           ephemerisMarkers={simulatorEphemerisMarkers}
+          onPressEphemeris={openEphemerisZoom}
         />
 
         <div style={{ marginTop: '3px' }}>

@@ -1032,6 +1032,8 @@ const CELESTIAL_KIND_PRIORITY: Record<CelestialEventKind, number> = {
 export interface SimulatorEphemerisMarker {
   readonly timestampUtcMs: number;
   readonly label: string;
+  readonly fullLabel: string;
+  readonly detail: string;
   readonly color: string;
   readonly kind: CelestialEventKind;
   readonly priority: number;
@@ -1065,6 +1067,8 @@ export function toSimulatorEphemerisMarkers(
     markers.push({
       timestampUtcMs: ev.jumpUtcMs,
       label: compactEphemerisBadgeLabel(ev.label),
+      fullLabel: ev.label,
+      detail: ev.detail,
       color: ev.color,
       kind: ev.kind,
       priority: CELESTIAL_KIND_PRIORITY[ev.kind] ?? 10,

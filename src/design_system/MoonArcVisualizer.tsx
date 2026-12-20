@@ -49,6 +49,8 @@ export interface MoonArcVisualizerProps {
   selectedSolarEclipseState?: SolarEclipseVisualState | null;
   /** Marcadores priorizados de efemérides celestes para dibujar su línea y burbuja en el simulador */
   ephemerisMarkers?: readonly SimulatorEphemerisMarker[];
+  /** Callback al pulsar directamente la burbuja inferior de la efeméride en el gráfico */
+  onPressEphemeris?: (marker: SimulatorEphemerisMarker) => void;
 }
 
 const PADDING = {
@@ -179,6 +181,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   longitudeDeg: longitudeDegProp,
   selectedSolarEclipseState = null,
   ephemerisMarkers = [],
+  onPressEphemeris,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -198,6 +201,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   const dragStartViewIdxRef = useRef(0);
   const lastPanViewIdxRef = useRef(viewStartIndex);
   const panIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const eventPillRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const activeEventMarkerRef = useRef<SimulatorEphemerisMarker | null>(null);
   const [isGrabbing, setIsGrabbing] = useState(false);
   const [panDirection, setPanDirection] = useState<'left' | 'right' | null>(null);
 
@@ -270,8 +275,32 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     [effectiveCount, evaluations.length, safeViewStart],
   );
 
+  const hitTestEphemerisPill = useCallback(
+    (clientX: number, clientY: number): SimulatorEphemerisMarker | null => {
+      if (!onPressEphemeris) return null;
+      const canvas = canvasRef.current;
+      const rectPx = eventPillRectRef.current;
+      const marker = activeEventMarkerRef.current;
+      if (!canvas || !rectPx || !marker) return null;
+      const bounds = canvas.getBoundingClientRect();
+      const x = clientX - bounds.left;
+      const y = clientY - bounds.top;
+      const pad = 8;
+      if (
+        x >= rectPx.x - pad &&
+        x <= rectPx.x + rectPx.w + pad &&
+        y >= rectPx.y - pad &&
+        y <= rectPx.y + rectPx.h + pad
+      ) {
+        return marker;
+      }
+      return null;
+    },
+    [onPressEphemeris],
+  );
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canPan && !onSelectIndex) return;
+    if (!canPan && !onSelectIndex && !onPressEphemeris) return;
     isDraggingRef.current = true;
     didPanRef.current = false;
     dragAxisRef.current = e.pointerType === 'mouse' ? 'horizontal' : 'undecided';
@@ -373,8 +402,15 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
         // ignore
       }
     }
-    if (!isCancel && wasDragging && !wasVertical && !wasDidPan && onSelectIndex) {
-      onSelectIndex(globalIndexFromClientX(e.clientX));
+    if (!isCancel && wasDragging && !wasVertical && !wasDidPan) {
+      const hitMarker = hitTestEphemerisPill(e.clientX, e.clientY);
+      if (hitMarker && onPressEphemeris) {
+        onPressEphemeris(hitMarker);
+        return;
+      }
+      if (onSelectIndex) {
+        onSelectIndex(globalIndexFromClientX(e.clientX));
+      }
     }
   };
 
@@ -867,6 +903,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     ctx.restore();
 
     // 7. Burbujas "AHORA" y Efeméride (apiladas solo si coinciden horizontalmente: AHORA arriba, efeméride abajo)
+    eventPillRectRef.current = null;
+    activeEventMarkerRef.current = null;
     if (nowX !== null || (eventX !== null && activeEventMarker !== null)) {
       const labelH = 14;
       const baseLy = plotBottom - labelH - 4;
@@ -899,6 +937,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       const evLy = baseLy;
 
       if (eventX !== null && activeEventMarker !== null) {
+        eventPillRectRef.current = { x: evLx, y: evLy, w: evW, h: labelH };
+        activeEventMarkerRef.current = activeEventMarker;
         const evColor = nightVision ? '#E0483E' : activeEventMarker.color;
         ctx.fillStyle = nightVision
           ? 'rgba(28, 5, 8, 0.94)'
