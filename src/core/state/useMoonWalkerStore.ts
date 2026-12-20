@@ -294,6 +294,13 @@ function persistState(slice: PersistedSlice): void {
   }
 }
 
+export interface PendingExternalGpxPayload {
+  readonly name: string;
+  readonly xml: string;
+  readonly sourceApp?: string;
+  readonly receivedAtUtcMs?: number;
+}
+
 interface MoonWalkerState extends PersistedSlice {
   activeTab: AppTab;
   /** Fecha local seleccionada YYYY-MM-DD (por defecto hoy) */
@@ -303,7 +310,7 @@ interface MoonWalkerState extends PersistedSlice {
   /** Estado abierto/cerrado del Tour Interactivo de Bienvenida */
   welcomeTourOpen: boolean;
   /** Archivo .gpx recibido desde un intent externo de Android ("Abrir con MoonWalker") */
-  pendingExternalGpx: { name: string; xml: string } | null;
+  pendingExternalGpx: PendingExternalGpxPayload | null;
   /** Texto/URL compartido desde otra app (Wikiloc, Komoot, Maps -> "Compartir con MoonWalker") */
   pendingSharedRouteText: { text: string; subject?: string } | null;
   /** Modo Ruta vinculada activo (muestra la píldora roja viva y permite programar fechas + calendario) */
@@ -318,7 +325,7 @@ interface MoonWalkerState extends PersistedSlice {
   setActiveTab: (tab: AppTab) => void;
   openPlannerModal: () => void;
   closePlannerModal: () => void;
-  setPendingExternalGpx: (payload: { name: string; xml: string } | null) => void;
+  setPendingExternalGpx: (payload: PendingExternalGpxPayload | null) => void;
   setPendingSharedRouteText: (payload: { text: string; subject?: string } | null) => void;
   setLinkedRoute: (route: LinkedRouteSession | null) => void;
   setEphemeralRouteLocation: (location: SavedLocation | null) => void;

@@ -109,6 +109,17 @@ function detectSourceApp(url?: string, rawText = ''): {
   if (haystack.includes('komoot')) return { app: 'komoot', label: 'Komoot' };
   if (haystack.includes('alltrails')) return { app: 'alltrails', label: 'AllTrails' };
   if (haystack.includes('strava')) return { app: 'strava', label: 'Strava' };
+  if (haystack.includes('gaia')) return { app: 'external', label: 'Gaia GPS' };
+  if (haystack.includes('outdooractive')) return { app: 'external', label: 'Outdooractive' };
+  if (haystack.includes('gurumaps') || haystack.includes('guru maps')) return { app: 'external', label: 'Guru Maps' };
+  if (haystack.includes('footpath')) return { app: 'external', label: 'Footpath' };
+  if (haystack.includes('garmin')) return { app: 'external', label: 'Garmin' };
+  if (haystack.includes('suunto')) return { app: 'external', label: 'Suunto' };
+  if (haystack.includes('coros')) return { app: 'external', label: 'COROS' };
+  if (haystack.includes('polar')) return { app: 'external', label: 'Polar' };
+  if (haystack.includes('twonav')) return { app: 'external', label: 'TwoNav' };
+  if (haystack.includes('osmand')) return { app: 'external', label: 'OsmAnd' };
+  if (haystack.includes('orux')) return { app: 'external', label: 'OruxMaps' };
   if (
     haystack.includes('maps.app.goo.gl') ||
     haystack.includes('google.com/maps') ||

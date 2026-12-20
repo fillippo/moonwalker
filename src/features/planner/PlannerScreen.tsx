@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   BellPlus,
   Clock,
@@ -8,13 +9,16 @@ import {
   MapPin,
   Play,
   RotateCcw,
+  Share2,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getGpxBacktrackStrings } from '@/core/i18n/gpxBacktrackStrings';
+import { getSavedGpxStrings } from '@/core/i18n/savedGpxStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
@@ -23,6 +27,7 @@ import {
   type OperationalNightForecast,
 } from '@/core/network';
 import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
   calculateFeelsLikeC,
@@ -71,7 +76,13 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
   const gpxBt = getGpxBacktrackStrings(lang);
+  const gpxLib = getSavedGpxStrings(lang);
+  const isIosNative = Capacitor.getPlatform() === 'ios';
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const savedGpxRoutes = useSavedGpxStore((s) => s.routes);
+  const saveGpxRoute = useSavedGpxStore((s) => s.saveRoute);
+  const removeGpxRoute = useSavedGpxStore((s) => s.removeRoute);
+  const clearAllGpxRoutes = useSavedGpxStore((s) => s.clearAllRoutes);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
@@ -89,10 +100,15 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const gpxInputRef = useRef<HTMLInputElement | null>(null);
   const [importedGpx, setImportedGpx] = useState<ParsedGpxRoute | null>(null);
   const [gpxError, setGpxError] = useState(false);
+  const [gpxSavedToast, setGpxSavedToast] = useState(false);
   const [gpsToast, setGpsToast] = useState(false);
 
   const processGpxText = useCallback(
-    (text: string, fallbackName?: string) => {
+    (
+      text: string,
+      fallbackName?: string,
+      meta?: { sourceApp?: string; receivedAtUtcMs?: number; skipSave?: boolean },
+    ) => {
       const parsed = parseGpxXml(text, fallbackName, {
         maxBacktrackCleanupMeters: isPro ? (settings.gpxBacktrackCleanupMeters ?? 0) : 0,
         maxBacktrackDetectMeters: 1000,
@@ -105,6 +121,29 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
       setGpxError(false);
       setImportedGpx(parsed);
       triggerSubtleHaptic();
+
+      if (!meta?.skipSave) {
+        const stored = saveGpxRoute({
+          name: parsed.name,
+          fileName: fallbackName || `${parsed.name}.gpx`,
+          sourceApp: meta?.sourceApp,
+          receivedAtUtcMs: meta?.receivedAtUtcMs ?? Date.now(),
+          distanceKm: parsed.distanceKm,
+          elevationGainM: parsed.elevationGainM,
+          estimatedDurationMinutes: parsed.estimatedDurationMinutes,
+          startLat: parsed.startLat,
+          startLon: parsed.startLon,
+          centerLat: parsed.centerLat,
+          centerLon: parsed.centerLon,
+          xml: text,
+          detectedSpurCount: parsed.backtrackInfo?.detectedSpurCount,
+          detectedSpurMeters: parsed.backtrackInfo?.detectedSpurMeters,
+        });
+        if (stored) {
+          setGpxSavedToast(true);
+          setTimeout(() => setGpxSavedToast(false), 2400);
+        }
+      }
 
       const nearbySaved = savedLocations.find(
         (l) =>
@@ -177,6 +216,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
     [
       isPro,
       lang,
+      saveGpxRoute,
       savedLocations,
       selectLocation,
       setEphemeralRouteLocation,
@@ -189,7 +229,10 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   // Consumir .gpx abierto desde otra app de Android (Wikiloc, WhatsApp, Archivos → "Abrir con MoonWalker")
   useEffect(() => {
     if (!pendingExternalGpx) return;
-    processGpxText(pendingExternalGpx.xml, pendingExternalGpx.name);
+    processGpxText(pendingExternalGpx.xml, pendingExternalGpx.name, {
+      sourceApp: pendingExternalGpx.sourceApp,
+      receivedAtUtcMs: pendingExternalGpx.receivedAtUtcMs,
+    });
     setPendingExternalGpx(null);
   }, [pendingExternalGpx, processGpxText, setPendingExternalGpx]);
 
@@ -881,43 +924,287 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           {v12.gpxErrorMsg}
         </div>
       )}
+      {gpxSavedToast && !gpxError && (
+        <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', textAlign: 'center', fontWeight: 600 }}>
+          ✓ {gpxLib.savedToast}
+        </div>
+      )}
 
-      {/* Micro-etiquetas de valor .gpx (bosque + pendientes + tarjeta) y truco 1 toque sin carpetas */}
+      {/* Micro-etiquetas de valor .gpx (bosque + pendientes + tarjeta) */}
       <div
         style={{
           display: 'flex',
-          flexDirection: 'column',
+          flexWrap: 'wrap',
           gap: '5px',
           padding: '0 2px',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-          {[
-            `🌲 ${v20.plannerGpxChipCanopy}`,
-            `⛰ ${v20.plannerGpxChipSlope}`,
-            `🪪 ${v20.plannerGpxChipCard}`,
-          ].map((chip) => (
-            <span
-              key={chip}
+        {[
+          `🌲 ${v20.plannerGpxChipCanopy}`,
+          `⛰ ${v20.plannerGpxChipSlope}`,
+          `🪪 ${v20.plannerGpxChipCard}`,
+        ].map((chip) => (
+          <span
+            key={chip}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-secondary)',
+              fontSize: '10.5px',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {chip}
+          </span>
+        ))}
+      </div>
+
+      {/* Guía recomendada: compartir como archivo (.gpx) desde Wikiloc u otras apps */}
+      <GlassCard padding="sm">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '11.5px',
+            fontWeight: 700,
+            color: 'var(--mw-gold)',
+            marginBottom: '5px',
+          }}
+        >
+          <Share2 size={12} style={{ flexShrink: 0 }} />
+          <span>{gpxLib.shareGuideTitle}</span>
+        </div>
+        <ol
+          style={{
+            margin: 0,
+            paddingLeft: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2.5px',
+            fontSize: '11px',
+            lineHeight: 1.38,
+            color: 'var(--mw-text-secondary)',
+          }}
+        >
+          <li>{gpxLib.shareGuideStep1}</li>
+          <li>{gpxLib.shareGuideStep2}</li>
+          <li>{isIosNative ? gpxLib.shareGuideStep3Ios : gpxLib.shareGuideStep3}</li>
+        </ol>
+        <div
+          style={{
+            marginTop: '5px',
+            fontSize: '10.5px',
+            lineHeight: 1.35,
+            color: 'var(--mw-text-muted)',
+          }}
+        >
+          {isIosNative ? gpxLib.shareGuideNoteIos : gpxLib.shareGuideNote}
+        </div>
+      </GlassCard>
+
+      {/* Historial local de rutas .GPX compartidas/importadas (fecha, hora y origen) */}
+      <GlassCard padding="sm">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginBottom: savedGpxRoutes.length > 0 ? '7px' : '4px',
+          }}
+        >
+          <span
+            className="mw-display"
+            style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--mw-text-primary)' }}
+          >
+            {gpxLib.libraryTitle}
+            {savedGpxRoutes.length > 0 && (
+              <span
+                className="mw-tabular"
+                style={{ color: 'var(--mw-text-muted)', fontWeight: 600, marginLeft: '5px' }}
+              >
+                ({savedGpxRoutes.length})
+              </span>
+            )}
+          </span>
+          {savedGpxRoutes.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerSubtleHaptic();
+                clearAllGpxRoutes();
+              }}
               style={{
-                padding: '3px 8px',
-                borderRadius: '9999px',
-                border: '1px solid var(--mw-border)',
-                background: 'var(--mw-surface-subtle)',
-                color: 'var(--mw-text-secondary)',
-                fontSize: '10.5px',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--mw-text-muted)',
+                fontSize: '11px',
                 fontWeight: 600,
-                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                padding: '2px 4px',
               }}
             >
-              {chip}
-            </span>
-          ))}
+              {gpxLib.libraryClearAll}
+            </button>
+          )}
         </div>
-        <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', lineHeight: 1.35 }}>
-          {v20.plannerGpxOneTapHint}
-        </div>
-      </div>
+
+        {savedGpxRoutes.length === 0 ? (
+          <div style={{ fontSize: '11px', lineHeight: 1.38, color: 'var(--mw-text-muted)' }}>
+            {gpxLib.libraryEmpty}
+          </div>
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              maxHeight: '210px',
+              overflowY: 'auto',
+              paddingRight: '2px',
+            }}
+          >
+            {savedGpxRoutes.map((route) => {
+              const isActive =
+                importedGpx?.name === route.name &&
+                Math.abs((importedGpx?.distanceKm ?? -1) - route.distanceKm) <= 0.05;
+              const dateLabel = gpxLib.savedAtLabel(
+                formatLocalShortDate(route.receivedAtUtcMs, lang),
+                formatLocalTime(route.receivedAtUtcMs, lang),
+              );
+              const sourceLabel = route.sourceApp || gpxLib.sourceLocalFile;
+              return (
+                <div
+                  key={route.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '7px 8px',
+                    borderRadius: '10px',
+                    border: isActive
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid var(--mw-border)',
+                    background: isActive ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label={`${gpxLib.loadRouteAria}: ${route.name}`}
+                    onClick={() =>
+                      processGpxText(route.xml, route.fileName, {
+                        sourceApp: route.sourceApp,
+                        receivedAtUtcMs: route.receivedAtUtcMs,
+                        skipSave: true,
+                      })
+                    }
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        minWidth: 0,
+                      }}
+                    >
+                      <span
+                        className="mw-display"
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          color: isActive ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {route.name}
+                      </span>
+                      <span
+                        style={{
+                          padding: '1px 6px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border)',
+                          background: 'var(--mw-surface)',
+                          color: 'var(--mw-text-secondary)',
+                          fontSize: '9.5px',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {sourceLabel}
+                      </span>
+                    </div>
+                    <div
+                      className="mw-tabular"
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '6px',
+                        fontSize: '10.5px',
+                        color: 'var(--mw-text-secondary)',
+                      }}
+                    >
+                      <span>{dateLabel}</span>
+                      <span>
+                        · {route.distanceKm} km · +{route.elevationGainM} m ·{' '}
+                        {formatDurationMinutes(route.estimatedDurationMinutes)}
+                      </span>
+                    </div>
+                    {typeof route.detectedSpurCount === 'number' && route.detectedSpurCount > 0 && (
+                      <div
+                        className="mw-tabular"
+                        style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 600 }}
+                      >
+                        {gpxLib.spursBadge(route.detectedSpurCount, route.detectedSpurMeters ?? 0)}
+                      </div>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${gpxLib.deleteRouteAria}: ${route.name}`}
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      removeGpxRoute(route.id);
+                    }}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '8px',
+                      border: '1px solid var(--mw-border)',
+                      background: 'var(--mw-surface)',
+                      color: 'var(--mw-text-muted)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </GlassCard>
 
       {/* Análisis de bosque / cubierta arbórea + derivadas de pendiente por tercios (Pro) */}
       {linkedRoute && (

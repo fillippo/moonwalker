@@ -296,17 +296,37 @@ export const App: React.FC = () => {
         ent.openPaywall('night_vision');
       }
     };
-    const handleIncomingGpx = (payload: { name?: string; xml?: string } | null | undefined) => {
+    const handleIncomingGpx = (
+      payload:
+        | { name?: string; xml?: string; sourceApp?: string; receivedAtUtcMs?: number }
+        | null
+        | undefined,
+    ) => {
       if (!payload || typeof payload.xml !== 'string' || !payload.xml.trim()) return;
       const mw = useMoonWalkerStore.getState();
       if (!mw.onboardingCompleted) {
         mw.completeOnboarding();
       }
-      mw.setPendingExternalGpx({ name: payload.name || 'ruta.gpx', xml: payload.xml });
+      mw.setPendingExternalGpx({
+        name: payload.name || 'ruta.gpx',
+        xml: payload.xml,
+        sourceApp: payload.sourceApp || undefined,
+        receivedAtUtcMs:
+          typeof payload.receivedAtUtcMs === 'number' && payload.receivedAtUtcMs > 0
+            ? payload.receivedAtUtcMs
+            : Date.now(),
+      });
       mw.setActiveTab('planner');
     };
     const onNativeOpenGpx = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ name?: string; xml?: string }>).detail;
+      const detail = (
+        ev as CustomEvent<{
+          name?: string;
+          xml?: string;
+          sourceApp?: string;
+          receivedAtUtcMs?: number;
+        }>
+      ).detail;
       handleIncomingGpx(detail);
     };
     const handleIncomingSharedRoute = (payload: { text?: string; subject?: string } | null | undefined) => {
@@ -362,7 +382,12 @@ export const App: React.FC = () => {
       handleIncomingSharedRoute(detail);
     };
     const winWithExtras = window as unknown as {
-      __mwPendingGpx?: { name?: string; xml?: string };
+      __mwPendingGpx?: {
+        name?: string;
+        xml?: string;
+        sourceApp?: string;
+        receivedAtUtcMs?: number;
+      };
       __mwPendingSharedRoute?: { text?: string; subject?: string };
     };
     if (winWithExtras.__mwPendingGpx) {

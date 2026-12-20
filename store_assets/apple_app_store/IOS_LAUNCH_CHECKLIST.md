@@ -1,8 +1,8 @@
 # Guía de lanzamiento iOS — MoonWalker (App Store Connect)
 
 Estado actual del repo (`v1.2.2` · build `16`):
-- **Completado en código:** `Info.plist` (`arm64`, 8 idiomas, soporte `.gpx`), `InfoPlist.strings` (8 idiomas), `PrivacyInfo.xcprivacy` (`CA92.1` + sin tracking), `MainViewController.swift` (registro de `MoonWalkerNativePlugin`), `MoonWalkerTorchIntent.swift` (Atajos / Toque trasero / Botón de Acción), `MoonWalkerNativePlugin.swift` (4 giros ~90° en 1,2 s en primer plano), `Package.swift` (`.iOS(.v16)` + `CapgoNativePurchases`), `ExportOptions.plist`, pipeline firmado opcional en `.github/workflows/build-mobile.yml`, ocultación de barra/widgets Android en iOS, enlace a Privacidad + EULA de Apple en Paywall e icono `1024×1024` RGB sin transparencia.
-- **Pendiente (requiere cuenta Apple Developer):** inscripción, certificados, alta de productos IAP y subida de capturas.
+- **Completado en código:** `Info.plist` (`arm64`, 8 idiomas, soporte `.gpx` con `com.topografix.gpx`, `org.topografix.gpx` y `public.xml`), `SceneDelegate.swift` (lectura de `.gpx` security-scoped, limpieza de `Documents/Inbox/`, límite 4 MB, aviso nativo `UIAlertController` en 8 idiomas, detección de app origen y envío `mw-open-gpx` al WebView), `InfoPlist.strings` (8 idiomas), `PrivacyInfo.xcprivacy` (`CA92.1` + sin tracking), `MainViewController.swift` (registro de `MoonWalkerNativePlugin`), `MoonWalkerTorchIntent.swift` (Atajos / Toque trasero / Botón de Acción), `MoonWalkerNativePlugin.swift` (4 giros ~90° en 1,2 s en primer plano), `Package.swift` (`.iOS(.v16)` + `CapgoNativePurchases`), `ExportOptions.plist`, pipeline firmado opcional en `.github/workflows/build-mobile.yml`, ocultación de barra/widgets Android en iOS, enlace a Privacidad + EULA de Apple en Paywall e icono `1024×1024` RGB sin transparencia.
+- **Pendiente (requiere cuenta Apple Developer / Xcode):** inscripción, certificados, alta de productos IAP, subida de capturas y **Share Extension + App Group (`group.com.alvarvaillo.moonwalker`)** para recibir enlaces/texto de rutas (paridad completa con `ACTION_SEND text/plain` de Android desde Wikiloc, Komoot, Strava, AllTrails, Apple Maps, Google Maps, etc.).
 
 ---
 
@@ -91,5 +91,6 @@ Al ejecutar el workflow `Build MoonWalker Mobile` con `platform: ios` (o `both`)
   1. Compra, cancelación y **Restaurar compras** (`moonwalker_pro_annual` y `moonwalker_pro_lifetime`).
   2. Rechazo del permiso GPS (la app sigue operando con búsqueda manual).
   3. Atajo **Toque trasero / Botón de Acción** → `Linterna MoonWalker` con pantalla bloqueada.
-  4. Abrir un fichero `.gpx` desde Archivos / Wikiloc con *"Abrir en MoonWalker"*.
+  4. Abrir un fichero `.gpx` desde Archivos / Wikiloc / Komoot / Gaia GPS / WhatsApp con *"Copiar a MoonWalker"* o *"Abrir en MoonWalker"* y verificar que queda guardado en **Mis rutas .GPX guardadas** con fecha, hora y origen (y que un `.xml` que no sea GPX muestra alerta limpia).
   5. Confirmar en Ajustes que no aparecen controles de Android (barra persistente / widgets Android).
+  6. *(Tras añadir Share Extension en Xcode)* Probar compartir enlace de ruta desde Wikiloc / Komoot / Strava / Apple Maps.

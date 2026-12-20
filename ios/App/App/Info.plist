@@ -74,6 +74,8 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.topografix.gpx</string>
+				<string>org.topografix.gpx</string>
+				<string>public.xml</string>
 			</array>
 		</dict>
 	</array>
@@ -97,6 +99,9 @@
 				<key>public.mime-type</key>
 				<array>
 					<string>application/gpx+xml</string>
+					<string>application/gpx</string>
+					<string>application/x-gpx+xml</string>
+					<string>text/gpx</string>
 				</array>
 			</dict>
 		</dict>

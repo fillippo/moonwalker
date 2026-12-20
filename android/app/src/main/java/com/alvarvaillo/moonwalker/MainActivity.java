@@ -1,5 +1,6 @@
 package com.alvarvaillo.moonwalker;
 
+import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -13,6 +14,7 @@ import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -42,8 +44,9 @@ public class MainActivity extends BridgeActivity {
         setupAndroidBackNavigation();
         dispatchRedModeIfRequested(getIntent());
         dispatchActivityRadarIfRequested(getIntent());
-        dispatchIncomingGpxIfPresent(getIntent());
-        dispatchIncomingSharedTextIfPresent(getIntent());
+        if (!dispatchIncomingGpxIfPresent(getIntent())) {
+            dispatchIncomingSharedTextIfPresent(getIntent());
+        }
     }
 
     @Override
@@ -154,8 +157,9 @@ public class MainActivity extends BridgeActivity {
         activeInstance = new WeakReference<>(this);
         dispatchRedModeIfRequested(intent);
         dispatchActivityRadarIfRequested(intent);
-        dispatchIncomingGpxIfPresent(intent);
-        dispatchIncomingSharedTextIfPresent(intent);
+        if (!dispatchIncomingGpxIfPresent(intent)) {
+            dispatchIncomingSharedTextIfPresent(intent);
+        }
     }
 
     @Override
@@ -306,8 +310,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void dispatchIncomingGpxIfPresent(Intent intent) {
-        if (intent == null) return;
+    private boolean dispatchIncomingGpxIfPresent(Intent intent) {
+        if (intent == null) return false;
         String action = intent.getAction();
         Uri uri = null;
         if (Intent.ACTION_VIEW.equals(action)) {
@@ -322,16 +326,25 @@ public class MainActivity extends BridgeActivity {
             } else {
                 uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             }
+            if (uri == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
+                ClipData.Item item = intent.getClipData().getItemAt(0);
+                if (item != null) {
+                    uri = item.getUri();
+                }
+            }
             if (uri != null) {
                 intent.removeExtra(Intent.EXTRA_STREAM);
+                intent.setClipData(null);
             }
         }
-        if (uri == null) return;
+        if (uri == null) return false;
         String scheme = uri.getScheme();
-        if (!"content".equalsIgnoreCase(scheme) && !"file".equalsIgnoreCase(scheme)) return;
+        if (!"content".equalsIgnoreCase(scheme) && !"file".equalsIgnoreCase(scheme)) return false;
 
         final Uri gpxUri = uri;
         final String fileName = resolveDisplayName(gpxUri);
+        final String sourceApp = resolveReferrerAppLabel();
+        final long receivedAtUtcMs = System.currentTimeMillis();
         new Thread(() -> {
             try (InputStream is = getContentResolver().openInputStream(gpxUri)) {
                 if (is == null) return;
@@ -341,19 +354,30 @@ public class MainActivity extends BridgeActivity {
                 int total = 0;
                 while ((read = is.read(buf)) != -1) {
                     total += read;
-                    if (total > MAX_GPX_BYTES) return;
+                    if (total > MAX_GPX_BYTES) {
+                        showGpxToast(localizedGpxTooLargeMessage());
+                        return;
+                    }
                     bos.write(buf, 0, read);
                 }
                 byte[] xmlBytes = bos.toByteArray();
-                String preview = new String(xmlBytes, 0, Math.min(xmlBytes.length, 4096), StandardCharsets.UTF_8)
-                    .toLowerCase();
-                if (!preview.contains("<gpx")) return;
+                String preview = new String(xmlBytes, 0, Math.min(xmlBytes.length, 8192), StandardCharsets.UTF_8)
+                    .replace("\uFEFF", "")
+                    .toLowerCase(Locale.ROOT);
+                if (!preview.contains("<gpx")) {
+                    showGpxToast(localizedGpxOnlyMessage());
+                    return;
+                }
 
                 String nameB64 = Base64.encodeToString(
                     fileName.getBytes(StandardCharsets.UTF_8),
                     Base64.NO_WRAP
                 );
                 String xmlB64 = Base64.encodeToString(xmlBytes, Base64.NO_WRAP);
+                String sourceB64 = Base64.encodeToString(
+                    sourceApp.getBytes(StandardCharsets.UTF_8),
+                    Base64.NO_WRAP
+                );
 
                 String js =
                     "(function(){"
@@ -361,7 +385,8 @@ public class MainActivity extends BridgeActivity {
                         + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
                         + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
                         + "return new TextDecoder('utf-8').decode(a);};"
-                        + "var p={name:dec('" + nameB64 + "'),xml:dec('" + xmlB64 + "')};"
+                        + "var p={name:dec('" + nameB64 + "'),xml:dec('" + xmlB64 + "'),"
+                        + "sourceApp:dec('" + sourceB64 + "'),receivedAtUtcMs:" + receivedAtUtcMs + "};"
                         + "window.__mwPendingGpx=p;"
                         + "window.dispatchEvent(new CustomEvent('mw-open-gpx',{detail:p}));"
                         + "}catch(e){}"
@@ -373,9 +398,85 @@ public class MainActivity extends BridgeActivity {
                     }
                 }, 650L);
             } catch (Exception ignored) {
-                // Ignorar ficheros inaccesibles o inválidos
+                showGpxToast(localizedGpxOnlyMessage());
             }
         }).start();
+        return true;
+    }
+
+    private String resolveReferrerAppLabel() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                Uri ref = getReferrer();
+                if (ref != null && "android-app".equalsIgnoreCase(ref.getScheme())) {
+                    String pkg = ref.getHost();
+                    if (pkg != null) {
+                        String lower = pkg.toLowerCase(Locale.ROOT);
+                        if (lower.contains("wikiloc")) return "Wikiloc";
+                        if (lower.contains("komoot")) return "Komoot";
+                        if (lower.contains("strava")) return "Strava";
+                        if (lower.contains("alltrails")) return "AllTrails";
+                        if (lower.contains("gaia")) return "Gaia GPS";
+                        if (lower.contains("outdooractive")) return "Outdooractive";
+                        if (lower.contains("gurumaps") || lower.contains("guru_maps")) return "Guru Maps";
+                        if (lower.contains("footpath")) return "Footpath";
+                        if (lower.contains("orux")) return "OruxMaps";
+                        if (lower.contains("osmand")) return "OsmAnd";
+                        if (lower.contains("garmin")) return "Garmin";
+                        if (lower.contains("suunto")) return "Suunto";
+                        if (lower.contains("polar")) return "Polar";
+                        if (lower.contains("coros")) return "COROS";
+                        if (lower.contains("twonav")) return "TwoNav";
+                        if (lower.contains("alpinequest")) return "AlpineQuest";
+                        if (lower.contains("whatsapp")) return "WhatsApp";
+                        if (lower.contains("telegram")) return "Telegram";
+                        if (lower.contains("signal")) return "Signal";
+                        if (lower.contains("google.android.gm")) return "Gmail";
+                        if (lower.contains("outlook")) return "Outlook";
+                        if (lower.contains("google.android.apps.docs")) return "Google Drive";
+                        if (lower.contains("xplore")) return "X-plore";
+                        if (lower.contains("files") || lower.contains("documentsui")) return "Archivos";
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fallback
+        }
+        return "";
+    }
+
+    private void showGpxToast(final String message) {
+        runOnUiThread(() -> {
+            try {
+                Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {
+                // ignore
+            }
+        });
+    }
+
+    private String localizedGpxOnlyMessage() {
+        String lang = Locale.getDefault().getLanguage().toLowerCase(Locale.ROOT);
+        if ("es".equals(lang)) return "MoonWalker solo admite archivos de ruta .gpx o enlaces de ruta.";
+        if ("ca".equals(lang)) return "MoonWalker només admet fitxers de ruta .gpx o enllaços de ruta.";
+        if ("fr".equals(lang)) return "MoonWalker accepte uniquement les fichiers .gpx ou les liens d'itinéraire.";
+        if ("de".equals(lang)) return "MoonWalker unterstützt nur .gpx-Dateien oder Routenlinks.";
+        if ("nb".equals(lang) || "no".equals(lang)) return "MoonWalker støtter kun .gpx-filer eller rutelenker.";
+        if ("zh".equals(lang)) return "MoonWalker 仅支持 .gpx 路线文件或路线链接。";
+        if ("ja".equals(lang)) return "MoonWalker は .gpx ファイルまたはルートリンクのみ対応しています。";
+        return "MoonWalker only supports .gpx route files or route links.";
+    }
+
+    private String localizedGpxTooLargeMessage() {
+        String lang = Locale.getDefault().getLanguage().toLowerCase(Locale.ROOT);
+        if ("es".equals(lang)) return "El archivo .gpx supera el límite de 4 MB.";
+        if ("ca".equals(lang)) return "El fitxer .gpx supera el límit de 4 MB.";
+        if ("fr".equals(lang)) return "Le fichier .gpx dépasse la limite de 4 Mo.";
+        if ("de".equals(lang)) return "Die .gpx-Datei überschreitet das Limit von 4 MB.";
+        if ("nb".equals(lang) || "no".equals(lang)) return ".gpx-filen overskrider grensen på 4 MB.";
+        if ("zh".equals(lang)) return ".gpx 文件超过 4 MB 限制。";
+        if ("ja".equals(lang)) return ".gpx ファイルが 4 MB の上限を超えています。";
+        return "The .gpx file exceeds the 4 MB limit.";
     }
 
     private void dispatchIncomingSharedTextIfPresent(Intent intent) {
