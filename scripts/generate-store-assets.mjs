@@ -119,17 +119,19 @@ const SLIDES = {
       badge: 'EFEMÉRIDES Y AGENDA 2 AÑOS (.ICS)',
       title: 'Eclipses, superlunas y lluvia de estrellas',
       subtitle: 'Buscador plurianual 100% offline con ficha detallada y agenda .ics de 2 años (Pro)',
-      tabIndex: 3,
+      tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
     },
     {
       file: '04_route_gpx_planner.png',
-      badge: 'WIKILOC · KOMOOT · .GPX · CALENDARIO',
-      title: 'Comparte tu ruta y clava la noche',
-      subtitle: 'Modo Ruta vinculada sin .gpx, doble aviso en calendario y perfil de elevación',
-      tabIndex: 1,
+      badge: 'WIKILOC · KOMOOT · .GPX · BIBLIOTECA LOCAL',
+      title: 'Comparte tu ruta .gpx y guárdala offline',
+      subtitle: 'Sin carpetas: recibe .gpx con fecha y origen, detecta idas y vueltas y analiza la noche',
+      tabIndex: 0,
+      openAction: 'planner_modal',
+      plannerScrollY: 790,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
@@ -141,7 +143,7 @@ const SLIDES = {
       badge: 'MOONWALKER PRO · CALENDARIO Y RADAR',
       title: 'Encuentra la próxima Noche Mágica',
       subtitle: '3 días gratis · Calendario mensual completo y Radar de fines de semana en Pro',
-      tabIndex: 2,
+      tabIndex: 1,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
@@ -183,7 +185,7 @@ const SLIDES = {
       baseItems: [
         'Puntuación 0–100 + luz natural y guía de frontal',
         'Luna hiperrealista con nubes, cirros, niebla y lluvia',
-        'Simulador 48h, pronóstico 3 días y rutas .gpx hoy',
+        'Simulador 48h, pronóstico 3 días y rutas .gpx guardadas',
         'Modo actividad en vivo, avisos solares y GPS WhatsApp',
         '1.ª efeméride astronómica + 15 min/día Rojo OLED',
       ],
@@ -192,7 +194,7 @@ const SLIDES = {
       proAlt: 'o 11,99 € pago único vitalicio',
       proTag: 'Desbloqueo total',
       proItems: [
-        'Informe por tramos + análisis de bosque y pendientes (.gpx)',
+        'Bosque, pendientes y limpieza de idas/vueltas (.gpx)',
         'Eclipses, superlunas y meteoros + agenda 2 años (.ics)',
         'Relieve real 30m, 7 días + simulador arco 5 días',
         'Rojo OLED ilimitado + linterna giro con Volumen +/−',
@@ -703,7 +705,7 @@ const FOLDABLE_SLIDES = {
       title: 'Toda tu noche de un vistazo en pantalla desplegada',
       subtitle: 'Luna hiperrealista, Simulador 24h con sensación térmica, Brújula 3D y 4 métricas sin scroll',
       tabIndex: 0,
-      scrollY: 284,
+      scrollY: 408,
       nightVision: false,
       proPreview: true,
       frameUrl: FULL_MOON_URL,
@@ -765,16 +767,17 @@ const FOLDABLE_SLIDES = {
       aspect: '1:1',
       width: 1440,
       height: 1440,
-      badge: 'WIKILOC · KOMOOT · .GPX · INFORME 3 TRAMOS',
-      title: 'Planifica tu ruta y clava la ventana óptima',
-      subtitle: 'Ruta vinculada, duración 30 min–8 h, evolución por tercios y agenda',
-      tabIndex: 1,
+      badge: 'WIKILOC · KOMOOT · .GPX · BIBLIOTECA LOCAL',
+      title: 'Comparte tu ruta .gpx y guárdala offline',
+      subtitle: 'Copia local con fecha, origen, guía rápida y detección/limpieza de idas y vueltas',
+      tabIndex: 0,
+      openAction: 'planner_modal',
+      plannerScrollY: 720,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
       frameUrl: LINKED_ROUTE_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
-      openAction: 'none',
     },
     {
       file: 'FOLDABLE_06_1x1_calendar_magic_radar.png',
@@ -784,7 +787,7 @@ const FOLDABLE_SLIDES = {
       badge: 'CALENDARIO MENSUAL · RADAR NOCHE MÁGICA',
       title: 'Encuentra la próxima Noche Mágica del mes',
       subtitle: 'Miniaturas lunares realistas con clima y filtro de fines de semana',
-      tabIndex: 2,
+      tabIndex: 1,
       forecastViewMode: 'month',
       scrollY: 0,
       nightVision: false,
@@ -801,7 +804,7 @@ const FOLDABLE_SLIDES = {
       badge: 'PANTALLA PLEGADA (10:16) · EFEMÉRIDES 10 AÑOS',
       title: 'Eclipses, superlunas y meteoros al instante',
       subtitle: 'Buscador plurianual 100% offline con ficha detallada y agenda .ics de 2 años',
-      tabIndex: 3,
+      tabIndex: 2,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
@@ -1258,7 +1261,7 @@ function buildSlideHtml(lang, slide) {
           }
         ],
         selectedLocationId: 'montseny',
-        plannedDurationMinutes: ${slide.tabIndex === 1 ? 180 : 'null'},
+        plannedDurationMinutes: ${slide.openAction === 'planner_modal' ? 180 : 'null'},
         settings: {
           temperatureUnit: 'C',
           windUnit: 'kmh',
@@ -1292,6 +1295,43 @@ function buildSlideHtml(lang, slide) {
           hourly: ${seedHourlyJson}
         })
       );
+      localStorage.setItem(
+        'moonwalker_saved_gpx_v1',
+        JSON.stringify([
+          {
+            id: 'seed_gpx_1',
+            name: 'Matagalls Nocturna',
+            fileName: 'Matagalls_Nocturna-Wikiloc.gpx',
+            sourceApp: 'Wikiloc',
+            receivedAtUtcMs: 1798140600000,
+            distanceKm: 11.4,
+            elevationGainM: 620,
+            estimatedDurationMinutes: 180,
+            startLat: 41.766,
+            startLon: 2.383,
+            centerLat: 41.808,
+            centerLon: 2.382,
+            xml: '<gpx version="1.1"><trk><name>Matagalls Nocturna</name><trkseg><trkpt lat="41.766" lon="2.383"><ele>1120</ele></trkpt><trkpt lat="41.808" lon="2.382"><ele>1697</ele></trkpt></trkseg></trk></gpx>',
+            detectedSpurCount: 1,
+            detectedSpurMeters: 320
+          },
+          {
+            id: 'seed_gpx_2',
+            name: "Castell d'en Boix (la Serra)",
+            fileName: 'Castell_d-en_Boix_la_Serra-.gpx',
+            sourceApp: 'Komoot',
+            receivedAtUtcMs: 1798057200000,
+            distanceKm: 8.6,
+            elevationGainM: 295,
+            estimatedDurationMinutes: 150,
+            startLat: 41.874,
+            startLon: 2.287,
+            centerLat: 41.878,
+            centerLon: 2.295,
+            xml: '<gpx version="1.1"><trk><name>Castell d\\x27en Boix</name><trkseg><trkpt lat="41.874" lon="2.287"><ele>620</ele></trkpt><trkpt lat="41.878" lon="2.295"><ele>740</ele></trkpt></trkseg></trk></gpx>'
+          }
+        ])
+      );
 
       const frame = document.getElementById('appFrame');
       frame.onload = function () {
@@ -1315,7 +1355,20 @@ function buildSlideHtml(lang, slide) {
               navBtns[${slide.tabIndex}].click();
             }
             const applyScroll = () => {
-              if (${slide.scrollY} > 0) {
+              const action = '${slide.openAction || 'none'}';
+              if (action === 'planner_modal') {
+                const gpxBtn = doc.querySelector('button[title$="· .gpx"]');
+                if (gpxBtn) gpxBtn.click();
+                setTimeout(() => {
+                  const scrollers = doc.querySelectorAll('div');
+                  for (const el of scrollers) {
+                    const st = win.getComputedStyle(el);
+                    if (st.overflowY === 'auto' && el.scrollHeight > el.clientHeight + 120) {
+                      el.scrollTop = ${slide.plannerScrollY || 0};
+                    }
+                  }
+                }, 260);
+              } else if (${slide.scrollY} > 0) {
                 win.scrollTo({ top: ${slide.scrollY}, behavior: 'instant' });
               } else if (${slide.scrollY} === 0) {
                 win.scrollTo({ top: 0, behavior: 'instant' });
@@ -1596,7 +1649,7 @@ function buildFoldableSlideHtml(lang, slide) {
           }
         ],
         selectedLocationId: 'montseny',
-        plannedDurationMinutes: ${slide.tabIndex === 1 ? 180 : 'null'},
+        plannedDurationMinutes: ${slide.openAction === 'planner_modal' ? 180 : 'null'},
         settings: {
           temperatureUnit: 'C',
           windUnit: 'kmh',
@@ -1628,6 +1681,43 @@ function buildFoldableSlideHtml(lang, slide) {
           fetchedAtUtcMs: now - 120000,
           hourly: ${seedHourlyJson}
         })
+      );
+      localStorage.setItem(
+        'moonwalker_saved_gpx_v1',
+        JSON.stringify([
+          {
+            id: 'seed_gpx_1',
+            name: 'Matagalls Nocturna',
+            fileName: 'Matagalls_Nocturna-Wikiloc.gpx',
+            sourceApp: 'Wikiloc',
+            receivedAtUtcMs: 1798140600000,
+            distanceKm: 11.4,
+            elevationGainM: 620,
+            estimatedDurationMinutes: 180,
+            startLat: 41.766,
+            startLon: 2.383,
+            centerLat: 41.808,
+            centerLon: 2.382,
+            xml: '<gpx version="1.1"><trk><name>Matagalls Nocturna</name><trkseg><trkpt lat="41.766" lon="2.383"><ele>1120</ele></trkpt><trkpt lat="41.808" lon="2.382"><ele>1697</ele></trkpt></trkseg></trk></gpx>',
+            detectedSpurCount: 1,
+            detectedSpurMeters: 320
+          },
+          {
+            id: 'seed_gpx_2',
+            name: "Castell d'en Boix (la Serra)",
+            fileName: 'Castell_d-en_Boix_la_Serra-.gpx',
+            sourceApp: 'Komoot',
+            receivedAtUtcMs: 1798057200000,
+            distanceKm: 8.6,
+            elevationGainM: 295,
+            estimatedDurationMinutes: 150,
+            startLat: 41.874,
+            startLon: 2.287,
+            centerLat: 41.878,
+            centerLon: 2.295,
+            xml: '<gpx version="1.1"><trk><name>Castell d\\x27en Boix</name><trkseg><trkpt lat="41.874" lon="2.287"><ele>620</ele></trkpt><trkpt lat="41.878" lon="2.295"><ele>740</ele></trkpt></trkseg></trk></gpx>'
+          }
+        ])
       );
 
       const frame = document.getElementById('appFrame');
@@ -1671,6 +1761,18 @@ function buildFoldableSlideHtml(lang, slide) {
             } else if (action === 'score_zoom') {
               const btns = doc.querySelectorAll('[data-tour="moon-score"] button');
               if (btns[1]) btns[1].click();
+            } else if (action === 'planner_modal') {
+              const gpxBtn = doc.querySelector('button[title$="· .gpx"]');
+              if (gpxBtn) gpxBtn.click();
+              setTimeout(() => {
+                const scrollers = doc.querySelectorAll('div');
+                for (const el of scrollers) {
+                  const st = win.getComputedStyle(el);
+                  if (st.overflowY === 'auto' && el.scrollHeight > el.clientHeight + 120) {
+                    el.scrollTop = ${slide.plannerScrollY || 0};
+                  }
+                }
+              }, 350);
             } else {
               setTimeout(applyScroll, 350);
               setTimeout(applyScroll, 1100);
