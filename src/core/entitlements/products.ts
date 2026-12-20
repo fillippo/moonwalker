@@ -23,9 +23,11 @@ export const BASIC_LIMITS = {
   COMPASS_3D_SESSIONS_PER_DAY: 1,
   COMPASS_3D_SESSION_SECONDS: 5 * 60,
   /** Máximo de ubicaciones guardadas simultáneamente en plan Básico */
-  MAX_SAVED_LOCATIONS: 1,
-  /** Noches gratuitas en pronóstico (Hoy + 2 días siguientes = 3 días) */
+  MAX_SAVED_LOCATIONS: 2,
+  /** Noches gratuitas con pronóstico meteorológico completo (Hoy + 2 días = 3 días) */
   FORECAST_FREE_DAYS: 3,
+  /** Primeras efemérides visibles gratuitamente en el buscador celeste */
+  FREE_EPHEMERIDES_COUNT: 2,
   /** 3 minutos diarios gratuitos en la pestaña Calendario Mensual (plan Básico) */
   MONTH_TAB_SECONDS_PER_DAY: 3 * 60,
 } as const;

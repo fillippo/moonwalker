@@ -185,9 +185,9 @@ const SLIDES = {
       baseItems: [
         'Puntuación 0–100 + luz natural y guía de frontal',
         'Luna hiperrealista con nubes, cirros, niebla y lluvia',
-        'Simulador 48h, pronóstico 3 días y rutas .gpx guardadas',
+        'Scroll libre, 3 días clima y rutas .gpx guardadas',
         'Modo actividad en vivo, avisos solares y GPS WhatsApp',
-        '1.ª efeméride astronómica + 15 min/día Rojo OLED',
+        '2 efemérides + 2 lugares + 15 min/día Rojo OLED',
       ],
       proHeading: 'MOONWALKER PRO',
       proPrice: '3,99 €/año',

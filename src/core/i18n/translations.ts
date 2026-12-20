@@ -608,7 +608,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Planifica tu duración exacta (30 min – 8h) y envíala a Inicio con MoonWalker Pro.',
       lockedForecastHint: 'Noches 3 a 7 disponibles en MoonWalker Pro',
       lockedCalendarHint: 'Planifica cualquier noche del mes con MoonWalker Pro.',
-      lockedFavoritesHint: 'En plan Básico puedes cambiar tu ubicación activa libremente. Guarda y compara varios lugares con Pro.',
+      lockedFavoritesHint: 'En plan Básico puedes guardar hasta 2 ubicaciones. Guarda y compara lugares ilimitados con Pro.',
     },
   },
 
@@ -917,7 +917,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Planifica la teva durada exacta (30 min – 8h) i envia-la a l’Inici amb MoonWalker Pro.',
       lockedForecastHint: 'Nits 3 a 7 disponibles a MoonWalker Pro',
       lockedCalendarHint: 'Planifica qualsevol nit del mes amb MoonWalker Pro.',
-      lockedFavoritesHint: 'Al pla Bàsic pots canviar la ubicació activa lliurement. Desa i compara diversos llocs amb Pro.',
+      lockedFavoritesHint: 'Al pla Bàsic pots desar fins a 2 ubicacions. Desa i compara llocs il·limitats amb Pro.',
     },
   },
 
@@ -1226,7 +1226,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Plan your exact duration (30 min – 8h) and sync it to Home with MoonWalker Pro.',
       lockedForecastHint: 'Nights 3 to 7 available in MoonWalker Pro',
       lockedCalendarHint: 'Plan any night of the month with MoonWalker Pro.',
-      lockedFavoritesHint: 'Basic lets you switch your active location freely. Save & compare multiple places with Pro.',
+      lockedFavoritesHint: 'Basic lets you save up to 2 locations. Save & compare unlimited places with Pro.',
     },
   },
 
@@ -1535,7 +1535,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Choisissez votre durée exacte (30 min – 8h) avec MoonWalker Pro.',
       lockedForecastHint: 'Nuits 3 à 7 disponibles avec MoonWalker Pro',
       lockedCalendarHint: 'Planifiez n’importe quelle nuit du mois avec MoonWalker Pro.',
-      lockedFavoritesHint: 'En Basique, changez votre lieu actif librement. Comparez plusieurs lieux avec Pro.',
+      lockedFavoritesHint: 'En Basique, enregistrez jusqu’à 2 lieux. Lieux illimités et comparatif avec Pro.',
     },
   },
 
@@ -1844,7 +1844,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Wähle deine exakte Dauer (30 Min. – 8 Std.) mit MoonWalker Pro.',
       lockedForecastHint: 'Nächte 3 bis 7 verfügbar in MoonWalker Pro',
       lockedCalendarHint: 'Plane jede Nacht des Monats mit MoonWalker Pro.',
-      lockedFavoritesHint: 'Im Basis-Tarif kannst du deinen aktiven Ort frei wechseln. Vergleiche mehrere Orte mit Pro.',
+      lockedFavoritesHint: 'Im Basis-Tarif speicherst du bis zu 2 Orte. Unbegrenzte Orte & Vergleich mit Pro.',
     },
   },
 
@@ -2153,7 +2153,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'Velg nøyaktig turvarighet (30 min – 8t) med MoonWalker Pro.',
       lockedForecastHint: 'Netter 3 til 7 tilgjengelig i MoonWalker Pro',
       lockedCalendarHint: 'Planlegg hvilken som helst natt i måneden med MoonWalker Pro.',
-      lockedFavoritesHint: 'I Basis kan du bytte aktivt sted fritt. Sammenlign flere steder med Pro.',
+      lockedFavoritesHint: 'I Basis kan du lagre opptil 2 steder. Ubegrenset antall steder og sammenligning med Pro.',
     },
   },
 
@@ -2462,7 +2462,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: '使用 MoonWalker Pro 按 30 分钟–8 小时定制最佳出发时段。',
       lockedForecastHint: '第 3–7 晚预报在 MoonWalker Pro 中可用',
       lockedCalendarHint: '使用 MoonWalker Pro 规划整月任意夜晚。',
-      lockedFavoritesHint: '基础版可自由切换当前地点；升级 Pro 收藏并对比多个地点。',
+      lockedFavoritesHint: '基础版可保存最多 2 个地点；升级 Pro 解锁无限地点与实时对比。',
     },
   },
 
@@ -2771,7 +2771,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
       lockedPlannerHint: 'MoonWalker Proで30分〜8時間の最適出発枠を自在に計画。',
       lockedForecastHint: '3〜7日目の予報は MoonWalker Pro で解放',
       lockedCalendarHint: 'MoonWalker Proで今月のベストな月夜を見つけましょう。',
-      lockedFavoritesHint: '無料版でも現在地は自由に変更可。複数スポット比較はProで。',
+      lockedFavoritesHint: '無料版は最大2地点まで保存可能。無制限の地点比較はProで解放されます。',
     },
   },
 };

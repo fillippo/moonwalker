@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, ChevronRight, Crown, Info, Lock, Search, Share2, Sparkles, Sun, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
-import { useEntitlementsStore } from '@/core/entitlements';
+import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
@@ -255,7 +255,10 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
 
-  const lockedCount = !isPro && results.length > 1 ? results.length - 1 : 0;
+  const lockedCount =
+    !isPro && results.length > BASIC_LIMITS.FREE_EPHEMERIDES_COUNT
+      ? results.length - BASIC_LIMITS.FREE_EPHEMERIDES_COUNT
+      : 0;
 
   return (
     <div
@@ -469,7 +472,7 @@ export const EphemeridesScreen: React.FC<EphemeridesScreenProps> = ({ location }
       ) : (
         <div className="mw-fold-2col">
           {results.map((hit, idx) => {
-            const isLocked = !isPro && idx > 0;
+            const isLocked = !isPro && idx >= BASIC_LIMITS.FREE_EPHEMERIDES_COUNT;
             const accent = nightVision ? 'var(--mw-gold)' : hit.color;
 
             if (isLocked) {

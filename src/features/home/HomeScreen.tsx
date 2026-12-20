@@ -113,7 +113,10 @@ import {
   computeSignedAngleDelta,
   useDeviceCompass,
 } from '@/core/utils/useDeviceCompass';
-import { interpolateWeatherAt } from '@/core/utils/weatherInterpolator';
+import {
+  createAstronomicalReferenceWeather,
+  interpolateWeatherAt,
+} from '@/core/utils/weatherInterpolator';
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
   AzimuthCompass,
@@ -215,7 +218,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [logFeedback, setLogFeedback] = useState(false);
-  const lastArcPaywallPromptRef = useRef<number>(0);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
@@ -272,15 +274,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       settings.twilightThresholdDeg,
     );
 
-    const raw = series.map((moon) => {
-      const { weather } = interpolateWeatherAt(weatherResult.hourly, moon.timestampUtcMs);
+    const rawSeries = series.map((moon) => {
+      const dayOffset = getCalendarDayOffsetFromToday(moon.timestampUtcMs, liveNowUtcMs);
+      const isProWeatherGated = !isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
+      const weather = isProWeatherGated
+        ? createAstronomicalReferenceWeather(moon.timestampUtcMs)
+        : interpolateWeatherAt(weatherResult.hourly, moon.timestampUtcMs).weather;
       return calculateMoonWalkingScore(moon, weather, {
         twilightThresholdDeg: settings.twilightThresholdDeg,
       });
     });
 
-    if (effectiveTerrainMode === 'flat') return raw;
-    return applyTerrainCorrection(raw, effectiveTerrainMode, horizonProfile).evaluations;
+    if (effectiveTerrainMode === 'flat') return rawSeries;
+    return applyTerrainCorrection(rawSeries, effectiveTerrainMode, horizonProfile).evaluations;
   }, [
     forecast.bounds.startUtcMs,
     forecast.bounds.endUtcMs,
@@ -292,6 +298,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     horizonProfile,
     lang,
     weatherResult.hourly,
+    isPro,
+    liveNowUtcMs,
   ]);
 
   const defaultViewStart = pastBufferSteps;
@@ -704,37 +712,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     maxViewStart,
   ]);
 
-  // En plan Básico, permitir explorar sin temporizador ni cortes todo el horizonte gratuito de 3 días (Hoy + 2 días);
-  // solo hace tope elegante y ofrece MoonWalker Pro si el usuario intenta arrastrar hacia los días 4-5.
-  const freeMaxViewStart = useMemo(() => {
-    if (isPro || extendedEvaluations.length === 0) return maxViewStart;
-    let allowed = defaultViewStart;
-    for (let s = defaultViewStart; s <= maxViewStart; s += 1) {
-      const rightEdgeIdx = Math.min(extendedEvaluations.length - 1, s + VISIBLE_STEPS);
-      const edgeOffset = getCalendarDayOffsetFromToday(
-        extendedEvaluations[rightEdgeIdx].timestampUtcMs,
-        liveNowUtcMs,
-      );
-      if (edgeOffset < BASIC_LIMITS.FORECAST_FREE_DAYS) {
-        allowed = s;
-      } else {
-        break;
-      }
-    }
-    return Math.max(defaultViewStart, allowed);
-  }, [isPro, extendedEvaluations, maxViewStart, defaultViewStart, liveNowUtcMs]);
-
-  // Al hacer scroll horizontal en el gráfico, adaptar el rango del slider y mantener el cursor dentro de la ventana visible
+  // Scroll 100% libre e indefinido en todo el arco disponible (sin frenos ni pop-up automático al arrastrar).
+  // En plan Básico, los días >= FORECAST_FREE_DAYS muestran astronomía real offline + aviso discreto opcional.
   const handlePanViewStart = (nextStart: number) => {
-    let clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
-    if (!isPro && clampedStart > freeMaxViewStart) {
-      clampedStart = freeMaxViewStart;
-      const now = Date.now();
-      if (now - lastArcPaywallPromptRef.current > 900) {
-        lastArcPaywallPromptRef.current = now;
-        openPaywall('arc_72h');
-      }
-    }
+    const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
     setViewStartIndex(clampedStart);
     setSelectedIndex((prev) => {
       const clampedSel = Math.max(clampedStart, Math.min(clampedStart + VISIBLE_STEPS, prev));
@@ -3383,6 +3364,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               {t.home.simulatorTitle}
             </span>
+            {!isPro &&
+              getCalendarDayOffsetFromToday(current.timestampUtcMs, liveNowUtcMs) >=
+                BASIC_LIMITS.FORECAST_FREE_DAYS && (
+                <button
+                  type="button"
+                  onClick={() => openPaywall('forecast_7d')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    flexShrink: 0,
+                    padding: '2px 7px',
+                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    lineHeight: 1.2,
+                    color: 'var(--mw-gold)',
+                    background: 'var(--mw-gold-soft)',
+                    border: '1px solid var(--mw-border-hero)',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Crown size={9} style={{ flexShrink: 0 }} />
+                  <span>{v12.proWeather7dPill}</span>
+                </button>
+              )}
             {activeWindowEphemeris && (
               <button
                 type="button"

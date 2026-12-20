@@ -12,7 +12,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react';
-import { useEntitlementsStore } from '@/core/entitlements';
+import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getDeviceCurrentLocation } from '@/core/native/moonWalkerNative';
 import {
@@ -219,7 +219,7 @@ export const FavoritesScreen: React.FC = () => {
   }, [query]);
 
   const handleAddOrReplaceLocation = (loc: SavedLocation, stayInFavorites = false) => {
-    if (isPro) {
+    if (isPro || savedLocations.length < BASIC_LIMITS.MAX_SAVED_LOCATIONS) {
       addLocation(loc, true);
     } else {
       replaceActiveLocation(loc);
@@ -484,7 +484,8 @@ export const FavoritesScreen: React.FC = () => {
                 ? ephemeralRouteLocation && isSamePlace(ephemeralRouteLocation, location)
                 : !ephemeralRouteLocation && location.id === selectedLocationId,
             );
-            const isLocked = !isPro && !isUnsaved && !isSelected;
+            const isLocked =
+              !isPro && !isUnsaved && !isSelected && idx >= BASIC_LIMITS.MAX_SAVED_LOCATIONS;
             const isBestSaved = isPro && !isUnsaved && score === bestSavedScore && bestSavedScore > 0;
             const opt = forecast?.optimalWindow;
 
@@ -654,7 +655,7 @@ export const FavoritesScreen: React.FC = () => {
                       </button>
                     )}
 
-                    {!isUnsaved && isPro && savedLocations.length > 1 && (
+                    {!isUnsaved && savedLocations.length > 1 && (
                       <button
                         type="button"
                         aria-label={`Eliminar ${location.name}`}

@@ -95,7 +95,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrastra el gráfico para viajar en el tiempo',
         body: 'Desliza horizontalmente el propio gráfico del simulador para avanzar o retroceder días y ver los cambios con (+1), (+2)… Toca «Inicio Ventana» o «Ahora» para volver al instante.',
-        proHint: 'Básico: 3 días gratis · Pro: arco de 5 días + seguimiento En Vivo',
+        proHint: 'Básico: scroll libre + clima 3d · Pro: clima completo 7d y En Vivo',
       },
       {
         title: 'Brújula 3D, condiciones y flechas ↑/↓',
@@ -110,12 +110,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Pestaña Efemérides · Buscador celeste',
         body: 'Busca los próximos eclipses solares y lunares locales, superlunas, meteoros o solsticios. Toca cualquier efeméride para leer su ficha explicativa, agendarla, compartirla o saltar a su simulación exacta.',
-        proHint: 'Básico muestra el 1.er resultado · Pro desbloquea la lista completa',
+        proHint: 'Básico muestra los 2 primeros resultados · Pro desbloquea la lista completa',
       },
       {
         title: 'Pestaña Lugares · Comparativa en vivo',
         body: 'Guarda tus rutas, montes o miradores favoritos y compara al instante qué ubicación tiene hoy la mejor puntuación lunar.',
-        proHint: 'Pro: ubicaciones guardadas ilimitadas',
+        proHint: 'Básico: hasta 2 lugares · Pro: ubicaciones guardadas ilimitadas',
       },
       {
         title: 'Ajustes y ¡ya dominas MoonWalker!',
@@ -175,7 +175,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrossega el gràfic per moure el temps',
         body: "Llisca horitzontalment el gràfic del simulador per avançar o retrocedir dies i veure el canvi amb (+1), (+2)… Toca «Inici Finestra» o «Ara» per tornar-hi a l'instant.",
-        proHint: 'Bàsic: 3 dies gratis · Pro: arc de 5 dies + seguiment En Viu',
+        proHint: 'Bàsic: scroll lliure + temps 3d · Pro: temps complet 7d i En Viu',
       },
       {
         title: 'Brúixola 3D, condicions i fletxes ↑/↓',
@@ -190,12 +190,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Pestanya Efemèrides · Cercador celeste',
         body: "Cerca els pròxims eclipsis solars i lunars locals, superllunes, meteors o solsticis. Toca qualsevol efemèride per llegir-ne la fitxa explicativa, agendar-la, compartir-la o saltar a la simulació exacta.",
-        proHint: 'Bàsic mostra el 1r resultat · Pro desbloqueja tota la llista',
+        proHint: 'Bàsic mostra els 2 primers resultats · Pro desbloqueja tota la llista',
       },
       {
         title: 'Pestanya Llocs · Comparativa en viu',
         body: "Desa les teves rutes o miradors favorits i compara a l'instant quin lloc té avui la millor puntuació lunar.",
-        proHint: 'Pro: ubicacions desades il·limitades',
+        proHint: 'Bàsic: fins a 2 llocs · Pro: ubicacions desades il·limitades',
       },
       {
         title: 'Ajustos i ja domines MoonWalker!',
@@ -255,7 +255,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Drag the Chart to Shift Days',
         body: 'Swipe the simulator graph horizontally to move forward or back across days—other dates show (+1), (+2)… Tap "Window Start" or "Now" to jump back anytime.',
-        proHint: 'Basic: 3 free days · Pro: 5-day arc + continuous Live tracking',
+        proHint: 'Basic: unlimited scroll + 3d weather · Pro: full 7d weather & Live',
       },
       {
         title: '3D Compass, Conditions & Draggable ↑/↓',
@@ -270,12 +270,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Events Tab · Ephemerides Finder',
         body: 'Search upcoming local solar & lunar eclipses, supermoons, meteor showers, or solstices. Tap any event for its explainer sheet, then schedule, share, or jump straight to its live simulation.',
-        proHint: 'Basic unlocks the 1st result · Pro unlocks the full list',
+        proHint: 'Basic unlocks the first 2 results · Pro unlocks the full list',
       },
       {
         title: 'Places Tab · Live Comparison',
         body: 'Save your favorite trails or viewpoints and compare at a glance which spot has the highest Moon Score tonight.',
-        proHint: 'Pro: unlimited saved locations',
+        proHint: 'Basic: up to 2 places · Pro: unlimited saved locations',
       },
       {
         title: 'Settings & You’ve Mastered It!',
@@ -335,7 +335,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Faites glisser le graphique sur plusieurs jours',
         body: "Glissez le graphique horizontalement pour avancer ou reculer dans le temps : les autres jours affichent (+1), (+2)… Touchez « Début fenêtre » ou « Maintenant » pour revenir.",
-        proHint: 'Basique : 3 jours gratuits · Pro : arc 5 jours + suivi En Direct',
+        proHint: 'Basique : défilement libre + météo 3j · Pro : météo 7j et En Direct',
       },
       {
         title: 'Boussole 3D, conseils et barre ↑/↓',
@@ -350,12 +350,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Onglet Éphém. · Recherche céleste',
         body: "Trouvez les prochaines éclipses solaires et lunaires locales, super lunes, météores ou solstices. Touchez un événement pour lire sa fiche, l’agender, le partager ou lancer sa simulation.",
-        proHint: 'Basique affiche le 1er résultat · Pro débloque toute la liste',
+        proHint: 'Basique affiche les 2 premiers résultats · Pro débloque toute la liste',
       },
       {
         title: 'Onglet Lieux · Comparateur en direct',
         body: "Enregistrez vos sentiers ou sommets favoris et comparez immédiatement quel lieu offre la meilleure note lunaire ce soir.",
-        proHint: 'Pro : lieux enregistrés illimités',
+        proHint: 'Basique : jusqu’à 2 lieux · Pro : lieux enregistrés illimités',
       },
       {
         title: 'Réglages et vous maîtrisez tout !',
@@ -415,7 +415,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Ziehe die Kurve über mehrere Tage',
         body: 'Wische das Diagramm seitlich, um Tage vor- oder zurückzuschieben – andere Tage zeigen (+1), (+2)… Mit „Fensterstart“ oder „Jetzt“ springst du sofort zurück.',
-        proHint: 'Basis: 3 Tage gratis · Pro: 5-Tage-Kurve + Live-Modus',
+        proHint: 'Basis: freies Scrollen + 3T-Wetter · Pro: volles 7T-Wetter & Live',
       },
       {
         title: '3D-Kompass, Tipps & verschiebbare ↑/↓',
@@ -430,12 +430,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Tab Events · Ephemeriden-Suche',
         body: 'Suche lokale Sonnen- & Mondfinsternisse, Supermonde, Meteore oder Sonnenwenden. Tippe auf ein Event für die Erklärung, zum Planen, Teilen oder direkten Simulieren.',
-        proHint: 'Basis zeigt den 1. Treffer · Pro schaltet alle Ergebnisse frei',
+        proHint: 'Basis zeigt die ersten 2 Treffer · Pro schaltet alle Ergebnisse frei',
       },
       {
         title: 'Tab Orte · Live-Vergleich',
         body: 'Speichere deine Lieblingsgipfel oder Aussichtspunkte und vergleiche sofort, wo heute die beste Mond-Wertung herrscht.',
-        proHint: 'Pro: unbegrenzte gespeicherte Orte',
+        proHint: 'Basis: bis zu 2 Orte · Pro: unbegrenzte gespeicherte Orte',
       },
       {
         title: 'Einstellungen & schon fertig!',
@@ -495,7 +495,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Dra grafen for å flytte i tid',
         body: 'Sveip grafen sideveis for å utforske flere dager fremover – andre dager viser (+1), (+2)… Trykk «Vindustart» eller «Nå» for å hoppe rett tilbake.',
-        proHint: 'Basis: 3 gratis dager · Pro: 5-dagers bue + Direkte-modus',
+        proHint: 'Basis: fri rulling + 3d vær · Pro: fullt 7d vær og Direkte',
       },
       {
         title: '3D-kompass, råd og flyttbare ↑/↓',
@@ -510,12 +510,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Himmel-fane · Efemeridesøk',
         body: 'Søk etter lokale sol- og måneformørkelser, supermåner, meteorsvermer eller solverv. Trykk på en hendelse for forklaring, kalender, deling eller direkte simulering.',
-        proHint: 'Basis viser 1. treff · Pro åpner hele listen',
+        proHint: 'Basis viser de 2 første treffene · Pro åpner hele listen',
       },
       {
         title: 'Steder-fane · Direkte sammenligning',
         body: 'Lagre favorittstier og utsiktspunkter og se med ett blikk hvilket sted som har høyest månepoeng i kveld.',
-        proHint: 'Pro: ubegrenset antall lagrede steder',
+        proHint: 'Basis: opptil 2 steder · Pro: ubegrenset antall lagrede steder',
       },
       {
         title: 'Innstillinger – du kan alt nå!',
@@ -575,7 +575,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '左右拖动曲线穿越多天',
         body: '横向拖动模拟器曲线可前后切换日期，非今天日期会显示 (+1)、(+2)… 点击“窗口起点”或“当前”可随时一键返回。',
-        proHint: '基础版免费看 3 天 · Pro：5 天滑动弧线 + 实时追踪',
+        proHint: '基础版：自由滑动 + 3天天气 · Pro：完整7天天气与实时追踪',
       },
       {
         title: '3D 罗盘、建议与可拖动 ↑/↓',
@@ -590,12 +590,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '天象标签 · 快捷检索',
         body: '查询本地可见的日食、月食、超级月亮、流星雨或节气；点击任意天象可阅读科普详情，并一键日程提醒、分享或跳转模拟。',
-        proHint: '基础版显示第 1 条结果 · Pro 解锁完整列表',
+        proHint: '基础版显示前 2 条结果 · Pro 解锁完整列表',
       },
       {
         title: '地点标签 · 实时对比',
         body: '收藏常去的山路或观景点，一眼对比今晚哪里拥有最高月光评分。',
-        proHint: 'Pro：无限收藏地点',
+        proHint: '基础版：最多 2 个地点 · Pro：无限收藏地点',
       },
       {
         title: '设置与轻松上手！',
@@ -655,7 +655,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'グラフを横にドラッグして日付移動',
         body: 'シミュレーターのグラフ自体を横へドラッグすると前後の日へ移動でき、(+1)・(+2) で日差を表示します。「最適開始」や「現在」で即戻れます。',
-        proHint: '基本プラン3日間無料 · Pro：5日間軌道＋ライブ追従',
+        proHint: '基本プラン：自由スクロール＋3日天気 · Pro：7日天気＋ライブ追従',
       },
       {
         title: '3Dコンパス・装備目安・移動できる ↑/↓',
@@ -670,12 +670,12 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '天象タブ · 天文イベント検索',
         body: '現在地で見られる日食・月食・スーパームーン・流星群・至点/分点を検索。各イベントをタップすると解説カードが開き、予定登録・共有・再現へ進めます。',
-        proHint: '基本プランは最初の1件を表示 · Proで全結果を解放',
+        proHint: '基本プランは最初の2件を表示 · Proで全結果を解放',
       },
       {
         title: '場所タブ · リアルタイム比較',
         body: 'お気に入りの山道や展望地を保存し、今夜もっともスコアが高い場所を一目で比較できます。',
-        proHint: 'Pro：保存地点を無制限登録',
+        proHint: '基本プラン：最大2地点 · Pro：保存地点を無制限登録',
       },
       {
         title: '設定とマスター完了！',

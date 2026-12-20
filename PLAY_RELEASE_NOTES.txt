@@ -1,36 +1,42 @@
 <es-ES>
-- Física de precipitación cerca de 0 °C (aguanieve con icono propio, nieve y lluvia helada) y previsión horaria progresiva.
-- Miniatura lunar y simulador más estables (cero saltos en el tour) con textos de plan Básico/Pro actualizados.
-- Linterna por gesto mejorada: 4 giros rápidos de muñeca (~90° en 1,2 s) con protección antipocket y anti-caída real.
-- Modo Pro: hasta 3 días de histórico hacia atrás acumulado localmente (radio de 15 km).
+- Nueva barra de 5 pestañas, duración en Ventana Óptima y modal Ruta .gpx.
+- Compartir archivo .gpx desde Wikiloc, Komoot, Strava y otras apps con biblioteca local (fecha, hora y origen).
+- Detección de idas/vueltas erróneas en .gpx (< 1 km) y limpieza configurable en Pro.
+- Efemérides en el simulador con zoom al pulsar la burbuja.
+- Plan Básico más generoso: scroll libre en simulador, 2 efemérides y 2 lugares guardados.
 </es-ES>
 <ca>
-- Física de precipitació prop de 0 °C (aiguaneu amb icona pròpia, neu i pluja gelada) i previsió horària progressiva.
-- Miniatura lunar i simulador més estables (sense salts al tour) amb textos del pla Bàsic/Pro actualitzats.
-- Llanterna per gest millorada: 4 girs ràpids de canell (~90° en 1,2 s) amb protecció antibutxaca i anticaiguda real.
-- Mode Pro: fins a 3 dies d'històric cap enrere acumulat localment (radi de 15 km).
+- Nova barra de 5 pestanyes, durada a Finestra Òptima i modal Ruta .gpx.
+- Compartir fitxer .gpx des de Wikiloc, Komoot, Strava i altres apps amb biblioteca local (data, hora i origen).
+- Detecció d'anades/tornades errònies en .gpx (< 1 km) i neteja configurable a Pro.
+- Efemèrides al simulador amb zoom en prémer la bombolla.
+- Pla Bàsic més generós: scroll lliure al simulador, 2 efemèrides i 2 llocs desats.
 </ca>
 <de-DE>
-- Niederschlagsphysik nahe 0 °C (Schneeregen mit eigenem Icon, Schnee, Gefrierregen) & weichere 6h-Prognose.
-- Stabileres Layout ohne Sprünge in Tour & Simulator sowie aktualisierte Basis-/Pro-Hinweise.
-- Verbesserte Taschenlampen-Geste: 4 schnelle Handgelenkdrehungen (~90° in 1,2 s) mit Taschen- & Fallschutz.
-- Pro: bis zu 3 Tage lokaler Rückblick (15 km Umkreis).
+- Neue 5-Tab-Leiste, Dauer im Optimale-Fenster und .gpx-Modal.
+- .gpx direkt aus Wikiloc, Komoot, Strava & Co. teilen inkl. lokaler Bibliothek (Datum, Uhrzeit, Quelle).
+- Erkennung von Irrwegen im .gpx (< 1 km) und konfigurierbare Bereinigung in Pro.
+- Himmelsereignisse im Simulator mit Zoom beim Tippen.
+- Großzügigerer Basis-Plan: freies Scrollen im Simulator, 2 Ereignisse und 2 Orte.
 </de-DE>
 <en-GB>
-- Near-0 °C precipitation physics (custom sleet icon, snow & freezing rain) and smoother progressive 6h forecasts.
-- Zero-jump Moon card & Simulator layout during the tour, plus updated Basic/Pro copy across all 8 languages.
-- Upgraded flashlight gesture: 4 quick wrist turns (~90° in 1.2 s) with pocket & real freefall protection.
-- Pro: scroll up to 3 days back using locally accumulated weather history (15 km radius).
+- Cleaner 5-tab navigation, duration slider in Optimal Window and .gpx modal.
+- Share .gpx files directly from Wikiloc, Komoot, Strava and more with a local library (date, time & source).
+- Backtrack detection in .gpx (< 1 km) with configurable cleanup in Pro.
+- Ephemeris markers on the simulator with tap-to-zoom details.
+- More generous Basic plan: free simulator scroll, 2 ephemerides & 2 saved places.
 </en-GB>
 <en-US>
-- Near-0 °C precipitation physics (custom sleet icon, snow & freezing rain) and smoother progressive 6h forecasts.
-- Zero-jump Moon card & Simulator layout during the tour, plus updated Basic/Pro copy across all 8 languages.
-- Upgraded flashlight gesture: 4 quick wrist turns (~90° in 1.2 s) with pocket & real freefall protection.
-- Pro: scroll up to 3 days back using locally accumulated weather history (15 km radius).
+- Cleaner 5-tab navigation, duration slider in Optimal Window and .gpx modal.
+- Share .gpx files directly from Wikiloc, Komoot, Strava and more with a local library (date, time & source).
+- Backtrack detection in .gpx (< 1 km) with configurable cleanup in Pro.
+- Ephemeris markers on the simulator with tap-to-zoom details.
+- More generous Basic plan: free simulator scroll, 2 ephemerides & 2 saved places.
 </en-US>
 <fr-FR>
-- Physique des précipitations vers 0 °C (neige fondue avec icône dédiée, neige, pluie verglaçante) et prévision 6 h progressive.
-- Mise en page stable sans sauts dans le tour et le simulateur, textes Basique/Pro mis à jour.
-- Geste lampe amélioré : 4 rotations rapides (~90° en 1,2 s) avec protection poche et chute réelle.
-- Pro : jusqu'à 3 jours d'historique local (rayon 15 km).
+- Barre à 5 onglets, durée dans Fenêtre Optimale et modale .gpx.
+- Partage direct .gpx depuis Wikiloc, Komoot, Strava, etc. avec bibliothèque locale (date, heure et source).
+- Détection d'allers-retours erronés dans les .gpx (< 1 km) et nettoyage configurable en Pro.
+- Éphémérides sur le simulateur avec zoom au clic.
+- Plan Basique plus généreux : défilement libre, 2 éphémérides et 2 lieux.
 </fr-FR>
