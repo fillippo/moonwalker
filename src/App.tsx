@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { CalendarDays, Footprints, MapPin, Moon, Settings, Sparkles, type LucideIcon } from 'lucide-react';
+import { CalendarDays, MapPin, Moon, Settings, Sparkles, X, type LucideIcon } from 'lucide-react';
 import {
   initializeBilling,
   syncExistingPurchases,
@@ -103,11 +103,10 @@ let tourAutoPromptedThisSession = false;
 
 const NAV_ITEMS: ReadonlyArray<{
   id: AppTab;
-  key: 'home' | 'planner' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
+  key: 'home' | 'forecast' | 'ephemerides' | 'favorites' | 'settings';
   Icon: LucideIcon;
 }> = [
   { id: 'home', key: 'home', Icon: Moon },
-  { id: 'planner', key: 'planner', Icon: Footprints },
   { id: 'forecast', key: 'forecast', Icon: CalendarDays },
   { id: 'ephemerides', key: 'ephemerides', Icon: Sparkles },
   { id: 'favorites', key: 'favorites', Icon: MapPin },
@@ -118,6 +117,8 @@ export const App: React.FC = () => {
   const { lang, t, v12 } = useI18n();
   const onboardingCompleted = useMoonWalkerStore((s) => s.onboardingCompleted);
   const activeTab = useMoonWalkerStore((s) => s.activeTab);
+  const plannerModalOpen = useMoonWalkerStore((s) => s.plannerModalOpen);
+  const closePlannerModal = useMoonWalkerStore((s) => s.closePlannerModal);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
   const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
@@ -513,6 +514,10 @@ export const App: React.FC = () => {
       }
       if (calendarModalOpen) {
         setCalendarModalOpen(false);
+        return true;
+      }
+      if (mw.plannerModalOpen) {
+        mw.closePlannerModal();
         return true;
       }
       if (mw.activeTab !== 'home') {
@@ -1334,13 +1339,6 @@ export const App: React.FC = () => {
             onRequestStartActivity={handleRequestStartActivity}
           />
         )}
-        {activeTab === 'planner' && (
-          <PlannerScreen
-            location={location}
-            forecast={forecast}
-            onOpenCalendarModal={handleOpenCalendarModal}
-          />
-        )}
         {activeTab === 'forecast' && (
           <ForecastScreen location={location} weatherResult={weatherResult} />
         )}
@@ -1391,6 +1389,83 @@ export const App: React.FC = () => {
 
       {/* Modal global de suscripción / compra única MoonWalker Pro */}
       <ProPaywallModal />
+
+      {/* Modal de herramientas de Ruta / GPX (informe 3 tercios, bosque/pendientes y GPS de seguridad) */}
+      {plannerModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.nav.planner}
+          onClick={closePlannerModal}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 82,
+            background: nightVision ? 'rgba(0, 0, 0, 0.94)' : 'rgba(3, 8, 22, 0.86)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '580px',
+              height: '100%',
+              margin: '0 auto',
+              background: 'var(--mw-bg)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px 6px',
+                borderBottom: '1px solid var(--mw-border)',
+                flexShrink: 0,
+              }}
+            >
+              <span className="mw-display" style={{ fontSize: '15.5px', fontWeight: 700 }}>
+                {t.nav.planner} · .GPX
+              </span>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={closePlannerModal}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px 14px 28px' }}>
+              <PlannerScreen
+                location={location}
+                forecast={forecast}
+                onOpenCalendarModal={handleOpenCalendarModal}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tour interactivo multiidioma de bienvenida */}
       <WelcomeTourOverlay />

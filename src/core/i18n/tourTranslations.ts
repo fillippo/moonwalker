@@ -29,9 +29,8 @@ export interface TourStrings {
   /** Botón dinámico en tarjeta Ventana Óptima (Bloque 0) */
   readonly cardToOptimal: string;
   readonly cardToNow: string;
-  /** Exactamente 13 pasos optimizados (Acto 1: Inicio 1-8 · Acto 2: Pestañas 9-13) */
+  /** Exactamente 12 pasos optimizados (Acto 1: Inicio 1-8 · Acto 2: Pestañas 9-12) */
   readonly steps: readonly [
-    TourStepCopy,
     TourStepCopy,
     TourStepCopy,
     TourStepCopy,
@@ -102,11 +101,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         title: 'Brújula 3D, condiciones y flechas ↑/↓',
         body: 'La brújula 3D indica dirección y altura de la Luna. Debajo tienes el resumen con equipo recomendado, 4 métricas ampliables y la barra lateral ↑/↓ (que puedes arrastrar arriba/abajo para no tapar texto).',
         proHint: 'Pro: brújula 3D e inclinómetro sin límite diario',
-      },
-      {
-        title: 'Pestaña Ruta · Planificador e informe',
-        body: 'Elige la duración de tu salida (30 min a 8 h) y calcula su mejor franja. Comparte cualquier ruta desde Wikiloc o Komoot (o importa un .gpx): capturamos su duración y puedes generar un informe evolutivo por tramos.',
-        proHint: 'Pro: duraciones 30 min–8 h + informe evolutivo por tramos',
       },
       {
         title: 'Pestaña 7d / Mes · Calendario y Eventos',
@@ -189,11 +183,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: brúixola 3D i inclinòmetre sense límit diari',
       },
       {
-        title: 'Pestanya Ruta · Planificador i informe',
-        body: "Tria la durada de la sortida (30 min a 8 h) i recalcula la millor franja. Comparteix una ruta des de Wikiloc o Komoot (o importa un .gpx): en capturem la durada i pots generar un informe evolutiu per trams.",
-        proHint: 'Pro: durades 30 min–8 h + informe evolutiu per trams',
-      },
-      {
         title: 'Pestanya 7d / Mes · Calendari i Esdeveniments',
         body: "Consulta 3 dies gratis a la setmana i prova 3 min/dia el calendari mensual (incloent-hi navegar entre mesos) amb percentatges, miniatures i esdeveniments destacats (eclipsis, meteors, superllunes) amb zoom.",
         proHint: 'Pro: 7 dies complets, calendari il·limitat i salt a qualsevol data',
@@ -272,11 +261,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         title: '3D Compass, Conditions & Draggable ↑/↓',
         body: 'Point toward where and how high the Moon will be. Below: practical gear tips, 4 zoomable metrics, and the ↑/↓ side rail (drag it up or down anytime so it never blocks text).',
         proHint: 'Pro: unlimited live 3D compass & inclinometer',
-      },
-      {
-        title: 'Route Tab · Planner & Report',
-        body: 'Pick your outing duration (30 min–8 h) to find the best window. Share any route from Wikiloc or Komoot (or import a .gpx): we capture its duration and let you build a segment-by-segment forecast report.',
-        proHint: 'Pro: custom durations 30 min–8 h + segment report',
       },
       {
         title: '7d / Month Tab · Calendar & Events',
@@ -359,11 +343,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro : boussole 3D et inclinomètre illimités',
       },
       {
-        title: 'Onglet Sortie · Planificateur & rapport',
-        body: "Choisissez la durée (30 min–8 h) pour recalculer le meilleur créneau. Partagez une trace depuis Wikiloc ou Komoot (ou importez un .gpx) : la durée est détectée avec rapport par tronçons.",
-        proHint: 'Pro : durées 30 min–8 h + rapport évolutif par tronçons',
-      },
-      {
         title: 'Onglet 7j / Mois · Calendrier & Événements',
         body: "Profitez de 3 jours gratuits sur la semaine et de 3 min/jour sur le calendrier mensuel (navigation entre mois incluse) avec miniatures lunaires, pourcentages et événements célestes zoomables.",
         proHint: 'Pro : prévisions 7 jours, calendrier illimité et accès à toute date',
@@ -442,11 +421,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         title: '3D-Kompass, Tipps & verschiebbare ↑/↓',
         body: 'Zeigt Richtung und Höhe des Mondes. Darunter: Ausrüstungstipps, 4 zoombare Kennzahlen und die ↑/↓-Leiste (frei nach oben/unten verschiebbar, damit nichts verdeckt wird).',
         proHint: 'Pro: unbegrenzter 3D-Kompass & Neigungsmesser',
-      },
-      {
-        title: 'Tab Route · Planer & Bericht',
-        body: 'Wähle deine Dauer (30 Min.–8 Std.) für das beste Zeitfenster. Teile jede Tour aus Wikiloc oder Komoot (oder importiere .gpx): wir übernehmen die Dauer und erstellen einen Abschnittsbericht.',
-        proHint: 'Pro: Dauer 30 Min.–8 Std. + Abschnittsbericht',
       },
       {
         title: 'Tab 7T / Monat · Kalender & Events',
@@ -529,11 +503,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro: ubegrenset 3D-kompass og helningsmåler',
       },
       {
-        title: 'Rute-fane · Planlegger og rapport',
-        body: 'Velg varighet (30 min–8 t) for beste tidsvindu. Del ruter fra Wikiloc eller Komoot (eller importer .gpx): vi fanger varigheten og lager etapperapport.',
-        proHint: 'Pro: varighet 30 min–8 t + etapperapport',
-      },
-      {
         title: '7d / Måned · Kalender og hendelser',
         body: 'Se 3 gratis dager i ukevisningen pluss 3 min/dag forhåndsvisning av månedskalenderen (inkl. månedsbytte) med måneminiatyrer, prosenter og hendelser med zoom.',
         proHint: 'Pro: full 7-dagersprognose, ubegrenset kalender og valg av alle datoer',
@@ -614,11 +583,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         proHint: 'Pro：无限次 3D 罗盘与倾角仪',
       },
       {
-        title: '路线标签 · 规划与分段报告',
-        body: '设定出行时长（30 分钟–8 小时）重算最佳窗口；从 Wikiloc 或 Komoot 分享路线（或导入 .gpx）会自动识别时长并支持生成分段天象报告。',
-        proHint: 'Pro：30 分钟–8 小时自定义时长 + 分段报告',
-      },
-      {
         title: '7天 / 月 · 日历与天象',
         body: '周视图免费看 3 天；月历每天免费体验 3 分钟（含切换月份），可浏览整月月相缩略图、百分比及可放大天象事件（月食、流星雨、超级月亮）。',
         proHint: 'Pro：完整 7 天预报、无限月历并可点击任意日期模拟',
@@ -697,11 +661,6 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
         title: '3Dコンパス・装備目安・移動できる ↑/↓',
         body: '月の方位と仰角を案内。下に装備アドバイス、拡大可能な4指標、上下にドラッグして文字を避けられる ↑/↓ ボタンがあります。',
         proHint: 'Pro：3Dコンパス＆傾斜計を無制限利用',
-      },
-      {
-        title: 'ルートタブ · 計画と区間レポート',
-        body: '行動時間（30分〜8時間）に合わせて最適時間帯を算出。WikilocやKomootから共有（または.gpx取込）すると所要時間を自動反映し区間レポートも作成できます。',
-        proHint: 'Pro：30分〜8時間のカスタム時間＋区間レポート',
       },
       {
         title: '7日 / 月タブ · カレンダーと天文イベント',

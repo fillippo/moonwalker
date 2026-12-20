@@ -23,6 +23,26 @@ export interface GpxSlopeSummary {
   readonly steepDescentThirdIndex: 0 | 1 | 2 | null;
 }
 
+export interface GpxBacktrackInfo {
+  /** Número de retrocesos / idas y vueltas detectados */
+  readonly detectedSpurCount: number;
+  /** Metros totales en esos retrocesos (ida + vuelta) */
+  readonly detectedSpurMeters: number;
+  /** Distancia total original sin limpiar (km) */
+  readonly originalDistanceKm: number;
+  /** true si los retrocesos fueron efectivamente limpiados de los cálculos (Pro) */
+  readonly cleaned: boolean;
+  /** Umbral aplicado (m, solo ida) */
+  readonly thresholdMeters: number;
+}
+
+export interface ParseGpxOptions {
+  /** Distancia máxima (m, solo ida) para recortar retrocesos en modo Pro. 0 = solo detectar. */
+  readonly maxBacktrackCleanupMeters?: number;
+  /** Distancia máxima (m, solo ida) para aviso informativo gratuito (def. 1000 m). */
+  readonly maxBacktrackDetectMeters?: number;
+}
+
 export interface ParsedGpxRoute {
   readonly name: string;
   readonly startLat: number;
@@ -43,6 +63,146 @@ export interface ParsedGpxRoute {
   readonly slopeSummary: GpxSlopeSummary | null;
   /** Duración estimada de marcha nocturna en minutos (redondeada a pasos de 15 min, 30..480) */
   readonly estimatedDurationMinutes: number;
+  /** Detección / limpieza opcional de idas y vueltas erróneas (solo planificación) */
+  readonly backtrackInfo?: GpxBacktrackInfo | null;
+}
+
+interface GpxSpurSpan {
+  readonly startIdx: number;
+  readonly endIdx: number;
+  readonly loopMeters: number;
+  readonly durationMs: number;
+}
+
+function computeOverlapRatio(points: readonly GpxPoint[], startIdx: number, endIdx: number): number {
+  const count = endIdx - startIdx;
+  if (count < 4) return 0;
+  const midIdx = startIdx + Math.floor(count / 2);
+  let nearCount = 0;
+  let totalChecked = 0;
+  const RETURN_MATCH_M = 35;
+
+  for (let r = midIdx + 1; r < endIdx; r += 1) {
+    totalChecked += 1;
+    let minDistM = Infinity;
+    for (let o = startIdx; o <= midIdx; o += 1) {
+      const dM = haversineKm(points[r].lat, points[r].lon, points[o].lat, points[o].lon) * 1000;
+      if (dM < minDistM) {
+        minDistM = dM;
+        if (minDistM <= RETURN_MATCH_M) break;
+      }
+    }
+    if (minDistM <= RETURN_MATCH_M) nearCount += 1;
+  }
+  return totalChecked > 0 ? nearCount / totalChecked : 0;
+}
+
+/**
+ * Detecta tramos de ida y vuelta sobre el mismo sendero (despistes nocturnos o bifurcaciones erróneas)
+ * sin tocar zetas de subida (|Δele| > 15 m), bucles circulares distintos ni rutas > 40 % del track.
+ */
+export function detectBacktrackingSpurs(
+  points: readonly GpxPoint[],
+  maxOneWayMeters: number,
+): GpxSpurSpan[] {
+  if (points.length < 5 || maxOneWayMeters <= 0) return [];
+  const maxLoopM = maxOneWayMeters * 2;
+  const MIN_LOOP_M = 60;
+  const MAX_RETURN_GAP_M = 35;
+  const MAX_ELE_DIFF_M = 15;
+  const MIN_OVERLAP_RATIO = 0.55;
+
+  const cumDistM: number[] = new Array(points.length).fill(0);
+  for (let i = 1; i < points.length; i += 1) {
+    cumDistM[i] =
+      cumDistM[i - 1] +
+      haversineKm(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon) * 1000;
+  }
+  const totalDistM = cumDistM[cumDistM.length - 1];
+  if (totalDistM < 120) return [];
+  const maxAllowedSingleLoopM = Math.min(maxLoopM, totalDistM * 0.4);
+
+  // Proteger el punto más lejano (cima / retorno real en rutas de ida y vuelta)
+  const origin = points[0];
+  let globalMaxDistFromOriginM = 0;
+  const distFromOriginM: number[] = new Array(points.length).fill(0);
+  for (let k = 0; k < points.length; k += 1) {
+    const d = haversineKm(origin.lat, origin.lon, points[k].lat, points[k].lon) * 1000;
+    distFromOriginM[k] = d;
+    if (d > globalMaxDistFromOriginM) globalMaxDistFromOriginM = d;
+  }
+
+  const spans: GpxSpurSpan[] = [];
+  let i = 0;
+  while (i < points.length - 3) {
+    let bestJ = -1;
+    let bestLoopM = 0;
+    const pI = points[i];
+
+    for (let j = i + 3; j < points.length; j += 1) {
+      const loopM = cumDistM[j] - cumDistM[i];
+      if (loopM > maxAllowedSingleLoopM) break;
+      if (loopM < MIN_LOOP_M) continue;
+
+      const pJ = points[j];
+      const gapM = haversineKm(pI.lat, pI.lon, pJ.lat, pJ.lon) * 1000;
+      if (gapM > MAX_RETURN_GAP_M) continue;
+
+      if (pI.ele !== null && pJ.ele !== null && Math.abs(pJ.ele - pI.ele) > MAX_ELE_DIFF_M) {
+        continue;
+      }
+
+      const overlap = computeOverlapRatio(points, i, j);
+      if (overlap >= MIN_OVERLAP_RATIO) {
+        bestJ = j;
+        bestLoopM = loopM;
+      }
+    }
+
+    if (bestJ > i) {
+      // No recortar el giro de cima / punto más alejado de una ruta de ida y vuelta real
+      let spanMaxDistFromOriginM = 0;
+      for (let k = i; k <= bestJ; k += 1) {
+        if (distFromOriginM[k] > spanMaxDistFromOriginM) {
+          spanMaxDistFromOriginM = distFromOriginM[k];
+        }
+      }
+      if (spanMaxDistFromOriginM >= globalMaxDistFromOriginM - 30) {
+        i += 1;
+        continue;
+      }
+
+      const tStart = points[i].timeMs;
+      const tEnd = points[bestJ].timeMs;
+      spans.push({
+        startIdx: i,
+        endIdx: bestJ,
+        loopMeters: bestLoopM,
+        durationMs: tStart !== null && tEnd !== null && tEnd > tStart ? tEnd - tStart : 0,
+      });
+      i = bestJ;
+    } else {
+      i += 1;
+    }
+  }
+  return spans;
+}
+
+function pruneSpurPoints(points: readonly GpxPoint[], spans: readonly GpxSpurSpan[]): GpxPoint[] {
+  if (spans.length === 0) return [...points];
+  const kept: GpxPoint[] = [];
+  let spanIdx = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const active = spans[spanIdx];
+    if (active && i > active.startIdx && i < active.endIdx) {
+      continue;
+    }
+    kept.push(points[i]);
+    if (active && i === active.endIdx) {
+      spanIdx += 1;
+    }
+  }
+  return kept.length >= 2 ? kept : [...points];
 }
 
 interface GpxPoint {
@@ -79,7 +239,11 @@ function decodeXmlEntities(input: string): string {
 /**
  * Parsea el texto XML de un fichero `.gpx` sin requerir DOMParser (funciona igual en navegador, Capacitor y Vitest Node).
  */
-export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedGpxRoute | null {
+export function parseGpxXml(
+  xmlText: string,
+  fallbackName = 'Ruta GPX',
+  options?: ParseGpxOptions,
+): ParsedGpxRoute | null {
   if (!xmlText || !xmlText.includes('<')) return null;
 
   // Extraer nombre de <trk><name> o <rte><name> o <metadata><name>
@@ -126,6 +290,40 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   }
   if (points.length === 0) return null;
 
+  // Distancia original antes de cualquier limpieza opcional de retrocesos
+  let originalDistanceM = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    originalDistanceM += haversineKm(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon) * 1000;
+  }
+
+  const cleanupThresholdM = Math.max(0, Math.round(options?.maxBacktrackCleanupMeters ?? 0));
+  const detectThresholdM = Math.max(
+    cleanupThresholdM,
+    Math.max(100, Math.round(options?.maxBacktrackDetectMeters ?? 1000)),
+  );
+
+  const cleanupSpans =
+    cleanupThresholdM > 0 ? detectBacktrackingSpurs(points, cleanupThresholdM) : [];
+  const shouldClean = cleanupThresholdM > 0 && cleanupSpans.length > 0;
+  const detectedSpans = shouldClean
+    ? cleanupSpans
+    : detectBacktrackingSpurs(points, detectThresholdM);
+  const removedDurationMs = shouldClean
+    ? cleanupSpans.reduce((acc, s) => acc + s.durationMs, 0)
+    : 0;
+
+  const workingPoints = shouldClean ? pruneSpurPoints(points, cleanupSpans) : points;
+  const backtrackInfo: GpxBacktrackInfo | null =
+    detectedSpans.length > 0
+      ? {
+          detectedSpurCount: detectedSpans.length,
+          detectedSpurMeters: Math.round(detectedSpans.reduce((acc, s) => acc + s.loopMeters, 0)),
+          originalDistanceKm: Number((originalDistanceM / 1000).toFixed(2)),
+          cleaned: shouldClean,
+          thresholdMeters: shouldClean ? cleanupThresholdM : detectThresholdM,
+        }
+      : null;
+
   let distanceKm = 0;
   let elevationGainM = 0;
   let elevationLossM = 0;
@@ -135,9 +333,9 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   let sumLon = 0;
   let lastSmoothedEle: number | null = null;
 
-  const cumDistKm: number[] = new Array(points.length).fill(0);
-  for (let i = 0; i < points.length; i += 1) {
-    const p = points[i];
+  const cumDistKm: number[] = new Array(workingPoints.length).fill(0);
+  for (let i = 0; i < workingPoints.length; i += 1) {
+    const p = workingPoints[i];
     sumLat += p.lat;
     sumLon += p.lon;
 
@@ -161,22 +359,25 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     }
 
     if (i > 0) {
-      distanceKm += haversineKm(points[i - 1].lat, points[i - 1].lon, p.lat, p.lon);
+      distanceKm += haversineKm(workingPoints[i - 1].lat, workingPoints[i - 1].lon, p.lat, p.lon);
     }
     cumDistKm[i] = distanceKm;
   }
 
+  // Usar `workingPoints` para muestras de bosque, pendientes y perfil cuando hubo limpieza Pro
+  const activePoints = workingPoints;
+
   // 12 muestras [lat, lon] uniformes por distancia (4 por cada tercio del recorrido)
-  const sampleCount = Math.min(12, points.length);
+  const sampleCount = Math.min(12, activePoints.length);
   const sampledCoords: Array<readonly [number, number]> = [];
   if (sampleCount >= 1) {
     for (let s = 0; s < sampleCount; s += 1) {
       const frac = sampleCount === 1 ? 0.5 : (s + 0.5) / sampleCount;
-      let chosenIdx = Math.min(points.length - 1, Math.floor(frac * points.length));
+      let chosenIdx = Math.min(activePoints.length - 1, Math.floor(frac * activePoints.length));
       if (distanceKm > 0.05) {
         const targetDist = frac * distanceKm;
         let lo = 0;
-        let hi = points.length - 1;
+        let hi = activePoints.length - 1;
         while (lo < hi) {
           const mid = (lo + hi) >> 1;
           if (cumDistKm[mid] < targetDist) lo = mid + 1;
@@ -184,14 +385,14 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
         }
         chosenIdx = lo;
       }
-      const pt = points[chosenIdx];
+      const pt = activePoints[chosenIdx];
       sampledCoords.push([Number(pt.lat.toFixed(4)), Number(pt.lon.toFixed(4))]);
     }
   }
 
   // Derivadas de pendiente locales suavizadas por tercios (ventana ~150 m para eliminar ruido barométrico/GPS)
   let slopeSummary: GpxSlopeSummary | null = null;
-  if (points.length >= 2 && distanceKm >= 0.15 && Number.isFinite(minEle) && Number.isFinite(maxEle)) {
+  if (activePoints.length >= 2 && distanceKm >= 0.15 && Number.isFinite(minEle) && Number.isFinite(maxEle)) {
     const thirdsStats: [
       { maxClimbPercent: number; maxDescentPercent: number; gainM: number; lossM: number },
       { maxClimbPercent: number; maxDescentPercent: number; gainM: number; lossM: number },
@@ -204,14 +405,14 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
 
     const windowKm = Math.max(0.12, Math.min(0.25, distanceKm / 18));
     let prevEleIdx = -1;
-    for (let i = 0; i < points.length; i += 1) {
-      const eleI = points[i].ele;
+    for (let i = 0; i < activePoints.length; i += 1) {
+      const eleI = activePoints[i].ele;
       if (eleI === null) continue;
       const tIdx: 0 | 1 | 2 =
         cumDistKm[i] < distanceKm / 3 ? 0 : cumDistKm[i] < (2 * distanceKm) / 3 ? 1 : 2;
 
       if (prevEleIdx >= 0) {
-        const prevEle = points[prevEleIdx].ele!;
+        const prevEle = activePoints[prevEleIdx].ele!;
         const delta = eleI - prevEle;
         if (delta >= 2) thirdsStats[tIdx].gainM += delta;
         else if (delta <= -2) thirdsStats[tIdx].lossM += Math.abs(delta);
@@ -224,7 +425,7 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
         j -= 1;
       }
       const dKm = cumDistKm[i] - cumDistKm[j];
-      const eleJ = points[j]?.ele;
+      const eleJ = activePoints[j]?.ele;
       if (dKm >= 0.06 && eleJ !== null && eleJ !== undefined) {
         const gradePct = ((eleI - eleJ) / (dKm * 1000)) * 100;
         const clampedGrade = Math.max(-55, Math.min(55, gradePct));
@@ -283,7 +484,7 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   }
 
   // Perfil de elevación muestreado a un máximo de 64 puntos para dibujo fluido en Canvas/SVG
-  const rawElevations = points.map((p) => p.ele).filter((e): e is number => e !== null);
+  const rawElevations = activePoints.map((p) => p.ele).filter((e): e is number => e !== null);
   const elevationProfile: number[] = [];
   if (rawElevations.length >= 2) {
     const maxSamples = 64;
@@ -304,8 +505,8 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   // redondeada a bloques de 15 min; si no, estimar con la regla Naismith nocturna (~3,8 km/h + 500 m+/h).
   let firstTimeMs: number | null = null;
   let lastTimeMs: number | null = null;
-  for (let i = 0; i < points.length; i += 1) {
-    const tMs = points[i].timeMs;
+  for (let i = 0; i < activePoints.length; i += 1) {
+    const tMs = activePoints[i].timeMs;
     if (tMs !== null) {
       if (firstTimeMs === null) firstTimeMs = tMs;
       lastTimeMs = tMs;
@@ -313,7 +514,7 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
   }
   const recordedMinutes =
     firstTimeMs !== null && lastTimeMs !== null && lastTimeMs > firstTimeMs
-      ? (lastTimeMs - firstTimeMs) / 60_000
+      ? Math.max(0, lastTimeMs - firstTimeMs - removedDurationMs) / 60_000
       : null;
 
   const rawHours = distanceKm / 3.8 + elevationGainM / 500;
@@ -323,14 +524,14 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
       : rawHours * 60;
   const rawMinutes = Math.max(30, Math.min(480, Math.round(baseMinutes / 15) * 15));
 
-  const start = points[0];
+  const start = activePoints[0];
   return {
     name,
     startLat: Number(start.lat.toFixed(4)),
     startLon: Number(start.lon.toFixed(4)),
-    centerLat: Number((sumLat / points.length).toFixed(4)),
-    centerLon: Number((sumLon / points.length).toFixed(4)),
-    pointCount: points.length,
+    centerLat: Number((sumLat / activePoints.length).toFixed(4)),
+    centerLon: Number((sumLon / activePoints.length).toFixed(4)),
+    pointCount: activePoints.length,
     distanceKm: Number(distanceKm.toFixed(2)),
     elevationGainM: Math.round(elevationGainM),
     elevationLossM: Math.round(elevationLossM),
@@ -340,5 +541,6 @@ export function parseGpxXml(xmlText: string, fallbackName = 'Ruta GPX'): ParsedG
     sampledCoords,
     slopeSummary,
     estimatedDurationMinutes: rawMinutes,
+    backtrackInfo,
   };
 }

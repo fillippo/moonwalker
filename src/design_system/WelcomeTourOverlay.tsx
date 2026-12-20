@@ -26,7 +26,6 @@ const TOUR_STEPS_META: readonly TourStepMeta[] = [
   { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'slider', demoScrub: true },
   { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'graph-pan', demoPan: true },
   { target: 'compass-block', act: 'home', scrollMode: 'block2', tapVisual: 'none' },
-  { target: 'nav-planner', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-forecast', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-ephemerides', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-favorites', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },

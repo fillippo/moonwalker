@@ -10,7 +10,9 @@ import {
   EyeOff,
   Flashlight,
   Focus,
+  Footprints,
   Globe,
+  HelpCircle,
   Link2,
   Mail,
   Moon,
@@ -30,6 +32,7 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
+import { getGpxBacktrackStrings } from '@/core/i18n/gpxBacktrackStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
@@ -110,10 +113,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
   const [solarSafetyGuideOpen, setSolarSafetyGuideOpen] = useState(false);
   const [activityOptInOpen, setActivityOptInOpen] = useState(false);
+  const [gpxHelpOpen, setGpxHelpOpen] = useState(false);
+  const [gpxCustomInput, setGpxCustomInput] = useState<string>('');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onAndroidBack = (e: Event) => {
+      if (gpxHelpOpen) {
+        e.preventDefault();
+        setGpxHelpOpen(false);
+        return;
+      }
       if (activityOptInOpen) {
         e.preventDefault();
         setActivityOptInOpen(false);
@@ -142,6 +152,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     window.addEventListener('mw-android-back', onAndroidBack);
     return () => window.removeEventListener('mw-android-back', onAndroidBack);
   }, [
+    gpxHelpOpen,
     activityOptInOpen,
     solarSafetyGuideOpen,
     nightGuideOpen,
@@ -149,6 +160,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     connectivityHelpOpen,
   ]);
   const solarSafety = getSolarSafetyStrings(lang);
+  const gpxBt = getGpxBacktrackStrings(lang);
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
@@ -1440,6 +1452,201 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               >
                 {v21.optInAccept}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Limpieza de retrocesos .GPX (aviso <1 km gratis · limpieza configurable Pro) */}
+      <GlassCard padding="md">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+            <Footprints size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+            <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {gpxBt.cardTitle}
+            </span>
+            {!isPro && <ProBadge compact />}
+          </div>
+          <button
+            type="button"
+            onClick={() => setGpxHelpOpen(true)}
+            aria-label={gpxBt.helpBtnAria}
+            style={{
+              width: '26px',
+              height: '26px',
+              borderRadius: '9999px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-gold)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <HelpCircle size={14} />
+          </button>
+        </div>
+
+        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
+          {gpxBt.cardDesc}
+        </p>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {([0, 150, 300, 500, 1000] as const).map((preset) => {
+            const currentVal = isPro ? (settings.gpxBacktrackCleanupMeters ?? 0) : 0;
+            const active = currentVal === preset;
+            const label =
+              preset === 0 ? gpxBt.offLabel : preset >= 1000 ? `${preset / 1000} km` : `${preset} m`;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  if (preset > 0 && !isPro) {
+                    openPaywall('planner');
+                    return;
+                  }
+                  updateSettings({ gpxBacktrackCleanupMeters: preset });
+                  setGpxCustomInput(preset > 0 ? String(preset) : '');
+                }}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '9999px',
+                  border: active ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '11.5px',
+                  fontWeight: active ? 700 : 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '9px' }}>
+          <span style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', whiteSpace: 'nowrap' }}>
+            {gpxBt.customLabel}
+          </span>
+          <input
+            type="number"
+            min={50}
+            max={5000}
+            step={50}
+            value={
+              gpxCustomInput !== ''
+                ? gpxCustomInput
+                : isPro && (settings.gpxBacktrackCleanupMeters ?? 0) > 0
+                  ? String(settings.gpxBacktrackCleanupMeters)
+                  : ''
+            }
+            placeholder={gpxBt.customPlaceholder}
+            onFocus={() => {
+              if (!isPro) openPaywall('planner');
+            }}
+            onChange={(e) => {
+              if (!isPro) {
+                openPaywall('planner');
+                return;
+              }
+              const raw = e.target.value;
+              setGpxCustomInput(raw);
+              const parsed = Number.parseInt(raw, 10);
+              if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 5000) {
+                updateSettings({ gpxBacktrackCleanupMeters: parsed });
+              }
+            }}
+            style={{
+              width: '100px',
+              padding: '4px 8px',
+              borderRadius: '9px',
+              border: '1px solid var(--mw-border)',
+              background: 'var(--mw-surface-subtle)',
+              color: 'var(--mw-text-primary)',
+              fontSize: '12px',
+            }}
+          />
+          {!isPro && <Crown size={12} color="var(--mw-gold)" />}
+        </div>
+
+        {isPro && (settings.gpxBacktrackCleanupMeters ?? 0) > 500 && (
+          <div style={{ fontSize: '10.5px', color: '#fbbf24', marginTop: '7px', lineHeight: 1.35 }}>
+            {gpxBt.highThresholdWarning}
+          </div>
+        )}
+      </GlassCard>
+
+      {gpxHelpOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={gpxBt.helpTitle}
+          onClick={() => setGpxHelpOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 96,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            background: nightVision ? 'rgba(0,0,0,0.92)' : 'rgba(3,8,22,0.82)',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              borderRadius: '20px',
+              padding: '18px',
+              background: nightVision ? '#0B0102' : 'var(--mw-surface-solid, #0F172A)',
+              border: '1px solid var(--mw-border-hero)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span className="mw-display" style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--mw-gold)' }}>
+                {gpxBt.helpTitle}
+              </span>
+              <button
+                type="button"
+                onClick={() => setGpxHelpOpen(false)}
+                aria-label="Cerrar"
+                style={{
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  borderRadius: '9999px',
+                  width: '28px',
+                  height: '28px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ padding: '10px', borderRadius: '12px', border: '1px solid var(--mw-border)', background: 'var(--mw-surface-subtle)' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '3px' }}>{gpxBt.helpBasicLabel}</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>{gpxBt.helpBasicText}</div>
+            </div>
+            <div style={{ padding: '10px', borderRadius: '12px', border: '1px solid var(--mw-border-hero)', background: 'var(--mw-gold-soft)' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--mw-gold)', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Crown size={12} />
+                <span>{gpxBt.helpProLabel}</span>
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-primary)', lineHeight: 1.4 }}>{gpxBt.helpProText}</div>
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', lineHeight: 1.4 }}>
+              {gpxBt.helpSafetyText}
             </div>
           </div>
         </div>

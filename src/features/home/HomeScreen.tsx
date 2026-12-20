@@ -13,6 +13,7 @@ import {
   Eye,
   FileText,
   Focus,
+  Footprints,
   GripHorizontal,
   HelpCircle,
   MapPin,
@@ -178,6 +179,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const openDateInSimulator = useMoonWalkerStore((s) => s.openDateInSimulator);
   const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
+  const openPlannerModal = useMoonWalkerStore((s) => s.openPlannerModal);
   const startWelcomeTour = useMoonWalkerStore((s) => s.startWelcomeTour);
   const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
   const toggleHomeBlockCollapsed = useMoonWalkerStore((s) => s.toggleHomeBlockCollapsed);
@@ -2441,6 +2443,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span>{logFeedback ? v12.loggedOk : v12.logWalkBtn}</span>
               </button>
               )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPlannerModal();
+                }}
+                title={`${t.nav.planner} · .gpx`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Footprints size={11} color="var(--mw-gold)" />
+                <span>{t.nav.planner} .gpx</span>
+              </button>
             </div>
 
             {!simpleOptimal && effectiveTerrainMode !== 'flat' && (
@@ -2463,6 +2490,109 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
             )}
           </div>
+
+          {!simpleOptimal && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                marginTop: '8px',
+                paddingTop: '8px',
+                borderTop: '1px solid var(--mw-border)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '5px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-text-secondary)' }}>
+                  {t.planner.howLong}
+                </span>
+                <span className="mw-tabular" style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--mw-gold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {!isPro && <Crown size={10} />}
+                  {isPro && plannedDurationMinutes !== null
+                    ? formatDurationMinutes(plannedDurationMinutes)
+                    : 'Auto'}
+                </span>
+              </div>
+
+              <input
+                type="range"
+                className="mw-slider"
+                min={30}
+                max={480}
+                step={15}
+                value={Math.max(
+                  30,
+                  Math.min(
+                    480,
+                    Math.round((isPro && plannedDurationMinutes !== null ? plannedDurationMinutes : activeWindow?.durationMinutes ?? 120) / 15) * 15,
+                  ),
+                )}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (!isPro) {
+                    openPaywall('planner');
+                    return;
+                  }
+                  setPlannedDurationMinutes(val);
+                  triggerSubtleHaptic();
+                }}
+                aria-label={t.planner.howLong}
+                style={{ width: '100%' }}
+              />
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlannedDurationMinutes(null);
+                    triggerSubtleHaptic();
+                  }}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    border: plannedDurationMinutes === null || !isPro ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                    background: plannedDurationMinutes === null || !isPro ? 'var(--mw-gold-soft)' : 'transparent',
+                    color: plannedDurationMinutes === null || !isPro ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Auto
+                </button>
+                {[60, 120, 240, 360, 480].map((preset) => {
+                  const active = isPro && plannedDurationMinutes === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        if (!isPro) {
+                          openPaywall('planner');
+                          return;
+                        }
+                        setPlannedDurationMinutes(preset);
+                        triggerSubtleHaptic();
+                      }}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '9999px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        border: active ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                        background: active ? 'var(--mw-gold-soft)' : 'transparent',
+                        color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {formatDurationMinutes(preset)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </GlassCard>
         )}
         </div>

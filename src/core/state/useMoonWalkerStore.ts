@@ -133,6 +133,8 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly activityPreferredMode: 'ask' | 'full' | 'companion';
   /** Timestamp UTC en que el usuario aceptó el aviso de responsabilidad de herramientas de apoyo */
   readonly activityRadarDisclaimerAcceptedAtUtcMs?: number | null;
+  /** Distancia máx. (m, solo ida) para limpiar idas y vueltas erróneas en .gpx (Pro). 0 = desactivado */
+  readonly gpxBacktrackCleanupMeters?: number;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -175,6 +177,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   activityForestAlertsEnabled: false,
   activityPreferredMode: 'ask',
   activityRadarDisclaimerAcceptedAtUtcMs: null,
+  gpxBacktrackCleanupMeters: 0,
 };
 
 function getTodayIsoLocal(): string {
@@ -309,8 +312,12 @@ interface MoonWalkerState extends PersistedSlice {
   ephemeralRouteLocation: SavedLocation | null;
   /** Instante UTC actualmente seleccionado en el simulador de Inicio (para el modal de calendario) */
   simulatorSelectedUtcMs: number | null;
+  /** Modal de herramientas de Ruta / GPX (3 tercios, bosque/pendientes y GPS de seguridad) */
+  plannerModalOpen: boolean;
 
   setActiveTab: (tab: AppTab) => void;
+  openPlannerModal: () => void;
+  closePlannerModal: () => void;
   setPendingExternalGpx: (payload: { name: string; xml: string } | null) => void;
   setPendingSharedRouteText: (payload: { text: string; subject?: string } | null) => void;
   setLinkedRoute: (route: LinkedRouteSession | null) => void;
@@ -371,8 +378,17 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     linkedRoute: null,
     ephemeralRouteLocation: null,
     simulatorSelectedUtcMs: null,
+    plannerModalOpen: false,
 
-    setActiveTab: (tab) => set({ activeTab: tab }),
+    openPlannerModal: () => set({ plannerModalOpen: true }),
+    closePlannerModal: () => set({ plannerModalOpen: false }),
+    setActiveTab: (tab) => {
+      if (tab === 'planner') {
+        set({ activeTab: 'home', plannerModalOpen: true });
+        return;
+      }
+      set({ activeTab: tab, plannerModalOpen: false });
+    },
     setPendingExternalGpx: (payload) => set({ pendingExternalGpx: payload }),
     setPendingSharedRouteText: (payload) => set({ pendingSharedRouteText: payload }),
     setLinkedRoute: (route) => set({ linkedRoute: route }),

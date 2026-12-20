@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getGpxBacktrackStrings } from '@/core/i18n/gpxBacktrackStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
@@ -69,6 +70,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const v17 = getV17Strings(lang);
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
+  const gpxBt = getGpxBacktrackStrings(lang);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
@@ -91,7 +93,10 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
 
   const processGpxText = useCallback(
     (text: string, fallbackName?: string) => {
-      const parsed = parseGpxXml(text, fallbackName);
+      const parsed = parseGpxXml(text, fallbackName, {
+        maxBacktrackCleanupMeters: isPro ? (settings.gpxBacktrackCleanupMeters ?? 0) : 0,
+        maxBacktrackDetectMeters: 1000,
+      });
       if (!parsed) {
         setGpxError(true);
         setTimeout(() => setGpxError(false), 3000);
@@ -177,6 +182,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
       setEphemeralRouteLocation,
       setLinkedRoute,
       setPlannedDurationMinutes,
+      settings.gpxBacktrackCleanupMeters,
     ],
   );
 
@@ -1031,6 +1037,60 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                   formatDurationMinutes(importedGpx.estimatedDurationMinutes),
                 )}
               </div>
+              {importedGpx.backtrackInfo && importedGpx.backtrackInfo.detectedSpurCount > 0 && (
+                <div
+                  style={{
+                    marginTop: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '6px',
+                    fontSize: '10.5px',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  <span
+                    className="mw-tabular"
+                    style={{
+                      color: importedGpx.backtrackInfo.cleaned ? 'var(--mw-gold)' : '#fbbf24',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {importedGpx.backtrackInfo.cleaned
+                      ? gpxBt.badgeCleaned(
+                          importedGpx.backtrackInfo.detectedSpurCount,
+                          importedGpx.backtrackInfo.detectedSpurMeters,
+                          importedGpx.backtrackInfo.originalDistanceKm,
+                        )
+                      : gpxBt.badgeDetected(
+                          importedGpx.backtrackInfo.detectedSpurCount,
+                          importedGpx.backtrackInfo.detectedSpurMeters,
+                        )}
+                  </span>
+                  {!isPro && !importedGpx.backtrackInfo.cleaned && (
+                    <button
+                      type="button"
+                      onClick={() => openPaywall('planner')}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        padding: '2px 7px',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--mw-border-hero)',
+                        background: 'var(--mw-gold-soft)',
+                        color: 'var(--mw-gold)',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Crown size={9} />
+                      <span>{gpxBt.badgeUnlockPro}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <button
               type="button"
