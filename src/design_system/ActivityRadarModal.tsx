@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowLeftRight,
   Compass,
+  ExternalLink,
   Flashlight,
+  MapPin,
   Moon,
   RotateCcw,
   Square,
@@ -12,7 +16,10 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
+import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
 import {
   dismissNativeActivityHazardAlert,
   moveNativeAppToBackground,
@@ -85,6 +92,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
 }) => {
   const { lang } = useI18n();
   const v21 = getV21Strings(lang);
+  const routeFlow = getRouteFlowStrings(lang);
+  const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const settings = useMoonWalkerStore((s) => s.settings);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
@@ -94,6 +103,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const radarOpen = useActivitySessionStore((s) => s.radarOpen);
   const openedFromAlert = useActivitySessionStore((s) => s.openedFromAlert);
   const returningHome = useActivitySessionStore((s) => s.returningHome);
+  const activeGpxTrack = useActivitySessionStore((s) => s.activeGpxTrack);
+  const gpxEvaluation = useActivitySessionStore((s) => s.gpxEvaluation);
+  const toggleGpxTrackDirection = useActivitySessionStore((s) => s.toggleGpxTrackDirection);
   const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
   const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
@@ -110,6 +122,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const compass = useDeviceCompass({ autoStart: active && radarOpen });
 
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [sosToast, setSosToast] = useState(false);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
 
@@ -229,6 +242,20 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
     : isRed
       ? 'rgba(224, 72, 62, 0.35)'
       : 'rgba(148, 163, 184, 0.35)';
+
+  const handleShareSos = async () => {
+    triggerSubtleHaptic();
+    const res = await shareSafetyGpsPosition(
+      lang,
+      latestGps
+        ? { id: 'live', name: 'GPS', region: '', latitude: latestGps.lat, longitude: latestGps.lon }
+        : undefined,
+    );
+    if (res !== 'failed') {
+      setSosToast(true);
+      setTimeout(() => setSosToast(false), 2600);
+    }
+  };
 
   const primaryRelBearing = primaryAlert
     ? (primaryAlert.bearingDeg - headingDeg + 360) % 360
@@ -475,6 +502,171 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           </div>
         )}
 
+        {/* Panel compacto de seguimiento .gpx offline (progreso, desvío, perfil invertido y > 500 m Maps) */}
+        {activeGpxTrack && (
+          <div
+            style={{
+              padding: '9px 11px',
+              borderRadius: '13px',
+              background: isRed ? '#140305' : 'rgba(15, 28, 56, 0.88)',
+              border: gpxEvaluation?.offTrack
+                ? '1px solid #f59e0b'
+                : isRed
+                  ? '1px solid rgba(224,72,62,0.42)'
+                  : '1px solid rgba(56,189,248,0.42)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  className="mw-display"
+                  style={{
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    color: isRed ? '#fca5a5' : '#f8fafc',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {activeGpxTrack.name}
+                  {activeGpxTrack.reversed && (
+                    <span style={{ marginLeft: '6px', fontSize: '10px', color: goldCol }}>
+                      · {routeFlow.radarReversedBadge}
+                    </span>
+                  )}
+                </div>
+                {gpxEvaluation && (
+                  <div
+                    className="mw-tabular"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: gpxEvaluation.offTrack ? '#fbbf24' : isRed ? '#e0645b' : '#7dd3fc',
+                      marginTop: '1px',
+                    }}
+                  >
+                    {gpxEvaluation.offTrack
+                      ? routeFlow.radarOffTrack(gpxEvaluation.distanceToTrackM)
+                      : routeFlow.radarOnTrack(
+                          gpxEvaluation.progressPercent,
+                          gpxEvaluation.remainingKm.toFixed(1),
+                        )}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  toggleGpxTrackDirection();
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 8px',
+                  borderRadius: '9999px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(255,255,255,0.2)',
+                  background: isRed ? 'rgba(224,72,62,0.14)' : 'rgba(255,255,255,0.08)',
+                  color: goldCol,
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <ArrowLeftRight size={11} />
+                <span>{routeFlow.radarReverseBtn}</span>
+              </button>
+            </div>
+
+            {/* Mini perfil altimétrico con punto de posición actual (invertido automáticamente si sentido inverso) */}
+            {gpxEvaluation && gpxEvaluation.profileSampled.length >= 2 && (() => {
+              const prof = gpxEvaluation.profileSampled;
+              const minE = Math.min(...prof);
+              const maxE = Math.max(...prof);
+              const span = Math.max(10, maxE - minE);
+              const W = 280;
+              const H = 30;
+              const pts = prof
+                .map((e, i) => {
+                  const x = (i / (prof.length - 1)) * W;
+                  const y = H - 3 - ((e - minE) / span) * (H - 7);
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(' ');
+              const dotIdx = Math.min(
+                prof.length - 1,
+                Math.round((gpxEvaluation.progressPercent / 100) * (prof.length - 1)),
+              );
+              const dotX = (dotIdx / (prof.length - 1)) * W;
+              const dotY = H - 3 - ((prof[dotIdx] - minE) / span) * (H - 7);
+              return (
+                <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '30px', display: 'block' }} aria-hidden="true">
+                  <polyline
+                    points={pts}
+                    fill="none"
+                    stroke={isRed ? '#e0483e' : '#38bdf8'}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle
+                    cx={dotX}
+                    cy={dotY}
+                    r="4"
+                    fill={gpxEvaluation.offTrack ? '#fbbf24' : goldCol}
+                    stroke="#081229"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+              );
+            })()}
+
+            {gpxEvaluation?.farFromStart && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span style={{ fontSize: '10.5px', color: '#fbbf24', fontWeight: 600 }}>
+                  {routeFlow.radarStartFarHint(
+                    formatMetersShort(gpxEvaluation.distanceToStartM),
+                    isIosPlatform ? 'Apple Maps' : 'Google Maps',
+                  )}
+                </span>
+                <a
+                  href={buildExternalDirectionsUrl(
+                    gpxEvaluation.startPoint.lat,
+                    gpxEvaluation.startPoint.lon,
+                    isIosPlatform ? 'ios' : 'android',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 8px',
+                    borderRadius: '9999px',
+                    background: isRed ? '#7f1d1d' : 'rgba(247,210,106,0.18)',
+                    border: `1px solid ${goldCol}`,
+                    color: goldCol,
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <ExternalLink size={10} />
+                  <span>{routeFlow.radarOpenMapsBtn}</span>
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* GRAN RADAR CIRCULAR CON QUESITO ORIENTADO */}
         <div
           style={{
@@ -547,6 +739,24 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   fillOpacity="0.52"
                   stroke={primaryCol}
                   strokeWidth="2"
+                />
+              )}
+
+              {/* Quesito guía de ruta .gpx cuando no estamos regresando sobre las migas propias */}
+              {activeGpxTrack && gpxEvaluation && !returningHome && (
+                <path
+                  d={describeWedgePath(
+                    130,
+                    130,
+                    97,
+                    116,
+                    (gpxEvaluation.bearingToGuideDeg - headingDeg + 360) % 360,
+                    22,
+                  )}
+                  fill={gpxEvaluation.offTrack ? '#f59e0b' : isRed ? '#e0483e' : '#38bdf8'}
+                  fillOpacity="0.65"
+                  stroke={gpxEvaluation.offTrack ? '#fbbf24' : '#e0f2fe'}
+                  strokeWidth="1.5"
                 />
               )}
 
@@ -849,6 +1059,28 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               <span>{v21.finishActivityBtn}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleShareSos()}
+            style={{
+              minHeight: '38px',
+              borderRadius: '12px',
+              border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(247,210,106,0.34)',
+              background: isRed ? '#120204' : 'rgba(247,210,106,0.08)',
+              color: sosToast ? '#86efac' : goldCol,
+              fontSize: '12px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+            }}
+          >
+            <MapPin size={13} />
+            <span>{sosToast ? routeFlow.radarSosSent : routeFlow.radarSosBtn}</span>
+          </button>
 
           {confirmFinish && (
             <div

@@ -14,7 +14,7 @@ import {
   loadNativeAppConfigBackup,
   saveNativeAppConfigBackup,
 } from '@/core/native/moonWalkerNative';
-import type { GpxSlopeSummary } from '@/core/utils/gpxParser';
+import type { GpxSlopeSummary, GpxTrackPoint } from '@/core/utils/gpxParser';
 import type { RouteTerrainAnalysis } from '@/core/utils/routeTerrainAnalyzer';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import {
@@ -60,6 +60,8 @@ export interface LinkedRouteSession {
   readonly minElevationM?: number | null;
   readonly estimatedDurationMinutes?: number;
   readonly elevationProfile?: readonly number[];
+  /** Track simplificado (hasta 300 puntos) para seguimiento 100 % offline en paralelo a las migas */
+  readonly trackPoints?: readonly GpxTrackPoint[];
   /** 12 puntos [lat, lon] del track .gpx para análisis satelital de bosque por tercios */
   readonly sampledCoords?: readonly (readonly [number, number])[];
   /** Derivadas locales de pendiente del .gpx (100% offline) */

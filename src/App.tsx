@@ -8,7 +8,9 @@ import {
 } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import type { ActiveGpxTrack } from '@/core/utils/gpxTrackFollower';
 import {
   detectDebugBuild,
   dismissNativeActivityHazardAlert,
@@ -145,7 +147,9 @@ export const App: React.FC = () => {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [calendarModalOpenedAtMs, setCalendarModalOpenedAtMs] = useState<number>(() => Date.now());
   const [startActivityModalOpen, setStartActivityModalOpen] = useState(false);
+  const [gpxStartChoiceOpen, setGpxStartChoiceOpen] = useState(false);
   const v21 = getV21Strings(lang);
+  const routeFlow = getRouteFlowStrings(lang);
 
   const activityActive = useActivitySessionStore((s) => s.active);
   const activityMode = useActivitySessionStore((s) => s.mode);
@@ -1017,7 +1021,7 @@ export const App: React.FC = () => {
   }, [isPro, openPaywall]);
 
   const launchActivitySession = useCallback(
-    async (mode: ActivityRunMode) => {
+    async (mode: ActivityRunMode, gpxTrack: ActiveGpxTrack | null = null) => {
       resetToToday();
       const nowMs = Date.now();
       const sunAltNow = getSunAltitudeDeg(nowMs, location.latitude, location.longitude);
@@ -1036,7 +1040,7 @@ export const App: React.FC = () => {
 
       useActivitySessionStore
         .getState()
-        .startActivity(mode, mode === 'companion', startNoticeKind);
+        .startActivity(mode, mode === 'companion' || Boolean(gpxTrack), startNoticeKind, gpxTrack);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('mw-lock-simulator-now'));
       }
@@ -1085,6 +1089,10 @@ export const App: React.FC = () => {
   );
 
   const handleRequestStartActivity = useCallback(() => {
+    if (linkedRoute?.trackPoints && linkedRoute.trackPoints.length >= 2) {
+      setGpxStartChoiceOpen(true);
+      return;
+    }
     if (settings.activitySupportRadarEnabled && (settings.activityPreferredMode ?? 'ask') === 'ask') {
       setStartActivityModalOpen(true);
       return;
@@ -1093,8 +1101,9 @@ export const App: React.FC = () => {
       settings.activitySupportRadarEnabled && settings.activityPreferredMode === 'companion'
         ? 'companion'
         : 'full';
-    void launchActivitySession(chosenMode);
+    void launchActivitySession(chosenMode, null);
   }, [
+    linkedRoute?.trackPoints,
     settings.activitySupportRadarEnabled,
     settings.activityPreferredMode,
     launchActivitySession,
@@ -1494,6 +1503,114 @@ export const App: React.FC = () => {
 
       {/* Tour interactivo multiidioma de bienvenida */}
       <WelcomeTourOverlay />
+
+      {/* Selector rápido cuando hay una ruta .gpx cargada: seguir track (+ migas) o libre */}
+      {gpxStartChoiceOpen && linkedRoute && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setGpxStartChoiceOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 92,
+            background: nightVision ? 'rgba(0,0,0,0.92)' : 'rgba(3,8,22,0.82)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '18px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '380px',
+              borderRadius: '18px',
+              border: '1px solid var(--mw-border-hero)',
+              background: 'var(--mw-surface)',
+              padding: '18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div className="mw-display" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--mw-text-primary)' }}>
+              {routeFlow.startChoiceTitle}
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
+              {routeFlow.startChoiceSubtitle}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setGpxStartChoiceOpen(false);
+                void launchActivitySession('full', {
+                  id: linkedRoute.id,
+                  name: linkedRoute.name,
+                  points: linkedRoute.trackPoints ?? [],
+                  totalDistanceKm: linkedRoute.distanceKm ?? 0,
+                  elevationGainM: linkedRoute.elevationGainM ?? 0,
+                  reversed: false,
+                });
+              }}
+              style={{
+                textAlign: 'left',
+                padding: '11px 13px',
+                borderRadius: '13px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ fontSize: '13px', fontWeight: 800 }}>{routeFlow.startFollowGpxTitle}</div>
+              <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                {routeFlow.startFollowGpxDesc}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setGpxStartChoiceOpen(false);
+                void launchActivitySession('full', null);
+              }}
+              style={{
+                textAlign: 'left',
+                padding: '11px 13px',
+                borderRadius: '13px',
+                border: '1px solid var(--mw-border)',
+                background: 'var(--mw-surface-subtle)',
+                color: 'var(--mw-text-primary)',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ fontSize: '13px', fontWeight: 700 }}>{routeFlow.startFreeTitle}</div>
+              <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                {routeFlow.startFreeDesc}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setGpxStartChoiceOpen(false)}
+              style={{
+                alignSelf: 'center',
+                padding: '6px 14px',
+                borderRadius: '9999px',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--mw-text-muted)',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {routeFlow.cancelBtn}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal global de selector al pulsar "Iniciar actividad" */}
       <StartActivityModal

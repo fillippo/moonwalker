@@ -58,29 +58,16 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static final int[] BRIGHTNESS_STEPS = new int[] { 15, 35, 60, 85, 100 };
 
     /**
-     * Gesto de 4 movimientos alternos de muñeca (ida-vuelta-ida-vuelta) en < 1,2 s
-     * proyectando ~90° cada giro (umbral cómodo de 65°/giro y ≥280° acumulados).
-     * Hace innecesario el bloqueo brusco de 22 m/s² que antes anulaba el propio gesto.
+     * Detector clásico v1 (máxima fiabilidad): picos de velocidad angular en el eje Y (≥ 4.8 rad/s)
+     * con 3 alternancias rápidas (ida-vuelta-ida, 75–550 ms entre picos) + guarda suave de proximidad
+     * (250 ms) para evitar encendidos dentro del bolsillo sin bloquear el gesto real.
      */
-    private static final int REQUIRED_HALF_SWINGS = 4;
-    private static final long MAX_TOTAL_GESTURE_MS = 1200L;
-    private static final long MAX_SWING_IDLE_RESET_MS = 480L;
-    private static final float MIN_SWING_START_RAD_S = 2.0f;
-    private static final float MIN_SWING_PEAK_RAD_S = 3.6f;
-    /** ~65° mínimos por medio giro (permite giros cómodos ~70°–110° apuntando a 90°) */
-    private static final float MIN_HALF_SWING_ANGLE_RAD = 1.13f;
-    /** Suma mínima en los 4 giros (~260°, coherente con 4 × 65°) para confirmar intención real */
-    private static final float MIN_TOTAL_ANGLE_RAD = 4.52f;
-    /** Rechaza solo volteretas puramente de cabeceo/guiñada sin dominar el eje longitudinal Y */
-    private static final float GYRO_Y_DOMINANCE_RATIO = 1.10f;
-    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 13.0f;
-    /** Guardia anti-caída real sostenida: < 3.0 m/s² durante ≥ 150 ms seguidos bloquea 800 ms */
-    private static final float FREEFALL_ACCEL_THRESHOLD_MS2 = 3.0f;
-    private static final long FREEFALL_SUSTAIN_MS = 150L;
-    private static final long MOTION_GUARD_SUPPRESS_MS = 800L;
-    /** Exige que el sensor de proximidad esté cubierto ≥ 250 ms para ignorar roces al girar */
+    private static final int REQUIRED_PEAKS = 3;
+    private static final float GYRO_TWIST_THRESHOLD_RAD_S = 4.8f;
+    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 13.5f;
+    private static final long MIN_REVERSAL_GAP_MS = 75L;
+    private static final long MAX_REVERSAL_GAP_MS = 550L;
     private static final long PROXIMITY_DEBOUNCE_MS = 250L;
-    private static final long MIN_REVERSAL_GAP_MS = 65L;
     private static final long TOGGLE_COOLDOWN_MS = 1150L;
     /** Frecuencia optimizada (~28,5 Hz = 35 ms): detecta el giro igual de rápido con ~40% menos despertares CPU */
     private static final int SENSOR_SAMPLING_PERIOD_US = 35_000;
@@ -509,27 +496,12 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
         if (event.values.length < 3) return;
 
-        // 2. Guardia de acelerómetro: solo caída libre sostenida (≥ 150 ms bajo 3.0 m/s², nunca el propio muñequeo)
-        if (type == Sensor.TYPE_ACCELEROMETER) {
-            float ax = event.values[0];
-            float ay = event.values[1];
-            float az = event.values[2];
-            float mag = (float) Math.sqrt(ax * ax + ay * ay + az * az);
-            if (mag < FREEFALL_ACCEL_THRESHOLD_MS2) {
-                if (freefallStartMs == 0L) {
-                    freefallStartMs = now;
-                } else if (now - freefallStartMs >= FREEFALL_SUSTAIN_MS) {
-                    motionGuardBlockedUntilMs = now + MOTION_GUARD_SUPPRESS_MS;
-                    resetGestureState();
-                    freefallStartMs = 0L;
-                }
-            } else {
-                freefallStartMs = 0L;
-            }
-            if (usingGyroscope) return;
+        // 2. Mantener guardia opcional de proximidad únicamente (sin bloqueo de acelerómetro que anule el giro)
+        if (type == Sensor.TYPE_ACCELEROMETER && usingGyroscope) {
+            return;
         }
 
-        if (now < cooldownUntilMs || now < motionGuardBlockedUntilMs) return;
+        if (now < cooldownUntilMs) return;
 
         // Si el sensor de proximidad lleva ≥ 250 ms cubierto (bolsillo/mochila), impedir ENCENDER (sí permite apagar)
         boolean blockedByPocket = !torchEnabledState
@@ -541,108 +513,35 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             return;
         }
 
+        float signal;
+        float threshold;
         if (usingGyroscope && type == Sensor.TYPE_GYROSCOPE) {
-            float dtSec = 0.035f;
-            if (lastGyroTimestampNs > 0L && event.timestamp > lastGyroTimestampNs) {
-                float rawDt = (event.timestamp - lastGyroTimestampNs) / 1_000_000_000f;
-                dtSec = Math.max(0.005f, Math.min(0.12f, rawDt));
-            }
-            lastGyroTimestampNs = event.timestamp;
-
-            float wx = Math.abs(event.values[0]);
-            float wy = event.values[1];
-            float wz = Math.abs(event.values[2]);
-            float absWy = Math.abs(wy);
-            float crossMax = Math.max(wx, wz);
-
-            // Reset si transcurrió demasiado tiempo desde el primer movimiento o en reposo
-            if (reversalCount > 0 && (now - gestureStartTimeMs) > MAX_TOTAL_GESTURE_MS) {
-                resetGestureState();
-            }
-
-            if (absWy < MIN_SWING_START_RAD_S) {
-                if (activeSwingSign != 0 && (now - lastActiveGyroSampleMs) > MAX_SWING_IDLE_RESET_MS) {
-                    activeSwingSign = 0;
-                    activeSwingAngleRad = 0f;
-                    activeSwingPeakRadS = 0f;
-                }
-                return;
-            }
-
-            // Descartar solo giros donde otro eje domina claramente (ej. volteretas frontales puras)
-            if (crossMax > 2.8f && absWy < crossMax * GYRO_Y_DOMINANCE_RATIO) {
-                return;
-            }
-
-            lastActiveGyroSampleMs = now;
-            int sign = wy > 0f ? 1 : -1;
-
-            if (sign != activeSwingSign) {
-                activeSwingSign = sign;
-                activeSwingAngleRad = absWy * dtSec;
-                activeSwingPeakRadS = absWy;
-            } else {
-                activeSwingAngleRad += absWy * dtSec;
-                if (absWy > activeSwingPeakRadS) {
-                    activeSwingPeakRadS = absWy;
-                }
-            }
-
-            // Validar medio giro actual: ángulo acumulado ≥ ~65° y pico de velocidad angular ≥ 3.6 rad/s
-            if (
-                activeSwingAngleRad >= MIN_HALF_SWING_ANGLE_RAD
-                && activeSwingPeakRadS >= MIN_SWING_PEAK_RAD_S
-            ) {
-                if (lastPeakSign == 0 || (now - gestureStartTimeMs) > MAX_TOTAL_GESTURE_MS) {
-                    lastPeakSign = sign;
-                    lastPeakTimeMs = now;
-                    gestureStartTimeMs = now;
-                    reversalCount = 1;
-                    totalGestureAngleRad = activeSwingAngleRad;
-                } else if (sign != lastPeakSign && (now - lastPeakTimeMs) >= MIN_REVERSAL_GAP_MS) {
-                    lastPeakSign = sign;
-                    lastPeakTimeMs = now;
-                    reversalCount += 1;
-                    totalGestureAngleRad += activeSwingAngleRad;
-                } else if (sign == lastPeakSign) {
-                    // Ignorar el rebote residual dentro del mismo sentido ya contabilizado
-                }
-
-                // Consumir el giro ya contabilizado para evitar doble conteo dentro de la misma fase
-                activeSwingAngleRad = 0f;
-                activeSwingPeakRadS = 0f;
-
-                if (
-                    reversalCount >= REQUIRED_HALF_SWINGS
-                    && (now - gestureStartTimeMs) <= MAX_TOTAL_GESTURE_MS
-                    && totalGestureAngleRad >= MIN_TOTAL_ANGLE_RAD
-                ) {
-                    triggerTorchToggle(now);
-                }
-            }
+            signal = event.values[1];
+            threshold = GYRO_TWIST_THRESHOLD_RAD_S;
+        } else if (!usingGyroscope && type == Sensor.TYPE_ACCELEROMETER) {
+            gravityX = 0.8f * gravityX + 0.2f * event.values[0];
+            signal = event.values[0] - gravityX;
+            threshold = ACCEL_FALLBACK_THRESHOLD_MS2;
+        } else {
             return;
         }
 
-        if (!usingGyroscope && type == Sensor.TYPE_ACCELEROMETER) {
-            gravityX = 0.8f * gravityX + 0.2f * event.values[0];
-            float signal = event.values[0] - gravityX;
-            if (Math.abs(signal) < ACCEL_FALLBACK_THRESHOLD_MS2) return;
+        if (Math.abs(signal) < threshold) return;
 
-            int sign = signal > 0f ? 1 : -1;
-            if (lastPeakSign == 0 || (now - gestureStartTimeMs) > MAX_TOTAL_GESTURE_MS) {
-                lastPeakSign = sign;
-                lastPeakTimeMs = now;
-                gestureStartTimeMs = now;
-                reversalCount = 1;
-                return;
-            }
-            if (sign != lastPeakSign && (now - lastPeakTimeMs) >= MIN_REVERSAL_GAP_MS) {
-                lastPeakSign = sign;
-                lastPeakTimeMs = now;
-                reversalCount += 1;
-                if (reversalCount >= REQUIRED_HALF_SWINGS) {
-                    triggerTorchToggle(now);
-                }
+        int sign = signal > 0f ? 1 : -1;
+        long gap = now - lastPeakTimeMs;
+        if (lastPeakSign == 0 || gap > MAX_REVERSAL_GAP_MS) {
+            lastPeakSign = sign;
+            lastPeakTimeMs = now;
+            reversalCount = 1;
+            return;
+        }
+        if (sign != lastPeakSign && gap >= MIN_REVERSAL_GAP_MS) {
+            lastPeakSign = sign;
+            lastPeakTimeMs = now;
+            reversalCount += 1;
+            if (reversalCount >= REQUIRED_PEAKS) {
+                triggerTorchToggle(now);
             }
         }
     }

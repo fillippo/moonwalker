@@ -1,0 +1,198 @@
+import type { AppLanguage } from '@/core/i18n/translations';
+
+export interface RouteFlowStrings {
+  readonly scheduleBtn: string;
+  readonly applyDurationQuestion: (dur: string) => string;
+  readonly applyDurationYes: (dur: string) => string;
+  readonly applyDurationKeep: string;
+  readonly startChoiceTitle: string;
+  readonly startChoiceSubtitle: string;
+  readonly startFollowGpxTitle: string;
+  readonly startFollowGpxDesc: string;
+  readonly startFreeTitle: string;
+  readonly startFreeDesc: string;
+  readonly cancelBtn: string;
+  readonly radarOnTrack: (pct: number, remKm: string) => string;
+  readonly radarOffTrack: (distM: number) => string;
+  readonly radarReverseBtn: string;
+  readonly radarReversedBadge: string;
+  readonly radarStartFarHint: (distText: string, mapsName: string) => string;
+  readonly radarOpenMapsBtn: string;
+  readonly radarSosBtn: string;
+  readonly radarSosSent: string;
+}
+
+const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
+  es: {
+    scheduleBtn: 'Agendar',
+    applyDurationQuestion: (d) => `¿Aplicar duración estimada de la ruta (${d})?`,
+    applyDurationYes: (d) => `Aplicar ${d}`,
+    applyDurationKeep: 'Mantener actual',
+    startChoiceTitle: 'Iniciar actividad con ruta cargada',
+    startChoiceSubtitle: 'Ambas opciones funcionan 100 % offline y graban tus migas de pan.',
+    startFollowGpxTitle: 'Seguir ruta .gpx (+ tus migas)',
+    startFollowGpxDesc: 'Progreso, desvío (> 50 m), perfil invertido y flecha hacia el sendero.',
+    startFreeTitle: 'Actividad libre (solo tus migas)',
+    startFreeDesc: 'Graba tu recorrido sin seguir el track cargado.',
+    cancelBtn: 'Cancelar',
+    radarOnTrack: (pct, rem) => `En ruta · ${pct}% · ${rem} km rest.`,
+    radarOffTrack: (m) => `Fuera de ruta · ${m} m al sendero`,
+    radarReverseBtn: 'Invertir sentido',
+    radarReversedBadge: 'Sentido inverso',
+    radarStartFarHint: (d, maps) => `Inicio a ${d} — abrir ruta en ${maps}`,
+    radarOpenMapsBtn: 'Cómo llegar',
+    radarSosBtn: 'Enviar SOS de mi ubicación',
+    radarSosSent: 'SOS listo para enviar',
+  },
+  ca: {
+    scheduleBtn: 'Agendar',
+    applyDurationQuestion: (d) => `Vols aplicar la durada estimada de la ruta (${d})?`,
+    applyDurationYes: (d) => `Aplicar ${d}`,
+    applyDurationKeep: 'Manté actual',
+    startChoiceTitle: 'Inicia activitat amb ruta carregada',
+    startChoiceSubtitle: 'Totes dues opcions funcionen 100 % offline i desen les teves molles.',
+    startFollowGpxTitle: 'Seguir ruta .gpx (+ les teves molles)',
+    startFollowGpxDesc: 'Progrés, desviació (> 50 m), perfil invertit i fletxa cap al sender.',
+    startFreeTitle: 'Activitat lliure (només molles)',
+    startFreeDesc: 'Enregistra el recorregut sense seguir el track carregat.',
+    cancelBtn: 'Cancel·lar',
+    radarOnTrack: (pct, rem) => `En ruta · ${pct}% · ${rem} km rest.`,
+    radarOffTrack: (m) => `Fora de ruta · ${m} m al sender`,
+    radarReverseBtn: 'Invertir sentit',
+    radarReversedBadge: 'Sentit invers',
+    radarStartFarHint: (d, maps) => `Inici a ${d} — obrir ruta a ${maps}`,
+    radarOpenMapsBtn: 'Com arribar',
+    radarSosBtn: 'Enviar SOS de la meva ubicació',
+    radarSosSent: 'SOS llest per enviar',
+  },
+  en: {
+    scheduleBtn: 'Schedule',
+    applyDurationQuestion: (d) => `Apply estimated route duration (${d})?`,
+    applyDurationYes: (d) => `Apply ${d}`,
+    applyDurationKeep: 'Keep current',
+    startChoiceTitle: 'Start activity with loaded route',
+    startChoiceSubtitle: 'Both options work 100% offline and record your own breadcrumbs.',
+    startFollowGpxTitle: 'Follow .gpx route (+ breadcrumbs)',
+    startFollowGpxDesc: 'Progress, off-track alert (> 50 m), auto-reverse profile & guidance arrow.',
+    startFreeTitle: 'Free activity (breadcrumbs only)',
+    startFreeDesc: 'Record your walk without following the loaded track.',
+    cancelBtn: 'Cancel',
+    radarOnTrack: (pct, rem) => `On route · ${pct}% · ${rem} km left`,
+    radarOffTrack: (m) => `Off route · ${m} m to trail`,
+    radarReverseBtn: 'Reverse route',
+    radarReversedBadge: 'Reversed',
+    radarStartFarHint: (d, maps) => `Trailhead ${d} away — open in ${maps}`,
+    radarOpenMapsBtn: 'Directions',
+    radarSosBtn: 'Send SOS location',
+    radarSosSent: 'SOS ready to share',
+  },
+  fr: {
+    scheduleBtn: 'Planifier',
+    applyDurationQuestion: (d) => `Appliquer la durée estimée (${d}) ?`,
+    applyDurationYes: (d) => `Appliquer ${d}`,
+    applyDurationKeep: 'Garder actuelle',
+    startChoiceTitle: 'Démarrer avec itinéraire chargé',
+    startChoiceSubtitle: 'Les deux modes fonctionnent 100 % hors ligne et tracent vos pas.',
+    startFollowGpxTitle: 'Suivre le .gpx (+ vos pas)',
+    startFollowGpxDesc: 'Progression, écart (> 50 m), profil inversé et flèche vers le sentier.',
+    startFreeTitle: 'Activité libre (vos pas seuls)',
+    startFreeDesc: 'Enregistrer votre marche sans suivre le track chargé.',
+    cancelBtn: 'Annuler',
+    radarOnTrack: (pct, rem) => `En route · ${pct}% · ${rem} km rest.`,
+    radarOffTrack: (m) => `Hors piste · ${m} m du sentier`,
+    radarReverseBtn: 'Inverser le sens',
+    radarReversedBadge: 'Sens inverse',
+    radarStartFarHint: (d, maps) => `Départ à ${d} — ouvrir dans ${maps}`,
+    radarOpenMapsBtn: 'Itinéraire',
+    radarSosBtn: 'Envoyer SOS position',
+    radarSosSent: 'SOS prêt à envoyer',
+  },
+  de: {
+    scheduleBtn: 'Planen',
+    applyDurationQuestion: (d) => `Geschätzte Routendauer (${d}) übernehmen?`,
+    applyDurationYes: (d) => `${d} übernehmen`,
+    applyDurationKeep: 'Behalten',
+    startChoiceTitle: 'Aktivität mit geladener Route starten',
+    startChoiceSubtitle: 'Beide Modi funktionieren 100 % offline und zeichnen deine Spur auf.',
+    startFollowGpxTitle: '.gpx-Route folgen (+ eigene Spur)',
+    startFollowGpxDesc: 'Fortschritt, Abweichung (> 50 m), umgekehrtes Profil & Richtungspfeil.',
+    startFreeTitle: 'Freie Aktivität (nur eigene Spur)',
+    startFreeDesc: 'Ohne geladenen Track aufzeichnen.',
+    cancelBtn: 'Abbrechen',
+    radarOnTrack: (pct, rem) => `Auf Route · ${pct}% · ${rem} km übrig`,
+    radarOffTrack: (m) => `Abseits · ${m} m zum Weg`,
+    radarReverseBtn: 'Richtung umkehren',
+    radarReversedBadge: 'Umgekehrt',
+    radarStartFarHint: (d, maps) => `Start ${d} entfernt — in ${maps} öffnen`,
+    radarOpenMapsBtn: 'Anfahrt',
+    radarSosBtn: 'SOS-Standort senden',
+    radarSosSent: 'SOS bereit',
+  },
+  no: {
+    scheduleBtn: 'Planlegg',
+    applyDurationQuestion: (d) => `Bruk beregnet rutevarighet (${d})?`,
+    applyDurationYes: (d) => `Bruk ${d}`,
+    applyDurationKeep: 'Behold',
+    startChoiceTitle: 'Start aktivitet med lastet rute',
+    startChoiceSubtitle: 'Begge virker 100 % offline og lagrer egne brødsmuler.',
+    startFollowGpxTitle: 'Følg .gpx-rute (+ brødsmuler)',
+    startFollowGpxDesc: 'Fremdrift, avvik (> 50 m), snudd profil og retningspil.',
+    startFreeTitle: 'Fri aktivitet (kun brødsmuler)',
+    startFreeDesc: 'Registrer turen uten å følge lastet spor.',
+    cancelBtn: 'Avbryt',
+    radarOnTrack: (pct, rem) => `På rute · ${pct}% · ${rem} km igjen`,
+    radarOffTrack: (m) => `Utenfor sti · ${m} m tilbake`,
+    radarReverseBtn: 'Snu retning',
+    radarReversedBadge: 'Motsatt vei',
+    radarStartFarHint: (d, maps) => `Start ${d} unna — åpne i ${maps}`,
+    radarOpenMapsBtn: 'Veibeskrivelse',
+    radarSosBtn: 'Send SOS-posisjon',
+    radarSosSent: 'SOS klar til sending',
+  },
+  zh: {
+    scheduleBtn: '安排日程',
+    applyDurationQuestion: (d) => `是否应用预计路线时长（${d}）？`,
+    applyDurationYes: (d) => `应用 ${d}`,
+    applyDurationKeep: '保持当前',
+    startChoiceTitle: '使用已加载路线开始活动',
+    startChoiceSubtitle: '两种方式均支持 100% 离线，并同步记录你的足迹。',
+    startFollowGpxTitle: '跟随 .gpx 路线（+ 足迹）',
+    startFollowGpxDesc: '显示进度、偏离提醒（>50米）、自动反转海拔与引导箭头。',
+    startFreeTitle: '自由活动（仅记录足迹）',
+    startFreeDesc: '不跟随当前路线，仅记录自己的轨迹。',
+    cancelBtn: '取消',
+    radarOnTrack: (pct, rem) => `在路线上 · ${pct}% · 剩余 ${rem} 公里`,
+    radarOffTrack: (m) => `已偏离 · 距路线 ${m} 米`,
+    radarReverseBtn: '反转方向',
+    radarReversedBadge: '反向',
+    radarStartFarHint: (d, maps) => `距起点 ${d} — 用 ${maps} 导航`,
+    radarOpenMapsBtn: '导航前往',
+    radarSosBtn: '发送 SOS 位置',
+    radarSosSent: 'SOS 已就绪',
+  },
+  ja: {
+    scheduleBtn: '予定登録',
+    applyDurationQuestion: (d) => `推定所要時間（${d}）を適用しますか？`,
+    applyDurationYes: (d) => `${d} を適用`,
+    applyDurationKeep: 'このまま',
+    startChoiceTitle: 'ルート読込済みで開始',
+    startChoiceSubtitle: 'どちらも完全オフライン対応で自分の軌跡も記録します。',
+    startFollowGpxTitle: '.gpx ルートを追従（+ 自分の軌跡）',
+    startFollowGpxDesc: '進捗・逸脱通知（>50m）・自動反転プロフィール・方向矢印。',
+    startFreeTitle: 'フリー活動（自分の軌跡のみ）',
+    startFreeDesc: '読み込んだルートを追従せず記録します。',
+    cancelBtn: 'キャンセル',
+    radarOnTrack: (pct, rem) => `ルート上 · ${pct}% · 残り ${rem} km`,
+    radarOffTrack: (m) => `ルート外 · 戻るまで ${m} m`,
+    radarReverseBtn: '方向を反転',
+    radarReversedBadge: '逆方向',
+    radarStartFarHint: (d, maps) => `開始地点まで ${d} — ${maps} で開く`,
+    radarOpenMapsBtn: '経路案内',
+    radarSosBtn: '現在地のSOSを送信',
+    radarSosSent: 'SOS 送信準備完了',
+  },
+};
+
+export function getRouteFlowStrings(lang: AppLanguage): RouteFlowStrings {
+  return STRINGS[lang] ?? STRINGS.en;
+}

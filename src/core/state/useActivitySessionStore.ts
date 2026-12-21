@@ -8,6 +8,11 @@ import {
   type HazardFeature,
   type LiveGpsFix,
 } from '@/core/utils/activityRadarEngine';
+import {
+  evaluateGpxTrackProgress,
+  type ActiveGpxTrack,
+  type GpxTrackEvaluation,
+} from '@/core/utils/gpxTrackFollower';
 
 export type ActivityRunMode = 'full' | 'companion';
 
@@ -21,6 +26,7 @@ interface PersistedActivitySlice {
   startedAtUtcMs: number | null;
   breadcrumbs: ActivityBreadcrumb[];
   returningHome: boolean;
+  activeGpxTrack: ActiveGpxTrack | null;
 }
 
 function loadPersistedActivity(): PersistedActivitySlice {
@@ -30,6 +36,7 @@ function loadPersistedActivity(): PersistedActivitySlice {
     startedAtUtcMs: null,
     breadcrumbs: [],
     returningHome: false,
+    activeGpxTrack: null,
   };
   if (typeof window === 'undefined') return empty;
   try {
@@ -48,6 +55,7 @@ function loadPersistedActivity(): PersistedActivitySlice {
       startedAtUtcMs: p.startedAtUtcMs,
       breadcrumbs: Array.isArray(p.breadcrumbs) ? p.breadcrumbs.slice(0, MAX_BREADCRUMBS) : [],
       returningHome: Boolean(p.returningHome),
+      activeGpxTrack: p.activeGpxTrack && Array.isArray(p.activeGpxTrack.points) ? p.activeGpxTrack : null,
     };
   } catch {
     return empty;
@@ -80,6 +88,7 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   hazardsBubbleCenter: readonly [number, number] | null;
   hazardsOffline: boolean;
   evaluation: ActivityRadarEvaluation | null;
+  gpxEvaluation: GpxTrackEvaluation | null;
   mutedUntilByKind: Partial<Record<HazardCategory, number>>;
   lastNotifiedAlertKey: string | null;
   lastNotifiedAtUtcMs: number;
@@ -89,9 +98,11 @@ export interface ActivitySessionState extends PersistedActivitySlice {
     mode: ActivityRunMode,
     openRadarImmediately?: boolean,
     startNoticeKind?: 'day_trial' | 'day_discover' | 'night_caution' | null,
+    gpxTrack?: ActiveGpxTrack | null,
   ) => void;
   stopActivity: () => void;
   toggleReturningHome: () => void;
+  toggleGpxTrackDirection: () => void;
   setReturnFloorIdx: (idx: number | null) => void;
   dismissStartNotice: () => void;
   openRadar: (fromAlert?: boolean) => void;
@@ -121,6 +132,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       startedAtUtcMs: s.startedAtUtcMs,
       breadcrumbs: s.breadcrumbs,
       returningHome: s.returningHome,
+      activeGpxTrack: s.activeGpxTrack,
     });
   };
 
@@ -136,12 +148,13 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     hazardsBubbleCenter: null,
     hazardsOffline: false,
     evaluation: null,
+    gpxEvaluation: null,
     mutedUntilByKind: {},
     lastNotifiedAlertKey: null,
     lastNotifiedAtUtcMs: 0,
     torchActive: false,
 
-    startActivity: (mode, openRadarImmediately = false, startNoticeKind = null) => {
+    startActivity: (mode, openRadarImmediately = false, startNoticeKind = null, gpxTrack = null) => {
       // Al iniciar una nueva actividad siempre se limpian las migas de pan anteriores
       set({
         active: true,
@@ -151,6 +164,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         returningHome: false,
         returnFloorIdx: null,
         startNoticeKind,
+        activeGpxTrack: gpxTrack ?? null,
+        gpxEvaluation: null,
         radarOpen: openRadarImmediately,
         openedFromAlert: false,
         hazards: [],
@@ -173,6 +188,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         returningHome: false,
         returnFloorIdx: null,
         startNoticeKind: null,
+        activeGpxTrack: null,
+        gpxEvaluation: null,
         radarOpen: false,
         openedFromAlert: false,
         latestGps: null,
@@ -185,6 +202,21 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         lastNotifiedAlertKey: null,
         lastNotifiedAtUtcMs: 0,
       });
+      persist();
+    },
+
+    toggleGpxTrackDirection: () => {
+      const s = get();
+      if (!s.activeGpxTrack) return;
+      const nextTrack: ActiveGpxTrack = {
+        ...s.activeGpxTrack,
+        reversed: !s.activeGpxTrack.reversed,
+        manualDirectionLock: true,
+      };
+      const nextEval = s.latestGps
+        ? evaluateGpxTrackProgress(nextTrack, s.latestGps.lat, s.latestGps.lon)
+        : null;
+      set({ activeGpxTrack: nextTrack, gpxEvaluation: nextEval });
       persist();
     },
 
@@ -251,11 +283,39 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       }
 
       const breadcrumbsChanged = nextBreadcrumbs !== s.breadcrumbs;
+
+      // Seguimiento offline del track .gpx en paralelo a las migas de pan propias
+      let nextGpxTrack = s.activeGpxTrack;
+      let nextGpxEval = s.gpxEvaluation;
+      let gpxTrackChanged = false;
+      if (nextGpxTrack && nextGpxTrack.points.length >= 2) {
+        let evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon);
+        if (evalRes && nextGpxTrack.anchorProgressM === undefined) {
+          nextGpxTrack = {
+            ...nextGpxTrack,
+            anchorProgressM: evalRes.walkedTrackKm * 1000,
+          };
+          gpxTrackChanged = true;
+        }
+        if (evalRes && evalRes.shouldAutoReverse) {
+          nextGpxTrack = {
+            ...nextGpxTrack,
+            reversed: !nextGpxTrack.reversed,
+            anchorProgressM: null,
+          };
+          evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon);
+          gpxTrackChanged = true;
+        }
+        nextGpxEval = evalRes;
+      }
+
       set({
         latestGps: fix,
         breadcrumbs: nextBreadcrumbs,
+        activeGpxTrack: nextGpxTrack,
+        gpxEvaluation: nextGpxEval,
       });
-      if (breadcrumbsChanged) {
+      if (breadcrumbsChanged || gpxTrackChanged) {
         persist();
       }
     },

@@ -557,6 +557,7 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
                 minElevationM: parsed.minElevationM,
                 estimatedDurationMinutes: parsed.estimatedDurationMinutes,
                 elevationProfile: parsed.elevationProfile,
+                trackPoints: parsed.trackPoints,
                 sampledCoords: parsed.sampledCoords,
                 slopeSummary: parsed.slopeSummary,
                 terrainAnalysis: null,

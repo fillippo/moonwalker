@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BellPlus,
-  BookMarked,
   CalendarDays,
+  CalendarPlus,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -34,6 +33,7 @@ import {
 import { AstronomyConstants } from '@/core/constants/appConstants';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
@@ -47,7 +47,6 @@ import {
   type OperationalNightForecast,
   type WeatherSeriesResult,
 } from '@/core/network';
-import { useMoonLogStore } from '@/core/state/useMoonLogStore';
 import {
   isTodayIso,
   useMoonWalkerStore,
@@ -169,6 +168,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const { lang, t, v12, tour } = useI18n();
   const v17 = getV17Strings(lang);
+  const routeFlow = getRouteFlowStrings(lang);
   const v18 = getV18Strings(lang);
   const v19 = getV19Strings(lang);
   const v21 = getV21Strings(lang);
@@ -199,7 +199,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const simpleMetrics = Boolean(settings.simplifiedHomeCards?.metricsGrid);
   const allSimple = simpleOptimal && simpleSimulator && simpleCompass && simpleMetrics;
   const anySimple = simpleOptimal || simpleSimulator || simpleCompass || simpleMetrics;
-  const addMoonLogEntry = useMoonLogStore((s) => s.addEntry);
   const [shareFeedback, setShareFeedback] = useState(false);
   const [headerToast, setHeaderToast] = useState<string | null>(null);
   const headerToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -217,7 +216,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [logFeedback, setLogFeedback] = useState(false);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
@@ -1280,23 +1278,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setShareModalOpen(true);
   };
 
-  const handleLogTonight = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    addMoonLogEntry({
-      dateIso: forecast.bounds.nightDateKey,
-      locationName: location.name,
-      phaseName: current.moon.phaseName,
-      illuminationPercent: current.moon.illuminationPercent,
-      score: activeWindow?.averageScore ?? current.score,
-      cloudsPercent: current.weather.cloudsPercent,
-      temperatureC: current.weather.temperatureC,
-      note: '',
-    });
-    triggerSubtleHaptic();
-    setLogFeedback(true);
-    setTimeout(() => setLogFeedback(false), 2200);
-  };
-
   const capitalizeWord = (s: string) => (s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
   const openZoom = (detail: ZoomDetailData) => {
@@ -2155,32 +2136,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <ZoomIn size={11} style={{ opacity: 0.6, flexShrink: 0 }} />
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto' }}>
-              {!simpleOptimal && effectivePlannedDuration !== null && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPlannedDurationMinutes(null);
-                  }}
-                  title={t.optimalWindow.title}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 7px',
-                    borderRadius: '9999px',
-                    border: '1px solid var(--mw-border)',
-                    background: 'var(--mw-surface-subtle)',
-                    color: 'var(--mw-text-secondary)',
-                    fontSize: '10.5px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <RotateCcw size={10} />
-                  {t.common.auto}
-                </button>
-              )}
               <span
                 className="mw-tabular"
                 style={{
@@ -2267,20 +2222,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </p>
           )}
 
-          {/* Acciones rápidas: Compartir quedada (1 toque) + Registrar en Diario + Relieve/Eventos */}
+          {/* Acciones rápidas: 2 filas limpias y espaciadas (sin «Registrar noche» ni congestión) */}
           <div
             style={{
-              marginTop: '9px',
-              paddingTop: '8px',
+              marginTop: '10px',
+              paddingTop: '9px',
               borderTop: '1px solid var(--mw-border)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '6px',
-              flexWrap: 'wrap',
+              flexDirection: 'column',
+              gap: '8px',
             }}
           >
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -2290,25 +2243,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 9px',
+                  gap: '5px',
+                  padding: '6px 12px',
                   borderRadius: '9999px',
                   border: '1px solid var(--mw-border-hero)',
                   background: isAtOptimalStart ? 'var(--mw-surface-subtle)' : 'var(--mw-gold-soft)',
                   color: isAtOptimalStart ? 'var(--mw-text-primary)' : 'var(--mw-gold)',
-                  fontSize: '11px',
+                  fontSize: '11.5px',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
                 {isAtOptimalStart && nowIndex !== null ? (
                   <>
-                    <Clock size={11} />
+                    <Clock size={12} />
                     <span>{tour.cardToNow}</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles size={11} />
+                    <Sparkles size={12} />
                     <span>{tour.cardToOptimal}</span>
                   </>
                 )}
@@ -2325,8 +2278,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '4px 10px',
+                    gap: '5px',
+                    padding: '6px 13px',
                     borderRadius: '9999px',
                     border: nightVision
                       ? '1px solid var(--mw-border-hero)'
@@ -2335,141 +2288,123 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? 'var(--mw-gold-soft)'
                       : 'rgba(34, 197, 94, 0.16)',
                     color: nightVision ? 'var(--mw-gold)' : '#86efac',
-                    fontSize: '11px',
+                    fontSize: '11.5px',
                     fontWeight: 800,
                     cursor: 'pointer',
                   }}
                 >
-                  <Radio size={11} />
+                  <Radio size={12} />
                   <span>{v21.startActivityBtn}</span>
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={(e) => void handleShareInvite(e)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 9px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border-hero)',
-                  background: 'var(--mw-gold-soft)',
-                  color: 'var(--mw-gold)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <Share2 size={11} />
-                <span>{shareFeedback ? v12.sharedOk : v12.shareBtn}</span>
-              </button>
-
-              {!simpleOptimal && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isPro) {
-                    openPaywall('alerts');
-                    return;
-                  }
-                  if (onOpenCalendarModal) {
-                    onOpenCalendarModal();
-                  } else {
-                    downloadOptimalWindowIcs(location, activeWindow, lang);
-                  }
-                }}
-                title={t.planner.reminderBtn}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 9px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border-hero)',
-                  background: 'transparent',
-                  color: 'var(--mw-gold)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                <BellPlus size={11} />
-                <span>{t.optimalWindow.alertBtn}</span>
-                {!isPro && <Crown size={10} />}
-              </button>
-              )}
-
-              {!simpleOptimal && (
-              <button
-                type="button"
-                onClick={handleLogTonight}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 9px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border)',
-                  background: 'var(--mw-surface-subtle)',
-                  color: logFeedback ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                <BookMarked size={11} />
-                <span>{logFeedback ? v12.loggedOk : v12.logWalkBtn}</span>
-              </button>
-              )}
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openPlannerModal();
-                }}
-                title={`${t.nav.planner} · .gpx`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 9px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border)',
-                  background: 'var(--mw-surface-subtle)',
-                  color: 'var(--mw-text-primary)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <Footprints size={11} color="var(--mw-gold)" />
-                <span>{t.nav.planner} .gpx</span>
-              </button>
             </div>
 
-            {!simpleOptimal && effectiveTerrainMode !== 'flat' && (
-              <span
-                className="mw-tabular"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  fontSize: '10.5px',
-                  color: 'var(--mw-text-muted)',
-                }}
-              >
-                <Mountain size={11} color="var(--mw-gold)" />
-                {effectiveTerrainMode === 'auto' && horizonProfile
-                  ? `+${horizonProfile.maxHorizonDeg}°`
-                  : effectiveTerrainMode === 'valley'
-                    ? '+10°'
-                    : '+20°'}
-              </span>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerSubtleHaptic();
+                    openPlannerModal();
+                  }}
+                  title={`${t.nav.planner} · .gpx`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 12px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
+                    color: 'var(--mw-gold)',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Footprints size={12} color="var(--mw-gold)" />
+                  <span>{t.nav.planner} .gpx</span>
+                </button>
+
+                {!simpleOptimal && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isPro) {
+                        openPaywall('alerts');
+                        return;
+                      }
+                      if (onOpenCalendarModal) {
+                        onOpenCalendarModal();
+                      } else {
+                        downloadOptimalWindowIcs(location, activeWindow, lang);
+                      }
+                    }}
+                    title={routeFlow.scheduleBtn}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '6px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border)',
+                      background: 'var(--mw-surface-subtle)',
+                      color: 'var(--mw-text-primary)',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <CalendarPlus size={12} color="var(--mw-gold)" />
+                    <span>{routeFlow.scheduleBtn}</span>
+                    {!isPro && <Crown size={10} color="var(--mw-gold)" />}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(e) => void handleShareInvite(e)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 11px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'var(--mw-surface-subtle)',
+                    color: 'var(--mw-text-primary)',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Share2 size={12} color="var(--mw-gold)" />
+                  <span>{shareFeedback ? v12.sharedOk : v12.shareBtn}</span>
+                </button>
+              </div>
+
+              {!simpleOptimal && effectiveTerrainMode !== 'flat' && (
+                <span
+                  className="mw-tabular"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    fontSize: '10.5px',
+                    color: 'var(--mw-text-muted)',
+                  }}
+                >
+                  <Mountain size={11} color="var(--mw-gold)" />
+                  {effectiveTerrainMode === 'auto' && horizonProfile
+                    ? `+${horizonProfile.maxHorizonDeg}°`
+                    : effectiveTerrainMode === 'valley'
+                      ? '+10°'
+                      : '+20°'}
+                </span>
+              )}
+            </div>
           </div>
 
           {!simpleOptimal && (
@@ -2490,9 +2425,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
                 <span className="mw-tabular" style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--mw-gold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   {!isPro && <Crown size={10} />}
-                  {isPro && plannedDurationMinutes !== null
-                    ? formatDurationMinutes(plannedDurationMinutes)
-                    : 'Auto'}
+                  {formatDurationMinutes(
+                    isPro && plannedDurationMinutes !== null
+                      ? plannedDurationMinutes
+                      : activeWindow?.durationMinutes ?? 120,
+                  )}
                 </span>
               </div>
 
@@ -2522,26 +2459,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 style={{ width: '100%' }}
               />
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlannedDurationMinutes(null);
-                    triggerSubtleHaptic();
-                  }}
-                  style={{
-                    padding: '2px 7px',
-                    borderRadius: '9999px',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    border: plannedDurationMinutes === null || !isPro ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
-                    background: plannedDurationMinutes === null || !isPro ? 'var(--mw-gold-soft)' : 'transparent',
-                    color: plannedDurationMinutes === null || !isPro ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Auto
-                </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 {[60, 120, 240, 360, 480].map((preset) => {
                   const active = isPro && plannedDurationMinutes === preset;
                   return (

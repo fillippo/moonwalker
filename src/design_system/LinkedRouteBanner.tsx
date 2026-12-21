@@ -2,11 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   CalendarDays,
-  CalendarPlus,
   Check,
   ChevronDown,
   ChevronUp,
-  Clock,
   ExternalLink,
   Footprints,
   MapPin,
@@ -18,6 +16,7 @@ import { useI18n } from '@/core/i18n';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
+import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { parseGpxXml } from '@/core/utils/gpxParser';
@@ -33,11 +32,13 @@ export interface LinkedRouteBannerProps {
  * que MoonWalker está en "Modo Ruta vinculada" (desde Wikiloc, Komoot, AllTrails, Maps o .gpx).
  * Desaparece por completo cuando no hay ruta vinculada activa.
  */
-export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCalendarModal }) => {
+export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = () => {
   const { lang } = useI18n();
   const v17 = getV17Strings(lang);
   const v19 = getV19Strings(lang);
   const v20 = getV20Strings(lang);
+  const activityActive = useActivitySessionStore((s) => s.active);
+  const activeGpxTrack = useActivitySessionStore((s) => s.activeGpxTrack);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
@@ -46,7 +47,6 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const clearLinkedRoute = useMoonWalkerStore((s) => s.clearLinkedRoute);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
-  const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
@@ -62,6 +62,8 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   }, [linkedRoute?.id]);
 
   if (!linkedRoute) return null;
+  // Al iniciar seguimiento activo de ruta .gpx, ocultar la banda superior para evitar sobrecargar la pantalla
+  if (activityActive && activeGpxTrack) return null;
 
   const isEphemeralAlreadySaved = Boolean(
     ephemeralRouteLocation &&
@@ -89,18 +91,6 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
   };
 
   const hasProfile = Boolean(linkedRoute.elevationProfile && linkedRoute.elevationProfile.length >= 4);
-  const activeRouteDuration = linkedRoute.estimatedDurationMinutes ?? plannedDurationMinutes ?? null;
-  const quickDurations = [60, 120, 180, 240] as const;
-
-  const handleSelectQuickDuration = (mins: number) => {
-    setLinkedRoute({
-      ...linkedRoute,
-      estimatedDurationMinutes: mins,
-    });
-    if (isPro) {
-      setPlannedDurationMinutes(mins);
-    }
-  };
 
   const handleAttachGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -118,6 +108,7 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
         minElevationM: parsed.minElevationM,
         estimatedDurationMinutes: parsed.estimatedDurationMinutes,
         elevationProfile: parsed.elevationProfile,
+        trackPoints: parsed.trackPoints,
         sampledCoords: parsed.sampledCoords,
         slopeSummary: parsed.slopeSummary,
         terrainAnalysis: null,
@@ -247,28 +238,6 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
         </button>
 
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={onOpenCalendarModal}
-            title={v17.linkedSaveCalBtn}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 9px',
-              borderRadius: '9999px',
-              border: 'none',
-              background: nightVision ? 'rgba(224, 72, 62, 0.28)' : 'rgba(255, 255, 255, 0.24)',
-              color: pillText,
-              fontSize: '11px',
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            <CalendarPlus size={12} />
-            <span>{v17.linkedSaveCalBtn}</span>
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -489,58 +458,6 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = ({ onOpenCale
               </button>
             </div>
           )}
-
-          {/* Selector rápido de duración de actividad (heredada de la ruta o ajustable en 1 toque) */}
-          <div
-            className="mw-tabular"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <Clock size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-            {quickDurations.map((mins) => {
-              const selected = activeRouteDuration === mins;
-              return (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => handleSelectQuickDuration(mins)}
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: '9999px',
-                    border: selected
-                      ? '1px solid var(--mw-border-hero)'
-                      : '1px solid var(--mw-border)',
-                    background: selected ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
-                    color: selected ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {formatDurationMinutes(mins)}
-                </button>
-              );
-            })}
-            {activeRouteDuration !== null && !(quickDurations as readonly number[]).includes(activeRouteDuration) && (
-              <span
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border-hero)',
-                  background: 'var(--mw-gold-soft)',
-                  color: 'var(--mw-gold)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                }}
-              >
-                {formatDurationMinutes(activeRouteDuration)}
-              </span>
-            )}
-          </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button

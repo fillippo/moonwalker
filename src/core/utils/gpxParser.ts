@@ -43,6 +43,12 @@ export interface ParseGpxOptions {
   readonly maxBacktrackDetectMeters?: number;
 }
 
+export interface GpxTrackPoint {
+  readonly lat: number;
+  readonly lon: number;
+  readonly ele?: number | null;
+}
+
 export interface ParsedGpxRoute {
   readonly name: string;
   readonly startLat: number;
@@ -57,6 +63,8 @@ export interface ParsedGpxRoute {
   readonly minElevationM: number | null;
   /** Perfil de elevación muestreado (hasta 64 cotas en metros) para dibujar silueta en tarjetas */
   readonly elevationProfile: readonly number[];
+  /** Track simplificado (hasta 300 puntos) para seguimiento 100 % offline en paralelo a las migas */
+  readonly trackPoints: readonly GpxTrackPoint[];
   /** 12 coordenadas [lat, lon] repartidas uniformemente (4 por tercio) para análisis satelital de bosque */
   readonly sampledCoords: readonly (readonly [number, number])[];
   /** Derivadas locales de pendiente por tercios (100% offline, suavizadas para filtrar ruido GPS) */
@@ -524,6 +532,32 @@ export function parseGpxXml(
       : rawHours * 60;
   const rawMinutes = Math.max(30, Math.min(480, Math.round(baseMinutes / 15) * 15));
 
+  // Track simplificado hasta 300 puntos para guiado offline en vivo (mantiene inicio y fin exactos)
+  const MAX_TRACK_POINTS = 300;
+  const trackPoints: GpxTrackPoint[] = [];
+  if (activePoints.length <= MAX_TRACK_POINTS) {
+    for (const p of activePoints) {
+      trackPoints.push({
+        lat: Number(p.lat.toFixed(5)),
+        lon: Number(p.lon.toFixed(5)),
+        ele: p.ele !== null ? Math.round(p.ele) : null,
+      });
+    }
+  } else {
+    for (let i = 0; i < MAX_TRACK_POINTS; i += 1) {
+      const idx = Math.min(
+        activePoints.length - 1,
+        Math.round((i / (MAX_TRACK_POINTS - 1)) * (activePoints.length - 1)),
+      );
+      const p = activePoints[idx];
+      trackPoints.push({
+        lat: Number(p.lat.toFixed(5)),
+        lon: Number(p.lon.toFixed(5)),
+        ele: p.ele !== null ? Math.round(p.ele) : null,
+      });
+    }
+  }
+
   const start = activePoints[0];
   return {
     name,
@@ -538,6 +572,7 @@ export function parseGpxXml(
     maxElevationM: Number.isFinite(maxEle) ? Math.round(maxEle) : null,
     minElevationM: Number.isFinite(minEle) ? Math.round(minEle) : null,
     elevationProfile,
+    trackPoints,
     sampledCoords,
     slopeSummary,
     estimatedDurationMinutes: rawMinutes,

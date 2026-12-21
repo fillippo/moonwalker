@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   Bell,
-  BookMarked,
   Bug,
   ChevronRight,
   Compass,
@@ -47,7 +46,6 @@ import {
   toggleNativeTorch,
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
-import { useMoonLogStore } from '@/core/state/useMoonLogStore';
 import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatTemperature } from '@/core/utils/formatters';
@@ -84,8 +82,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const expandAllHomeBlocks = useMoonWalkerStore((s) => s.expandAllHomeBlocks);
   const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
-  const moonLogEntries = useMoonLogStore((s) => s.entries);
-  const removeMoonLogEntry = useMoonLogStore((s) => s.removeEntry);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const planType = useEntitlementsStore((s) => s.planType);
@@ -1794,74 +1790,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </GlassCard>
       )}
-
-      {/* 2.4 Diario de Caminatas Lunares (Moon Log) */}
-      <GlassCard padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BookMarked size={15} color="var(--mw-gold)" />
-            <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-              {v12.moonLogTitle}
-            </span>
-          </div>
-          <span className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
-            {moonLogEntries.length}
-          </span>
-        </div>
-
-        {moonLogEntries.length === 0 ? (
-          <div style={{ fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
-            {v12.moonLogEmpty}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-            {moonLogEntries.slice(0, 8).map((entry) => (
-              <div
-                key={entry.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  padding: '8px 10px',
-                  borderRadius: '11px',
-                  background: 'var(--mw-surface-subtle)',
-                  border: '1px solid var(--mw-border)',
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--mw-text-primary)' }}>
-                    {entry.dateIso} · {entry.locationName}
-                  </div>
-                  <div className="mw-tabular" style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                    Score {entry.score}/100 · {t.phases[entry.phaseName]} ({entry.illuminationPercent}%) ·{' '}
-                    {formatTemperature(entry.temperatureC, settings.temperatureUnit)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeMoonLogEntry(entry.id)}
-                  aria-label="Eliminar registro"
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: '8px',
-                    border: '1px solid var(--mw-border)',
-                    background: 'transparent',
-                    color: 'var(--mw-text-muted)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </GlassCard>
 
       {/* Guía de iniciación nocturna (10 consejos prácticos) */}
       <GlassCard padding="md" onClick={() => setNightGuideOpen(true)}>
