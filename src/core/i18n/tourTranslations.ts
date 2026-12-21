@@ -94,7 +94,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Arrastra el gráfico para viajar en el tiempo',
-        body: 'Desliza horizontalmente el propio gráfico del simulador para avanzar o retroceder días y ver los cambios con (+1), (+2)… Toca «Inicio Ventana» o «Ahora» para volver al instante.',
+        body: 'Desliza horizontalmente el propio gráfico del simulador para avanzar o retroceder días (+1), (+2)… y ver las franjas doradas de las noches futuras con clima disponible. Toca «Inicio Ventana» o «Ahora» para volver.',
         proHint: 'Básico: scroll libre + clima 3d · Pro: clima completo 7d y En Vivo',
       },
       {
@@ -174,7 +174,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Arrossega el gràfic per moure el temps',
-        body: "Llisca horitzontalment el gràfic del simulador per avançar o retrocedir dies i veure el canvi amb (+1), (+2)… Toca «Inici Finestra» o «Ara» per tornar-hi a l'instant.",
+        body: "Llisca horitzontalment el gràfic del simulador per avançar o retrocedir dies (+1), (+2)… i veure les franges daurades de les nits futures amb temps disponible. Toca «Inici Finestra» o «Ara» per tornar.",
         proHint: 'Bàsic: scroll lliure + temps 3d · Pro: temps complet 7d i En Viu',
       },
       {
@@ -254,7 +254,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Drag the Chart to Shift Days',
-        body: 'Swipe the simulator graph horizontally to move forward or back across days—other dates show (+1), (+2)… Tap "Window Start" or "Now" to jump back anytime.',
+        body: 'Swipe the simulator graph horizontally across days (+1), (+2)… to see golden optimal bands for upcoming nights with forecast data. Tap "Window Start" or "Now" to jump back anytime.',
         proHint: 'Basic: unlimited scroll + 3d weather · Pro: full 7d weather & Live',
       },
       {
@@ -334,7 +334,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Faites glisser le graphique sur plusieurs jours',
-        body: "Glissez le graphique horizontalement pour avancer ou reculer dans le temps : les autres jours affichent (+1), (+2)… Touchez « Début fenêtre » ou « Maintenant » pour revenir.",
+        body: "Glissez le graphique horizontalement (+1), (+2)… pour voir les bandes dorées des nuits futures avec météo disponible. Touchez « Début fenêtre » ou « Maintenant » pour revenir.",
         proHint: 'Basique : défilement libre + météo 3j · Pro : météo 7j et En Direct',
       },
       {
@@ -414,7 +414,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Ziehe die Kurve über mehrere Tage',
-        body: 'Wische das Diagramm seitlich, um Tage vor- oder zurückzuschieben – andere Tage zeigen (+1), (+2)… Mit „Fensterstart“ oder „Jetzt“ springst du sofort zurück.',
+        body: 'Wische das Diagramm seitlich (+1), (+2)…, um die goldenen Fenster kommender Nächte mit Wetterdaten zu sehen. Mit „Fensterstart“ oder „Jetzt“ springst du sofort zurück.',
         proHint: 'Basis: freies Scrollen + 3T-Wetter · Pro: volles 7T-Wetter & Live',
       },
       {
@@ -494,7 +494,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Dra grafen for å flytte i tid',
-        body: 'Sveip grafen sideveis for å utforske flere dager fremover – andre dager viser (+1), (+2)… Trykk «Vindustart» eller «Nå» for å hoppe rett tilbake.',
+        body: 'Sveip grafen sideveis (+1), (+2)… for å se gylne vinduer for kommende netter med værdata. Trykk «Vindustart» eller «Nå» for å hoppe rett tilbake.',
         proHint: 'Basis: fri rulling + 3d vær · Pro: fullt 7d vær og Direkte',
       },
       {
@@ -574,7 +574,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '左右拖动曲线穿越多天',
-        body: '横向拖动模拟器曲线可前后切换日期，非今天日期会显示 (+1)、(+2)… 点击“窗口起点”或“当前”可随时一键返回。',
+        body: '横向拖动曲线 (+1)、(+2)… 可查看未来有天气数据夜晚的金色最佳窗口。点击“窗口起点”或“当前”可随时一键返回。',
         proHint: '基础版：自由滑动 + 3天天气 · Pro：完整7天天气与实时追踪',
       },
       {
@@ -654,7 +654,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'グラフを横にドラッグして日付移動',
-        body: 'シミュレーターのグラフ自体を横へドラッグすると前後の日へ移動でき、(+1)・(+2) で日差を表示します。「最適開始」や「現在」で即戻れます。',
+        body: 'グラフを横へドラッグすると (+1)・(+2) の各夜で、天気データのある未来の黄金ウィンドウを確認できます。「最適開始」や「現在」で即戻れます。',
         proHint: '基本プラン：自由スクロール＋3日天気 · Pro：7日天気＋ライブ追従',
       },
       {

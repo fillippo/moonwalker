@@ -15,7 +15,11 @@ import { AstronomyConstants } from '@/core/constants/appConstants';
 import { getActiveLanguage, getTranslations } from '@/core/i18n/activeLanguage';
 import { getV12Strings } from '@/core/i18n/v12Strings';
 import type { AppLanguage } from '@/core/i18n/translations';
-import { formatDurationMinutes, formatLocalTime } from '@/core/utils/timeUtils';
+import {
+  formatDurationMinutes,
+  formatLocalTime,
+  getOperationalNightBounds,
+} from '@/core/utils/timeUtils';
 import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
 
 export function buildWindowSummary(
@@ -267,4 +271,90 @@ export function findBestWindowForDuration(
     endIdx,
     markIdealIfThresholdMet && avg >= AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
   );
+}
+
+/**
+ * Calcula todas las Ventanas Óptimas Lunares™ futuras dentro de una serie extendida
+ * (p. ej. el buffer horizontal del simulador).
+ * - Excluye noches ya pasadas (`endUtcMs < minStartUtcMs`).
+ * - Reutiliza exactamente `primaryWindow` para la noche operativa seleccionada si sigue vigente.
+ * - Para el resto de noches operativas futuras (12:00 → 12:00 local, a prueba de DST),
+ *   solo evalúa tramos con previsión meteorológica real (`hasRealWeather !== false`) y
+ *   descarta resultados con puntuación media 0.
+ */
+export function computeFutureOptimalWindows(
+  extendedEvaluations: readonly HourlyMoonEvaluation[],
+  primaryWindow: OptimalWindow | null,
+  options: {
+    baseStartUtcMs: number;
+    plannedDurationMinutes: number | null;
+    nowUtcMs: number;
+    minIdealScore?: number;
+  },
+): OptimalWindow[] {
+  if (extendedEvaluations.length === 0) return [];
+
+  const minStartUtcMs = getFutureMinStartUtcMs(options.nowUtcMs);
+  const minIdealScore = options.minIdealScore ?? AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE;
+  const firstTs = extendedEvaluations[0].timestampUtcMs;
+  const lastTs = extendedEvaluations[extendedEvaluations.length - 1].timestampUtcMs;
+
+  const baseBounds = getOperationalNightBounds(
+    new Date(options.baseStartUtcMs + 6 * 3_600_000),
+    false,
+  );
+  const windows: OptimalWindow[] = [];
+
+  // Reutilizar la ventana principal si es vigente/futura para mantener 100% de coherencia con la tarjeta Hero
+  if (primaryWindow && primaryWindow.endUtcMs >= minStartUtcMs) {
+    windows.push(primaryWindow);
+  }
+
+  // Recopilar límites de noches operativas (12:00 → 12:00) que se solapen con el buffer futuro
+  const nightBoundsList: Array<{ startUtcMs: number; endUtcMs: number; nightDateKey: string }> = [];
+  const seenKeys = new Set<string>([baseBounds.nightDateKey]);
+
+  const stepNight = (direction: -1 | 1) => {
+    let cursor = baseBounds;
+    // Máximo 14 noches por sentido para garantizar acotación
+    for (let step = 0; step < 14; step += 1) {
+      const probeMs = cursor.startUtcMs + 6 * 3_600_000 + direction * 24 * 3_600_000;
+      const next = getOperationalNightBounds(new Date(probeMs), false);
+      if (next.nightDateKey === cursor.nightDateKey) break;
+      cursor = next;
+
+      if (direction === 1 && cursor.startUtcMs > lastTs) break;
+      if (direction === -1 && cursor.endUtcMs <= Math.max(firstTs, minStartUtcMs)) break;
+
+      if (!seenKeys.has(cursor.nightDateKey) && cursor.endUtcMs > minStartUtcMs) {
+        seenKeys.add(cursor.nightDateKey);
+        nightBoundsList.push(cursor);
+      }
+    }
+  };
+
+  stepNight(-1);
+  stepNight(1);
+
+  for (const bounds of nightBoundsList) {
+    const slice = extendedEvaluations.filter(
+      (ev) =>
+        ev.timestampUtcMs >= bounds.startUtcMs &&
+        ev.timestampUtcMs < bounds.endUtcMs &&
+        ev.timestampUtcMs >= minStartUtcMs &&
+        ev.weather.hasRealWeather !== false,
+    );
+    if (slice.length < 4) continue;
+
+    const win =
+      options.plannedDurationMinutes !== null
+        ? findBestWindowForDuration(slice, options.plannedDurationMinutes, true, minStartUtcMs)
+        : calculateOptimalWindow(slice, minIdealScore, minStartUtcMs);
+
+    if (win && win.averageScore > 0) {
+      windows.push(win);
+    }
+  }
+
+  return windows.sort((a, b) => a.startUtcMs - b.startUtcMs);
 }

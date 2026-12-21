@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRANSLATIONS } from '@/core/i18n/translations';
 import {
   calculateOptimalWindow,
+  computeFutureOptimalWindows,
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
@@ -182,5 +183,109 @@ describe('OptimalWindowCalculator (Ventana Óptima Lunar™ & Planificador)', ()
     const bounds = getOperationalNightBounds(new Date(utcMorningYakutsk), true, 'Asia/Yakutsk');
     expect(bounds.nightDateKey).toBe('2026-12-14');
     expect(formatLocalTime(bounds.startUtcMs, 'es', 'Asia/Yakutsk')).toBe('12:00');
+  });
+
+  it('computeFutureOptimalWindows resalta solo noches futuras con clima real y respeta primaryWindow y duración', () => {
+    // 4 noches operativas completas: -1 (pasada), 0 (hoy), +1 (futura real), +2 (futura sin clima real / astronómica)
+    const nightMinus1Start = getOperationalNightBounds(new Date(BASE_UTC - 24 * 3_600_000), false).startUtcMs;
+    const night0Bounds = getOperationalNightBounds(new Date(BASE_UTC + 6 * 3_600_000), false);
+    const night1Start = night0Bounds.endUtcMs;
+    const night2Start = night1Start + 24 * 3_600_000;
+    const night3Start = night2Start + 24 * 3_600_000;
+
+    const buildNight = (
+      startMs: number,
+      peakRange: [number, number],
+      peakScore: number,
+      hasRealWeather: boolean,
+    ): HourlyMoonEvaluation[] =>
+      Array.from({ length: 96 }, (_, i) => {
+        const score = i >= peakRange[0] && i <= peakRange[1] ? peakScore : 10;
+        const ts = startMs + i * STEP_MS;
+        return {
+          timestampUtcMs: ts,
+          score,
+          category: getScoreVisualMeta(score).category,
+          moon: {
+            timestampUtcMs: ts,
+            illuminationFraction: 0.9,
+            illuminationPercent: 90,
+            phase: 0.46,
+            ageDays: 13.6,
+            phaseName: 'Gibosa Creciente',
+            isWaxing: true,
+            position: {
+              timestampUtcMs: ts,
+              altitudeDeg: 40,
+              azimuthDeg: 180,
+              distanceKm: 384400,
+              parallacticAngleRad: 0,
+              brightLimbAngleRad: 0,
+              visualTiltRad: 0,
+              trend: 'rising',
+            },
+            moonriseUtcMs: null,
+            moonsetUtcMs: null,
+            sunAltitudeDeg: -25,
+            nauticalDuskUtcMs: null,
+            nauticalDawnUtcMs: null,
+          },
+          weather: {
+            timestampUtcMs: ts,
+            cloudsPercent: 15,
+            visibilityMeters: 12000,
+            temperatureC: 9,
+            windSpeedMs: 2,
+            precipitationProbabilityPercent: 5,
+            precipitationMm: 0,
+            weatherCode: 1,
+            severity: 'clear',
+            isSevereWeather: false,
+            isInterpolated: false,
+            hasRealWeather,
+          },
+          breakdown: {
+            illuminationComponent: 40,
+            clearSkyComponent: 25,
+            visibilityComponent: 15,
+            altitudeComponent: 6,
+            weatherPenalty: 0,
+            vetoReason: 'none',
+          },
+        };
+      });
+
+    const nightMinus1 = buildNight(nightMinus1Start, [32, 44], 90, true);
+    const night0 = buildNight(night0Bounds.startUtcMs, [36, 48], 82, true);
+    const night1 = buildNight(night1Start, [40, 52], 88, true);
+    const night2NoWeather = buildNight(night2Start, [40, 56], 95, false);
+    const night3Zero = buildNight(night3Start, [0, 0], 0, true).map((ev) => ({ ...ev, score: 0 }));
+
+    const extended = [...nightMinus1, ...night0, ...night1, ...night2NoWeather, ...night3Zero];
+    const nowUtcMs = night0Bounds.startUtcMs + 10 * STEP_MS;
+    const primary = calculateOptimalWindow(night0, 65, getFutureMinStartUtcMs(nowUtcMs));
+    expect(primary).not.toBeNull();
+
+    const autoWindows = computeFutureOptimalWindows(extended, primary, {
+      baseStartUtcMs: night0Bounds.startUtcMs,
+      plannedDurationMinutes: null,
+      nowUtcMs,
+    });
+
+    // Solo noche 0 (primary) y noche +1 (futura con clima real): excluye -1 (pasada), +2 (sin clima real) y +3 (score 0)
+    expect(autoWindows).toHaveLength(2);
+    expect(autoWindows[0]).toBe(primary);
+    expect(autoWindows[1].startUtcMs).toBe(night1Start + 40 * STEP_MS);
+    expect(autoWindows[1].endUtcMs).toBe(night1Start + 52 * STEP_MS);
+
+    // Con duración fija Pro (120 min = 8 intervalos), la noche +1 respeta esa duración exacta
+    const primary2h = findBestWindowForDuration(night0, 120, true, getFutureMinStartUtcMs(nowUtcMs));
+    const fixedWindows = computeFutureOptimalWindows(extended, primary2h, {
+      baseStartUtcMs: night0Bounds.startUtcMs,
+      plannedDurationMinutes: 120,
+      nowUtcMs,
+    });
+    expect(fixedWindows).toHaveLength(2);
+    expect(fixedWindows[1].durationMinutes).toBe(120);
   });
 });

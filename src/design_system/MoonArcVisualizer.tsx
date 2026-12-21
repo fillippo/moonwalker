@@ -28,6 +28,8 @@ export interface MoonArcVisualizerProps {
   selectedIndex: number;
   /** Ventana Óptima Lunar™ a destacar sobre la trayectoria */
   optimalWindow: OptimalWindow | null;
+  /** Lista opcional de ventanas óptimas futuras a destacar simultáneamente al hacer scroll horizontal */
+  optimalWindows?: readonly OptimalWindow[];
   /** Índice inicial de la ventana visible (por defecto 0) */
   viewStartIndex?: number;
   /** Número de puntos visibles simultáneamente (por defecto toda la serie) */
@@ -170,6 +172,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   evaluations,
   selectedIndex,
   optimalWindow,
+  optimalWindows,
   viewStartIndex = 0,
   viewCount,
   onPanViewStart,
@@ -607,12 +610,19 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       }
     }
 
-    // 3. Franja dorada de la Ventana Óptima Lunar™ bajo la curva (si es visible en este tramo)
-    if (optimalWindow) {
+    // 3. Franjas doradas de las Ventanas Óptimas Lunares™ bajo la curva (si son visibles en este tramo)
+    const windowsToDraw: readonly OptimalWindow[] =
+      optimalWindows && optimalWindows.length > 0
+        ? optimalWindows
+        : optimalWindow
+          ? [optimalWindow]
+          : [];
+
+    for (const win of windowsToDraw) {
       const winIndices: number[] = [];
       for (let i = 0; i < visible.length; i += 1) {
         const ts = visible[i].timestampUtcMs;
-        if (ts >= optimalWindow.startUtcMs && ts <= optimalWindow.endUtcMs) {
+        if (ts >= win.startUtcMs && ts <= win.endUtcMs) {
           winIndices.push(i);
         }
       }
@@ -814,31 +824,34 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     });
     ctx.stroke();
 
-    if (optimalWindow) {
+    if (windowsToDraw.length > 0) {
       ctx.strokeStyle = palette.accentGold;
       ctx.lineWidth = 3.2;
       ctx.shadowColor = nightVision
         ? 'rgba(224, 72, 62, 0.35)'
         : 'rgba(247, 210, 106, 0.65)';
       ctx.shadowBlur = nightVision ? 5 : 10;
-      ctx.beginPath();
-      let started = false;
-      visible.forEach((ev, idx) => {
-        if (
-          ev.timestampUtcMs >= optimalWindow.startUtcMs &&
-          ev.timestampUtcMs <= optimalWindow.endUtcMs
-        ) {
-          const x = xOf(idx);
-          const y = yOf(ev.moon.position.altitudeDeg);
-          if (!started) {
-            ctx.moveTo(x, y);
-            started = true;
-          } else {
-            ctx.lineTo(x, y);
+      for (const win of windowsToDraw) {
+        ctx.beginPath();
+        let started = false;
+        let drawnCount = 0;
+        visible.forEach((ev, idx) => {
+          if (ev.timestampUtcMs >= win.startUtcMs && ev.timestampUtcMs <= win.endUtcMs) {
+            const x = xOf(idx);
+            const y = yOf(ev.moon.position.altitudeDeg);
+            if (!started) {
+              ctx.moveTo(x, y);
+              started = true;
+            } else {
+              ctx.lineTo(x, y);
+            }
+            drawnCount += 1;
           }
+        });
+        if (drawnCount >= 2) {
+          ctx.stroke();
         }
-      });
-      ctx.stroke();
+      }
       ctx.shadowBlur = 0;
     }
 
@@ -1436,6 +1449,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     evaluations,
     selectedIndex,
     optimalWindow,
+    optimalWindows,
     safeViewStart,
     effectiveCount,
     maxStart,

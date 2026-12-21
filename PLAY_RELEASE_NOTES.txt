@@ -1,42 +1,42 @@
 <es-ES>
-- Nueva barra de 5 pestañas, duración en Ventana Óptima y modal Ruta .gpx.
-- Compartir archivo .gpx desde Wikiloc, Komoot, Strava y otras apps con biblioteca local (fecha, hora y origen).
-- Detección de idas/vueltas erróneas en .gpx (< 1 km) y limpieza configurable en Pro.
-- Efemérides en el simulador con zoom al pulsar la burbuja.
-- Plan Básico más generoso: scroll libre en simulador, 2 efemérides y 2 lugares guardados.
+- Simulador: al avanzar días resalta en dorado las ventanas óptimas futuras con clima real.
+- Nuevo seguimiento .gpx offline con progreso, perfil, sentido inverso auto, migas y «Enviar SOS de mi ubicación».
+- Inicio y modal Ruta .gpx simplificados (botón Agendar, sin duplicados).
+- Linterna por giro clásico de 3 tiempos más fiable (con protección de bolsillo).
+- Radar y rojo OLED pulidos: calibración ∞, confirmaciones centradas y cambio rápido a rojo.
 </es-ES>
 <ca>
-- Nova barra de 5 pestanyes, durada a Finestra Òptima i modal Ruta .gpx.
-- Compartir fitxer .gpx des de Wikiloc, Komoot, Strava i altres apps amb biblioteca local (data, hora i origen).
-- Detecció d'anades/tornades errònies en .gpx (< 1 km) i neteja configurable a Pro.
-- Efemèrides al simulador amb zoom en prémer la bombolla.
-- Pla Bàsic més generós: scroll lliure al simulador, 2 efemèrides i 2 llocs desats.
+- Simulador: en avançar dies ressalta en daurat les finestres òptimes futures amb temps real.
+- Nou seguiment .gpx offline amb progrés, perfil, sentit invers auto, molles i «Envia SOS de la meva ubicació».
+- Inici i modal Ruta .gpx simplificats (botó Agendar, sense duplicats).
+- Llanterna per gir clàssic de 3 temps més fiable (amb protecció de butxaca).
+- Radar i vermell OLED polits: calibratge ∞, confirmacions centrades i canvi ràpid a vermell.
 </ca>
 <de-DE>
-- Neue 5-Tab-Leiste, Dauer im Optimale-Fenster und .gpx-Modal.
-- .gpx direkt aus Wikiloc, Komoot, Strava & Co. teilen inkl. lokaler Bibliothek (Datum, Uhrzeit, Quelle).
-- Erkennung von Irrwegen im .gpx (< 1 km) und konfigurierbare Bereinigung in Pro.
-- Himmelsereignisse im Simulator mit Zoom beim Tippen.
-- Großzügigerer Basis-Plan: freies Scrollen im Simulator, 2 Ereignisse und 2 Orte.
+- Verbesserter Simulator: Beim Scrollen werden goldene Optimalfenster kommender Nächte mit Wetterdaten hervorgehoben.
+- Offline-.gpx-Tracking mit Fortschritt, Höhenprofil, automatischer Umkehrung, Brotkrumen und «SOS-Standort senden».
+- Aufgeräumte Startseite & .gpx-Planer (Termin-Button, keine Dopplungen).
+- Klassische 3-Drehungen-Taschenlampe zuverlässiger (mit Taschenschutz).
+- Radar & OLED-Rotlicht optimiert: ∞-Kalibrierung, zentrierte Dialoge, Schnellschalter.
 </de-DE>
 <en-GB>
-- Cleaner 5-tab navigation, duration slider in Optimal Window and .gpx modal.
-- Share .gpx files directly from Wikiloc, Komoot, Strava and more with a local library (date, time & source).
-- Backtrack detection in .gpx (< 1 km) with configurable cleanup in Pro.
-- Ephemeris markers on the simulator with tap-to-zoom details.
-- More generous Basic plan: free simulator scroll, 2 ephemerides & 2 saved places.
+- Upgraded simulator: swipe forward to see golden optimal windows for upcoming nights with forecast data.
+- New offline .gpx tracking with progress, elevation profile, auto-reverse, breadcrumbs & "Send SOS location".
+- Cleaner Home & .gpx planner (Schedule button, fewer duplicate controls).
+- Restored reliable 3-turn wrist-twist torch (with pocket protection).
+- Polished Radar & OLED red mode: ∞ calibration guide, centred confirms & quick red toggle.
 </en-GB>
 <en-US>
-- Cleaner 5-tab navigation, duration slider in Optimal Window and .gpx modal.
-- Share .gpx files directly from Wikiloc, Komoot, Strava and more with a local library (date, time & source).
-- Backtrack detection in .gpx (< 1 km) with configurable cleanup in Pro.
-- Ephemeris markers on the simulator with tap-to-zoom details.
-- More generous Basic plan: free simulator scroll, 2 ephemerides & 2 saved places.
+- Upgraded simulator: swipe forward to see golden optimal windows for upcoming nights with forecast data.
+- New offline .gpx tracking with progress, elevation profile, auto-reverse, breadcrumbs & "Send SOS location".
+- Cleaner Home & .gpx planner (Schedule button, fewer duplicate controls).
+- Restored reliable 3-turn wrist-twist torch (with pocket protection).
+- Polished Radar & OLED red mode: ∞ calibration guide, centered confirms & quick red toggle.
 </en-US>
 <fr-FR>
-- Barre à 5 onglets, durée dans Fenêtre Optimale et modale .gpx.
-- Partage direct .gpx depuis Wikiloc, Komoot, Strava, etc. avec bibliothèque locale (date, heure et source).
-- Détection d'allers-retours erronés dans les .gpx (< 1 km) et nettoyage configurable en Pro.
-- Éphémérides sur le simulateur avec zoom au clic.
-- Plan Basique plus généreux : défilement libre, 2 éphémérides et 2 lieux.
+- Simulateur amélioré : faites défiler pour voir les fenêtres dorées optimales des nuits futures avec météo.
+- Nouveau suivi .gpx hors ligne avec progression, profil, inversion auto, trace GPS et « Envoyer SOS position ».
+- Accueil et modale .gpx simplifiés (bouton Planifier, sans doublons).
+- Lampe par rotation classique à 3 temps plus fiable (avec sécurité poche).
+- Radar et mode rouge OLED affinés : guide ∞, confirmations centrées et bascule rapide.
 </fr-FR>

@@ -91,6 +91,7 @@ import {
 } from '@/core/utils/naturalNightLight';
 import {
   calculateOptimalWindow,
+  computeFutureOptimalWindows,
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
@@ -369,6 +370,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     futureSlotCutoffUtcMs,
     lang,
   ]);
+
+  const simulatorOptimalWindows = useMemo(
+    () =>
+      computeFutureOptimalWindows(extendedEvaluations, activeWindow, {
+        baseStartUtcMs: forecast.bounds.startUtcMs,
+        plannedDurationMinutes: effectivePlannedDuration,
+        nowUtcMs: liveNowUtcMs,
+      }),
+    [
+      extendedEvaluations,
+      activeWindow,
+      forecast.bounds.startUtcMs,
+      effectivePlannedDuration,
+      liveNowUtcMs,
+    ],
+  );
 
   const optimalStartIndex = useMemo(() => {
     if (!activeWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
@@ -3469,6 +3486,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           evaluations={extendedEvaluations}
           selectedIndex={safeIdx}
           optimalWindow={activeWindow}
+          optimalWindows={simulatorOptimalWindows}
           viewStartIndex={safeViewStart}
           viewCount={VISIBLE_COUNT}
           onPanViewStart={handlePanViewStart}
