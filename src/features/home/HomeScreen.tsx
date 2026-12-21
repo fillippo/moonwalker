@@ -2407,7 +2407,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </div>
 
-          {!simpleOptimal && (
+          {!simpleOptimal && !activityActive && (
             <div
               onClick={(e) => e.stopPropagation()}
               style={{
@@ -2456,7 +2456,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   triggerSubtleHaptic();
                 }}
                 aria-label={t.planner.howLong}
-                style={{ width: '100%' }}
+                style={{ width: '100%', accentColor: nightVision ? '#e0483e' : '#f7d26a' }}
               />
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>

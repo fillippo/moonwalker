@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, RotateCcw, Settings, X } from 'lucide-react';
+import { Compass, Settings, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
@@ -42,7 +42,6 @@ export const ActivityMiniPill: React.FC = () => {
   const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
   const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const openRadar = useActivitySessionStore((s) => s.openRadar);
-  const toggleReturningHome = useActivitySessionStore((s) => s.toggleReturningHome);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
 
   if (!active || radarOpen) return null;
@@ -133,7 +132,13 @@ export const ActivityMiniPill: React.FC = () => {
               width: 10,
               height: 10,
               borderRadius: '9999px',
-              background: returningHome ? '#4ade80' : '#f7d26a',
+              background: nightVision
+                ? returningHome
+                  ? '#e0483e'
+                  : '#c95a32'
+                : returningHome
+                  ? '#4ade80'
+                  : '#f7d26a',
               flexShrink: 0,
             }}
           />
@@ -173,32 +178,6 @@ export const ActivityMiniPill: React.FC = () => {
       </button>
 
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0, marginLeft: 'auto' }}>
-        {mode === 'full' && (
-          <button
-            type="button"
-            onClick={() => {
-              triggerSubtleHaptic();
-              toggleReturningHome();
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '5px 9px',
-              borderRadius: '9999px',
-              border: '1px solid rgba(74,222,128,0.45)',
-              background: returningHome ? 'rgba(34,197,94,0.28)' : 'rgba(34,197,94,0.14)',
-              color: nightVision ? '#fca5a5' : '#86efac',
-              fontSize: '11px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <RotateCcw size={11} />
-            <span>{v21.returnBtn}</span>
-          </button>
-        )}
         <button
           type="button"
           onClick={() => {
@@ -209,10 +188,12 @@ export const ActivityMiniPill: React.FC = () => {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
-            padding: '5px 9px',
+            padding: '5px 11px',
             borderRadius: '9999px',
-            border: '1px solid rgba(255,255,255,0.2)',
-            background: 'rgba(255,255,255,0.12)',
+            border: nightVision
+              ? '1px solid rgba(224,72,62,0.45)'
+              : '1px solid rgba(255,255,255,0.22)',
+            background: nightVision ? 'rgba(224,72,62,0.16)' : 'rgba(255,255,255,0.12)',
             color: nightVision ? '#fca5a5' : '#ffffff',
             fontSize: '11px',
             fontWeight: 800,
@@ -220,7 +201,7 @@ export const ActivityMiniPill: React.FC = () => {
             whiteSpace: 'nowrap',
           }}
         >
-          <Compass size={11} />
+          <Compass size={12} />
           <span>{v21.radarOpenBtn}</span>
         </button>
       </div>

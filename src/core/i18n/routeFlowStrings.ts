@@ -20,6 +20,17 @@ export interface RouteFlowStrings {
   readonly radarOpenMapsBtn: string;
   readonly radarSosBtn: string;
   readonly radarSosSent: string;
+  readonly radarMuteAlertBtn: string;
+  readonly compassCalBtn: string;
+  readonly compassCalTitle: string;
+  readonly compassCalStep1: string;
+  readonly compassCalStep2: string;
+  readonly compassCalStep3: string;
+  readonly compassCalDone: string;
+  readonly returnConfirmTitle: string;
+  readonly returnConfirmBody: string;
+  readonly returnConfirmYes: string;
+  readonly returnConfirmNo: string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -43,6 +54,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Cómo llegar',
     radarSosBtn: 'Enviar SOS de mi ubicación',
     radarSosSent: 'SOS listo para enviar',
+    radarMuteAlertBtn: 'Silenciar aviso (5 min)',
+    compassCalBtn: 'Calibrar ∞',
+    compassCalTitle: 'Calibrar brújula',
+    compassCalStep1: 'Aléjate de metales, imanes o fundas magnéticas.',
+    compassCalStep2: 'Mueve el móvil en el aire dibujando un «8» amplio 3–4 veces.',
+    compassCalStep3: 'Gira también la muñeca suavemente en cada bucle hasta estabilizar.',
+    compassCalDone: 'Listo',
+    returnConfirmTitle: '¿Iniciar regreso al inicio?',
+    returnConfirmBody: 'La brújula empezará a guiarte de vuelta sobre tus pasos grabados (sin añadir nuevas migas).',
+    returnConfirmYes: 'Iniciar vuelta',
+    returnConfirmNo: 'Cancelar',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -64,6 +86,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Com arribar',
     radarSosBtn: 'Enviar SOS de la meva ubicació',
     radarSosSent: 'SOS llest per enviar',
+    radarMuteAlertBtn: 'Silenciar avís (5 min)',
+    compassCalBtn: 'Calibrar ∞',
+    compassCalTitle: 'Calibrar brúixola',
+    compassCalStep1: 'Allunya’t de metalls, imants o fundes magnètiques.',
+    compassCalStep2: 'Mou el mòbil a l’aire dibuixant un «8» ampli 3–4 vegades.',
+    compassCalStep3: 'Gira també el canell suaument en cada volta fins que s’estabilitzi.',
+    compassCalDone: 'Fet',
+    returnConfirmTitle: 'Iniciar tornada a l’inici?',
+    returnConfirmBody: 'La brúixola et guiarà de tornada sobre els teus passos enregistrats (sense afegir noves molles).',
+    returnConfirmYes: 'Iniciar tornada',
+    returnConfirmNo: 'Cancel·lar',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -85,6 +118,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Directions',
     radarSosBtn: 'Send SOS location',
     radarSosSent: 'SOS ready to share',
+    radarMuteAlertBtn: 'Mute alert (5 min)',
+    compassCalBtn: 'Calibrate ∞',
+    compassCalTitle: 'Calibrate compass',
+    compassCalStep1: 'Step away from metal, magnets or magnetic cases.',
+    compassCalStep2: 'Move the phone in the air in a wide figure-8 motion 3–4 times.',
+    compassCalStep3: 'Gently tilt your wrist through each loop until accuracy improves.',
+    compassCalDone: 'Done',
+    returnConfirmTitle: 'Start returning to start?',
+    returnConfirmBody: 'The compass will guide you back along your recorded breadcrumbs (pausing new points).',
+    returnConfirmYes: 'Start return',
+    returnConfirmNo: 'Cancel',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -106,6 +150,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Itinéraire',
     radarSosBtn: 'Envoyer SOS position',
     radarSosSent: 'SOS prêt à envoyer',
+    radarMuteAlertBtn: 'Couper l’alerte (5 min)',
+    compassCalBtn: 'Calibrer ∞',
+    compassCalTitle: 'Calibrer la boussole',
+    compassCalStep1: 'Éloignez-vous des métaux, aimants ou coques magnétiques.',
+    compassCalStep2: 'Déplacez le téléphone en formant un grand « 8 » 3 à 4 fois.',
+    compassCalStep3: 'Inclinez doucement le poignet à chaque boucle jusqu’à stabilisation.',
+    compassCalDone: 'OK',
+    returnConfirmTitle: 'Démarrer le retour ?',
+    returnConfirmBody: 'La boussole vous guidera en arrière sur vos traces enregistrées (sans ajouter de points).',
+    returnConfirmYes: 'Démarrer retour',
+    returnConfirmNo: 'Annuler',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -127,6 +182,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Anfahrt',
     radarSosBtn: 'SOS-Standort senden',
     radarSosSent: 'SOS bereit',
+    radarMuteAlertBtn: 'Warnung stumm (5 Min.)',
+    compassCalBtn: 'Kalibrieren ∞',
+    compassCalTitle: 'Kompass kalibrieren',
+    compassCalStep1: 'Abstand zu Metall, Magneten oder magnetischen Hüllen halten.',
+    compassCalStep2: 'Smartphone 3–4 Mal in einer großen Acht (∞) durch die Luft bewegen.',
+    compassCalStep3: 'Dabei das Handgelenk leicht drehen, bis die Genauigkeit steigt.',
+    compassCalDone: 'Fertig',
+    returnConfirmTitle: 'Rückweg starten?',
+    returnConfirmBody: 'Der Kompass führt dich über deine aufgezeichnete Spur zurück.',
+    returnConfirmYes: 'Rückweg starten',
+    returnConfirmNo: 'Abbrechen',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -148,6 +214,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: 'Veibeskrivelse',
     radarSosBtn: 'Send SOS-posisjon',
     radarSosSent: 'SOS klar til sending',
+    radarMuteAlertBtn: 'Demp varsel (5 min)',
+    compassCalBtn: 'Kalibrer ∞',
+    compassCalTitle: 'Kalibrer kompass',
+    compassCalStep1: 'Hold avstand fra metall, magneter eller magnetdeksler.',
+    compassCalStep2: 'Beveg mobilen i en stor 8-tallsfigur 3–4 ganger.',
+    compassCalStep3: 'Vri håndleddet forsiktig i hver sløyfe til kompasset stabiliseres.',
+    compassCalDone: 'Ferdig',
+    returnConfirmTitle: 'Starte retur til start?',
+    returnConfirmBody: 'Kompasset leder deg tilbake langs sporet du har gått.',
+    returnConfirmYes: 'Start retur',
+    returnConfirmNo: 'Avbryt',
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -169,6 +246,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: '导航前往',
     radarSosBtn: '发送 SOS 位置',
     radarSosSent: 'SOS 已就绪',
+    radarMuteAlertBtn: '静音提示（5分钟）',
+    compassCalBtn: '校准 ∞',
+    compassCalTitle: '校准罗盘',
+    compassCalStep1: '远离金属、磁铁或磁吸手机壳。',
+    compassCalStep2: '手持手机在空中画大「8」字 3–4 次。',
+    compassCalStep3: '每次转弯轻轻转动手腕，直至精度稳定。',
+    compassCalDone: '完成',
+    returnConfirmTitle: '开始返回起点？',
+    returnConfirmBody: '罗盘将沿你记录的足迹指引返回（期间暂停记录新点）。',
+    returnConfirmYes: '开始返回',
+    returnConfirmNo: '取消',
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -190,6 +278,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarOpenMapsBtn: '経路案内',
     radarSosBtn: '現在地のSOSを送信',
     radarSosSent: 'SOS 送信準備完了',
+    radarMuteAlertBtn: '通知をミュート（5分）',
+    compassCalBtn: '較正 ∞',
+    compassCalTitle: 'コンパスを較正',
+    compassCalStep1: '金属や磁石、マグネット付きケースから離れてください。',
+    compassCalStep2: 'スマホを空中で大きく「8」の字に3〜4回動かします。',
+    compassCalStep3: 'ループごとに手首を軽く傾け、精度が安定するまで続けます。',
+    compassCalDone: '完了',
+    returnConfirmTitle: 'スタート地点へ戻りますか？',
+    returnConfirmBody: '記録した軌跡に沿って戻る方向を案内します（新規記録は一時停止）。',
+    returnConfirmYes: '戻りを開始',
+    returnConfirmNo: 'キャンセル',
   },
 };
 

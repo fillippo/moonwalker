@@ -122,6 +122,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const compass = useDeviceCompass({ autoStart: active && radarOpen });
 
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [confirmReturn, setConfirmReturn] = useState(false);
+  const [compassCalOpen, setCompassCalOpen] = useState(false);
   const [sosToast, setSosToast] = useState(false);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
@@ -510,7 +512,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               borderRadius: '13px',
               background: isRed ? '#140305' : 'rgba(15, 28, 56, 0.88)',
               border: gpxEvaluation?.offTrack
-                ? '1px solid #f59e0b'
+                ? isRed
+                  ? '1px solid #e0483e'
+                  : '1px solid #f59e0b'
                 : isRed
                   ? '1px solid rgba(224,72,62,0.42)'
                   : '1px solid rgba(56,189,248,0.42)',
@@ -545,7 +549,13 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     style={{
                       fontSize: '11px',
                       fontWeight: 700,
-                      color: gpxEvaluation.offTrack ? '#fbbf24' : isRed ? '#e0645b' : '#7dd3fc',
+                      color: gpxEvaluation.offTrack
+                        ? isRed
+                          ? '#e0645b'
+                          : '#fbbf24'
+                        : isRed
+                          ? '#e0645b'
+                          : '#7dd3fc',
                       marginTop: '1px',
                     }}
                   >
@@ -620,8 +630,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     cx={dotX}
                     cy={dotY}
                     r="4"
-                    fill={gpxEvaluation.offTrack ? '#fbbf24' : goldCol}
-                    stroke="#081229"
+                    fill={gpxEvaluation.offTrack ? (isRed ? '#e0483e' : '#fbbf24') : goldCol}
+                    stroke={isRed ? '#000000' : '#081229'}
                     strokeWidth="1.5"
                   />
                 </svg>
@@ -753,9 +763,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     (gpxEvaluation.bearingToGuideDeg - headingDeg + 360) % 360,
                     22,
                   )}
-                  fill={gpxEvaluation.offTrack ? '#f59e0b' : isRed ? '#e0483e' : '#38bdf8'}
+                  fill={gpxEvaluation.offTrack ? (isRed ? '#c95a32' : '#f59e0b') : isRed ? '#e0483e' : '#38bdf8'}
                   fillOpacity="0.65"
-                  stroke={gpxEvaluation.offTrack ? '#fbbf24' : '#e0f2fe'}
+                  stroke={gpxEvaluation.offTrack ? (isRed ? '#e0645b' : '#fbbf24') : isRed ? '#fca5a5' : '#e0f2fe'}
                   strokeWidth="1.5"
                 />
               )}
@@ -818,7 +828,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 textAlign: 'center',
-                padding: '0 36px',
+                padding: '0 44px',
                 pointerEvents: 'none',
               }}
             >
@@ -850,20 +860,21 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   </span>
                   <div
                     className="mw-display"
-                    style={{ fontSize: '16px', fontWeight: 800, lineHeight: 1.15, marginTop: '3px' }}
+                    style={{ fontSize: '14.5px', fontWeight: 800, lineHeight: 1.15, marginTop: '3px' }}
                   >
                     {v21.hazardLabel(primaryAlert.kind)}
                   </div>
                   <div
                     className="mw-tabular"
-                    style={{ fontSize: '13.5px', fontWeight: 800, color: goldCol, marginTop: '4px' }}
+                    style={{ fontSize: '12.5px', fontWeight: 800, color: goldCol, marginTop: '3px' }}
                   >
                     ~{primaryAlert.distanceM} m (±{primaryAlert.gpsAccuracyM} m)
                   </div>
                   <div
                     style={{
-                      fontSize: '10px',
-                      color: isRed ? '#8a2f2a' : '#94a3b8',
+                      fontSize: '9px',
+                      lineHeight: 1.2,
+                      color: isRed ? '#9b3a34' : '#94a3b8',
                       marginTop: '3px',
                     }}
                   >
@@ -917,16 +928,29 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             )}
 
             {(compass.needsCalibration || northLockedMode) && (
-              <div
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  setCompassCalOpen(true);
+                }}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 10px',
+                  borderRadius: '9999px',
+                  border: isRed ? '1px solid rgba(201,90,50,0.45)' : '1px solid rgba(251,191,36,0.4)',
+                  background: isRed ? 'rgba(201,90,50,0.12)' : 'rgba(251,191,36,0.12)',
+                  color: isRed ? '#e0645b' : '#fbbf24',
                   fontSize: '11px',
-                  color: isRed ? '#c95a32' : '#fbbf24',
-                  textAlign: 'center',
                   fontWeight: 600,
+                  cursor: 'pointer',
                 }}
               >
-                ⚠ {compass.needsCalibration ? v21.compassNeedsCal : v21.radarNoCompass}
-              </div>
+                <span>⚠ {compass.needsCalibration ? v21.compassNeedsCal : v21.radarNoCompass}</span>
+                <span style={{ textDecoration: 'underline', fontWeight: 800 }}>{routeFlow.compassCalBtn}</span>
+              </button>
             )}
 
             {hazardsOffline && settings.activitySupportRadarEnabled && (
@@ -937,72 +961,82 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           </div>
         </div>
 
-        {/* Botones táctiles grandes de 1 toque */}
+        {/* Botones táctiles refinados: icono discreto de linterna + silenciar solo si hay aviso activo */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
               onClick={() => void handleToggleTorch()}
+              aria-label={torchActive ? v21.radarTorchOffBtn : v21.radarTorchOnBtn}
+              title={torchActive ? v21.radarTorchOffBtn : v21.radarTorchOnBtn}
               style={{
-                minHeight: '44px',
+                width: '44px',
+                height: '44px',
+                flexShrink: 0,
                 borderRadius: '13px',
-                border: isRed ? '1px solid #b91c1c' : 'none',
-                background: isRed
-                  ? torchActive
-                    ? '#b91c1c'
-                    : '#3d0a0c'
-                  : torchActive
-                    ? '#fbbf24'
-                    : '#f7d26a',
-                color: isRed ? '#fca5a5' : '#081229',
-                fontSize: '12.5px',
-                fontWeight: 800,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
+                border: torchActive
+                  ? isRed
+                    ? '1px solid #e0483e'
+                    : '1px solid #f7d26a'
+                  : isRed
+                    ? '1px solid rgba(224,72,62,0.38)'
+                    : '1px solid rgba(255,255,255,0.18)',
+                background: torchActive
+                  ? isRed
+                    ? 'rgba(224,72,62,0.28)'
+                    : 'rgba(247,210,106,0.22)'
+                  : isRed
+                    ? '#140305'
+                    : 'rgba(255,255,255,0.07)',
+                color: torchActive ? goldCol : isRed ? '#e0645b' : '#e2e8f0',
+                display: 'grid',
+                placeItems: 'center',
                 cursor: 'pointer',
               }}
             >
-              <Flashlight size={15} />
-              <span>{torchActive ? v21.radarTorchOffBtn : v21.radarTorchOnBtn}</span>
+              <Flashlight size={18} />
             </button>
 
-            <button
-              type="button"
-              onClick={handleAcknowledge}
-              style={{
-                minHeight: '44px',
-                borderRadius: '13px',
-                border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
-                background: isRed ? '#140305' : 'rgba(255,255,255,0.09)',
-                color: isRed ? '#e0645b' : '#f8fafc',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                cursor: 'pointer',
-              }}
-            >
-              <VolumeX size={15} />
-              <span>{v21.radarAckBtn}</span>
-            </button>
-          </div>
+            {primaryAlert && (
+              <button
+                type="button"
+                onClick={handleAcknowledge}
+                style={{
+                  flex: 1,
+                  minHeight: '44px',
+                  borderRadius: '13px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
+                  background: isRed ? '#140305' : 'rgba(255,255,255,0.09)',
+                  color: isRed ? '#e0645b' : '#f8fafc',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                }}
+              >
+                <VolumeX size={15} />
+                <span>{routeFlow.radarMuteAlertBtn}</span>
+              </button>
+            )}
 
-          <div style={{ display: 'flex', gap: '8px' }}>
             {mode === 'full' && (
               <button
                 type="button"
                 onClick={() => {
                   triggerSubtleHaptic();
-                  toggleReturningHome();
+                  if (!returningHome) {
+                    setConfirmReturn(true);
+                  } else {
+                    toggleReturningHome();
+                  }
                 }}
                 style={{
                   flex: 1,
-                  minHeight: '42px',
-                  borderRadius: '12px',
+                  minHeight: '44px',
+                  borderRadius: '13px',
                   border: returningHome
                     ? isRed
                       ? '1px solid #e0483e'
@@ -1012,18 +1046,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       : '1px solid rgba(74,222,128,0.38)',
                   background: returningHome
                     ? isRed
-                      ? 'rgba(224,72,62,0.2)'
+                      ? 'rgba(224,72,62,0.22)'
                       : 'rgba(34,197,94,0.22)'
                     : isRed
                       ? '#100203'
                       : 'rgba(34,197,94,0.12)',
                   color: isRed ? '#fca5a5' : '#86efac',
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 800,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
+                  gap: '5px',
                   cursor: 'pointer',
                 }}
               >
@@ -1040,18 +1074,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               onClick={() => setConfirmFinish(true)}
               style={{
                 flex: mode === 'full' ? '0 0 auto' : 1,
-                minHeight: '42px',
-                padding: '0 14px',
-                borderRadius: '12px',
-                border: isRed ? '1px solid rgba(224,72,62,0.35)' : '1px solid rgba(239,68,68,0.35)',
+                minHeight: '44px',
+                padding: '0 13px',
+                borderRadius: '13px',
+                border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(239,68,68,0.38)',
                 background: isRed ? '#140305' : 'rgba(239,68,68,0.12)',
                 color: isRed ? '#e0645b' : '#fca5a5',
-                fontSize: '12.5px',
+                fontSize: '12px',
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '6px',
+                gap: '5px',
                 cursor: 'pointer',
               }}
             >
@@ -1068,7 +1102,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               borderRadius: '12px',
               border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(247,210,106,0.34)',
               background: isRed ? '#120204' : 'rgba(247,210,106,0.08)',
-              color: sosToast ? '#86efac' : goldCol,
+              color: sosToast ? (isRed ? '#fca5a5' : '#86efac') : goldCol,
               fontSize: '12px',
               fontWeight: 700,
               display: 'inline-flex',
@@ -1081,65 +1115,6 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             <MapPin size={13} />
             <span>{sosToast ? routeFlow.radarSosSent : routeFlow.radarSosBtn}</span>
           </button>
-
-          {confirmFinish && (
-            <div
-              style={{
-                padding: '11px 12px',
-                borderRadius: '13px',
-                background: isRed ? '#180406' : 'rgba(15, 23, 42, 0.96)',
-                border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.45)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-              }}
-            >
-              <div style={{ fontSize: '12.5px', fontWeight: 800 }}>{v21.finishConfirmTitle}</div>
-              <div style={{ fontSize: '11.5px', color: isRed ? '#c96b64' : '#cbd5e1', lineHeight: 1.35 }}>
-                {v21.finishConfirmBody}
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setConfirmFinish(false)}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--mw-border)',
-                    background: 'transparent',
-                    color: 'inherit',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {v21.finishConfirmCancel}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerSubtleHaptic();
-                    setConfirmFinish(false);
-                    onFinishActivity();
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: '#dc2626',
-                    color: '#ffffff',
-                    fontSize: '12px',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {v21.finishConfirmYes}
-                </button>
-              </div>
-            </div>
-          )}
 
           <p
             style={{
@@ -1154,6 +1129,237 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Modal centrado: Confirmar Finalizar (sin scroll) */}
+      {confirmFinish && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmFinish(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 120,
+            background: isRed ? 'rgba(0,0,0,0.88)' : 'rgba(3,8,22,0.78)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '340px',
+              padding: '18px',
+              borderRadius: '16px',
+              background: isRed ? '#140305' : '#0f172a',
+              border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.48)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800 }}>
+              {v21.finishConfirmTitle}
+            </div>
+            <div style={{ fontSize: '12px', color: isRed ? '#d96b64' : '#cbd5e1', lineHeight: 1.4 }}>
+              {v21.finishConfirmBody}
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmFinish(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.35)' : '1px solid rgba(255,255,255,0.2)',
+                  background: 'transparent',
+                  color: 'inherit',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {v21.finishConfirmCancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  setConfirmFinish(false);
+                  onFinishActivity();
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: 'none',
+                  background: isRed ? '#b91c1c' : '#dc2626',
+                  color: isRed ? '#fee2e2' : '#ffffff',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {v21.finishConfirmYes}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal centrado: Confirmar iniciar vuelta al inicio */}
+      {confirmReturn && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmReturn(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 120,
+            background: isRed ? 'rgba(0,0,0,0.88)' : 'rgba(3,8,22,0.78)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '340px',
+              padding: '18px',
+              borderRadius: '16px',
+              background: isRed ? '#140305' : '#0f172a',
+              border: isRed ? '1px solid #e0483e' : '1px solid rgba(74,222,128,0.5)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800 }}>
+              {routeFlow.returnConfirmTitle}
+            </div>
+            <div style={{ fontSize: '12px', color: isRed ? '#d96b64' : '#cbd5e1', lineHeight: 1.4 }}>
+              {routeFlow.returnConfirmBody}
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmReturn(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.35)' : '1px solid rgba(255,255,255,0.2)',
+                  background: 'transparent',
+                  color: 'inherit',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {routeFlow.returnConfirmNo}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  setConfirmReturn(false);
+                  toggleReturningHome();
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: 'none',
+                  background: isRed ? '#b91c1c' : '#16a34a',
+                  color: isRed ? '#fee2e2' : '#ffffff',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {routeFlow.returnConfirmYes}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal centrado: Guía de calibración de brújula (figura en 8) */}
+      {compassCalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setCompassCalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 120,
+            background: isRed ? 'rgba(0,0,0,0.88)' : 'rgba(3,8,22,0.78)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '340px',
+              padding: '18px',
+              borderRadius: '16px',
+              background: isRed ? '#140305' : '#0f172a',
+              border: isRed ? '1px solid #e0483e' : '1px solid rgba(247,210,106,0.45)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800, color: goldCol }}>
+              ∞ {routeFlow.compassCalTitle}
+            </div>
+            <div style={{ display: 'grid', placeItems: 'center', padding: '6px 0' }}>
+              <svg width="130" height="58" viewBox="0 0 130 58" aria-hidden="true">
+                <path
+                  d="M32,29 C32,12 52,12 65,29 C78,46 98,46 98,29 C98,12 78,12 65,29 C52,46 32,46 32,29 Z"
+                  fill="none"
+                  stroke={goldCol}
+                  strokeWidth="3"
+                  strokeDasharray="6 4"
+                />
+                <circle cx="32" cy="29" r="4" fill={goldCol} />
+              </svg>
+            </div>
+            <ol style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', lineHeight: 1.45, color: isRed ? '#fca5a5' : '#e2e8f0', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <li>{routeFlow.compassCalStep1}</li>
+              <li>{routeFlow.compassCalStep2}</li>
+              <li>{routeFlow.compassCalStep3}</li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setCompassCalOpen(false)}
+              style={{
+                marginTop: '4px',
+                padding: '9px',
+                borderRadius: '11px',
+                border: `1px solid ${goldCol}`,
+                background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.16)',
+                color: goldCol,
+                fontSize: '12.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {routeFlow.compassCalDone}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
