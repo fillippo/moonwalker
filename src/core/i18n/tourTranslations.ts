@@ -77,7 +77,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Ventana Óptima Lunar™',
-        body: 'Calcula automáticamente la mejor franja horaria de la noche. Comparte una tarjeta visual con tu grupo (la ventana óptima o tu propuesta), regístrala en el Diario o crea alertas.',
+        body: 'Calcula la mejor franja de la noche. Desde aquí inicias la salida (con seguimiento .gpx offline y SOS), abres «Ruta .gpx», agendas en calendario o compartes una tarjeta.',
         proHint: 'Pro: alertas y recordatorios de calendario (.ics)',
       },
       {
@@ -157,7 +157,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Finestra Òptima Lunar™',
-        body: "Calcula automàticament la millor franja horària de la nit. Comparteix una targeta visual (finestra òptima o la teva proposta), desa al Diari o crea alertes.",
+        body: "Calcula la millor franja de la nit. Des d'aquí inicies la sortida (amb seguiment .gpx offline i SOS), obres «Ruta .gpx», agendes al calendari o comparteixes una targeta.",
         proHint: 'Pro: alertes i recordatoris de calendari (.ics)',
       },
       {
@@ -237,7 +237,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Optimal Lunar Window™',
-        body: 'Automatically pinpoints tonight’s best slot. Share a visual invite card (optimal window or your own time proposal), log your walk, or save a calendar alert.',
+        body: 'Pinpoints tonight’s best slot. From here you can start your walk (with offline .gpx tracking & SOS), open "Route .gpx", schedule it, or share a visual invite.',
         proHint: 'Pro: calendar alerts & reminders (.ics)',
       },
       {
@@ -317,7 +317,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Fenêtre Optimale Lunaire™',
-        body: "Identifie automatiquement le meilleur créneau de la nuit. Partagez une carte visuelle (créneau optimal ou votre proposition), notez votre sortie ou créez une alerte.",
+        body: "Repère le meilleur créneau de la nuit. Lancez la sortie (suivi .gpx hors ligne et SOS), ouvrez « Itinéraire .gpx », planifiez au calendrier ou partagez une carte.",
         proHint: 'Pro : rappels calendrier (.ics)',
       },
       {
@@ -397,7 +397,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Optimales Mondfenster™',
-        body: 'Findet automatisch das beste Zeitfenster der Nacht. Teile eine visuelle Karte (optimales Fenster oder eigener Vorschlag), logge Touren oder setze Erinnerungen.',
+        body: 'Findet das beste Zeitfenster der Nacht. Starte deine Tour (mit Offline-.gpx-Tracking & SOS), öffne „Route .gpx“, plane sie im Kalender oder teile eine Karte.',
         proHint: 'Pro: Kalender-Erinnerungen (.ics)',
       },
       {
@@ -477,7 +477,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: 'Optimalt Månevindu™',
-        body: 'Finner kveldens beste tidsrom automatisk. Del et visuelt turkort (optimalt vindu eller eget forslag), loggfør turen eller lag varsel.',
+        body: 'Finner kveldens beste tidsrom. Start turen (med offline .gpx-sporing og SOS), åpne «Rute .gpx», legg i kalender eller del et turkort.',
         proHint: 'Pro: kalendervarsler (.ics)',
       },
       {
@@ -557,7 +557,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '最佳月光窗口™',
-        body: '自动计算今晚最适合出行的时段。可一键分享视觉邀约卡（最佳窗口或自定义时段）、记录日记或添加日历提醒。',
+        body: '计算今晚最佳时段。可在此开始活动（支持离线 .gpx 跟随与 SOS）、打开「路线 .gpx」、安排日程或分享邀约卡。',
         proHint: 'Pro：日历提醒 (.ics)',
       },
       {
@@ -637,7 +637,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       },
       {
         title: '最適ムーンウィンドウ™',
-        body: '今夜最も条件が良い時間帯を自動算出。お誘いカードの共有、ログ記録、カレンダー通知が可能です。',
+        body: '今夜の最適時間帯を算出。ここから活動開始（オフライン .gpx 追従・SOS対応）、「ルート .gpx」、予定登録、カード共有ができます。',
         proHint: 'Pro：カレンダー通知 (.ics)',
       },
       {

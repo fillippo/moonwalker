@@ -101,48 +101,10 @@ const SLIDES = {
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '02_solar_eclipse_live.png',
-      badge: 'ECLIPSE SOLAR 2027 · SIMULACIÓN REAL',
-      title: 'Vive los eclipses antes de que ocurran',
-      subtitle: 'Simulación física exacta del Sol tras la Luna, corona solar y oscurecimiento real',
-      tabIndex: 0,
-      scrollY: 225,
-      nightVision: false,
-      proPreview: true,
-      frameUrl: ECLIPSE_MALAGA_URL,
-      weatherAnchorMs: ECLIPSE_UTC_MS,
-      weatherCoordKey: 'weather_36.72_-4.42',
-      statusTime: '10:48',
-    },
-    {
-      file: '03_ephemerides_finder.png',
-      badge: 'EFEMÉRIDES Y AGENDA 2 AÑOS (.ICS)',
-      title: 'Eclipses, superlunas y lluvia de estrellas',
-      subtitle: 'Buscador plurianual 100% offline con ficha detallada y agenda .ics de 2 años (Pro)',
-      tabIndex: 2,
-      scrollY: 0,
-      nightVision: false,
-      proPreview: true,
-    },
-    {
-      file: '04_route_gpx_planner.png',
-      badge: 'WIKILOC · KOMOOT · .GPX · BIBLIOTECA LOCAL',
-      title: 'Comparte tu ruta .gpx y guárdala offline',
-      subtitle: 'Sin carpetas: recibe .gpx con fecha y origen, detecta idas y vueltas y analiza la noche',
-      tabIndex: 0,
-      openAction: 'planner_modal',
-      plannerScrollY: 790,
-      scrollY: 0,
-      nightVision: false,
-      proPreview: true,
-      frameUrl: LINKED_ROUTE_URL,
-      weatherAnchorMs: FULL_MOON_UTC_MS,
-    },
-    {
-      file: '05_calendar_magic_radar.png',
-      badge: 'MOONWALKER PRO · CALENDARIO Y RADAR',
+      file: '02_calendar_magic_radar.png',
+      badge: 'CALENDARIO MENSUAL · RADAR NOCHE MÁGICA',
       title: 'Encuentra la próxima Noche Mágica',
-      subtitle: '3 días gratis · Calendario mensual completo y Radar de fines de semana en Pro',
+      subtitle: '3 días de clima gratis · Calendario mensual y Radar de fines de semana en Pro',
       tabIndex: 1,
       scrollY: 0,
       nightVision: false,
@@ -150,7 +112,34 @@ const SLIDES = {
       forecastViewMode: 'month',
     },
     {
-      file: '06_compass_3d_terrain.png',
+      file: '03_route_gpx_planner.png',
+      badge: 'WIKILOC · KOMOOT · .GPX · BIBLIOTECA LOCAL',
+      title: 'Comparte tu ruta .gpx y guárdala offline',
+      subtitle: 'Recibe .gpx con fecha y origen, detecta idas y vueltas y avisa por SOS GPS',
+      tabIndex: 0,
+      openAction: 'planner_modal',
+      plannerScrollY: 0,
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: LINKED_ROUTE_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '04_live_radar_gpx.png',
+      badge: 'SEGUIMIENTO .GPX OFFLINE · MIGAS · SOS',
+      title: 'Sigue tu ruta de noche sin cobertura',
+      subtitle: 'Progreso, perfil en vivo con sentido inverso, migas de pan y botón SOS',
+      tabIndex: 0,
+      openAction: 'live_radar_gpx',
+      scrollY: 0,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: FULL_MOON_URL,
+      weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '05_compass_3d_terrain.png',
       badge: 'BRÚJULA 3D · RELIEVE 30M · ZOOM',
       title: 'Sabe exactamente por dónde saldrá la Luna',
       subtitle: 'Brújula 3D, horizonte real con relieve 30m (Pro) y tarjetas con zoom táctil',
@@ -162,16 +151,30 @@ const SLIDES = {
       weatherAnchorMs: FULL_MOON_UTC_MS,
     },
     {
-      file: '07_oled_red_night_vision.png',
-      badge: 'ROJO OLED #000 · LINTERNA SIN TOCAR',
+      file: '06_oled_red_night_vision.png',
+      badge: 'ROJO OLED #000 · LINTERNA POR GIRO',
       title: 'Protege tu visión nocturna en montaña',
-      subtitle: 'Filtro rojo puro #000, modo automático al ocaso y linterna por doble giro de muñeca',
+      subtitle: 'Filtro rojo puro #000, modo automático al ocaso y linterna con 3 giros de muñeca',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
       proPreview: true,
       frameUrl: FULL_MOON_URL,
       weatherAnchorMs: FULL_MOON_UTC_MS,
+    },
+    {
+      file: '07_solar_eclipse_ephemerides.png',
+      badge: 'EXTRA · ECLIPSE SOLAR 2027 Y EFEMÉRIDES',
+      title: 'Simula eclipses, superlunas y meteoros',
+      subtitle: 'Física real de eclipses solares y lunares, corona solar y agenda .ics offline',
+      tabIndex: 0,
+      scrollY: 225,
+      nightVision: false,
+      proPreview: true,
+      frameUrl: ECLIPSE_MALAGA_URL,
+      weatherAnchorMs: ECLIPSE_UTC_MS,
+      weatherCoordKey: 'weather_36.72_-4.42',
+      statusTime: '10:48',
     },
     {
       file: '08_free_vs_pro_value.png',
@@ -186,7 +189,7 @@ const SLIDES = {
         'Puntuación 0–100 + luz natural y guía de frontal',
         'Luna hiperrealista con nubes, cirros, niebla y lluvia',
         'Scroll libre, 3 días clima y rutas .gpx guardadas',
-        'Modo actividad en vivo, avisos solares y GPS WhatsApp',
+        'Seguimiento .gpx offline, migas de pan y SOS GPS',
         '2 efemérides + 2 lugares + 15 min/día Rojo OLED',
       ],
       proHeading: 'MOONWALKER PRO',
@@ -772,7 +775,7 @@ const FOLDABLE_SLIDES = {
       subtitle: 'Copia local con fecha, origen, guía rápida y detección/limpieza de idas y vueltas',
       tabIndex: 0,
       openAction: 'planner_modal',
-      plannerScrollY: 720,
+      plannerScrollY: 0,
       scrollY: 0,
       nightVision: false,
       proPreview: true,
@@ -1332,6 +1335,42 @@ function buildSlideHtml(lang, slide) {
           }
         ])
       );
+      if ('${slide.openAction || 'none'}' === 'live_radar_gpx') {
+        const pts = [];
+        for (let i = 0; i <= 20; i += 1) {
+          const frac = i / 20;
+          pts.push({
+            lat: Number((41.766 + frac * 0.042).toFixed(5)),
+            lon: Number((2.383 - Math.sin(frac * Math.PI) * 0.004).toFixed(5)),
+            ele: Math.round(1120 + Math.sin(frac * Math.PI) * 577)
+          });
+        }
+        localStorage.setItem(
+          'moonwalker_active_session_v1',
+          JSON.stringify({
+            active: true,
+            mode: 'full',
+            startedAtUtcMs: now - 35 * 60 * 1000,
+            breadcrumbs: pts.slice(0, 10).map((p, idx) => ({
+              lat: p.lat,
+              lon: p.lon,
+              tsUtcMs: now - (35 - idx * 3) * 60 * 1000
+            })),
+            returningHome: false,
+            activeGpxTrack: {
+              id: 'seed_gpx_1',
+              name: 'Matagalls Nocturna',
+              points: pts,
+              totalDistanceKm: 11.4,
+              elevationGainM: 620,
+              reversed: false,
+              anchorProgressM: 0
+            }
+          })
+        );
+      } else {
+        localStorage.removeItem('moonwalker_active_session_v1');
+      }
 
       const frame = document.getElementById('appFrame');
       frame.onload = function () {
@@ -1368,6 +1407,20 @@ function buildSlideHtml(lang, slide) {
                     }
                   }
                 }, 260);
+              } else if (action === 'live_radar_gpx') {
+                const btns = Array.from(doc.querySelectorAll('button'));
+                const radarBtn = btns.find((b) => (b.textContent || '').trim() === 'Radar');
+                if (radarBtn) radarBtn.click();
+                win.dispatchEvent(new CustomEvent('mw-activity-gps', {
+                  detail: {
+                    lat: 41.787,
+                    lon: 2.379,
+                    accuracyM: 7,
+                    bearingDeg: 10,
+                    speedMs: 1.1,
+                    tsUtcMs: Date.now()
+                  }
+                }));
               } else if (${slide.scrollY} > 0) {
                 win.scrollTo({ top: ${slide.scrollY}, behavior: 'instant' });
               } else if (${slide.scrollY} === 0) {
@@ -1719,6 +1772,42 @@ function buildFoldableSlideHtml(lang, slide) {
           }
         ])
       );
+      if ('${slide.openAction || 'none'}' === 'live_radar_gpx') {
+        const pts = [];
+        for (let i = 0; i <= 20; i += 1) {
+          const frac = i / 20;
+          pts.push({
+            lat: Number((41.766 + frac * 0.042).toFixed(5)),
+            lon: Number((2.383 - Math.sin(frac * Math.PI) * 0.004).toFixed(5)),
+            ele: Math.round(1120 + Math.sin(frac * Math.PI) * 577)
+          });
+        }
+        localStorage.setItem(
+          'moonwalker_active_session_v1',
+          JSON.stringify({
+            active: true,
+            mode: 'full',
+            startedAtUtcMs: now - 35 * 60 * 1000,
+            breadcrumbs: pts.slice(0, 10).map((p, idx) => ({
+              lat: p.lat,
+              lon: p.lon,
+              tsUtcMs: now - (35 - idx * 3) * 60 * 1000
+            })),
+            returningHome: false,
+            activeGpxTrack: {
+              id: 'seed_gpx_1',
+              name: 'Matagalls Nocturna',
+              points: pts,
+              totalDistanceKm: 11.4,
+              elevationGainM: 620,
+              reversed: false,
+              anchorProgressM: 0
+            }
+          })
+        );
+      } else {
+        localStorage.removeItem('moonwalker_active_session_v1');
+      }
 
       const frame = document.getElementById('appFrame');
       frame.onload = function () {
