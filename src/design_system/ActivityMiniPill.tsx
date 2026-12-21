@@ -109,7 +109,7 @@ export const ActivityMiniPill: React.FC = () => {
           gap: '8px',
           background: 'transparent',
           border: 'none',
-          color: nightVision ? '#fca5a5' : '#ffffff',
+          color: nightVision ? '#e0645b' : '#ffffff',
           padding: 0,
           cursor: 'pointer',
           textAlign: 'left',
@@ -117,14 +117,21 @@ export const ActivityMiniPill: React.FC = () => {
       >
         {alert ? (
           <svg width="32" height="32" viewBox="0 0 32 32" style={{ flexShrink: 0 }} aria-hidden="true">
-            <circle cx="16" cy="16" r="14.5" fill="#091124" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+            <circle
+              cx="16"
+              cy="16"
+              r="14.5"
+              fill={nightVision ? '#0d0102' : '#091124'}
+              stroke={nightVision ? 'rgba(224,72,62,0.4)' : 'rgba(255,255,255,0.22)'}
+              strokeWidth="1"
+            />
             <path
               d={miniWedgePath(alert.bearingDeg, alert.wedgeSpanDeg)}
-              fill={isDanger ? '#ef4444' : '#f59e0b'}
+              fill={nightVision ? (isDanger ? '#e0483e' : '#b83939') : isDanger ? '#ef4444' : '#f59e0b'}
               fillOpacity="0.82"
             />
-            <circle cx="16" cy="16" r="5" fill="#0d172f" />
-            <circle cx="16" cy="16" r="1.8" fill="#ffffff" />
+            <circle cx="16" cy="16" r="5" fill={nightVision ? '#180304' : '#0d172f'} />
+            <circle cx="16" cy="16" r="1.8" fill={nightVision ? '#e0483e' : '#ffffff'} />
           </svg>
         ) : (
           <span

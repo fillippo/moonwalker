@@ -49,7 +49,7 @@ export function pruneSavedGpxEntries(entries: readonly SavedGpxRoute[]): SavedGp
 
   for (const item of sliced) {
     const len = item.xml.length;
-    if (len > MAX_SINGLE_GPX_XML_CHARS && kept.length > 0) {
+    if (len > MAX_SINGLE_GPX_XML_CHARS) {
       continue;
     }
     if (kept.length > 0 && totalChars + len > MAX_TOTAL_GPX_XML_CHARS) {
@@ -116,16 +116,20 @@ function persistEntries(entries: readonly SavedGpxRoute[]): SavedGpxRoute[] {
       window.localStorage.setItem(SAVED_GPX_STORAGE_KEY, JSON.stringify(candidate));
       return candidate;
     } catch {
-      // QuotaExceededError: eliminar la ruta más antigua y reintentar
+      // QuotaExceededError: eliminar la ruta más antigua y reintentar sin borrar lo ya guardado si falla todo
       candidate = candidate.slice(0, -1);
     }
   }
-  try {
-    window.localStorage.removeItem(SAVED_GPX_STORAGE_KEY);
-  } catch {
-    // ignore
+  if (entries.length === 0) {
+    try {
+      window.localStorage.removeItem(SAVED_GPX_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    return [];
   }
-  return [];
+  // Preservar las rutas previamente almacenadas en lugar de vaciar la biblioteca
+  return loadEntries();
 }
 
 export interface SaveGpxRouteInput {

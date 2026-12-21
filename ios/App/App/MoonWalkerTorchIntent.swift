@@ -14,6 +14,13 @@ final class MoonWalkerTorchController {
 
     private init() {}
 
+    var isTorchOn: Bool {
+        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else {
+            return false
+        }
+        return device.torchMode == .on
+    }
+
     var savedBrightnessPercent: Int {
         get {
             let val = UserDefaults.standard.integer(forKey: Self.brightnessKey)

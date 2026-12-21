@@ -10,6 +10,8 @@ import {
   MapPin,
   Moon,
   RotateCcw,
+  Save,
+  Share2,
   Square,
   Trees,
   VolumeX,
@@ -20,6 +22,11 @@ import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
+import {
+  buildGpxFromBreadcrumbs,
+  exportBreadcrumbGpx,
+} from '@/core/utils/breadcrumbGpxExporter';
+import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
 import { NightVisionToggle } from './NightVisionToggle';
 import {
   dismissNativeActivityHazardAlert,
@@ -126,8 +133,51 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [confirmReturn, setConfirmReturn] = useState(false);
   const [compassCalOpen, setCompassCalOpen] = useState(false);
   const [sosToast, setSosToast] = useState(false);
+  const [gpxSavedToast, setGpxSavedToast] = useState(false);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
+
+  const builtBreadcrumbGpx =
+    confirmFinish && breadcrumbs.length >= 2
+      ? buildGpxFromBreadcrumbs(breadcrumbs, {
+          name: activeGpxTrack?.name
+            ? `${activeGpxTrack.name} (${new Date(breadcrumbs[0].tsUtcMs).toISOString().slice(0, 10)})`
+            : undefined,
+        })
+      : null;
+
+  const handleSaveBreadcrumbsToLibrary = () => {
+    if (!builtBreadcrumbGpx || builtBreadcrumbGpx.points.length < 2) return;
+    const first = builtBreadcrumbGpx.points[0];
+    let sumLat = 0;
+    let sumLon = 0;
+    for (const p of builtBreadcrumbGpx.points) {
+      sumLat += p.lat;
+      sumLon += p.lon;
+    }
+    useSavedGpxStore.getState().saveRoute({
+      name: builtBreadcrumbGpx.name,
+      fileName: builtBreadcrumbGpx.fileName,
+      sourceApp: 'MoonWalker',
+      receivedAtUtcMs: first.tsUtcMs,
+      distanceKm: builtBreadcrumbGpx.distanceKm,
+      elevationGainM: builtBreadcrumbGpx.elevationGainM,
+      estimatedDurationMinutes: builtBreadcrumbGpx.estimatedDurationMinutes,
+      startLat: first.lat,
+      startLon: first.lon,
+      centerLat: sumLat / builtBreadcrumbGpx.points.length,
+      centerLon: sumLon / builtBreadcrumbGpx.points.length,
+      xml: builtBreadcrumbGpx.xml,
+    });
+    setGpxSavedToast(true);
+    triggerSubtleHaptic();
+  };
+
+  const handleExportBreadcrumbsGpx = async () => {
+    if (!builtBreadcrumbGpx) return;
+    triggerSubtleHaptic();
+    await exportBreadcrumbGpx(builtBreadcrumbGpx);
+  };
 
   const primaryAlert = evaluation?.primaryAlert ?? null;
   const secondaryAlerts = evaluation?.secondaryAlerts ?? [];
@@ -138,6 +188,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   useEffect(() => {
     if (!radarOpen) {
       setConfirmFinish(false);
+      setGpxSavedToast(false);
       setAutoReturnSec(null);
       setStayCancelled(false);
     }
@@ -644,7 +695,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
 
             {gpxEvaluation?.farFromStart && (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <span style={{ fontSize: '10.5px', color: '#fbbf24', fontWeight: 600 }}>
+                <span style={{ fontSize: '10.5px', color: isRed ? '#e0483e' : '#fbbf24', fontWeight: 600 }}>
                   {routeFlow.radarStartFarHint(
                     formatMetersShort(gpxEvaluation.distanceToStartM),
                     isIosPlatform ? 'Apple Maps' : 'Google Maps',
@@ -932,28 +983,80 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             )}
 
             {(compass.needsCalibration || northLockedMode) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setCompassCalOpen(true);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '9999px',
+                    border: isRed ? '1px solid rgba(201,90,50,0.45)' : '1px solid rgba(251,191,36,0.4)',
+                    background: isRed ? 'rgba(201,90,50,0.12)' : 'rgba(251,191,36,0.12)',
+                    color: isRed ? '#e0645b' : '#fbbf24',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>⚠ {compass.needsCalibration ? v21.compassNeedsCal : v21.radarNoCompass}</span>
+                  <span style={{ textDecoration: 'underline', fontWeight: 800 }}>{routeFlow.compassCalBtn}</span>
+                </button>
+                {compass.status === 'needs_permission' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      void compass.start();
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      border: isRed ? '1px solid rgba(224,72,62,0.5)' : '1px solid rgba(247,210,106,0.5)',
+                      background: isRed ? 'rgba(224,72,62,0.14)' : 'rgba(247,210,106,0.14)',
+                      color: goldCol,
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Compass size={12} />
+                    <span>OK</span>
+                  </button>
+                )}
+              </div>
+            )}
+            {compass.status === 'active' && (
               <button
                 type="button"
                 onClick={() => {
                   triggerSubtleHaptic();
-                  setCompassCalOpen(true);
+                  compass.stop();
                 }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '4px 10px',
+                  gap: '4px',
+                  padding: '3px 9px',
                   borderRadius: '9999px',
-                  border: isRed ? '1px solid rgba(201,90,50,0.45)' : '1px solid rgba(251,191,36,0.4)',
-                  background: isRed ? 'rgba(201,90,50,0.12)' : 'rgba(251,191,36,0.12)',
-                  color: isRed ? '#e0645b' : '#fbbf24',
-                  fontSize: '11px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.32)' : '1px solid rgba(255,255,255,0.16)',
+                  background: 'transparent',
+                  color: isRed ? '#d96b64' : '#94a3b8',
+                  fontSize: '10.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
-                <span>⚠ {compass.needsCalibration ? v21.compassNeedsCal : v21.radarNoCompass}</span>
-                <span style={{ textDecoration: 'underline', fontWeight: 800 }}>{routeFlow.compassCalBtn}</span>
+                <Compass size={11} />
+                <span>{routeFlow.compassOffBtn}</span>
               </button>
             )}
 
@@ -1165,11 +1268,64 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             }}
           >
             <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800 }}>
-              {v21.finishConfirmTitle}
+              {builtBreadcrumbGpx ? routeFlow.finishSaveTitle : v21.finishConfirmTitle}
             </div>
             <div style={{ fontSize: '12px', color: isRed ? '#d96b64' : '#cbd5e1', lineHeight: 1.4 }}>
-              {v21.finishConfirmBody}
+              {builtBreadcrumbGpx
+                ? routeFlow.finishSaveBody(
+                    builtBreadcrumbGpx.distanceKm.toFixed(2),
+                    builtBreadcrumbGpx.points.length,
+                  )
+                : v21.finishConfirmBody}
             </div>
+            {builtBreadcrumbGpx && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <button
+                  type="button"
+                  onClick={handleSaveBreadcrumbsToLibrary}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '11px',
+                    border: isRed ? '1px solid #e0483e' : '1px solid rgba(247,210,106,0.55)',
+                    background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.16)',
+                    color: goldCol,
+                    fontSize: '12.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Save size={14} />
+                  <span>{gpxSavedToast ? routeFlow.finishSavedOk : routeFlow.finishSaveToLibrary}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportBreadcrumbsGpx()}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '11px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(255,255,255,0.2)',
+                    background: isRed ? '#1b0405' : 'rgba(255,255,255,0.06)',
+                    color: isRed ? '#e0645b' : '#e2e8f0',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Share2 size={14} />
+                  <span>{routeFlow.finishExportGpx}</span>
+                </button>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
               <button
                 type="button"
@@ -1193,21 +1349,22 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 onClick={() => {
                   triggerSubtleHaptic();
                   setConfirmFinish(false);
+                  setGpxSavedToast(false);
                   onFinishActivity();
                 }}
                 style={{
                   flex: 1,
                   padding: '10px',
                   borderRadius: '11px',
-                  border: 'none',
-                  background: isRed ? '#b91c1c' : '#dc2626',
-                  color: isRed ? '#fee2e2' : '#ffffff',
+                  border: isRed ? '1px solid #e0483e' : 'none',
+                  background: isRed ? '#3a0707' : '#dc2626',
+                  color: isRed ? '#e0483e' : '#ffffff',
                   fontSize: '12.5px',
                   fontWeight: 800,
                   cursor: 'pointer',
                 }}
               >
-                {v21.finishConfirmYes}
+                {builtBreadcrumbGpx && !gpxSavedToast ? routeFlow.finishDiscard : v21.finishConfirmYes}
               </button>
             </div>
           </div>
@@ -1279,9 +1436,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   flex: 1,
                   padding: '10px',
                   borderRadius: '11px',
-                  border: 'none',
-                  background: isRed ? '#b91c1c' : '#16a34a',
-                  color: isRed ? '#fee2e2' : '#ffffff',
+                  border: isRed ? '1px solid #e0483e' : 'none',
+                  background: isRed ? '#2d0808' : '#16a34a',
+                  color: isRed ? '#e0483e' : '#ffffff',
                   fontSize: '12.5px',
                   fontWeight: 800,
                   cursor: 'pointer',

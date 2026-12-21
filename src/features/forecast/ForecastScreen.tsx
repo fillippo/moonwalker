@@ -142,8 +142,9 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
         minScore: 75,
         weekendsOnly,
         maxDays: 35,
+        timeZone: location.timeZone,
       }),
-    [location.latitude, location.longitude, settings.twilightThresholdDeg, weatherResult, weekendsOnly],
+    [location.latitude, location.longitude, location.timeZone, settings.twilightThresholdDeg, weatherResult, weekendsOnly],
   );
 
   return (
@@ -417,6 +418,8 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
 
               <button
                 type="button"
+                role="checkbox"
+                aria-checked={weekendsOnly}
                 onClick={() => {
                   if (!isPro) {
                     openPaywall('forecast_7d');
@@ -425,7 +428,10 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                   setWeekendsOnly((prev) => !prev);
                 }}
                 style={{
-                  padding: '3px 9px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '4px 10px',
                   borderRadius: '9999px',
                   border: weekendsOnly
                     ? '1px solid var(--mw-border-hero)'
@@ -435,10 +441,29 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
                   fontSize: '10.5px',
                   fontWeight: 700,
                   cursor: 'pointer',
+                  opacity: weekendsOnly ? 1 : 0.78,
                 }}
               >
-                {weekendsOnly ? '✓ ' : ''}
-                {v12.weekendsOnly}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: '12px',
+                    height: '12px',
+                    borderRadius: '3px',
+                    border: weekendsOnly ? '1px solid var(--mw-gold)' : '1px solid var(--mw-text-muted)',
+                    background: weekendsOnly ? 'var(--mw-gold)' : 'transparent',
+                    color: nightVision ? '#000000' : '#081229',
+                    fontSize: '9px',
+                    lineHeight: '10px',
+                    fontWeight: 900,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {weekendsOnly ? '✓' : ''}
+                </span>
+                <span>{v12.weekendsOnly}</span>
               </button>
             </div>
 

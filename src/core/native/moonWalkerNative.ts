@@ -46,6 +46,13 @@ interface MoonWalkerNativePluginAPI {
   saveAppConfig(options: { json: string }): Promise<{ saved: boolean }>;
   loadAppConfig(): Promise<{ json: string }>;
   shareCard(options: { title: string; text: string; imageBase64?: string }): Promise<{ shared: boolean }>;
+  shareFile(options: {
+    fileName: string;
+    content: string;
+    mimeType?: string;
+    title?: string;
+    text?: string;
+  }): Promise<{ shared: boolean }>;
   openCalendarEvent(options: {
     title: string;
     description: string;
@@ -266,6 +273,22 @@ export async function shareNativeWalkCard(options: {
   if (!Capacitor.isNativePlatform()) return false;
   try {
     const res = await MoonWalkerNative.shareCard(options);
+    return Boolean(res?.shared);
+  } catch {
+    return false;
+  }
+}
+
+export async function shareNativeFile(options: {
+  fileName: string;
+  content: string;
+  mimeType?: string;
+  title?: string;
+  text?: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await MoonWalkerNative.shareFile(options);
     return Boolean(res?.shared);
   } catch {
     return false;

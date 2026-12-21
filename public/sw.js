@@ -1,10 +1,9 @@
 // MoonWalker PWA Service Worker — Offline-First App Shell
-const CACHE_NAME = 'moonwalker-shell-v1';
+const CACHE_NAME = 'moonwalker-shell-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icons/moonwalker-icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/privacy.html',
@@ -35,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // No interceptar APIs externas (Open-Meteo tiene su propia caché geoespacial de 6h en la app)
+  // No interceptar APIs externas (MET Norway tiene su propia caché geoespacial en la app)
   if (url.origin !== self.location.origin) return;
 
   // Navegación HTML: Network-first con fallback offline a caché

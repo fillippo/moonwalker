@@ -275,9 +275,18 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       if (s.mode === 'full' && !s.returningHome && fix.accuracyM <= 45) {
         const last = s.breadcrumbs[s.breadcrumbs.length - 1];
         if (!last || haversineMeters(last.lat, last.lon, fix.lat, fix.lon) >= MIN_BREADCRUMB_STEP_M) {
+          const eleVal =
+            typeof fix.ele === 'number' && Number.isFinite(fix.ele)
+              ? Number(fix.ele.toFixed(1))
+              : undefined;
           nextBreadcrumbs = [
             ...s.breadcrumbs.slice(-(MAX_BREADCRUMBS - 1)),
-            { lat: fix.lat, lon: fix.lon, tsUtcMs: fix.tsUtcMs },
+            {
+              lat: fix.lat,
+              lon: fix.lon,
+              tsUtcMs: fix.tsUtcMs,
+              ...(eleVal !== undefined ? { ele: eleVal } : {}),
+            },
           ];
         }
       }

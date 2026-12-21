@@ -143,7 +143,7 @@ export const OnboardingView: React.FC = () => {
               <option
                 key={opt.code}
                 value={opt.code}
-                style={{ background: '#0B142A', color: '#F3F5FA' }}
+                style={{ background: 'var(--mw-bg)', color: 'var(--mw-text-primary)' }}
               >
                 {opt.nativeName}
               </option>

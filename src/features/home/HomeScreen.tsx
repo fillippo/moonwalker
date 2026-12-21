@@ -13,7 +13,6 @@ import {
   FileText,
   Focus,
   Footprints,
-  GripHorizontal,
   HelpCircle,
   MapPin,
   Moon,
@@ -155,7 +154,6 @@ const PAST_BUFFER_STEPS = 48;
 const PAST_BUFFER_STEPS_PRO = 288;
 const FUTURE_BUFFER_STEPS = 336;
 const STEP_MS = AstronomyConstants.TIME_STEP_MINUTES * 60_000;
-const SCROLL_RAIL_STORAGE_KEY = 'mw_scroll_rail_bottom_v1';
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   location,
@@ -294,6 +292,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const effectiveTerrainMode =
     settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
 
+  const todayDateKey = getLocalDateKey(liveNowUtcMs);
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
     const extStartUtcMs = forecast.bounds.startUtcMs - pastBufferSteps * STEP_MS;
     const extEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
@@ -306,8 +305,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       settings.twilightThresholdDeg,
     );
 
+    const refNowMs = Date.now();
     const rawSeries = series.map((moon) => {
-      const dayOffset = getCalendarDayOffsetFromToday(moon.timestampUtcMs, liveNowUtcMs);
+      const dayOffset = getCalendarDayOffsetFromToday(moon.timestampUtcMs, refNowMs);
       const isProWeatherGated = !isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
       const weather = isProWeatherGated
         ? createAstronomicalReferenceWeather(moon.timestampUtcMs)
@@ -328,10 +328,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     settings.twilightThresholdDeg,
     effectiveTerrainMode,
     horizonProfile,
-    lang,
     weatherResult.hourly,
     isPro,
-    liveNowUtcMs,
+    todayDateKey,
   ]);
 
   const defaultViewStart = pastBufferSteps;
@@ -452,141 +451,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const blockSimRef = useRef<HTMLElement | null>(null);
   const blockCompassRef = useRef<HTMLElement | null>(null);
   const [activeBlock, setActiveBlock] = useState<0 | 1 | 2>(1);
-
-  // Posición vertical deslizable + auto-esquive de texto para la barra lateral ↑/↓
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const railUserPinnedRef = useRef<boolean>(false);
-  const railDragStartYRef = useRef<number>(0);
-  const railDragStartBottomRef = useRef<number>(148);
-  const railDraggedRef = useRef<boolean>(false);
-  const [isDraggingRail, setIsDraggingRail] = useState<boolean>(false);
-  const [railBottomPx, setRailBottomPx] = useState<number>(() => {
-    if (typeof window === 'undefined') return 148;
-    try {
-      const saved = Number(window.localStorage.getItem(SCROLL_RAIL_STORAGE_KEY));
-      if (Number.isFinite(saved) && saved >= 84 && saved <= window.innerHeight - 170) {
-        railUserPinnedRef.current = true;
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 148;
-  });
-
-  // Auto-esquive: al detenerse el scroll, comprueba si la barra lateral tapa texto a la derecha y se desliza a la zona más libre
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const evaluateAutoDodge = () => {
-      if (railUserPinnedRef.current || isDraggingRail) return;
-      const railEl = railRef.current;
-      if (!railEl) return;
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      const railH = Math.max(96, railEl.getBoundingClientRect().height);
-      const railLeft = vw - 52;
-      const railRight = vw - 4;
-
-      const textEls = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '.mw-app-main strong, .mw-app-main p, .mw-app-main span, .mw-app-main button',
-        ),
-      );
-      const rightEdgeRects: DOMRect[] = [];
-      for (const el of textEls) {
-        if (railEl.contains(el)) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width < 8 || r.height < 8 || r.bottom < 40 || r.top > vh - 70) continue;
-        if (r.right >= railLeft && r.left <= railRight && r.width < vw * 0.75) {
-          rightEdgeRects.push(r);
-        }
-      }
-
-      const candidates = [148, 250, 355, 102, Math.max(148, Math.min(vh - railH - 90, 440))].filter(
-        (b) => b >= 88 && b <= vh - railH - 72,
-      );
-
-      let bestBottom = railBottomPx;
-      let minOverlap = Infinity;
-      for (const candBottom of candidates) {
-        const candTop = vh - candBottom - railH;
-        const candBot = vh - candBottom;
-        let overlap = 0;
-        for (const r of rightEdgeRects) {
-          const yOverlap = Math.max(0, Math.min(candBot, r.bottom) - Math.max(candTop, r.top));
-          if (yOverlap > 0) overlap += yOverlap;
-        }
-        if (overlap < minOverlap) {
-          minOverlap = overlap;
-          bestBottom = candBottom;
-        }
-      }
-      if (Math.abs(bestBottom - railBottomPx) >= 12) {
-        setRailBottomPx(bestBottom);
-      }
-    };
-
-    const scheduleEval = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(evaluateAutoDodge, 220);
-    };
-
-    scheduleEval();
-    window.addEventListener('scroll', scheduleEval, { passive: true });
-    window.addEventListener('resize', scheduleEval);
-    return () => {
-      if (timer) clearTimeout(timer);
-      window.removeEventListener('scroll', scheduleEval);
-      window.removeEventListener('resize', scheduleEval);
-    };
-  }, [activeBlock, isDraggingRail, railBottomPx]);
-
-  const handleRailPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    railDragStartYRef.current = e.clientY;
-    railDragStartBottomRef.current = railBottomPx;
-    railDraggedRef.current = false;
-    setIsDraggingRail(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleRailPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRail) return;
-    const dy = e.clientY - railDragStartYRef.current;
-    if (Math.abs(dy) >= 6) {
-      railDraggedRef.current = true;
-    }
-    if (railDraggedRef.current) {
-      const vh = window.innerHeight;
-      const railH = railRef.current?.getBoundingClientRect().height ?? 108;
-      const next = Math.max(86, Math.min(vh - railH - 68, railDragStartBottomRef.current - dy));
-      setRailBottomPx(Math.round(next));
-    }
-  };
-
-  const handleRailPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRail) return;
-    setIsDraggingRail(false);
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // ignore
-    }
-    if (railDraggedRef.current) {
-      railUserPinnedRef.current = true;
-      try {
-        window.localStorage.setItem(SCROLL_RAIL_STORAGE_KEY, String(railBottomPx));
-      } catch {
-        // ignore
-      }
-    }
-  };
 
   const scrollToBlock = (blockIndex: 0 | 1 | 2, behavior: ScrollBehavior = 'smooth') => {
     const refs = [blockTopRef, blockSimRef, blockCompassRef];
@@ -2297,7 +2161,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </p>
           )}
 
-          {/* Acciones rápidas: 2 filas limpias y espaciadas (sin «Registrar noche» ni congestión) */}
+          {/* Acciones rápidas: durante actividad en curso solo se muestra acceso directo al Radar */}
           <div
             style={{
               marginTop: '10px',
@@ -2308,6 +2172,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               gap: '8px',
             }}
           >
+            {activityActive ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerSubtleHaptic();
+                    useActivitySessionStore.getState().openRadar(false);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '7px',
+                    width: '100%',
+                    minHeight: '42px',
+                    padding: '8px 16px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
+                    color: 'var(--mw-gold)',
+                    fontSize: '13px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Radio size={15} />
+                  <span>{routeFlow.radarOpenBtn}</span>
+                </button>
+              </div>
+            ) : (
+            <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -2342,7 +2238,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 )}
               </button>
 
-              {!activityActive && onRequestStartActivity && (
+              {onRequestStartActivity && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -2480,6 +2376,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               )}
             </div>
+            </>
+            )}
           </div>
 
           {!simpleOptimal && !activityActive && (
@@ -2510,7 +2408,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <input
                 type="range"
-                className="mw-slider"
+                className="mw-scrubber"
                 min={30}
                 max={480}
                 step={15}
@@ -2531,7 +2429,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   triggerSubtleHaptic();
                 }}
                 aria-label={t.planner.howLong}
-                style={{ width: '100%', accentColor: nightVision ? '#e0483e' : '#f7d26a' }}
+                style={{ width: '100%' }}
               />
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -2964,13 +2862,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               const atm = decomposeAtmosphereObstruction(current.weather);
               const hasRealNow = current.weather.hasRealWeather !== false;
               const moonBelowNow = current.moon.position.altitudeDeg <= 0;
-              const lightDisplayStr = !currentNaturalLight.isDayOrBrightTwilight
+              const showGroundLightNow = !currentNaturalLight.isDayOrBrightTwilight;
+              const lightDisplayStr = showGroundLightNow
                 ? formatOptimalLightPercent(currentNaturalLight.totalOptimalRefPercent)
                 : isTwilightNoMoonNow
                   ? formatTwilightLightPercent(currentNaturalLight.totalOptimalRefPercent)
                   : moonBelowNow
                     ? '0%'
                     : `${current.moon.illuminationPercent}%`;
+              const lightLabelNow = showGroundLightNow
+                ? routeFlow.groundLightShort
+                : t.common.lightShort;
+              const discLitPrefix =
+                showGroundLightNow && !moonBelowNow
+                  ? `${current.moon.illuminationPercent}% ${routeFlow.discLitShort}`
+                  : null;
               const precipTypeNow = hasRealNow
                 ? getEffectivePrecipitationType(current.weather)
                 : 'none';
@@ -3035,6 +2941,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     {simpleSimulator ? (
                       <>
+                        {discLitPrefix ? `${discLitPrefix} · ` : ''}
                         {lightDisplayStr} ·{' '}
                         {!hasRealNow
                           ? '—'
@@ -3044,12 +2951,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </>
                     ) : !hasRealNow ? (
                       <>
-                        {lightDisplayStr} {t.common.lightShort} ·{' '}
+                        {discLitPrefix ? `${discLitPrefix} · ` : ''}
+                        {lightDisplayStr} {lightLabelNow} ·{' '}
                         {v12.noWeatherDataShort}
                       </>
                     ) : (
                       <>
-                        {lightDisplayStr} {t.common.lightShort}
+                        {discLitPrefix ? `${discLitPrefix} · ` : ''}
+                        {lightDisplayStr} {lightLabelNow}
                         {obsParts.length > 0 ? ` · ${obsParts.join(' · ')}` : ''}
                       </>
                     )}
@@ -3491,7 +3400,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           viewCount={VISIBLE_COUNT}
           onPanViewStart={handlePanViewStart}
           onSelectIndex={handleManualScrub}
-          height={166}
+          height={200}
           temperatureUnit={settings.temperatureUnit}
           showFeelsLike={!simpleSimulator}
           latitudeDeg={location.latitude}
@@ -4224,6 +4133,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </button>
                 )}
 
+                {isCompassActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      compass.stop();
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      minHeight: '34px',
+                      padding: '6px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border)',
+                      background: 'var(--mw-surface-subtle)',
+                      color: 'var(--mw-text-secondary)',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>{routeFlow.compassOffBtn}</span>
+                  </button>
+                )}
+
                 {showSensorRetryButton && (
                   <button
                     type="button"
@@ -4812,64 +4748,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       )}
       </section>
 
-      {/* Navegador flotante deslizable (solo visible si la página supera la altura de pantalla) */}
+      {/* Navegador discreto horizontal en flujo (nunca tapa texto, slider ni icono de lupa) */}
       {pageNeedsScroll && (
       <div
-        ref={railRef}
         className="mw-scroll-rail"
-        onPointerDown={handleRailPointerDown}
-        onPointerMove={handleRailPointerMove}
-        onPointerUp={handleRailPointerUp}
-        onPointerCancel={handleRailPointerUp}
         aria-label="Navegar entre bloques"
         style={{
-          position: 'fixed',
-          right: '8px',
-          bottom: `calc(${railBottomPx}px + var(--mw-ad-banner-height, 0px) + env(safe-area-inset-bottom, 0px))`,
-          zIndex: 35,
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
-          gap: '3px',
-          padding: '4px',
+          justifyContent: 'center',
+          gap: '8px',
+          margin: '4px auto 8px',
+          padding: '4px 10px',
+          width: 'fit-content',
           borderRadius: '9999px',
-          background: nightVision ? 'rgba(12, 2, 3, 0.94)' : 'rgba(13, 22, 46, 0.88)',
-          border: nightVision
-            ? '1px solid rgba(224, 72, 62, 0.72)'
-            : '1px solid rgba(239, 68, 68, 0.56)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          boxShadow: nightVision
-            ? '0 0 0 1px rgba(224, 72, 62, 0.25)'
-            : '0 0 0 2px rgba(239, 68, 68, 0.14), 0 8px 22px rgba(2, 6, 18, 0.48)',
-          touchAction: 'none',
-          cursor: isDraggingRail ? 'grabbing' : 'grab',
-          transition: isDraggingRail ? 'none' : 'bottom 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+          background: 'var(--mw-surface)',
+          border: '1px solid var(--mw-border)',
         }}
       >
-        <div
-          aria-hidden="true"
-          style={{
-            display: 'grid',
-            placeItems: 'center',
-            color: 'var(--mw-text-muted)',
-            opacity: 0.72,
-            paddingTop: '1px',
-          }}
-        >
-          <GripHorizontal size={12} />
-        </div>
         <button
           type="button"
-          onClick={() => {
-            if (railDraggedRef.current) return;
-            scrollToBlock(Math.max(0, activeBlock - 1) as 0 | 1 | 2);
-          }}
+          onClick={() => scrollToBlock(Math.max(0, activeBlock - 1) as 0 | 1 | 2)}
           disabled={activeBlock === 0}
           aria-label="Bloque anterior"
           style={{
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             borderRadius: '9999px',
             border: 'none',
             background: activeBlock === 0 ? 'transparent' : 'var(--mw-gold-soft)',
@@ -4883,7 +4787,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <ChevronUp size={16} />
         </button>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', padding: '1px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 2px' }}>
           {([0, 1, 2] as const).map((idx) => (
             <button
               key={idx}
@@ -4891,8 +4795,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onClick={() => scrollToBlock(idx)}
               aria-label={`Bloque ${idx + 1}`}
               style={{
-                width: 5,
-                height: activeBlock === idx ? 10 : 5,
+                width: activeBlock === idx ? 18 : 7,
+                height: 7,
                 padding: 0,
                 borderRadius: '9999px',
                 border: 'none',
@@ -4907,15 +4811,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         <button
           type="button"
-          onClick={() => {
-            if (railDraggedRef.current) return;
-            scrollToBlock(Math.min(2, activeBlock + 1) as 0 | 1 | 2);
-          }}
+          onClick={() => scrollToBlock(Math.min(2, activeBlock + 1) as 0 | 1 | 2)}
           disabled={activeBlock === 2}
           aria-label="Bloque siguiente"
           style={{
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             borderRadius: '9999px',
             border: 'none',
             background: activeBlock === 2 ? 'transparent' : 'var(--mw-gold-soft)',

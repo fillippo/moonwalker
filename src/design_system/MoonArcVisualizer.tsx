@@ -1057,22 +1057,30 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       const normalArrowColor = nightVision ? 'rgba(184, 57, 57, 0.55)' : 'rgba(221, 229, 242, 0.45)';
-      const activeRedColor = '#FF2A2A';
+      const activeArrowColor = nightVision ? '#E0483E' : '#F7D26A';
 
       if (safeViewStart > 0 || panDirection === 'left') {
         const isLeftActive = panDirection === 'left';
         ctx.font = isLeftActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
-        ctx.fillStyle = isLeftActive ? activeRedColor : normalArrowColor;
-        ctx.shadowColor = isLeftActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
-        ctx.shadowBlur = isLeftActive ? 8 : 0;
+        ctx.fillStyle = isLeftActive ? activeArrowColor : normalArrowColor;
+        ctx.shadowColor = isLeftActive
+          ? nightVision
+            ? 'rgba(224, 72, 62, 0.35)'
+            : 'rgba(247, 210, 106, 0.42)'
+          : 'transparent';
+        ctx.shadowBlur = isLeftActive ? 6 : 0;
         ctx.fillText('‹', Math.max(5, plotLeft / 2), arrowY);
       }
       if (safeViewStart < maxStart || panDirection === 'right') {
         const isRightActive = panDirection === 'right';
         ctx.font = isRightActive ? '800 17px Inter, sans-serif' : '700 13px Inter, sans-serif';
-        ctx.fillStyle = isRightActive ? activeRedColor : normalArrowColor;
-        ctx.shadowColor = isRightActive ? 'rgba(255, 42, 42, 0.72)' : 'transparent';
-        ctx.shadowBlur = isRightActive ? 8 : 0;
+        ctx.fillStyle = isRightActive ? activeArrowColor : normalArrowColor;
+        ctx.shadowColor = isRightActive
+          ? nightVision
+            ? 'rgba(224, 72, 62, 0.35)'
+            : 'rgba(247, 210, 106, 0.42)'
+          : 'transparent';
+        ctx.shadowBlur = isRightActive ? 6 : 0;
         ctx.fillText('›', width - Math.max(5, PADDING.right / 2), arrowY);
       }
       ctx.shadowBlur = 0;

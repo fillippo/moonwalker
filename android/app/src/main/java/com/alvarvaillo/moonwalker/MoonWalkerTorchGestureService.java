@@ -58,20 +58,21 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private static final int[] BRIGHTNESS_STEPS = new int[] { 15, 35, 60, 85, 100 };
 
     /**
-     * Detector clásico v1 (máxima fiabilidad): picos de velocidad angular en el eje Y (≥ 4.8 rad/s)
-     * con 3 alternancias rápidas (ida-vuelta-ida, 75–550 ms entre picos) + guarda suave de proximidad
-     * (250 ms) para evitar encendidos dentro del bolsillo sin bloquear el gesto real.
+     * Detector clásico v1 (máxima fiabilidad, −20% más sutil en v1.2.6): picos de velocidad angular
+     * en el eje Y (≥ 3.8 rad/s) con 3 alternancias rápidas (ida-vuelta-ida, 75–650 ms entre picos)
+     * + guarda suave de proximidad (250 ms) para evitar encendidos dentro del bolsillo.
      */
     private static final int REQUIRED_PEAKS = 3;
-    private static final float GYRO_TWIST_THRESHOLD_RAD_S = 4.8f;
-    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 13.5f;
+    private static final float GYRO_TWIST_THRESHOLD_RAD_S = 3.8f;
+    private static final float ACCEL_FALLBACK_THRESHOLD_MS2 = 10.8f;
     private static final long MIN_REVERSAL_GAP_MS = 75L;
-    private static final long MAX_REVERSAL_GAP_MS = 550L;
+    private static final long MAX_REVERSAL_GAP_MS = 650L;
     private static final long PROXIMITY_DEBOUNCE_MS = 250L;
     private static final long TOGGLE_COOLDOWN_MS = 1150L;
     /** Frecuencia optimizada (~28,5 Hz = 35 ms): detecta el giro igual de rápido con ~40% menos despertares CPU */
     private static final int SENSOR_SAMPLING_PERIOD_US = 35_000;
-    private static final int ACCEL_GUARD_SAMPLING_PERIOD_US = 60_000;
+    /** Watchdog periódico anti-Doze (renueva WakeLock y re-registra el listener si OEM lo silenció) */
+    private static final long SENSOR_WATCHDOG_INTERVAL_MS = 180_000L;
     /** Auto-apagado de seguridad tras 6 horas sin usar el gesto (evita drenaje de batería por despiste) */
     private static final long IDLE_AUTO_STOP_MS = 6L * 60L * 60L * 1000L;
     private static final long WAKELOCK_TIMEOUT_MS = IDLE_AUTO_STOP_MS + 60_000L;
@@ -198,7 +199,13 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (intent == null || !Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) return;
+            if (intent == null) return;
+            String action = intent.getAction();
+            if (!Intent.ACTION_SCREEN_OFF.equals(action)
+                && !Intent.ACTION_SCREEN_ON.equals(action)
+                && !Intent.ACTION_USER_PRESENT.equals(action)) {
+                return;
+            }
             // Algunos fabricantes (Xiaomi HyperOS/MIUI, Samsung) pausan los sensores al apagar pantalla:
             // renovamos el wake lock parcial y re-registramos el listener con latencia 0 tras 250ms.
             acquireWakeLockSafe();
@@ -211,6 +218,16 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         @Override
         public void run() {
             registerActiveSensorListener();
+        }
+    };
+
+    private final Runnable sensorWatchdogTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!serviceRunning) return;
+            acquireWakeLockSafe();
+            registerActiveSensorListener();
+            mainHandler.postDelayed(this, SENSOR_WATCHDOG_INTERVAL_MS);
         }
     };
 
@@ -269,7 +286,8 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             Sensor accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             if (gyro != null) {
                 activeSensor = gyro;
-                accelGuardSensor = accel;
+                // Evitar drenaje continuo de 16,7 Hz con acelerómetro descartado cuando hay giroscopio
+                accelGuardSensor = null;
                 usingGyroscope = true;
             } else {
                 activeSensor = accel;
@@ -286,6 +304,8 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
 
         try {
             IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_USER_PRESENT);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
             } else {
@@ -306,18 +326,12 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
             if (proximitySensor != null) {
                 sensorManager.registerListener(this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
             }
-            if (accelGuardSensor != null) {
-                sensorManager.registerListener(this, accelGuardSensor, ACCEL_GUARD_SAMPLING_PERIOD_US, 0);
-            }
         } catch (Exception ignored) {
             // Fallback estándar
             try {
                 sensorManager.registerListener(this, activeSensor, SENSOR_SAMPLING_PERIOD_US);
                 if (proximitySensor != null) {
                     sensorManager.registerListener(this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
-                }
-                if (accelGuardSensor != null) {
-                    sensorManager.registerListener(this, accelGuardSensor, SensorManager.SENSOR_DELAY_GAME);
                 }
             } catch (Exception ignored2) {
                 // ignore
@@ -373,6 +387,8 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         registerActiveSensorListener();
         scheduleIdleAutoStop();
         serviceRunning = true;
+        mainHandler.removeCallbacks(sensorWatchdogTask);
+        mainHandler.postDelayed(sensorWatchdogTask, SENSOR_WATCHDOG_INTERVAL_MS);
 
         Notification notification = buildSilentNotification();
         try {
@@ -407,6 +423,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     public void onDestroy() {
         activeInstance = null;
         mainHandler.removeCallbacks(reRegisterSensorTask);
+        mainHandler.removeCallbacks(sensorWatchdogTask);
         mainHandler.removeCallbacks(idleStopTask);
         deactivateVolumeDimmerWindow();
         if (screenReceiverRegistered) {
@@ -476,7 +493,7 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
     public void onSensorChanged(SensorEvent event) {
         if (event == null || event.values == null || event.values.length < 1) return;
         int type = event.sensor.getType();
-        long now = System.currentTimeMillis();
+        long now = SystemClock.elapsedRealtime();
 
         // 1. Sensor de proximidad (antipocket / boca abajo) con debounce de 250 ms para ignorar roces al girar
         if (type == Sensor.TYPE_PROXIMITY) {
@@ -981,8 +998,8 @@ public class MoonWalkerTorchGestureService extends Service implements SensorEven
         String body = canDim
             ? (volumeDimmerActive
                 ? "Pulsa Volumen + / − para regular intensidad (activo 10 s)"
-                : "4 giros de muñeca para apagar · usa − / + para ajustar intensidad")
-            : "4 giros rápidos de muñeca (~90° en 1,2 s) incluso con pantalla apagada";
+                : "3 giros suaves de muñeca para apagar · usa − / + para ajustar intensidad")
+            : "3 giros suaves de muñeca incluso con pantalla apagada";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_moonwalker)

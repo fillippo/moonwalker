@@ -512,6 +512,61 @@ public class MoonWalkerNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void shareFile(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("shared", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String rawName = call.getString("fileName", "moonwalker_route.gpx");
+        String content = call.getString("content", "");
+        String mimeType = call.getString("mimeType", "application/gpx+xml");
+        String title = call.getString("title", rawName);
+        String text = call.getString("text", "");
+        if (content == null || content.trim().isEmpty()) {
+            ret.put("shared", false);
+            call.resolve(ret);
+            return;
+        }
+
+        String safeName = (rawName != null ? rawName : "moonwalker_route.gpx")
+            .replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (safeName.isEmpty()) safeName = "moonwalker_route.gpx";
+
+        try {
+            File outFile = new File(ctx.getCacheDir(), safeName);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(content.getBytes(StandardCharsets.UTF_8));
+            }
+            Uri contentUri = FileProvider.getUriForFile(
+                ctx,
+                ctx.getPackageName() + ".fileprovider",
+                outFile
+            );
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/gpx+xml");
+            shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+            if (text != null && !text.isEmpty()) {
+                shareIntent.putExtra(Intent.EXTRA_TEXT, text);
+            }
+            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            Intent chooser = Intent.createChooser(shareIntent, title);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(chooser);
+
+            ret.put("shared", true);
+        } catch (Exception e) {
+            ret.put("shared", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void openCalendarEvent(PluginCall call) {
         Context ctx = getContext();
         JSObject ret = new JSObject();

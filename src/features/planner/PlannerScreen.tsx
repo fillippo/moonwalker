@@ -42,11 +42,13 @@ export interface PlannerScreenProps {
   location: SavedLocation;
   forecast: OperationalNightForecast;
   onOpenCalendarModal?: () => void;
+  embedded?: boolean;
 }
 
 export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   location,
   forecast,
+  embedded = false,
 }) => {
   const { lang, t, v12 } = useI18n();
   const v18 = getV18Strings(lang);
@@ -251,12 +253,15 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
-        height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
-        minHeight: '360px',
-        overflow: 'hidden',
+        height: embedded
+          ? 'auto'
+          : `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+        minHeight: embedded ? undefined : '360px',
+        overflow: embedded ? 'visible' : 'hidden',
       }}
     >
-      {/* Cabecera limpia y fija */}
+      {/* Cabecera limpia y fija (omitida dentro del modal para evitar doble cabecera) */}
+      {!embedded && (
       <header
         style={{
           display: 'flex',
@@ -288,13 +293,14 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         </div>
         <NightVisionToggle compact />
       </header>
+      )}
 
       {/* Cuerpo scrollable simplificado: sin slider, sin gráfico duplicado ni Agendar redundante */}
       <div
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: 'auto',
+          flex: embedded ? undefined : 1,
+          minHeight: embedded ? undefined : 0,
+          overflowY: embedded ? 'visible' : 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: '10px',

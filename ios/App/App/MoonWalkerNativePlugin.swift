@@ -15,6 +15,7 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveAppConfig", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "loadAppConfig", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareCard", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTorchGestureEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTorchBrightness", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "toggleTorch", returnType: CAPPluginReturnPromise),
@@ -33,6 +34,51 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
     private var reversalCount: Int = 0
     private var totalGestureAngleRad: Double = 0
     private var lastToggleTime: TimeInterval = 0
+    private var proximityNearSince: TimeInterval = 0
+    private var isProximityNear: Bool = false
+    private var lifecycleObserversRegistered: Bool = false
+
+    deinit {
+        motionManager.stopGyroUpdates()
+        UIDevice.current.isProximityMonitoringEnabled = false
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    private func ensureLifecycleObservers() {
+        guard !lifecycleObserversRegistered else { return }
+        lifecycleObserversRegistered = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleProximityChanged),
+            name: UIDevice.proximityStateDidChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWillResignActive),
+            name: UIApplication.willResignActiveNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleProximityChanged() {
+        let now = CACurrentMediaTime()
+        if UIDevice.current.proximityState {
+            if !isProximityNear {
+                proximityNearSince = now
+            }
+            isProximityNear = true
+        } else {
+            isProximityNear = false
+            proximityNearSince = 0
+        }
+    }
+
+    @objc private func handleWillResignActive() {
+        // En iOS CoreMotion no opera en segundo plano; liberar proximidad y estado transitorio
+        resetGestureState()
+        UIDevice.current.isProximityMonitoringEnabled = false
+    }
 
     private func resetGestureState() {
         activeSwingSign = 0
@@ -90,6 +136,7 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
         if !enabled {
             motionManager.stopGyroUpdates()
+            UIDevice.current.isProximityMonitoringEnabled = false
             call.resolve(["active": false, "maxStrengthLevel": 10])
             return
         }
@@ -99,21 +146,35 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
 
+        ensureLifecycleObservers()
+        DispatchQueue.main.async {
+            UIDevice.current.isProximityMonitoringEnabled = true
+        }
         resetGestureState()
         lastGyroSampleTime = 0
         motionManager.gyroUpdateInterval = 0.035
         motionManager.startGyroUpdates(to: .main) { [weak self] data, _ in
             guard let self = self, let rate = data?.rotationRate else { return }
-            let now = Date().timeIntervalSince1970
+            let now = CACurrentMediaTime()
             if now - self.lastToggleTime < 1.15 { return }
 
-            // Detector clásico v1 (paridad Android): picos en Y ≥ 4.8 rad/s, 3 alternancias en 75–550 ms
+            // Guardia de bolsillo (250 ms) solo para impedir encender por error (permite apagar)
+            let blockedByPocket = !MoonWalkerTorchController.shared.isTorchOn
+                && self.isProximityNear
+                && self.proximityNearSince > 0
+                && (now - self.proximityNearSince) >= 0.25
+            if blockedByPocket {
+                self.resetGestureState()
+                return
+            }
+
+            // Detector clásico v1 (−20% más sutil en v1.2.6, paridad Android): Y ≥ 3.8 rad/s, 3 alternancias en 75–650 ms
             let wy = rate.y
-            guard abs(wy) >= 4.8 else { return }
+            guard abs(wy) >= 3.8 else { return }
 
             let sign: Double = wy > 0 ? 1 : -1
             let gap = now - self.lastPeakTime
-            if self.lastPeakSign == 0 || gap > 0.55 {
+            if self.lastPeakSign == 0 || gap > 0.65 {
                 self.lastPeakSign = sign
                 self.lastPeakTime = now
                 self.reversalCount = 1
@@ -148,8 +209,54 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.resolve(["shared": false])
+                return
+            }
             let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
-            self?.bridge?.viewController?.present(vc, animated: true)
+            if let popover = vc.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            presenter.present(vc, animated: true)
+            call.resolve(["shared": true])
+        }
+    }
+
+    @objc func shareFile(_ call: CAPPluginCall) {
+        let rawName = (call.getString("fileName") ?? "moonwalker_route.gpx")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
+        let content = call.getString("content") ?? ""
+        let text = call.getString("text") ?? ""
+        guard !content.isEmpty, let data = content.data(using: .utf8) else {
+            call.resolve(["shared": false])
+            return
+        }
+        let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(rawName)
+        do {
+            try data.write(to: tempUrl, options: .atomic)
+        } catch {
+            call.resolve(["shared": false])
+            return
+        }
+        var items: [Any] = [tempUrl]
+        if !text.isEmpty {
+            items.append(text)
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.resolve(["shared": false])
+                return
+            }
+            let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            if let popover = vc.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            presenter.present(vc, animated: true)
             call.resolve(["shared": true])
         }
     }

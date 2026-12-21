@@ -37,12 +37,14 @@ export interface ActivityBreadcrumb {
   readonly lat: number;
   readonly lon: number;
   readonly tsUtcMs: number;
+  readonly ele?: number;
 }
 
 export interface LiveGpsFix {
   readonly lat: number;
   readonly lon: number;
   readonly accuracyM: number;
+  readonly ele?: number | null;
   readonly bearingDeg: number | null;
   readonly speedMs: number | null;
   readonly tsUtcMs: number;

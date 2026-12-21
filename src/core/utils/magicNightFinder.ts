@@ -10,6 +10,28 @@ import {
   type WeatherSeriesResult,
 } from '@/core/network';
 
+function getWeekdayInTimeZone(utcMs: number, timeZone?: string): number {
+  if (!timeZone) return new Date(utcMs).getDay();
+  try {
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+    }).format(new Date(utcMs));
+    const map: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
+    return map[weekday] ?? new Date(utcMs).getDay();
+  } catch {
+    return new Date(utcMs).getDay();
+  }
+}
+
 export interface MagicNightOptions {
   readonly latitude: number;
   readonly longitude: number;
@@ -19,6 +41,7 @@ export interface MagicNightOptions {
   readonly weekendsOnly?: boolean;
   readonly maxDays?: number;
   readonly startDate?: Date;
+  readonly timeZone?: string;
 }
 
 export interface MagicNightMatch {
@@ -41,6 +64,7 @@ export function findNextMagicNight(options: MagicNightOptions): MagicNightMatch 
     weekendsOnly = false,
     maxDays = 35,
     startDate = new Date(),
+    timeZone,
   } = options;
 
   const summaries = moonNightRepository.buildMultiDaySummaries({
@@ -52,21 +76,30 @@ export function findNextMagicNight(options: MagicNightOptions): MagicNightMatch 
     weatherResult,
   });
 
+  let syntheticTargetMatch: MagicNightMatch | null = null;
   let fallbackBest: MagicNightMatch | null = null;
 
   for (const summary of summaries) {
-    const startLocal = new Date(summary.bounds.startUtcMs);
-    const dow = startLocal.getDay(); // 5 = Viernes, 6 = Sábado
+    const dow = getWeekdayInTimeZone(summary.bounds.startUtcMs, timeZone); // 5 = Viernes, 6 = Sábado
     const isWeekend = dow === 5 || dow === 6;
 
     if (weekendsOnly && !isWeekend) continue;
 
     if (summary.averageWindowScore >= minScore && summary.optimalWindow) {
-      return {
-        summary,
-        isWeekend,
-        meetsTargetScore: true,
-      };
+      if (summary.hasRealWeather !== false) {
+        return {
+          summary,
+          isWeekend,
+          meetsTargetScore: true,
+        };
+      }
+      if (!syntheticTargetMatch) {
+        syntheticTargetMatch = {
+          summary,
+          isWeekend,
+          meetsTargetScore: true,
+        };
+      }
     }
 
     if (
@@ -81,5 +114,5 @@ export function findNextMagicNight(options: MagicNightOptions): MagicNightMatch 
     }
   }
 
-  return fallbackBest;
+  return syntheticTargetMatch ?? fallbackBest;
 }

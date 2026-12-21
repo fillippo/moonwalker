@@ -31,6 +31,16 @@ export interface RouteFlowStrings {
   readonly returnConfirmBody: string;
   readonly returnConfirmYes: string;
   readonly returnConfirmNo: string;
+  readonly compassOffBtn: string;
+  readonly radarOpenBtn: string;
+  readonly finishSaveTitle: string;
+  readonly finishSaveBody: (km: string, pts: number) => string;
+  readonly finishSaveToLibrary: string;
+  readonly finishExportGpx: string;
+  readonly finishDiscard: string;
+  readonly finishSavedOk: string;
+  readonly discLitShort: string;
+  readonly groundLightShort: string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -65,6 +75,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'La brújula empezará a guiarte de vuelta sobre tus pasos grabados (sin añadir nuevas migas).',
     returnConfirmYes: 'Iniciar vuelta',
     returnConfirmNo: 'Cancelar',
+    compassOffBtn: 'Desactivar',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Guardar recorrido (.gpx)',
+    finishSaveBody: (km, pts) => `Has registrado ${km} km (${pts} puntos simplificados).`,
+    finishSaveToLibrary: 'Guardar en mis rutas',
+    finishExportGpx: 'Compartir .gpx',
+    finishDiscard: 'Descartar',
+    finishSavedOk: 'Guardada en mis rutas .gpx',
+    discLitShort: 'ilumin.',
+    groundLightShort: 'luz suelo',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -97,6 +117,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'La brúixola et guiarà de tornada sobre els teus passos enregistrats (sense afegir noves molles).',
     returnConfirmYes: 'Iniciar tornada',
     returnConfirmNo: 'Cancel·lar',
+    compassOffBtn: 'Desactivar',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Desar recorregut (.gpx)',
+    finishSaveBody: (km, pts) => `Has enregistrat ${km} km (${pts} punts simplificats).`,
+    finishSaveToLibrary: 'Desar a les meves rutes',
+    finishExportGpx: 'Compartir .gpx',
+    finishDiscard: 'Descartar',
+    finishSavedOk: 'Desada a les meves rutes .gpx',
+    discLitShort: 'il·lum.',
+    groundLightShort: 'llum sòl',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -129,6 +159,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'The compass will guide you back along your recorded breadcrumbs (pausing new points).',
     returnConfirmYes: 'Start return',
     returnConfirmNo: 'Cancel',
+    compassOffBtn: 'Turn off',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Save walk (.gpx)',
+    finishSaveBody: (km, pts) => `You recorded ${km} km (${pts} simplified points).`,
+    finishSaveToLibrary: 'Save to my routes',
+    finishExportGpx: 'Share .gpx',
+    finishDiscard: 'Discard',
+    finishSavedOk: 'Saved to my .gpx routes',
+    discLitShort: 'lit',
+    groundLightShort: 'ground light',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -161,6 +201,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'La boussole vous guidera en arrière sur vos traces enregistrées (sans ajouter de points).',
     returnConfirmYes: 'Démarrer retour',
     returnConfirmNo: 'Annuler',
+    compassOffBtn: 'Désactiver',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Enregistrer la trace (.gpx)',
+    finishSaveBody: (km, pts) => `Vous avez enregistré ${km} km (${pts} points simplifiés).`,
+    finishSaveToLibrary: 'Enregistrer dans mes routes',
+    finishExportGpx: 'Partager .gpx',
+    finishDiscard: 'Ignorer',
+    finishSavedOk: 'Enregistrée dans mes .gpx',
+    discLitShort: 'éclair.',
+    groundLightShort: 'lumière sol',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -193,6 +243,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'Der Kompass führt dich über deine aufgezeichnete Spur zurück.',
     returnConfirmYes: 'Rückweg starten',
     returnConfirmNo: 'Abbrechen',
+    compassOffBtn: 'Aus',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Tour speichern (.gpx)',
+    finishSaveBody: (km, pts) => `${km} km aufgezeichnet (${pts} vereinfachte Punkte).`,
+    finishSaveToLibrary: 'In meinen Routen speichern',
+    finishExportGpx: '.gpx teilen',
+    finishDiscard: 'Verwerfen',
+    finishSavedOk: 'In meinen .gpx gespeichert',
+    discLitShort: 'bel.',
+    groundLightShort: 'Bodenlicht',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -225,6 +285,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: 'Kompasset leder deg tilbake langs sporet du har gått.',
     returnConfirmYes: 'Start retur',
     returnConfirmNo: 'Avbryt',
+    compassOffBtn: 'Slå av',
+    radarOpenBtn: 'Radar',
+    finishSaveTitle: 'Lagre tur (.gpx)',
+    finishSaveBody: (km, pts) => `Du registrerte ${km} km (${pts} forenklede punkter).`,
+    finishSaveToLibrary: 'Lagre i mine ruter',
+    finishExportGpx: 'Del .gpx',
+    finishDiscard: 'Forkast',
+    finishSavedOk: 'Lagret i mine .gpx-ruter',
+    discLitShort: 'belyst',
+    groundLightShort: 'bakkelys',
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -257,6 +327,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: '罗盘将沿你记录的足迹指引返回（期间暂停记录新点）。',
     returnConfirmYes: '开始返回',
     returnConfirmNo: '取消',
+    compassOffBtn: '关闭',
+    radarOpenBtn: '雷达',
+    finishSaveTitle: '保存轨迹 (.gpx)',
+    finishSaveBody: (km, pts) => `已记录 ${km} 公里（精简后 ${pts} 个点）。`,
+    finishSaveToLibrary: '保存到我的路线',
+    finishExportGpx: '分享 .gpx',
+    finishDiscard: '丢弃',
+    finishSavedOk: '已保存到 .gpx 路线库',
+    discLitShort: '月面',
+    groundLightShort: '地面光',
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -289,6 +369,16 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     returnConfirmBody: '記録した軌跡に沿って戻る方向を案内します（新規記録は一時停止）。',
     returnConfirmYes: '戻りを開始',
     returnConfirmNo: 'キャンセル',
+    compassOffBtn: 'オフ',
+    radarOpenBtn: 'レーダー',
+    finishSaveTitle: '軌跡を保存 (.gpx)',
+    finishSaveBody: (km, pts) => `${km} km を記録しました（簡略化 ${pts} 点）。`,
+    finishSaveToLibrary: 'マイルートに保存',
+    finishExportGpx: '.gpx を共有',
+    finishDiscard: '破棄',
+    finishSavedOk: '.gpx に保存しました',
+    discLitShort: '月面',
+    groundLightShort: '地表光',
   },
 };
 

@@ -55,7 +55,7 @@ import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
 import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
-import { resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
+import { getLocalDateKey, resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
   calculateOptimalWindow,
   findBestWindowForDuration,
@@ -143,7 +143,9 @@ export const App: React.FC = () => {
   );
   const primarySavedTz = resolveLocationTimeZone(primarySavedLocation);
   const activeLocationTz = resolveLocationTimeZone(location);
-  setActiveTimeZone(activeLocationTz);
+  useEffect(() => {
+    setActiveTimeZone(activeLocationTz);
+  }, [activeLocationTz]);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [calendarModalOpenedAtMs, setCalendarModalOpenedAtMs] = useState<number>(() => Date.now());
   const [startActivityModalOpen, setStartActivityModalOpen] = useState(false);
@@ -233,15 +235,11 @@ export const App: React.FC = () => {
         if (parsed.dateIso) {
           mw.openDateInSimulator(parsed.dateIso, parsed.utcMs ?? null);
         } else if (parsed.utcMs) {
-          const d = new Date(parsed.utcMs);
-          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const iso = getLocalDateKey(parsed.utcMs);
           mw.openDateInSimulator(iso, parsed.utcMs);
         }
         if (parsed.activateRedMode) {
-          const ent = useEntitlementsStore.getState();
-          if (ent.isPro || ent.getNightVisionRemainingSeconds() > 0) {
-            useVisionModeStore.getState().setNightVision(true);
-          }
+          useVisionModeStore.getState().setNightVision(true);
         }
       }
 
@@ -293,12 +291,8 @@ export const App: React.FC = () => {
       }
     };
     const onNativeRedTile = () => {
-      const ent = useEntitlementsStore.getState();
-      if (ent.isPro || ent.getNightVisionRemainingSeconds() > 0) {
-        useVisionModeStore.getState().setNightVision(true);
-      } else {
-        ent.openPaywall('night_vision');
-      }
+      // El modo Rojo OLED manual es ilimitado y gratuito desde v1.2.4
+      useVisionModeStore.getState().setNightVision(true);
     };
     const handleIncomingGpx = (
       payload:
@@ -1056,10 +1050,11 @@ export const App: React.FC = () => {
       }
       // Pre-descarga inicial de la burbuja de entorno (sin bloquear si no hay cobertura)
       if (settings.activitySupportRadarEnabled) {
-        const initLat = linkedRoute?.latitude ?? location.latitude;
-        const initLon = linkedRoute?.longitude ?? location.longitude;
+        const initLat = gpxTrack?.points[0]?.lat ?? linkedRoute?.latitude ?? location.latitude;
+        const initLon = gpxTrack?.points[0]?.lon ?? linkedRoute?.longitude ?? location.longitude;
+        const activeCoords = gpxTrack?.points.map((p) => [p.lat, p.lon] as readonly [number, number]);
         bubbleFetchInFlightRef.current = true;
-        void fetchActivityHazardBubble(initLat, initLon, linkedRoute?.sampledCoords)
+        void fetchActivityHazardBubble(initLat, initLon, activeCoords)
           .then((res) => {
             useActivitySessionStore.getState().setHazardBubble({
               hazards: res.hazards,
@@ -1176,6 +1171,7 @@ export const App: React.FC = () => {
           lat: pos.coords.latitude,
           lon: pos.coords.longitude,
           accuracyM: pos.coords.accuracy ?? 25,
+          ele: typeof pos.coords.altitude === 'number' && Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null,
           bearingDeg: typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : null,
           speedMs: typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) ? pos.coords.speed : null,
           tsUtcMs: pos.timestamp || Date.now(),
@@ -1207,11 +1203,14 @@ export const App: React.FC = () => {
       ) > 2200;
     if (!needRefresh) return;
 
+    const activeTrackCoords = useActivitySessionStore
+      .getState()
+      .activeGpxTrack?.points.map((p) => [p.lat, p.lon] as readonly [number, number]);
     bubbleFetchInFlightRef.current = true;
     void fetchActivityHazardBubble(
       activityLatestGps.lat,
       activityLatestGps.lon,
-      linkedRoute?.sampledCoords,
+      activeTrackCoords,
     )
       .then((res) => {
         if (!useActivitySessionStore.getState().active) return;
@@ -1237,11 +1236,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!activityActive || !activityLatestGps) return;
     const st = useActivitySessionStore.getState();
+    const activeGpxCoords = st.activeGpxTrack
+      ? st.activeGpxTrack.points.map((p) => [p.lat, p.lon] as readonly [number, number])
+      : undefined;
     const ev = evaluateActivityRadar({
       gps: activityLatestGps,
       hazards: activityHazards,
       canopyPoints: activityCanopyPoints,
-      gpxTrackCoords: linkedRoute?.sampledCoords,
+      gpxTrackCoords: activeGpxCoords,
       breadcrumbs: activityBreadcrumbs,
       returningHome: activityReturningHome,
       returnFloorIdx: st.returnFloorIdx,
@@ -1495,6 +1497,7 @@ export const App: React.FC = () => {
                 location={location}
                 forecast={forecast}
                 onOpenCalendarModal={handleOpenCalendarModal}
+                embedded
               />
             </div>
           </div>
