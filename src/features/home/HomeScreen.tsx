@@ -216,6 +216,39 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [refreshHighlight, setRefreshHighlight] = useState(false);
+  const prevRefreshingRef = useRef(isRefreshing);
+  const refreshHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerRefreshHighlight = () => {
+    setRefreshHighlight(true);
+    if (refreshHighlightTimerRef.current) clearTimeout(refreshHighlightTimerRef.current);
+    refreshHighlightTimerRef.current = setTimeout(() => {
+      setRefreshHighlight(false);
+      refreshHighlightTimerRef.current = null;
+    }, 2000);
+  };
+  useEffect(() => {
+    if (isRefreshing) {
+      setRefreshHighlight(true);
+      if (refreshHighlightTimerRef.current) {
+        clearTimeout(refreshHighlightTimerRef.current);
+        refreshHighlightTimerRef.current = null;
+      }
+    } else if (prevRefreshingRef.current && !isRefreshing) {
+      if (refreshHighlightTimerRef.current) clearTimeout(refreshHighlightTimerRef.current);
+      refreshHighlightTimerRef.current = setTimeout(() => {
+        setRefreshHighlight(false);
+        refreshHighlightTimerRef.current = null;
+      }, 2000);
+    }
+    prevRefreshingRef.current = isRefreshing;
+  }, [isRefreshing]);
+  useEffect(() => {
+    return () => {
+      if (refreshHighlightTimerRef.current) clearTimeout(refreshHighlightTimerRef.current);
+    };
+  }, []);
+  const refreshAccentActive = isRefreshing || refreshHighlight;
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
@@ -1893,6 +1926,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={() => {
               triggerSubtleHaptic();
+              triggerRefreshHighlight();
               showHeaderToast(solarSafety.toastRefreshing);
               onRefresh();
             }}
@@ -1903,12 +1937,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               width: 36,
               height: 36,
               borderRadius: '9999px',
-              border: '1px solid var(--mw-border)',
-              background: 'var(--mw-surface)',
-              color: 'var(--mw-text-secondary)',
+              border: refreshAccentActive
+                ? `1px solid ${nightVision ? '#ff6b6b' : '#ef4444'}`
+                : '1px solid var(--mw-border)',
+              background: refreshAccentActive
+                ? nightVision
+                  ? 'rgba(224, 72, 62, 0.28)'
+                  : 'rgba(239, 68, 68, 0.16)'
+                : 'var(--mw-surface)',
+              color: refreshAccentActive
+                ? nightVision
+                  ? '#ff7b72'
+                  : '#f87171'
+                : 'var(--mw-text-secondary)',
               display: 'grid',
               placeItems: 'center',
               cursor: isRefreshing ? 'wait' : 'pointer',
+              transition: 'color 220ms ease, border-color 220ms ease, background 220ms ease',
             }}
           >
             <RefreshCw
@@ -1953,8 +1998,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </header>
 
-      {/* Fila de estado offline / fecha seleccionada (en Modo Sencillo solo aparece si no es hoy o sin red) */}
-      {(!anySimple || !viewingToday || forecast.dataSource === 'offline_fallback' || forecast.dataSource === 'stale_cache') && (
+      {/* Fila de estado offline / fecha seleccionada (en Modo Sencillo solo aparece si no es hoy, sin red o actualizando) */}
+      {(!anySimple || !viewingToday || refreshAccentActive || forecast.dataSource === 'offline_fallback' || forecast.dataSource === 'stale_cache') && (
       <div
         style={{
           display: 'flex',
@@ -1967,7 +2012,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            color: refreshAccentActive
+              ? nightVision
+                ? '#ff7b72'
+                : '#f87171'
+              : 'var(--mw-text-secondary)',
+            fontWeight: refreshAccentActive ? 700 : 400,
+            transition: 'color 220ms ease',
+          }}
+        >
           {(forecast.dataSource === 'offline_fallback' || forecast.dataSource === 'stale_cache') && (
             <WifiOff size={12} color="var(--mw-gold)" />
           )}

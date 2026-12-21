@@ -20,6 +20,7 @@ import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
+import { NightVisionToggle } from './NightVisionToggle';
 import {
   dismissNativeActivityHazardAlert,
   moveNativeAppToBackground,
@@ -348,25 +349,28 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 : v21.activityActiveBadge}
           </span>
 
-          <button
-            type="button"
-            onClick={handleCloseBtn}
-            aria-label="Cerrar"
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: '9999px',
-              border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
-              background: isRed ? '#140305' : 'rgba(255,255,255,0.08)',
-              color: isRed ? '#e05248' : '#e2e8f0',
-              display: 'grid',
-              placeItems: 'center',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <X size={16} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <NightVisionToggle compact />
+            <button
+              type="button"
+              onClick={handleCloseBtn}
+              aria-label="Cerrar"
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '9999px',
+                border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.16)',
+                background: isRed ? '#140305' : 'rgba(255,255,255,0.08)',
+                color: isRed ? '#e05248' : '#e2e8f0',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Franja de luz lunar en vivo */}
