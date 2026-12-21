@@ -11,7 +11,6 @@ export {
 
 export {
   classifyWmoWeatherCode,
-  fetchOpenMeteoHourlyForecast,
   fetchTimeZoneForCoords,
   reverseGeocodeLocation,
   searchLocationsByName,

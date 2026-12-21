@@ -7,27 +7,13 @@
  */
 
 import { DefaultPresetLocations } from '@/core/constants/appConstants';
-import { WeatherServiceFailure } from '@/core/errors/failures';
 import { getActiveLanguage } from '@/core/i18n/activeLanguage';
 import { fetchJsonWithRetry, type FetchJsonOptions } from '@/core/network/httpClient';
 import { resolvePrecipitationPhase } from '@/core/utils/precipitationPhysics';
-import type { PrecipitationType, SavedLocation, WeatherData, WeatherSeverity } from '@/domain/models';
+import type { PrecipitationType, SavedLocation, WeatherSeverity } from '@/domain/models';
 
 const OPEN_METEO_FORECAST_BASE = 'https://api.open-meteo.com/v1/forecast';
 const OPEN_METEO_GEOCODING_BASE = 'https://geocoding-api.open-meteo.com/v1/search';
-
-interface OpenMeteoHourlyResponse {
-  hourly?: {
-    time: string[];
-    cloud_cover?: (number | null)[];
-    visibility?: (number | null)[];
-    temperature_2m?: (number | null)[];
-    wind_speed_10m?: (number | null)[];
-    precipitation_probability?: (number | null)[];
-    precipitation?: (number | null)[];
-    weather_code?: (number | null)[];
-  };
-}
 
 interface OpenMeteoGeocodingResponse {
   results?: Array<{
@@ -123,110 +109,6 @@ export function classifyWmoWeatherCode(
     return { severity: 'partly_cloudy', precipitationType: 'none', isSevereWeather: false };
   }
   return { severity: 'clear', precipitationType: 'none', isSevereWeather: false };
-}
-
-/** Parsea cadenas ISO UTC sin sufijo "Z" devueltas por Open-Meteo (`YYYY-MM-DDTHH:mm`) */
-function parseOpenMeteoUtcTime(isoWithoutZ: string): number {
-  const normalized = isoWithoutZ.endsWith('Z') ? isoWithoutZ : `${isoWithoutZ}:00Z`;
-  // Si ya incluía segundos (`YYYY-MM-DDTHH:mm:ss`), evitar doble `:00`
-  const fixed =
-    isoWithoutZ.length === 19 && !isoWithoutZ.endsWith('Z')
-      ? `${isoWithoutZ}Z`
-      : normalized;
-  return Date.parse(fixed);
-}
-
-/**
- * Consulta la previsión horaria de 8 días en UTC para coordenadas redondeadas a 2 decimales.
- */
-export async function fetchOpenMeteoHourlyForecast(
-  latitude: number,
-  longitude: number,
-  options?: FetchJsonOptions,
-): Promise<WeatherData[]> {
-  // Privacidad: redondear a 2 decimales (~1.1 km) antes de salir del dispositivo
-  const lat = latitude.toFixed(2);
-  const lon = longitude.toFixed(2);
-
-  const params = new URLSearchParams({
-    latitude: lat,
-    longitude: lon,
-    hourly:
-      'cloud_cover,visibility,temperature_2m,wind_speed_10m,precipitation_probability,precipitation,weather_code',
-    wind_speed_unit: 'ms',
-    timezone: 'UTC',
-    forecast_days: '8',
-  });
-
-  const url = `${OPEN_METEO_FORECAST_BASE}?${params.toString()}`;
-  const raw = await fetchJsonWithRetry<OpenMeteoHourlyResponse>(url, options);
-
-  const hourly = raw.hourly;
-  if (!hourly || !Array.isArray(hourly.time) || hourly.time.length === 0) {
-    throw new WeatherServiceFailure('Open-Meteo devolvió una respuesta horaria vacía.');
-  }
-
-  const points: WeatherData[] = [];
-
-  for (let i = 0; i < hourly.time.length; i += 1) {
-    const timestampUtcMs = parseOpenMeteoUtcTime(hourly.time[i]);
-    if (Number.isNaN(timestampUtcMs)) continue;
-
-    const cloudsPercent = Math.max(0, Math.min(100, Math.round(hourly.cloud_cover?.[i] ?? 20)));
-    const visibilityMeters = Math.max(0, Math.round(hourly.visibility?.[i] ?? 12_000));
-    const temperatureC = Number((hourly.temperature_2m?.[i] ?? 10).toFixed(1));
-    const windSpeedMs = Number(Math.max(0, hourly.wind_speed_10m?.[i] ?? 0).toFixed(1));
-    const precipitationProbabilityPercent = Math.max(
-      0,
-      Math.min(100, Math.round(hourly.precipitation_probability?.[i] ?? 0)),
-    );
-    const precipitationMm = Number(Math.max(0, hourly.precipitation?.[i] ?? 0).toFixed(2));
-    const weatherCode = hourly.weather_code?.[i] ?? (cloudsPercent < 25 ? 0 : 2);
-    const {
-      severity: rawSeverity,
-      precipitationType: rawPrecipType,
-      isSevereWeather,
-    } = classifyWmoWeatherCode(
-      weatherCode,
-      cloudsPercent,
-      temperatureC,
-    );
-    const refined = resolvePrecipitationPhase({
-      temperatureC,
-      wmoCode: weatherCode,
-      precipitationMm,
-      precipitationProbabilityPercent,
-      severity: rawSeverity,
-    });
-    const precipitationType: PrecipitationType =
-      rawPrecipType !== 'none' ? rawPrecipType : refined.precipitationType;
-    const severity: WeatherSeverity =
-      rawSeverity === 'storm'
-        ? 'storm'
-        : precipitationType === 'snow' && (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45)
-          ? 'snow'
-          : (precipitationType === 'sleet' || precipitationType === 'freezing_rain') &&
-              (precipitationMm >= 0.08 || precipitationProbabilityPercent >= 45)
-            ? 'sleet'
-            : rawSeverity;
-
-    points.push({
-      timestampUtcMs,
-      cloudsPercent,
-      visibilityMeters,
-      temperatureC,
-      windSpeedMs,
-      precipitationProbabilityPercent,
-      precipitationMm,
-      weatherCode,
-      severity,
-      precipitationType,
-      isSevereWeather,
-      isInterpolated: false,
-    });
-  }
-
-  return points.sort((a, b) => a.timestampUtcMs - b.timestampUtcMs);
 }
 
 /** Catálogo local de respaldo para búsqueda offline en montaña */

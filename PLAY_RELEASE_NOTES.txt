@@ -1,42 +1,36 @@
 <es-ES>
-- Simulador: al avanzar días resalta en dorado las ventanas óptimas futuras con clima real.
-- Nuevo seguimiento .gpx offline con progreso, perfil, sentido inverso auto, migas y «Enviar SOS de mi ubicación».
-- Inicio y modal Ruta .gpx simplificados (botón Agendar, sin duplicados).
-- Linterna por giro clásico de 3 tiempos más fiable (con protección de bolsillo).
-- Radar y rojo OLED pulidos: calibración ∞, confirmaciones centradas y cambio rápido a rojo.
+- Guarda y exporta tus rutas en .gpx ligero (Douglas-Peucker) al finalizar, listas para Wikiloc, Komoot o repetir offline.
+- Linterna por giro un 20% más suave y mucho más fiable con pantalla apagada (menos batería).
+- En ruta activa: tarjeta limpia con solo acceso a Radar y botón Desactivar brújula.
+- Mejoras clave: rojo OLED #000 puro, cero solapamientos, mayor claridad en luz lunar/suelo y correcciones en iOS/Android.
 </es-ES>
 <ca>
-- Simulador: en avançar dies ressalta en daurat les finestres òptimes futures amb temps real.
-- Nou seguiment .gpx offline amb progrés, perfil, sentit invers auto, molles i «Envia SOS de la meva ubicació».
-- Inici i modal Ruta .gpx simplificats (botó Agendar, sense duplicats).
-- Llanterna per gir clàssic de 3 temps més fiable (amb protecció de butxaca).
-- Radar i vermell OLED polits: calibratge ∞, confirmacions centrades i canvi ràpid a vermell.
+- Desa i exporta les rutes en .gpx lleuger (Douglas-Peucker) en finalitzar, llestes per a Wikiloc, Komoot o repetir offline.
+- Llanterna per gir un 20% més suau i més fiable amb pantalla apagada (menys bateria).
+- En ruta activa: targeta neta amb només accés a Radar i botó Desactivar brúixola.
+- Millores clau: vermell OLED #000 pur, sense solapaments, més claredat llum lunar/sòl i correccions iOS/Android.
 </ca>
 <de-DE>
-- Verbesserter Simulator: Beim Scrollen werden goldene Optimalfenster kommender Nächte mit Wetterdaten hervorgehoben.
-- Offline-.gpx-Tracking mit Fortschritt, Höhenprofil, automatischer Umkehrung, Brotkrumen und «SOS-Standort senden».
-- Aufgeräumte Startseite & .gpx-Planer (Termin-Button, keine Dopplungen).
-- Klassische 3-Drehungen-Taschenlampe zuverlässiger (mit Taschenschutz).
-- Radar & OLED-Rotlicht optimiert: ∞-Kalibrierung, zentrierte Dialoge, Schnellschalter.
+- Touren beim Beenden als leichtes .gpx speichern oder für Wikiloc/Komoot teilen.
+- Taschenlampe per Handgelenksdreh 20 % sanfter, sparsamer und zuverlässiger bei gesperrtem Bildschirm.
+- Aktive Route: aufgeräumte Karte nur mit Radar-Button und Kompass-Aus-Schalter.
+- Reines OLED-Rot #000 ohne Überlappungen, klarere Mond-/Bodenlicht-Anzeige sowie Android-/iOS-Fixes.
 </de-DE>
 <en-GB>
-- Upgraded simulator: swipe forward to see golden optimal windows for upcoming nights with forecast data.
-- New offline .gpx tracking with progress, elevation profile, auto-reverse, breadcrumbs & "Send SOS location".
-- Cleaner Home & .gpx planner (Schedule button, fewer duplicate controls).
-- Restored reliable 3-turn wrist-twist torch (with pocket protection).
-- Polished Radar & OLED red mode: ∞ calibration guide, centred confirms & quick red toggle.
+- Save or share your recorded walk as a compact .gpx (Douglas-Peucker) for Wikiloc, Komoot or offline replay.
+- Wrist-twist torch is 20% gentler, uses less battery and stays reliable with screen off.
+- Active route card streamlined to a single Radar button plus a Turn off compass control.
+- Pure OLED red #000, zero overlap, clearer disc vs ground light labels and Android/iOS fixes.
 </en-GB>
 <en-US>
-- Upgraded simulator: swipe forward to see golden optimal windows for upcoming nights with forecast data.
-- New offline .gpx tracking with progress, elevation profile, auto-reverse, breadcrumbs & "Send SOS location".
-- Cleaner Home & .gpx planner (Schedule button, fewer duplicate controls).
-- Restored reliable 3-turn wrist-twist torch (with pocket protection).
-- Polished Radar & OLED red mode: ∞ calibration guide, centered confirms & quick red toggle.
+- Save or share your recorded walk as a compact .gpx (Douglas-Peucker) for Wikiloc, Komoot or offline replay.
+- Wrist-twist torch is 20% gentler, uses less battery and stays reliable with screen off.
+- Active route card streamlined to a single Radar button plus a Turn off compass control.
+- Pure OLED red #000, zero overlap, clearer disc vs ground light labels and Android/iOS fixes.
 </en-US>
 <fr-FR>
-- Simulateur amélioré : faites défiler pour voir les fenêtres dorées optimales des nuits futures avec météo.
-- Nouveau suivi .gpx hors ligne avec progression, profil, inversion auto, trace GPS et « Envoyer SOS position ».
-- Accueil et modale .gpx simplifiés (bouton Planifier, sans doublons).
-- Lampe par rotation classique à 3 temps plus fiable (avec sécurité poche).
-- Radar et mode rouge OLED affinés : guide ∞, confirmations centrées et bascule rapide.
+- Enregistrez ou partagez votre trace en .gpx léger (Douglas-Peucker) pour Wikiloc, Komoot ou hors ligne.
+- Torche par rotation du poignet 20 % plus douce, économe et fiable écran éteint.
+- Carte active épurée : bouton Radar unique et bouton Désactiver la boussole.
+- Rouge OLED #000 pur, sans chevauchement, lumière disque/sol clarifiée et correctifs iOS/Android.
 </fr-FR>

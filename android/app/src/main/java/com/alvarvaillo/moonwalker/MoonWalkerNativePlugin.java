@@ -60,11 +60,16 @@ import org.json.JSONObject;
                 Manifest.permission.ACCESS_FINE_LOCATION,
             }
         ),
+        @Permission(
+            alias = "notifications",
+            strings = {
+                Manifest.permission.POST_NOTIFICATIONS,
+            }
+        ),
     }
 )
 public class MoonWalkerNativePlugin extends Plugin {
 
-    private static final int REQ_POST_NOTIFICATIONS = 9042;
     private static final String CONFIG_PREFS_NAME = "moonwalker_config_backup";
     private static final String KEY_APP_STATE_JSON = "app_state_v1";
     private SensorManager compassSensorManager;
@@ -300,18 +305,19 @@ public class MoonWalkerNativePlugin extends Plugin {
             call.resolve(ret);
             return;
         }
-        boolean granted =
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED;
-        if (!granted && getActivity() != null) {
-            ActivityCompat.requestPermissions(
-                getActivity(),
-                new String[] { Manifest.permission.POST_NOTIFICATIONS },
-                REQ_POST_NOTIFICATIONS
-            );
+        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
         }
+        requestPermissionForAlias("notifications", call, "notificationsPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void notificationsPermissionCallback(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("granted", granted);
+        ret.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
         call.resolve(ret);
     }
 

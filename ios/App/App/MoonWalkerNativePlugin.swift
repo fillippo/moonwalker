@@ -2,6 +2,7 @@ import Capacitor
 import CoreMotion
 import Foundation
 import UIKit
+import UserNotifications
 
 /// Plugin nativo iOS equivalente a `MoonWalkerNativePlugin.java` (Android).
 /// Ofrece linterna regulable hardware (AVCaptureDevice), gesto de doble giro en primer plano
@@ -16,6 +17,8 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "loadAppConfig", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareCard", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openIcsFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestNotificationPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTorchGestureEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTorchBrightness", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "toggleTorch", returnType: CAPPluginReturnPromise),
@@ -258,6 +261,46 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
             }
             presenter.present(vc, animated: true)
             call.resolve(["shared": true])
+        }
+    }
+
+    @objc func openIcsFile(_ call: CAPPluginCall) {
+        let rawName = (call.getString("fileName") ?? "moonwalker-calendar.ics")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
+        let safeName = rawName.lowercased().hasSuffix(".ics") ? rawName : "\(rawName).ics"
+        let icsContent = call.getString("icsContent") ?? ""
+        guard !icsContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let data = icsContent.data(using: .utf8) else {
+            call.resolve(["opened": false])
+            return
+        }
+        let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+        do {
+            try data.write(to: tempUrl, options: .atomic)
+        } catch {
+            call.resolve(["opened": false])
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.resolve(["opened": false])
+                return
+            }
+            let vc = UIActivityViewController(activityItems: [tempUrl], applicationActivities: nil)
+            if let popover = vc.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            presenter.present(vc, animated: true)
+            call.resolve(["opened": true])
+        }
+    }
+
+    @objc func requestNotificationPermission(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            call.resolve(["granted": granted])
         }
     }
 }

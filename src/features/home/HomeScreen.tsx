@@ -251,7 +251,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
-  const compass3dSessionsUsed = useEntitlementsStore((s) => s.compass3dSessionsUsed);
   const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
   const startCompass3dTrial = useEntitlementsStore((s) => s.startCompass3dTrial);
   const getCompass3dRemainingSeconds = useEntitlementsStore(
@@ -285,7 +284,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const compass3dRemainingSec = isPro ? Infinity : getCompass3dRemainingSeconds(compassClockMs);
   const compass3dUnlocked = isPro || compass3dRemainingSec > 0;
   const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
-  void compass3dSessionsUsed;
 
   // Buffer continuo: Básico (-12h .. +84h), Pro (-72h / 3 días .. +84h) + corrección de relieve
   const pastBufferSteps = isPro ? PAST_BUFFER_STEPS_PRO : PAST_BUFFER_STEPS;
