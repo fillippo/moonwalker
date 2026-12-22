@@ -99,7 +99,7 @@ export const DEFAULT_SIMPLIFIED_HOME_CARDS: HomeSimplifiedCards = {
 };
 
 export interface ExtendedUserSettings extends UserSettings {
-  /** Activa automáticamente el filtro rojo OLED cuando el Sol baja de -6° */
+  /** Activa automáticamente el filtro rojo OLED cuando el Sol baja de -6° (legado, retirado en v1.2.7) */
   readonly autoNightVisionAtDusk: boolean;
   /** Idioma activo de la app (detectado del navegador por defecto y editable en Ajustes) */
   readonly language: AppLanguage;
@@ -113,6 +113,8 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly persistentStatusBarEnabled: boolean;
   /** Encender/apagar linterna con doble giro de muñeca izq.↔der. incluso en segundo plano (Android · Pro) */
   readonly wristTorchGestureEnabled: boolean;
+  /** Armar el gesto de linterna únicamente cuando hay una actividad nocturna iniciada */
+  readonly wristTorchOnlyDuringActivity: boolean;
   /** Intensidad de linterna LED (10 a 100%, compatible con Android 13+) */
   readonly wristTorchBrightnessPercent: number;
   /** Última vista recordada en la pestaña Pronóstico ('7d' o 'month') */
@@ -168,6 +170,7 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   ephemerisNotificationsEnabled: true,
   persistentStatusBarEnabled: false,
   wristTorchGestureEnabled: false,
+  wristTorchOnlyDuringActivity: false,
   wristTorchBrightnessPercent: 100,
   forecastViewMode: '7d',
   welcomeTourCompleted: false,

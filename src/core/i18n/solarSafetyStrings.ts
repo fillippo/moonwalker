@@ -106,7 +106,7 @@ const ES: SolarSafetyStrings = {
   supportTitle: 'Soporte y sugerencias',
   supportDesc: '¿Has encontrado un fallo o tienes una idea? Escríbenos antes de valorar en la tienda.',
   supportEmailBtn: 'Escribir al desarrollador',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Soporte / sugerencia',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Soporte / sugerencia',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -188,7 +188,7 @@ const CA: SolarSafetyStrings = {
   supportTitle: 'Suport i suggeriments',
   supportDesc: 'Has trobat un error o tens una idea? Escriu-nos directament abans de valorar a la botiga.',
   supportEmailBtn: 'Escriure al desenvolupador',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Suport / suggeriment',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Suport / suggeriment',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -270,7 +270,7 @@ const EN: SolarSafetyStrings = {
   supportTitle: 'Support & feedback',
   supportDesc: 'Spotted a bug or have an idea? Reach out directly and we will help quickly.',
   supportEmailBtn: 'Email the developer',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Support / feedback',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Support / feedback',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -352,7 +352,7 @@ const FR: SolarSafetyStrings = {
   supportTitle: 'Support et suggestions',
   supportDesc: 'Un bug ou une idée d’amélioration ? Écrivez-nous directement pour une aide rapide.',
   supportEmailBtn: 'Écrire au développeur',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Support / suggestion',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Support / suggestion',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -434,7 +434,7 @@ const DE: SolarSafetyStrings = {
   supportTitle: 'Support & Feedback',
   supportDesc: 'Fehler entdeckt oder eine Idee? Schreib uns direkt – wir helfen schnell weiter.',
   supportEmailBtn: 'Entwickler schreiben',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Support / Feedback',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Support / Feedback',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -516,7 +516,7 @@ const NO: SolarSafetyStrings = {
   supportTitle: 'Støtte og tilbakemelding',
   supportDesc: 'Funnet en feil eller har en idé? Skriv direkte til oss for rask hjelp.',
   supportEmailBtn: 'Skriv til utvikleren',
-  supportEmailSubject: 'MoonWalker v1.2.6 · Støtte / tilbakemelding',
+  supportEmailSubject: 'MoonWalker v1.2.7 · Støtte / tilbakemelding',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -598,7 +598,7 @@ const ZH: SolarSafetyStrings = {
   supportTitle: '反馈与技术支持',
   supportDesc: '遇到问题或有改进建议？欢迎直接发邮件联系开发者。',
   supportEmailBtn: '联系开发者',
-  supportEmailSubject: 'MoonWalker v1.2.6 · 反馈与支持',
+  supportEmailSubject: 'MoonWalker v1.2.7 · 反馈与支持',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':
@@ -680,7 +680,7 @@ const JA: SolarSafetyStrings = {
   supportTitle: 'サポート・ご意見',
   supportDesc: '不具合やご要望がありましたら、開発者へ直接メールでご連絡ください。',
   supportEmailBtn: '開発者にメールする',
-  supportEmailSubject: 'MoonWalker v1.2.6 · サポート・ご意見',
+  supportEmailSubject: 'MoonWalker v1.2.7 · サポート・ご意見',
   directionLabel: (dir) => {
     switch (dir) {
       case 'top':

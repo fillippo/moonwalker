@@ -3,12 +3,12 @@ import { Capacitor } from '@capacitor/core';
 import {
   Bell,
   Bug,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Compass,
   Crown,
-  EyeOff,
   Flashlight,
-  Focus,
   Footprints,
   Globe,
   HelpCircle,
@@ -37,6 +37,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { getV22Strings } from '@/core/i18n/v22Strings';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -47,6 +48,7 @@ import {
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
 import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatTemperature } from '@/core/utils/formatters';
 import type { TerrainHorizonProfile, TerrainMode } from '@/core/utils/horizonProfile';
@@ -80,8 +82,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
-  const expandAllHomeBlocks = useMoonWalkerStore((s) => s.expandAllHomeBlocks);
-  const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const planType = useEntitlementsStore((s) => s.planType);
@@ -104,6 +104,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     'requested' | 'unsupported' | 'web' | null
   >(null);
   const [torchWebFeedback, setTorchWebFeedback] = useState(false);
+  const [languageExpanded, setLanguageExpanded] = useState(false);
   const [connectivityHelpOpen, setConnectivityHelpOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
@@ -161,17 +162,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
   const v21 = getV21Strings(lang);
+  const v22 = getV22Strings(lang);
+  const activityActive = useActivitySessionStore((s) => s.active);
 
   const compassRemSec = getCompass3dRemainingSeconds();
   const compassAvail = canStartCompass3dTrial();
-
-  const handleToggleAutoDusk = () => {
-    if (!isPro) {
-      openPaywall('auto_dusk');
-      return;
-    }
-    updateSettings({ autoNightVisionAtDusk: !settings.autoNightVisionAtDusk });
-  };
 
   const handleToggleEphemerisNotifications = async () => {
     const next = !settings.ephemerisNotificationsEnabled;
@@ -509,195 +504,109 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </GlassCard>
 
-      {/* Selector de Idioma (ES / EN / FR / DE) */}
+      {/* 2. Selector de Idioma (compacto desplegable para no saturar Ajustes) */}
       <GlassCard padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <Globe size={15} color="var(--mw-gold)" />
-          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {t.settings.languageTitle}
+        <button
+          type="button"
+          onClick={() => setLanguageExpanded((prev) => !prev)}
+          aria-expanded={languageExpanded}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+            color: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <Globe size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+            <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
+              {t.settings.languageTitle}
+            </span>
           </span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-          {SUPPORTED_LANGUAGES.map((opt) => {
-            const active = opt.code === lang;
-            return (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => setLanguage(opt.code)}
-                style={{
-                  padding: '9px 12px',
-                  borderRadius: '12px',
-                  border: active
-                    ? '1px solid var(--mw-border-hero)'
-                    : '1px solid var(--mw-border)',
-                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
-                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{opt.nativeName}</span>
-                <span
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <span
+              style={{
+                fontSize: '12px',
+                fontWeight: 600,
+                color: 'var(--mw-gold)',
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                padding: '3px 9px',
+                borderRadius: '9999px',
+              }}
+            >
+              {SUPPORTED_LANGUAGES.find((o) => o.code === lang)?.nativeName ?? lang.toUpperCase()}
+            </span>
+            <ChevronDown
+              size={16}
+              color="var(--mw-text-secondary)"
+              style={{
+                transform: languageExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 160ms ease',
+              }}
+            />
+          </span>
+        </button>
+
+        {languageExpanded && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: '8px',
+              marginTop: '12px',
+            }}
+          >
+            {SUPPORTED_LANGUAGES.map((opt) => {
+              const active = opt.code === lang;
+              return (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => {
+                    setLanguage(opt.code);
+                    setLanguageExpanded(false);
+                  }}
                   style={{
-                    fontSize: '10.5px',
-                    textTransform: 'uppercase',
-                    opacity: active ? 1 : 0.6,
+                    padding: '9px 12px',
+                    borderRadius: '12px',
+                    border: active
+                      ? '1px solid var(--mw-border-hero)'
+                      : '1px solid var(--mw-border)',
+                    background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                    color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
                   }}
                 >
-                  {opt.code}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{opt.nativeName}</span>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      textTransform: 'uppercase',
+                      opacity: active ? 1 : 0.6,
+                    }}
+                  >
+                    {opt.code}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </GlassCard>
 
-      {/* Vista de Inicio (interruptor único de Modo Sencillo + restaurar tarjetas minimizadas) */}
-      {(() => {
-        const sc = settings.simplifiedHomeCards;
-        const cb = settings.collapsedHomeBlocks;
-        const collapsedCount =
-          (cb?.optimal ? 1 : 0) + (cb?.compassWeather ? 1 : 0) + (cb?.metricsGrid ? 1 : 0);
-        const isSimpleOn = Boolean(
-          sc?.optimal || sc?.simulator || sc?.compassWeather || sc?.metricsGrid,
-        );
-        return (
-          <GlassCard padding="md">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Focus size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-                  <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-                    {v12.homeLayoutTitle}
-                  </span>
-                </div>
-                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '4px', lineHeight: 1.38 }}>
-                  {v12.simpleModeAllDesc}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isSimpleOn}
-                onClick={() => setAllHomeCardsSimplified(!isSimpleOn)}
-                style={{
-                  minWidth: '52px',
-                  height: '30px',
-                  borderRadius: '9999px',
-                  border: isSimpleOn ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
-                  background: isSimpleOn ? 'var(--mw-gold)' : 'var(--mw-surface-subtle)',
-                  padding: '3px',
-                  display: 'flex',
-                  justifyContent: isSimpleOn ? 'flex-end' : 'flex-start',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '9999px',
-                    background: isSimpleOn ? '#000000' : 'var(--mw-text-secondary)',
-                  }}
-                />
-              </button>
-            </div>
-
-            {collapsedCount > 0 && (
-              <button
-                type="button"
-                onClick={expandAllHomeBlocks}
-                style={{
-                  marginTop: '10px',
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--mw-border-hero)',
-                  background: 'var(--mw-gold-soft)',
-                  color: 'var(--mw-gold)',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {v12.expandAllBlocksBtn(collapsedCount)}
-              </button>
-            )}
-
-            {/* Activación automática del Filtro Rojo OLED al anochecer (el interruptor manual ya está en la cabecera principal) */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                marginTop: '12px',
-                paddingTop: '10px',
-                borderTop: '1px solid var(--mw-border)',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <EyeOff size={13} color="var(--mw-gold)" />
-                  <span style={{ fontSize: '13px', fontWeight: 600 }}>{t.settings.autoDuskLabel}</span>
-                  {!isPro && <ProBadge compact />}
-                </div>
-                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                  {t.settings.autoDuskDesc}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isPro && settings.autoNightVisionAtDusk}
-                onClick={handleToggleAutoDusk}
-                style={{
-                  minWidth: '52px',
-                  height: '30px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--mw-border)',
-                  background:
-                    isPro && settings.autoNightVisionAtDusk
-                      ? 'var(--mw-gold)'
-                      : 'var(--mw-surface-subtle)',
-                  padding: '3px',
-                  display: 'flex',
-                  justifyContent: isPro && settings.autoNightVisionAtDusk ? 'flex-end' : 'flex-start',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '9999px',
-                    background:
-                      isPro && settings.autoNightVisionAtDusk
-                        ? '#000000'
-                        : 'var(--mw-text-secondary)',
-                  }}
-                />
-              </button>
-            </div>
-          </GlassCard>
-        );
-      })()}
-
-      {/* Unidades */}
+      {/* 3. Unidades (Temperatura / Viento + Oscuridad Solar integrada) */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <Wind size={15} color="var(--mw-silver)" />
@@ -778,60 +687,115 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Umbral astronómico de oscuridad integrado dentro de Unidades */}
+          <div style={{ paddingTop: '10px', borderTop: '1px solid var(--mw-border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+              <Moon size={13} color="var(--mw-gold)" />
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                {t.settings.twilightTitle}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              {(
+                [
+                  { deg: -12 as const, title: t.settings.nauticalTitle, desc: t.settings.nauticalDesc },
+                  { deg: -6 as const, title: t.settings.civilTitle, desc: t.settings.civilDesc },
+                ]
+              ).map((opt) => {
+                const active = settings.twilightThresholdDeg === opt.deg;
+                return (
+                  <button
+                    key={opt.deg}
+                    type="button"
+                    onClick={() => updateSettings({ twilightThresholdDeg: opt.deg })}
+                    style={{
+                      padding: '9px 10px',
+                      borderRadius: '12px',
+                      textAlign: 'left',
+                      border: active
+                        ? '1px solid var(--mw-border-hero)'
+                        : '1px solid var(--mw-border)',
+                      background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                      }}
+                    >
+                      {opt.title}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </GlassCard>
 
-      {/* Umbral astronómico de oscuridad */}
+      {/* 4. Relieve y Horizonte (debajo de Unidades) */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <Moon size={15} color="var(--mw-gold)" />
+          <Mountain size={15} color="var(--mw-gold)" />
           <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {t.settings.twilightTitle}
+            {v12.terrainTitle}
           </span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
           {(
             [
-              { deg: -12 as const, title: t.settings.nauticalTitle, desc: t.settings.nauticalDesc },
-              { deg: -6 as const, title: t.settings.civilTitle, desc: t.settings.civilDesc },
+              { id: 'auto' as const, label: v12.terrainAuto, proOnly: true },
+              { id: 'flat' as const, label: v12.terrainFlat, proOnly: false },
+              { id: 'valley' as const, label: v12.terrainValley, proOnly: false },
+              { id: 'forest' as const, label: v12.terrainForest, proOnly: false },
             ]
           ).map((opt) => {
-            const active = settings.twilightThresholdDeg === opt.deg;
+            const active = settings.terrainMode === opt.id && (!opt.proOnly || isPro);
             return (
               <button
-                key={opt.deg}
+                key={opt.id}
                 type="button"
-                onClick={() => updateSettings({ twilightThresholdDeg: opt.deg })}
+                onClick={() => handleSelectTerrainMode(opt.id)}
                 style={{
-                  padding: '10px',
+                  padding: '9px 10px',
                   borderRadius: '12px',
-                  textAlign: 'left',
                   border: active
                     ? '1px solid var(--mw-border-hero)'
                     : '1px solid var(--mw-border)',
                   background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '4px',
                   cursor: 'pointer',
                 }}
               >
-                <div
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
-                  }}
-                >
-                  {opt.title}
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-                  {opt.desc}
-                </div>
+                <span>{opt.label}</span>
+                {opt.proOnly && !isPro && <ProBadge compact />}
               </button>
             );
           })}
         </div>
+
+        {isPro && settings.terrainMode === 'auto' && horizonProfile && (
+          <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
+            {v12.terrainDetected(horizonProfile.maxHorizonDeg, horizonProfile.centerElevationM)}
+          </div>
+        )}
       </GlassCard>
 
-      {/* Notificaciones y Umbral de Score */}
+      {/* 5. Alertas de Ventana Óptima y Umbral de Score */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -953,62 +917,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
-      {/* 2.1 Relieve y Horizonte (Auto DEM 30m real en Pro + presets manuales) */}
-      <GlassCard padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <Mountain size={15} color="var(--mw-gold)" />
-          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {v12.terrainTitle}
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-          {(
-            [
-              { id: 'auto' as const, label: v12.terrainAuto, proOnly: true },
-              { id: 'flat' as const, label: v12.terrainFlat, proOnly: false },
-              { id: 'valley' as const, label: v12.terrainValley, proOnly: false },
-              { id: 'forest' as const, label: v12.terrainForest, proOnly: false },
-            ]
-          ).map((opt) => {
-            const active = settings.terrainMode === opt.id && (!opt.proOnly || isPro);
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleSelectTerrainMode(opt.id)}
-                style={{
-                  padding: '9px 10px',
-                  borderRadius: '12px',
-                  border: active
-                    ? '1px solid var(--mw-border-hero)'
-                    : '1px solid var(--mw-border)',
-                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
-                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
-                  fontSize: '12.5px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{opt.label}</span>
-                {opt.proOnly && !isPro && <ProBadge compact />}
-              </button>
-            );
-          })}
-        </div>
-
-        {isPro && settings.terrainMode === 'auto' && horizonProfile && (
-          <div className="mw-tabular" style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
-            {v12.terrainDetected(horizonProfile.maxHorizonDeg, horizonProfile.centerElevationM)}
-          </div>
-        )}
-      </GlassCard>
-
-      {/* 2.3 Eventos Celestes configurables */}
+      {/* 6. Eventos Celestes configurables */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
           <Sparkles size={15} color="var(--mw-gold)" />
@@ -1113,6 +1022,71 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
           </button>
         </div>
+
+        {/* Solo durante una actividad iniciada (Android + iOS paridad) */}
+        {isPro && settings.wristTorchGestureEnabled && (
+          <div
+            style={{
+              marginTop: '11px',
+              paddingTop: '10px',
+              borderTop: '1px solid var(--mw-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600 }}>
+                {v22.torchOnlyActivityLabel}
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.38 }}>
+                {v22.torchOnlyActivityDesc}
+                {Capacitor.getPlatform() === 'ios' ? ` ${v22.torchOnlyActivityIosNote}` : ''}
+              </div>
+              {settings.wristTorchOnlyDuringActivity && !activityActive && (
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-gold)', marginTop: '4px' }}>
+                  {v22.torchOnlyActivityWaiting}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(settings.wristTorchOnlyDuringActivity)}
+              onClick={() =>
+                updateSettings({
+                  wristTorchOnlyDuringActivity: !settings.wristTorchOnlyDuringActivity,
+                })
+              }
+              style={{
+                minWidth: '52px',
+                height: '30px',
+                borderRadius: '9999px',
+                border: '1px solid var(--mw-border)',
+                background: settings.wristTorchOnlyDuringActivity
+                  ? 'var(--mw-gold)'
+                  : 'var(--mw-surface-subtle)',
+                padding: '3px',
+                display: 'flex',
+                justifyContent: settings.wristTorchOnlyDuringActivity ? 'flex-end' : 'flex-start',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: '9999px',
+                  background: settings.wristTorchOnlyDuringActivity
+                    ? '#000000'
+                    : 'var(--mw-text-secondary)',
+                }}
+              />
+            </button>
+          </div>
+        )}
 
         {/* Slider de intensidad de linterna (visible al activar la opción en Pro) */}
         {isPro && settings.wristTorchGestureEnabled && (
@@ -1950,7 +1924,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.6 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.7 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1991,6 +1965,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </div>
       </GlassCard>
+
+      <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2px', gridColumn: '1 / -1' }}>
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '7px 14px',
+            borderRadius: '9999px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface)',
+            color: 'var(--mw-text-secondary)',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <ChevronUp size={14} />
+          <span>{v22.scrollToTopBtn}</span>
+        </button>
+      </div>
 
       <ConnectivityHelpModal
         open={connectivityHelpOpen}

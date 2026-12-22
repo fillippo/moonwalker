@@ -84,7 +84,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Descartar',
     finishSavedOk: 'Guardada en mis rutas .gpx',
     discLitShort: 'ilumin.',
-    groundLightShort: 'luz suelo',
+    groundLightShort: 'suelo',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -126,7 +126,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Descartar',
     finishSavedOk: 'Desada a les meves rutes .gpx',
     discLitShort: 'il·lum.',
-    groundLightShort: 'llum sòl',
+    groundLightShort: 'sòl',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -168,7 +168,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Discard',
     finishSavedOk: 'Saved to my .gpx routes',
     discLitShort: 'lit',
-    groundLightShort: 'ground light',
+    groundLightShort: 'ground',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -210,7 +210,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Ignorer',
     finishSavedOk: 'Enregistrée dans mes .gpx',
     discLitShort: 'éclair.',
-    groundLightShort: 'lumière sol',
+    groundLightShort: 'sol',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -252,7 +252,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Verwerfen',
     finishSavedOk: 'In meinen .gpx gespeichert',
     discLitShort: 'bel.',
-    groundLightShort: 'Bodenlicht',
+    groundLightShort: 'Boden',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -294,7 +294,7 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishDiscard: 'Forkast',
     finishSavedOk: 'Lagret i mine .gpx-ruter',
     discLitShort: 'belyst',
-    groundLightShort: 'bakkelys',
+    groundLightShort: 'bakke',
   },
   zh: {
     scheduleBtn: '安排日程',

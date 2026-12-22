@@ -9,6 +9,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
@@ -248,6 +249,18 @@ public class MoonWalkerActivityService extends Service implements LocationListen
             }
         }
         dismissHazardAlert(this);
+        try {
+            SharedPreferences prefs = getSharedPreferences(
+                MoonWalkerWidgetHelper.PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            prefs.edit().putBoolean("mw_activity_active", false).apply();
+            if (prefs.getBoolean("mw_torch_only_during_activity", false)) {
+                stopService(new Intent(this, MoonWalkerTorchGestureService.class));
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
         running = false;
         super.onDestroy();
     }

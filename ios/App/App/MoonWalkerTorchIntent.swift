@@ -11,8 +11,20 @@ import AppIntents
 final class MoonWalkerTorchController {
     static let shared = MoonWalkerTorchController()
     static let brightnessKey = "mw_torch_brightness_percent"
+    static let onlyDuringActivityKey = "mw_torch_only_during_activity"
+    static let activityActiveKey = "mw_activity_active"
 
     private init() {}
+
+    var onlyDuringActivity: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.onlyDuringActivityKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.onlyDuringActivityKey) }
+    }
+
+    var activityActive: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.activityActiveKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.activityActiveKey) }
+    }
 
     var isTorchOn: Bool {
         guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else {
@@ -98,7 +110,12 @@ struct ToggleMoonWalkerTorchIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        _ = MoonWalkerTorchController.shared.toggleTorch()
+        let ctrl = MoonWalkerTorchController.shared
+        // Si está activado "Solo durante una actividad", impedir encender fuera de actividad (permite apagar siempre).
+        if ctrl.onlyDuringActivity && !ctrl.activityActive && !ctrl.isTorchOn {
+            return .result()
+        }
+        _ = ctrl.toggleTorch()
         return .result()
     }
 }

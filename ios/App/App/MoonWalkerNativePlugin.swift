@@ -135,9 +135,17 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setTorchGestureEnabled(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? false
         let pct = call.getInt("brightnessPercent") ?? 100
-        MoonWalkerTorchController.shared.savedBrightnessPercent = pct
+        let ctrl = MoonWalkerTorchController.shared
+        ctrl.savedBrightnessPercent = pct
+        if let onlyDuring = call.getBool("onlyDuringActivity") {
+            ctrl.onlyDuringActivity = onlyDuring
+        }
+        if let actActive = call.getBool("activityActive") {
+            ctrl.activityActive = actActive
+        }
 
-        if !enabled {
+        let effectiveEnabled = enabled && (!ctrl.onlyDuringActivity || ctrl.activityActive)
+        if !effectiveEnabled {
             motionManager.stopGyroUpdates()
             UIDevice.current.isProximityMonitoringEnabled = false
             call.resolve(["active": false, "maxStrengthLevel": 10])

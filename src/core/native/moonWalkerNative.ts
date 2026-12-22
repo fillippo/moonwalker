@@ -69,7 +69,12 @@ interface MoonWalkerNativePluginAPI {
   scheduleWalkReminders(options: {
     reminders: readonly NativeWalkReminderItem[];
   }): Promise<{ scheduled: number }>;
-  setTorchGestureEnabled(options: { enabled: boolean; brightnessPercent?: number }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
+  setTorchGestureEnabled(options: {
+    enabled: boolean;
+    brightnessPercent?: number;
+    onlyDuringActivity?: boolean;
+    activityActive?: boolean;
+  }): Promise<{ active: boolean; maxStrengthLevel?: number }>;
   setTorchBrightness(options: { brightnessPercent: number }): Promise<{ maxStrengthLevel?: number }>;
   toggleTorch(options?: { brightnessPercent?: number }): Promise<{ on: boolean; maxStrengthLevel?: number }>;
   getCurrentLocation(): Promise<NativeLocationResult>;
@@ -341,10 +346,16 @@ export async function scheduleNativeWalkReminders(
 export async function syncNativeTorchGesture(
   enabled: boolean,
   brightnessPercent = 100,
+  options?: { onlyDuringActivity?: boolean; activityActive?: boolean },
 ): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
   try {
-    const res = await MoonWalkerNative.setTorchGestureEnabled({ enabled, brightnessPercent });
+    const res = await MoonWalkerNative.setTorchGestureEnabled({
+      enabled,
+      brightnessPercent,
+      onlyDuringActivity: options?.onlyDuringActivity,
+      activityActive: options?.activityActive,
+    });
     return Boolean(res?.active);
   } catch {
     return false;

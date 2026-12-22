@@ -152,14 +152,14 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({ location, weathe
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: 'var(--mw-card-gap)',
         height: `calc(100dvh - ${linkedRoute ? 162 : 108}px - var(--mw-ad-banner-height, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
         minHeight: '380px',
         overflow: 'hidden',
       }}
     >
       {/* Cabecera fija: título + selector 7d/Mes + carrusel de lunas */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--mw-card-gap)', flexShrink: 0 }}>
         <header
           style={{
             display: 'flex',

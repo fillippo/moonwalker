@@ -22,6 +22,8 @@
 
   --mw-font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --mw-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Espaciado estándar entre tarjetas en las 5 pestañas */
+  --mw-card-gap: 10px;
   /* Espacio reservado opcional para futuro banner compacto (320x50) en versión gratuita; 0px inactivo y siempre 0px en Pro */
   --mw-ad-banner-height: 0px;
 }
@@ -383,25 +385,55 @@ html[data-vision-mode='night-vision'] .mw-solar-danger-pulse {
 .mw-home-grid {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0px;
 }
 
 .mw-home-top {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--mw-card-gap);
   scroll-margin-top: 10px;
+}
+
+.mw-block-seam {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 30px;
+  margin: 5px 0;
+  padding: 0 2px;
+}
+
+.mw-block-seam-arrow {
+  width: 28px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid var(--mw-border-hero);
+  background: var(--mw-gold-soft);
+  color: var(--mw-gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.mw-block-seam-arrow:hover {
+  background: rgba(247, 210, 106, 0.22);
+}
+
+html[data-vision-mode='night-vision'] .mw-block-seam-arrow:hover {
+  background: rgba(224, 72, 62, 0.22);
 }
 
 .mw-fold-2col,
 .mw-settings-grid {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.mw-settings-grid {
-  gap: 14px;
+  gap: var(--mw-card-gap);
 }
 
 .mw-linked-route-fixed {
@@ -461,7 +493,14 @@ html[data-vision-mode='night-vision'] .mw-solar-danger-pulse {
     grid-column: 1 / -1;
   }
 
-  .mw-scroll-rail {
+  .mw-block-seam-top {
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .mw-block-seam-mobile-only,
+  .mw-block-seam-arrow {
     display: none !important;
   }
 

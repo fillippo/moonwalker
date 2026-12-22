@@ -176,6 +176,11 @@ public class MoonWalkerNativePlugin extends Plugin {
     private void launchActivityService(Context ctx, PluginCall call) {
         JSObject ret = new JSObject();
         try {
+            SharedPreferences prefs = ctx.getSharedPreferences(
+                MoonWalkerWidgetHelper.PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            prefs.edit().putBoolean("mw_activity_active", true).apply();
             Intent svc = new Intent(ctx, MoonWalkerActivityService.class);
             svc.putExtra(
                 MoonWalkerActivityService.EXTRA_NOTIF_TITLE,
@@ -202,6 +207,14 @@ public class MoonWalkerNativePlugin extends Plugin {
         Context ctx = getContext();
         if (ctx != null) {
             try {
+                SharedPreferences prefs = ctx.getSharedPreferences(
+                    MoonWalkerWidgetHelper.PREFS_NAME,
+                    Context.MODE_PRIVATE
+                );
+                prefs.edit().putBoolean("mw_activity_active", false).apply();
+                if (prefs.getBoolean("mw_torch_only_during_activity", false)) {
+                    ctx.stopService(new Intent(ctx, MoonWalkerTorchGestureService.class));
+                }
                 MoonWalkerActivityService.dismissHazardAlert(ctx);
                 ctx.stopService(new Intent(ctx, MoonWalkerActivityService.class));
             } catch (Exception ignored) {
@@ -749,6 +762,8 @@ public class MoonWalkerNativePlugin extends Plugin {
         Context ctx = getContext();
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         int brightness = call.getInt("brightnessPercent", 100);
+        Boolean onlyDuringOpt = call.getBoolean("onlyDuringActivity");
+        Boolean activityActiveOpt = call.getBoolean("activityActive");
         JSObject ret = new JSObject();
         if (ctx == null) {
             ret.put("active", false);
@@ -761,17 +776,28 @@ public class MoonWalkerNativePlugin extends Plugin {
             MoonWalkerWidgetHelper.PREFS_NAME,
             Context.MODE_PRIVATE
         );
-        if (enabled) {
-            prefs.edit().putBoolean(MoonWalkerTorchTileService.PREF_KEY_TORCH_PRO_UNLOCKED, true).apply();
+        SharedPreferences.Editor editor = prefs.edit();
+        if (onlyDuringOpt != null) {
+            editor.putBoolean("mw_torch_only_during_activity", Boolean.TRUE.equals(onlyDuringOpt));
         }
+        if (activityActiveOpt != null) {
+            editor.putBoolean("mw_activity_active", Boolean.TRUE.equals(activityActiveOpt));
+        }
+        if (enabled) {
+            editor.putBoolean(MoonWalkerTorchTileService.PREF_KEY_TORCH_PRO_UNLOCKED, true);
+        }
+        editor.apply();
+        boolean onlyDuring = prefs.getBoolean("mw_torch_only_during_activity", false);
+        boolean actActive = prefs.getBoolean("mw_activity_active", false);
+        boolean effectiveEnabled = enabled && (!onlyDuring || actActive);
         Intent serviceIntent = new Intent(ctx, MoonWalkerTorchGestureService.class);
         try {
-            if (enabled) {
+            if (effectiveEnabled) {
                 ContextCompat.startForegroundService(ctx, serviceIntent);
             } else {
                 ctx.stopService(serviceIntent);
             }
-            ret.put("active", enabled);
+            ret.put("active", effectiveEnabled);
             ret.put("maxStrengthLevel", MoonWalkerTorchGestureService.getTorchMaxStrengthLevel(ctx));
         } catch (Exception e) {
             ret.put("active", false);

@@ -37,6 +37,7 @@ import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { getV22Strings } from '@/core/i18n/v22Strings';
 import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
@@ -171,6 +172,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const v18 = getV18Strings(lang);
   const v19 = getV19Strings(lang);
   const v21 = getV21Strings(lang);
+  const v22 = getV22Strings(lang);
   const solarSafety = getSolarSafetyStrings(lang);
   const ephemerisDetailStrings = getEphemerisDetailStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
@@ -459,7 +461,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     const target = refs[blockIndex].current;
     if (!target) return;
-    const topOffset = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 10);
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const rawTop =
+      blockIndex === 2
+        ? maxScroll
+        : Math.max(0, target.getBoundingClientRect().top + window.scrollY - 36);
+    const topOffset = Math.min(rawTop, maxScroll);
     window.scrollTo({ top: topOffset, behavior });
     setActiveBlock(blockIndex);
   };
@@ -2512,69 +2519,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </button>
       )}
 
-      {/* 2.3 Eventos celestes activos esta noche y Hora Dorada / Azul (ocultos en Modo Sencillo para despejar) */}
-      {!anySimple && (nightCelestialEvents.length > 0 ||
-        (goldenBlueHours && (goldenBlueHours.eveningGoldenStart || goldenBlueHours.eveningBlueStart))) && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {nightCelestialEvents.map((ev) =>
-            ev.jumpUtcMs ? (
-              <button
-                key={`${ev.kind}-${ev.label}`}
-                type="button"
-                onClick={() => handleJumpToExactEventUtc(ev.jumpUtcMs!)}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: nightVision ? 'var(--mw-gold)' : ev.color,
-                  background: 'var(--mw-surface)',
-                  border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}66`}`,
-                  padding: '3px 9px',
-                  borderRadius: '9999px',
-                  cursor: 'pointer',
-                }}
-              >
-                {ev.kind === 'solar_eclipse' ? '☀️ ' : '★ '}
-                {ev.label} ({ev.detail}) →
-              </button>
-            ) : (
-              <span
-                key={`${ev.kind}-${ev.label}`}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: nightVision ? 'var(--mw-gold)' : ev.color,
-                  background: 'var(--mw-surface)',
-                  border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}55`}`,
-                  padding: '3px 9px',
-                  borderRadius: '9999px',
-                }}
-              >
-                ★ {ev.label} ({ev.detail})
-              </span>
-            ),
-          )}
-          {goldenBlueHours?.eveningGoldenStart && (
-            <span
-              className="mw-tabular"
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 600,
-                color: 'var(--mw-text-secondary)',
-                background: 'var(--mw-surface-subtle)',
-                border: '1px solid var(--mw-border)',
-                padding: '3px 9px',
-                borderRadius: '9999px',
-              }}
-            >
-              ☀ {v12.goldenHourShort} {goldenBlueHours.eveningGoldenStart}
-              {goldenBlueHours.eveningBlueStart
-                ? ` · ${v12.blueHourShort} ${goldenBlueHours.eveningBlueStart}`
-                : ''}
-            </span>
-          )}
-        </div>
-      )}
-
       {/* Acceso garantizado a "Iniciar actividad" aunque no haya ventana óptima o esté colapsada */}
       {!activityActive && onRequestStartActivity && (!activeWindow || collapsedOptimal) && (
         <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
@@ -2606,6 +2550,115 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       )}
       </section>
+
+      {/* JUNTA 0↔1: Eventos celestes + Hora Dorada/Azul en 1 sola línea + flecha contextual Opción A */}
+      {(() => {
+        const showEvents =
+          !anySimple &&
+          (nightCelestialEvents.length > 0 ||
+            Boolean(
+              goldenBlueHours &&
+                (goldenBlueHours.eveningGoldenStart || goldenBlueHours.eveningBlueStart),
+            ));
+        if (!showEvents && !pageNeedsScroll) return null;
+        return (
+          <div className="mw-block-seam mw-block-seam-top">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                minWidth: 0,
+                flex: '1 1 auto',
+                flexWrap: 'nowrap',
+                overflow: 'hidden',
+              }}
+            >
+              {showEvents &&
+                nightCelestialEvents.map((ev) =>
+                  ev.jumpUtcMs ? (
+                    <button
+                      key={`${ev.kind}-${ev.label}`}
+                      type="button"
+                      onClick={() => handleJumpToExactEventUtc(ev.jumpUtcMs!)}
+                      title={`${ev.label} (${ev.detail})`}
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        color: nightVision ? 'var(--mw-gold)' : ev.color,
+                        background: 'var(--mw-surface)',
+                        border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}66`}`,
+                        padding: '3px 8px',
+                        borderRadius: '9999px',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                      }}
+                    >
+                      {ev.kind === 'solar_eclipse' ? '☀️ ' : '★ '}
+                      {ev.label} →
+                    </button>
+                  ) : (
+                    <span
+                      key={`${ev.kind}-${ev.label}`}
+                      title={`${ev.label} (${ev.detail})`}
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        color: nightVision ? 'var(--mw-gold)' : ev.color,
+                        background: 'var(--mw-surface)',
+                        border: `1px solid ${nightVision ? 'var(--mw-border-hero)' : `${ev.color}55`}`,
+                        padding: '3px 8px',
+                        borderRadius: '9999px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                      }}
+                    >
+                      ★ {ev.label}
+                    </span>
+                  ),
+                )}
+              {showEvents && goldenBlueHours?.eveningGoldenStart && (
+                <span
+                  className="mw-tabular"
+                  title={`${v12.goldenHourShort} ${goldenBlueHours.eveningGoldenStart}${goldenBlueHours.eveningBlueStart ? ` · ${v12.blueHourShort} ${goldenBlueHours.eveningBlueStart}` : ''}`}
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    color: 'var(--mw-text-secondary)',
+                    background: 'var(--mw-surface-subtle)',
+                    border: '1px solid var(--mw-border)',
+                    padding: '3px 8px',
+                    borderRadius: '9999px',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  ☀ {goldenBlueHours.eveningGoldenStart}
+                  {goldenBlueHours.eveningBlueStart ? ` · ${goldenBlueHours.eveningBlueStart}` : ''}
+                </span>
+              )}
+            </div>
+            {pageNeedsScroll && (
+              <button
+                type="button"
+                className="mw-block-seam-arrow"
+                onClick={() => scrollToBlock(activeBlock === 0 ? 1 : 0)}
+                aria-label={activeBlock === 0 ? v22.scrollToSimBlockAria : v22.scrollToTopBlockAria}
+                title={activeBlock === 0 ? v22.scrollToSimBlockAria : v22.scrollToTopBlockAria}
+              >
+                {activeBlock === 0 ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* BLOQUE 1 (VISTA INICIAL): Luna + Score + Simulador Horario equilibrados para encajar con Brújula sin cortes */}
       <section
@@ -3683,6 +3736,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
       </section>
 
+      {/* JUNTA 1↔2: flecha contextual Opción A (solo móvil) */}
+      {pageNeedsScroll && (
+        <div className="mw-block-seam mw-block-seam-mobile-only">
+          <span
+            style={{
+              fontSize: '10.5px',
+              color: 'var(--mw-text-muted)',
+              paddingLeft: '4px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {activeBlock === 2 ? v22.scrollSimHint : v22.scrollCompassHint}
+          </span>
+          <button
+            type="button"
+            className="mw-block-seam-arrow"
+            onClick={() => scrollToBlock(activeBlock === 2 ? 1 : 2)}
+            aria-label={activeBlock === 2 ? v22.scrollToSimBlockAria : v22.scrollToCompassAria}
+            title={activeBlock === 2 ? v22.scrollToSimBlockAria : v22.scrollToCompassAria}
+          >
+            {activeBlock === 2 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
+        </div>
+      )}
+
       {/* BLOQUE 2: Brújula 3D + Condiciones Textuales (minimizable + simplificable) + Grid de 4 Métricas (minimizable + simplificable) */}
       <section
         ref={blockCompassRef}
@@ -4745,90 +4825,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
       )}
       </section>
-
-      {/* Navegador discreto horizontal en flujo (nunca tapa texto, slider ni icono de lupa) */}
-      {pageNeedsScroll && (
-      <div
-        className="mw-scroll-rail"
-        aria-label="Navegar entre bloques"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          margin: '4px auto 8px',
-          padding: '4px 10px',
-          width: 'fit-content',
-          borderRadius: '9999px',
-          background: 'var(--mw-surface)',
-          border: '1px solid var(--mw-border)',
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => scrollToBlock(Math.max(0, activeBlock - 1) as 0 | 1 | 2)}
-          disabled={activeBlock === 0}
-          aria-label="Bloque anterior"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: '9999px',
-            border: 'none',
-            background: activeBlock === 0 ? 'transparent' : 'var(--mw-gold-soft)',
-            color: activeBlock === 0 ? 'var(--mw-text-muted)' : 'var(--mw-gold)',
-            opacity: activeBlock === 0 ? 0.35 : 1,
-            display: 'grid',
-            placeItems: 'center',
-            cursor: activeBlock === 0 ? 'default' : 'pointer',
-          }}
-        >
-          <ChevronUp size={16} />
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 2px' }}>
-          {([0, 1, 2] as const).map((idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => scrollToBlock(idx)}
-              aria-label={`Bloque ${idx + 1}`}
-              style={{
-                width: activeBlock === idx ? 18 : 7,
-                height: 7,
-                padding: 0,
-                borderRadius: '9999px',
-                border: 'none',
-                background: activeBlock === idx ? 'var(--mw-gold)' : 'var(--mw-text-muted)',
-                opacity: activeBlock === idx ? 1 : 0.45,
-                cursor: 'pointer',
-                transition: 'all 160ms ease',
-              }}
-            />
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => scrollToBlock(Math.min(2, activeBlock + 1) as 0 | 1 | 2)}
-          disabled={activeBlock === 2}
-          aria-label="Bloque siguiente"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: '9999px',
-            border: 'none',
-            background: activeBlock === 2 ? 'transparent' : 'var(--mw-gold-soft)',
-            color: activeBlock === 2 ? 'var(--mw-text-muted)' : 'var(--mw-gold)',
-            opacity: activeBlock === 2 ? 0.35 : 1,
-            display: 'grid',
-            placeItems: 'center',
-            cursor: activeBlock === 2 ? 'default' : 'pointer',
-          }}
-        >
-          <ChevronDown size={16} />
-        </button>
-      </div>
-      )}
 
       {/* Ventana emergente de lectura ampliada (accesibilidad / baja visión) */}
       <ZoomDetailModal

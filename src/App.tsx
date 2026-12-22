@@ -190,8 +190,6 @@ export const App: React.FC = () => {
   }, [activeTab]);
 
   const nightVision = useVisionModeStore((s) => s.nightVision);
-  const setNightVision = useVisionModeStore((s) => s.setNightVision);
-  const clearManualOffOverride = useVisionModeStore((s) => s.clearManualOffOverride);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const syncDayRollover = useEntitlementsStore((s) => s.syncDayRollover);
   const getNightVisionRemainingSeconds = useEntitlementsStore(
@@ -616,43 +614,24 @@ export const App: React.FC = () => {
     weatherResult,
   ]);
 
-  // Activación automática del filtro rojo OLED al anochecer (solo MoonWalker Pro)
-  // Respeta siempre si el usuario apagó el filtro manualmente durante esta noche (evita bloqueos)
-  useEffect(() => {
-    if (!settings.autoNightVisionAtDusk || !isPro) return;
-    const evaluateDusk = () => {
-      if (document.visibilityState === 'hidden') return;
-      const sunAlt = getSunAltitudeDeg(Date.now(), location.latitude, location.longitude);
-      if (sunAlt > -2) {
-        clearManualOffOverride();
-      } else if (sunAlt <= -6) {
-        setNightVision(true, { isAuto: true });
-      }
-    };
-    evaluateDusk();
-    const interval = setInterval(evaluateDusk, 5 * 60_000);
-    return () => clearInterval(interval);
-  }, [
-    settings.autoNightVisionAtDusk,
-    isPro,
-    location.latitude,
-    location.longitude,
-    setNightVision,
-    clearManualOffOverride,
-  ]);
-
-  // Servicio nativo Android de linterna por doble giro de muñeca + intensidad (solo MoonWalker Pro)
+  // Servicio nativo Android/iOS de linterna por doble giro de muñeca + intensidad (solo MoonWalker Pro)
+  // Respeta opcionalmente "Solo durante una actividad iniciada" para ahorrar batería en reposo.
   useEffect(() => {
     if (!onboardingCompleted) return;
+    const onlyDuring = Boolean(settings.wristTorchOnlyDuringActivity);
+    const activeByPref = isPro && settings.wristTorchGestureEnabled && (!onlyDuring || activityActive);
     void syncNativeTorchGesture(
-      isPro && settings.wristTorchGestureEnabled,
+      activeByPref,
       settings.wristTorchBrightnessPercent ?? 100,
+      { onlyDuringActivity: onlyDuring, activityActive },
     );
   }, [
     onboardingCompleted,
     isPro,
     settings.wristTorchGestureEnabled,
+    settings.wristTorchOnlyDuringActivity,
     settings.wristTorchBrightnessPercent,
+    activityActive,
   ]);
 
   // Enriquecer en segundo plano la zona horaria IANA exacta si la ubicación guardada aún no la tiene (ej. Yakutsk)

@@ -19,8 +19,8 @@ android {
         applicationId "com.alvarvaillo.moonwalker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (project.hasProperty('mwVersionCode') ? project.property('mwVersionCode').toInteger() : 20)
-        versionName (project.hasProperty('mwVersionName') ? project.property('mwVersionName') : "1.2.6")
+        versionCode (project.hasProperty('mwVersionCode') ? project.property('mwVersionCode').toInteger() : 21)
+        versionName (project.hasProperty('mwVersionName') ? project.property('mwVersionName') : "1.2.7")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
