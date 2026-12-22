@@ -465,24 +465,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   // Referencias a los 3 bloques verticales limpios (sin cortes al hacer scroll):
   // 0 = Cabecera + Ventana Óptima | 1 = Luna + Score + Simulador Horario | 2 = Brújula + Condiciones + Métricas
   const blockTopRef = useRef<HTMLElement | null>(null);
+  const blockSeamTopRef = useRef<HTMLDivElement | null>(null);
   const blockSimRef = useRef<HTMLElement | null>(null);
   const blockCompassRef = useRef<HTMLElement | null>(null);
   const [activeBlock, setActiveBlock] = useState<0 | 1 | 2>(1);
 
+  const getSafeTopOffset = () => {
+    if (typeof document === 'undefined') return 0;
+    const shield = document.querySelector('.mw-top-safe-shield');
+    return shield ? Math.max(0, shield.getBoundingClientRect().height) : 0;
+  };
+
+  const getBlock1ScrollTop = () => {
+    const seamEl = blockSeamTopRef.current;
+    const simEl = blockSimRef.current;
+    const safeTop = getSafeTopOffset();
+    if (seamEl) {
+      return Math.max(0, seamEl.getBoundingClientRect().top + window.scrollY - safeTop - 4);
+    }
+    if (simEl) {
+      return Math.max(0, simEl.getBoundingClientRect().top + window.scrollY - safeTop - 40);
+    }
+    return 0;
+  };
+
   const scrollToBlock = (blockIndex: 0 | 1 | 2, behavior: ScrollBehavior = 'smooth') => {
-    const refs = [blockTopRef, blockSimRef, blockCompassRef];
     if (blockIndex === 0) {
       window.scrollTo({ top: 0, behavior });
       setActiveBlock(0);
       return;
     }
-    const target = refs[blockIndex].current;
-    if (!target) return;
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const rawTop =
-      blockIndex === 2
-        ? maxScroll
-        : Math.max(0, target.getBoundingClientRect().top + window.scrollY - 36);
+    const rawTop = blockIndex === 2 ? maxScroll : getBlock1ScrollTop();
     const topOffset = Math.min(rawTop, maxScroll);
     window.scrollTo({ top: topOffset, behavior });
     setActiveBlock(blockIndex);
@@ -514,24 +528,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     welcomeTourOpen,
   ]);
 
-  // Al iniciar la pantalla de Inicio, encuadrar automáticamente el Bloque 1 solo si Ventana Óptima está expandida y empuja el simulador fuera de pantalla
+  // Al iniciar la pantalla de Inicio, encuadrar automáticamente la junta 0↔1 (flecha ↑ visible arriba) + Bloque 1
   useEffect(() => {
+    let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
-      const raf2 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
         if (window.scrollY < 16 && blockSimRef.current) {
           const rect = blockSimRef.current.getBoundingClientRect();
           if (!settings.collapsedHomeBlocks?.optimal && rect.bottom > window.innerHeight - 64) {
-            const topOffset = Math.max(0, rect.top + window.scrollY - 10);
-            window.scrollTo({ top: topOffset, behavior: 'smooth' });
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            const topOffset = Math.min(getBlock1ScrollTop(), maxScroll);
+            window.scrollTo({ top: topOffset, behavior: 'auto' });
             setActiveBlock(1);
           } else {
             setActiveBlock(0);
           }
         }
       });
-      return () => cancelAnimationFrame(raf2);
     });
-    return () => cancelAnimationFrame(raf1);
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
   }, []);
 
   // Detectar en qué bloque está el usuario al hacer scroll manual para actualizar las flechas ↑ / ↓
@@ -541,11 +559,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       const compassEl = blockCompassRef.current;
       if (!simEl || !compassEl) return;
       const y = window.scrollY;
-      const simTop = simEl.getBoundingClientRect().top + y - 14;
+      const seamTop = getBlock1ScrollTop();
       const compassTop = compassEl.getBoundingClientRect().top + y - 14;
-      if (y < simTop * 0.55) {
+      if (y < Math.max(24, seamTop * 0.5)) {
         setActiveBlock(0);
-      } else if (y < (simTop + compassTop) * 0.5) {
+      } else if (y < (seamTop + compassTop) * 0.5) {
         setActiveBlock(1);
       } else {
         setActiveBlock(2);
@@ -2622,7 +2640,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ));
         if (!showEvents && !pageNeedsScroll) return null;
         return (
-          <div className="mw-block-seam mw-block-seam-top">
+          <div ref={blockSeamTopRef} className="mw-block-seam mw-block-seam-top">
             <div
               style={{
                 display: 'flex',
