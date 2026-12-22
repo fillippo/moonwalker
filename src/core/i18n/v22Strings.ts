@@ -11,6 +11,10 @@ export interface V22Strings {
   readonly scrollToSimBlockAria: string;
   readonly scrollCompassHint: string;
   readonly scrollSimHint: string;
+  readonly shareGpxBtn: string;
+  readonly shareIncludesLinkHint: (label: string) => string;
+  readonly simpleModeHintText: string;
+  readonly simpleModeHintDismiss: string;
 }
 
 const ES: V22Strings = {
@@ -26,6 +30,10 @@ const ES: V22Strings = {
   scrollToSimBlockAria: 'Ir a luna y simulador',
   scrollCompassHint: 'Brújula y condiciones',
   scrollSimHint: 'Luna y simulador',
+  shareGpxBtn: 'Compartir .gpx',
+  shareIncludesLinkHint: (label) => `Incluye enlace original de ${label}`,
+  simpleModeHintText: '¿Ya estás caminando? Toca aquí para ver solo números grandes.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const CA: V22Strings = {
@@ -41,6 +49,10 @@ const CA: V22Strings = {
   scrollToSimBlockAria: 'Anar a lluna i simulador',
   scrollCompassHint: 'Brúixola i condicions',
   scrollSimHint: 'Lluna i simulador',
+  shareGpxBtn: 'Compartir .gpx',
+  shareIncludesLinkHint: (label) => `Inclou enllaç original de ${label}`,
+  simpleModeHintText: 'Ja estàs caminant? Toca aquí per veure només números grans.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const EN: V22Strings = {
@@ -56,6 +68,10 @@ const EN: V22Strings = {
   scrollToSimBlockAria: 'Jump to moon and simulator',
   scrollCompassHint: 'Compass and conditions',
   scrollSimHint: 'Moon and simulator',
+  shareGpxBtn: 'Share .gpx',
+  shareIncludesLinkHint: (label) => `Includes original ${label} link`,
+  simpleModeHintText: 'Already on the trail? Tap here for big, simple numbers.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const FR: V22Strings = {
@@ -71,6 +87,10 @@ const FR: V22Strings = {
   scrollToSimBlockAria: 'Aller à la lune et au simulateur',
   scrollCompassHint: 'Boussole et conditions',
   scrollSimHint: 'Lune et simulateur',
+  shareGpxBtn: 'Partager .gpx',
+  shareIncludesLinkHint: (label) => `Inclut le lien original ${label}`,
+  simpleModeHintText: 'Déjà en marche ? Touchez ici pour afficher des chiffres plus grands.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const DE: V22Strings = {
@@ -86,6 +106,10 @@ const DE: V22Strings = {
   scrollToSimBlockAria: 'Zu Mond und Simulator',
   scrollCompassHint: 'Kompass und Bedingungen',
   scrollSimHint: 'Mond und Simulator',
+  shareGpxBtn: '.gpx teilen',
+  shareIncludesLinkHint: (label) => `Enthält Original-Link von ${label}`,
+  simpleModeHintText: 'Schon unterwegs? Hier tippen für große, übersichtliche Zahlen.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const NO: V22Strings = {
@@ -101,6 +125,10 @@ const NO: V22Strings = {
   scrollToSimBlockAria: 'Gå til måne og simulator',
   scrollCompassHint: 'Kompass og forhold',
   scrollSimHint: 'Måne og simulator',
+  shareGpxBtn: 'Del .gpx',
+  shareIncludesLinkHint: (label) => `Inkluderer original lenke fra ${label}`,
+  simpleModeHintText: 'Allerede ute og går? Trykk her for store, enkle tall.',
+  simpleModeHintDismiss: 'OK',
 };
 
 const ZH: V22Strings = {
@@ -115,6 +143,10 @@ const ZH: V22Strings = {
   scrollToSimBlockAria: '跳转到月球与模拟器',
   scrollCompassHint: '指南针与环境',
   scrollSimHint: '月球与模拟器',
+  shareGpxBtn: '分享 .gpx',
+  shareIncludesLinkHint: (label) => `附带 ${label} 原始链接`,
+  simpleModeHintText: '已经在徒步？点这里切换大字精简模式。',
+  simpleModeHintDismiss: '知道了',
 };
 
 const JA: V22Strings = {
@@ -129,6 +161,10 @@ const JA: V22Strings = {
   scrollToSimBlockAria: '月とシミュレーターへ',
   scrollCompassHint: 'コンパスと状況',
   scrollSimHint: '月とシミュレーター',
+  shareGpxBtn: '.gpx を共有',
+  shareIncludesLinkHint: (label) => `${label} の元リンクを含みます`,
+  simpleModeHintText: 'すでに歩き始めていますか？ここをタップすると大きくシンプルに表示できます。',
+  simpleModeHintDismiss: 'OK',
 };
 
 const V22_MAP: Record<AppLanguage, V22Strings> = {

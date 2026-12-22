@@ -212,21 +212,33 @@ export function buildGpxFromBreadcrumbs(
   };
 }
 
-export async function exportBreadcrumbGpx(built: BuiltBreadcrumbGpx): Promise<boolean> {
+export async function shareGpxXmlFile(options: {
+  readonly fileName: string;
+  readonly xml: string;
+  readonly title: string;
+  readonly text?: string;
+}): Promise<boolean> {
+  const safeName = options.fileName.toLowerCase().endsWith('.gpx')
+    ? options.fileName
+    : `${options.fileName}.gpx`;
   if (Capacitor.isNativePlatform()) {
     return shareNativeFile({
-      fileName: built.fileName,
-      content: built.xml,
+      fileName: safeName,
+      content: options.xml,
       mimeType: 'application/gpx+xml',
-      title: built.name,
-      text: `${built.name} · ${built.distanceKm.toFixed(2)} km`,
+      title: options.title,
+      text: options.text ?? options.title,
     });
   }
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
     try {
-      const file = new File([built.xml], built.fileName, { type: 'application/gpx+xml' });
+      const file = new File([options.xml], safeName, { type: 'application/gpx+xml' });
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: built.name });
+        await navigator.share({
+          files: [file],
+          title: options.title,
+          ...(options.text ? { text: options.text } : {}),
+        });
         return true;
       }
     } catch {
@@ -234,11 +246,11 @@ export async function exportBreadcrumbGpx(built: BuiltBreadcrumbGpx): Promise<bo
     }
   }
   if (typeof document !== 'undefined') {
-    const blob = new Blob([built.xml], { type: 'application/gpx+xml;charset=utf-8' });
+    const blob = new Blob([options.xml], { type: 'application/gpx+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = built.fileName;
+    a.download = safeName;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -246,4 +258,13 @@ export async function exportBreadcrumbGpx(built: BuiltBreadcrumbGpx): Promise<bo
     return true;
   }
   return false;
+}
+
+export async function exportBreadcrumbGpx(built: BuiltBreadcrumbGpx): Promise<boolean> {
+  return shareGpxXmlFile({
+    fileName: built.fileName,
+    xml: built.xml,
+    title: built.name,
+    text: `${built.name} · ${built.distanceKm.toFixed(2)} km`,
+  });
 }

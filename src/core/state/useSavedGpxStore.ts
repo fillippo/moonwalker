@@ -19,6 +19,8 @@ export interface SavedGpxRoute {
   readonly xml: string;
   readonly detectedSpurCount?: number;
   readonly detectedSpurMeters?: number;
+  /** Enlace original opcional (Wikiloc, Komoot, Strava, etc.) extraído del GPX si existía. */
+  readonly sourceUrl?: string;
 }
 
 export const SAVED_GPX_STORAGE_KEY = 'moonwalker_saved_gpx_v1';
@@ -147,6 +149,8 @@ export interface SaveGpxRouteInput {
   readonly xml: string;
   readonly detectedSpurCount?: number;
   readonly detectedSpurMeters?: number;
+  /** Enlace original opcional (Wikiloc, Komoot, Strava, etc.) extraído del GPX si existía. */
+  readonly sourceUrl?: string;
 }
 
 interface SavedGpxState {
@@ -191,6 +195,9 @@ export const useSavedGpxStore = create<SavedGpxState>((set, get) => ({
       xml: compactedXml,
       detectedSpurCount: input.detectedSpurCount,
       detectedSpurMeters: input.detectedSpurMeters,
+      ...(input.sourceUrl || prev?.sourceUrl
+        ? { sourceUrl: input.sourceUrl || prev?.sourceUrl }
+        : {}),
     };
 
     const withoutMatch =

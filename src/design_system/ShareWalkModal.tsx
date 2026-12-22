@@ -4,8 +4,11 @@ import { AstronomyConstants } from '@/core/constants/appConstants';
 import { useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
 import { getV20Strings } from '@/core/i18n/v20Strings';
+import { getV22Strings } from '@/core/i18n/v22Strings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { shareGpxXmlFile } from '@/core/utils/breadcrumbGpxExporter';
 import { parseGpxXml } from '@/core/utils/gpxParser';
 import { buildRouteTerrainNarrative } from '@/core/utils/routeTerrainAnalyzer';
 import {
@@ -112,10 +115,12 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
 }) => {
   const { lang, t, v12 } = useI18n();
   const v20 = getV20Strings(lang);
+  const v22 = getV22Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
+  const savedGpxRoutes = useSavedGpxStore((s) => s.routes);
   const setLinkedRoute = useMoonWalkerStore((s) => s.setLinkedRoute);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const windUnit = useMoonWalkerStore((s) => s.settings.windUnit);
@@ -288,6 +293,26 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
   }, [open, activeSelection, location, temperatureUnit, windUnit, lang, aspectRatio, isPro, linkedRoute, proRouteReport]);
 
   if (!open || !activeSelection) return null;
+
+  const matchingSavedGpx = linkedRoute
+    ? savedGpxRoutes.find(
+        (r) =>
+          r.name.trim().toLowerCase() === linkedRoute.name.trim().toLowerCase() &&
+          (linkedRoute.distanceKm === undefined ||
+            Math.abs(r.distanceKm - linkedRoute.distanceKm) <= 0.1),
+      ) ?? null
+    : null;
+
+  const handleShareGpxTrack = async () => {
+    if (!matchingSavedGpx) return;
+    const linkLine = linkedRoute?.sourceUrl ? `\n${linkedRoute.sourceUrl}` : '';
+    await shareGpxXmlFile({
+      fileName: matchingSavedGpx.fileName,
+      xml: matchingSavedGpx.xml,
+      title: matchingSavedGpx.name,
+      text: `${matchingSavedGpx.name} · ${matchingSavedGpx.distanceKm} km · +${matchingSavedGpx.elevationGainM} m${linkLine}`,
+    });
+  };
 
   const handleConfirmShare = async () => {
     setIsSharing(true);
@@ -682,30 +707,73 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
           />
         </div>
 
-        {/* Botón principal Compartir */}
-        <button
-          type="button"
-          disabled={isSharing}
-          onClick={() => void handleConfirmShare()}
-          style={{
-            width: '100%',
-            minHeight: '42px',
-            borderRadius: '13px',
-            border: 'none',
-            background: 'var(--mw-gold)',
-            color: '#081229',
-            fontSize: '13.5px',
-            fontWeight: 800,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '7px',
-            cursor: isSharing ? 'wait' : 'pointer',
-          }}
-        >
-          <Share2 size={15} />
-          <span>{v12.shareSendBtn}</span>
-        </button>
+        {/* Aviso si el enlace original de la ruta externa se adjuntará automáticamente */}
+        {linkedRoute?.sourceUrl && (
+          <div
+            style={{
+              fontSize: '11px',
+              color: 'var(--mw-gold)',
+              background: 'var(--mw-gold-soft)',
+              border: '1px solid var(--mw-border-hero)',
+              borderRadius: '10px',
+              padding: '5px 9px',
+              textAlign: 'center',
+            }}
+          >
+            {v22.shareIncludesLinkHint(linkedRoute.sourceLabel)}
+          </div>
+        )}
+
+        {/* Botón principal Compartir (+ Compartir .gpx cuando hay track guardado vinculado) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            disabled={isSharing}
+            onClick={() => void handleConfirmShare()}
+            style={{
+              width: '100%',
+              minHeight: '42px',
+              borderRadius: '13px',
+              border: 'none',
+              background: 'var(--mw-gold)',
+              color: '#081229',
+              fontSize: '13.5px',
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '7px',
+              cursor: isSharing ? 'wait' : 'pointer',
+            }}
+          >
+            <Share2 size={15} />
+            <span>{v12.shareSendBtn}</span>
+          </button>
+          {matchingSavedGpx && (
+            <button
+              type="button"
+              onClick={() => void handleShareGpxTrack()}
+              style={{
+                width: '100%',
+                minHeight: '38px',
+                borderRadius: '12px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Upload size={13} />
+              <span>{v22.shareGpxBtn} ({matchingSavedGpx.distanceKm} km)</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

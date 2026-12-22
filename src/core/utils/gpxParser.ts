@@ -73,6 +73,8 @@ export interface ParsedGpxRoute {
   readonly estimatedDurationMinutes: number;
   /** Detección / limpieza opcional de idas y vueltas erróneas (solo planificación) */
   readonly backtrackInfo?: GpxBacktrackInfo | null;
+  /** Enlace original embebido en `<link href="https://...">` (Wikiloc, Komoot, AllTrails, etc.) */
+  readonly sourceUrl?: string | null;
 }
 
 interface GpxSpurSpan {
@@ -558,6 +560,12 @@ export function parseGpxXml(
     }
   }
 
+  const linkMatch =
+    xmlText.match(/<link\s+[^>]*href=["'](https?:\/\/[^"']+)["']/i) ??
+    xmlText.match(/<(?:metadata|trk|rte)>[\s\S]*?(https?:\/\/[^\s<"']*(?:wikiloc|komoot|strava|alltrails|outdooractive|gaiagps|garmin|suunto|twonav)[^\s<"']*)/i);
+  const rawSourceUrl = linkMatch?.[1] ? decodeXmlEntities(linkMatch[1]).trim() : '';
+  const sourceUrl = /^https?:\/\//i.test(rawSourceUrl) ? rawSourceUrl : null;
+
   const start = activePoints[0];
   return {
     name,
@@ -577,5 +585,6 @@ export function parseGpxXml(
     slopeSummary,
     estimatedDurationMinutes: rawMinutes,
     backtrackInfo,
+    sourceUrl,
   };
 }

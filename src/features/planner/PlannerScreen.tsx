@@ -16,12 +16,15 @@ import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getSavedGpxStrings } from '@/core/i18n/savedGpxStrings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
+import { getV22Strings } from '@/core/i18n/v22Strings';
 import {
   reverseGeocodeLocation,
   type OperationalNightForecast,
 } from '@/core/network';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
-import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
+import { inferGpxSourceApp, useSavedGpxStore } from '@/core/state/useSavedGpxStore';
+import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import { shareGpxXmlFile } from '@/core/utils/breadcrumbGpxExporter';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
 import { parseGpxXml, type ParsedGpxRoute } from '@/core/utils/gpxParser';
@@ -53,6 +56,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const { lang, t, v12 } = useI18n();
   const v18 = getV18Strings(lang);
   const v20 = getV20Strings(lang);
+  const v22 = getV22Strings(lang);
+  const nightVision = useVisionModeStore((s) => s.nightVision);
   const gpxBt = getGpxBacktrackStrings(lang);
   const gpxLib = getSavedGpxStrings(lang);
   const routeFlow = getRouteFlowStrings(lang);
@@ -76,6 +81,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
 
   const gpxInputRef = useRef<HTMLInputElement | null>(null);
   const [importedGpx, setImportedGpx] = useState<ParsedGpxRoute | null>(null);
+  const [activeGpxXml, setActiveGpxXml] = useState<{ xml: string; fileName: string } | null>(null);
   const [durationPromptPending, setDurationPromptPending] = useState<number | null>(null);
   const [durationAppliedToast, setDurationAppliedToast] = useState(false);
   const [gpxError, setGpxError] = useState(false);
@@ -99,10 +105,12 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
       }
       setGpxError(false);
       setImportedGpx(parsed);
+      setActiveGpxXml({ xml: text, fileName: fallbackName || `${parsed.name}.gpx` });
       setDurationPromptPending(parsed.estimatedDurationMinutes);
       setDurationAppliedToast(false);
       triggerSubtleHaptic();
 
+      const resolvedSourceApp = inferGpxSourceApp(meta?.sourceApp, fallbackName);
       if (!meta?.skipSave) {
         const stored = saveGpxRoute({
           name: parsed.name,
@@ -119,6 +127,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           xml: text,
           detectedSpurCount: parsed.backtrackInfo?.detectedSpurCount,
           detectedSpurMeters: parsed.backtrackInfo?.detectedSpurMeters,
+          sourceUrl: parsed.sourceUrl ?? undefined,
         });
         if (stored) {
           setGpxSavedToast(true);
@@ -151,7 +160,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         locationRegion: nearbySaved?.region,
         timeZone: nearbySaved?.timeZone,
         sourceApp: 'gpx' as const,
-        sourceLabel: 'GPX',
+        sourceLabel: resolvedSourceApp || 'GPX',
+        ...(parsed.sourceUrl ? { sourceUrl: parsed.sourceUrl } : {}),
         latitude: parsed.centerLat,
         longitude: parsed.centerLon,
         distanceKm: parsed.distanceKm,
@@ -459,6 +469,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                 type="button"
                 onClick={() => {
                   setImportedGpx(null);
+                  setActiveGpxXml(null);
                   setDurationPromptPending(null);
                 }}
                 aria-label="Cerrar resumen GPX"
@@ -481,16 +492,33 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
 
             {durationPromptPending !== null && (
               <div
+                role="alertdialog"
+                aria-label={routeFlow.applyDurationQuestion(formatDurationMinutes(durationPromptPending))}
                 style={{
-                  marginTop: '9px',
-                  paddingTop: '8px',
-                  borderTop: '1px solid var(--mw-border)',
+                  marginTop: '10px',
+                  padding: '10px 11px',
+                  borderRadius: '12px',
+                  border: nightVision
+                    ? '1.5px solid var(--mw-gold)'
+                    : '1.5px solid rgba(239, 68, 68, 0.78)',
+                  background: nightVision
+                    ? 'rgba(224, 72, 62, 0.14)'
+                    : 'rgba(239, 68, 68, 0.11)',
+                  boxShadow: nightVision
+                    ? 'none'
+                    : '0 0 0 1px rgba(239, 68, 68, 0.18)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '6px',
+                  gap: '7px',
                 }}
               >
-                <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--mw-text-primary)' }}>
+                <div
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    color: nightVision ? 'var(--mw-text-primary)' : '#fecaca',
+                  }}
+                >
                   {routeFlow.applyDurationQuestion(formatDurationMinutes(durationPromptPending))}
                 </div>
                 <div style={{ display: 'flex', gap: '7px' }}>
@@ -499,13 +527,17 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                     onClick={() => handleApplyRouteDuration(durationPromptPending)}
                     style={{
                       flex: 1,
-                      padding: '6px 10px',
+                      padding: '7px 10px',
                       borderRadius: '10px',
-                      border: '1px solid var(--mw-border-hero)',
-                      background: 'var(--mw-gold-soft)',
-                      color: 'var(--mw-gold)',
+                      border: nightVision
+                        ? '1px solid var(--mw-border-hero)'
+                        : '1px solid rgba(248, 113, 113, 0.75)',
+                      background: nightVision
+                        ? 'var(--mw-gold-soft)'
+                        : 'rgba(239, 68, 68, 0.24)',
+                      color: nightVision ? 'var(--mw-gold)' : '#fee2e2',
                       fontSize: '11.5px',
-                      fontWeight: 700,
+                      fontWeight: 800,
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -520,10 +552,10 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                     type="button"
                     onClick={() => setDurationPromptPending(null)}
                     style={{
-                      padding: '6px 12px',
+                      padding: '7px 12px',
                       borderRadius: '10px',
                       border: '1px solid var(--mw-border)',
-                      background: 'var(--mw-surface-subtle)',
+                      background: 'var(--mw-surface)',
                       color: 'var(--mw-text-secondary)',
                       fontSize: '11.5px',
                       fontWeight: 600,
@@ -538,6 +570,47 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
             {durationAppliedToast && (
               <div style={{ marginTop: '6px', fontSize: '11px', color: 'var(--mw-gold)', fontWeight: 600 }}>
                 ✓ {formatDurationMinutes(importedGpx.estimatedDurationMinutes)}
+              </div>
+            )}
+            {activeGpxXml && (
+              <div
+                style={{
+                  marginTop: '9px',
+                  paddingTop: '8px',
+                  borderTop: '1px solid var(--mw-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    void shareGpxXmlFile({
+                      fileName: activeGpxXml.fileName,
+                      xml: activeGpxXml.xml,
+                      title: importedGpx.name,
+                      text: `${importedGpx.name} · ${importedGpx.distanceKm} km · +${importedGpx.elevationGainM} m${importedGpx.sourceUrl ? `\n${importedGpx.sourceUrl}` : ''}`,
+                    });
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
+                    color: 'var(--mw-gold)',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Share2 size={12} />
+                  <span>{v22.shareGpxBtn}</span>
+                </button>
               </div>
             )}
           </GlassCard>

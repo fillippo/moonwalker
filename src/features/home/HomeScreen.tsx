@@ -176,6 +176,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const solarSafety = getSolarSafetyStrings(lang);
   const ephemerisDetailStrings = getEphemerisDetailStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const selectedDateIso = useMoonWalkerStore((s) => s.selectedDateIso);
   const setSimulatorSelectedUtcMs = useMoonWalkerStore((s) => s.setSimulatorSelectedUtcMs);
   const jumpToUtcMs = useMoonWalkerStore((s) => s.jumpToUtcMs);
@@ -217,6 +218,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, []);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [simpleModeHintOpen, setSimpleModeHintOpen] = useState(false);
+  const prevActivityActiveRef = useRef(activityActive);
+  useEffect(() => {
+    const startedNow = activityActive && !prevActivityActiveRef.current;
+    prevActivityActiveRef.current = activityActive;
+    if (!startedNow || allSimple) return;
+    try {
+      if (window.localStorage.getItem('mw_simple_mode_hint_shown_v1') === '1') return;
+      window.localStorage.setItem('mw_simple_mode_hint_shown_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+    setSimpleModeHintOpen(true);
+    const timer = window.setTimeout(() => setSimpleModeHintOpen(false), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [activityActive, allSimple]);
   const [refreshHighlight, setRefreshHighlight] = useState(false);
   const prevRefreshingRef = useRef(isRefreshing);
   const refreshHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1764,6 +1781,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             data-tour="simple-mode-btn"
             onClick={() => {
               triggerSubtleHaptic();
+              setSimpleModeHintOpen(false);
               const nextSimple = !allSimple;
               setAllHomeCardsSimplified(nextSimple);
               showHeaderToast(nextSimple ? solarSafety.toastSimpleOn : solarSafety.toastSimpleOff);
@@ -1785,6 +1803,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             <Focus size={15} />
           </button>
+          {simpleModeHintOpen && (
+            <div
+              role="tooltip"
+              onClick={() => setSimpleModeHintOpen(false)}
+              style={{
+                position: 'absolute',
+                top: '42px',
+                right: 0,
+                zIndex: 55,
+                width: '220px',
+                padding: '9px 11px',
+                borderRadius: '12px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-surface-solid)',
+                boxShadow: nightVision ? 'none' : '0 12px 28px rgba(0, 0, 0, 0.55)',
+                color: 'var(--mw-text-primary)',
+                fontSize: '11.5px',
+                lineHeight: 1.38,
+                cursor: 'pointer',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '124px',
+                  width: '10px',
+                  height: '10px',
+                  background: 'var(--mw-surface-solid)',
+                  borderLeft: '1px solid var(--mw-border-hero)',
+                  borderTop: '1px solid var(--mw-border-hero)',
+                  transform: 'rotate(45deg)',
+                }}
+              />
+              <div style={{ fontWeight: 600 }}>{v22.simpleModeHintText}</div>
+              <div style={{ marginTop: '4px', fontSize: '10.5px', fontWeight: 700, color: 'var(--mw-gold)', textAlign: 'right' }}>
+                {v22.simpleModeHintDismiss}
+              </div>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -2246,6 +2304,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {onRequestStartActivity && (
                 <button
                   type="button"
+                  className={linkedRoute && !activityActive ? 'mw-activity-pulse' : undefined}
                   onClick={(e) => {
                     e.stopPropagation();
                     triggerSubtleHaptic();
@@ -2524,6 +2583,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
           <button
             type="button"
+            className={linkedRoute ? 'mw-activity-pulse' : undefined}
             onClick={() => {
               triggerSubtleHaptic();
               onRequestStartActivity();
