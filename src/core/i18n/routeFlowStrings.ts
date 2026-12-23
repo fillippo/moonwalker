@@ -41,6 +41,17 @@ export interface RouteFlowStrings {
   readonly finishSavedOk: string;
   readonly discLitShort: string;
   readonly groundLightShort: string;
+  readonly reverseSuggestBackward: string;
+  readonly reverseSuggestNearEnd: string;
+  readonly reverseSuggestSwitchBtn: string;
+  readonly reverseSuggestIgnoreBtn: string;
+  readonly radarViewModeRadar: string;
+  readonly radarViewMode2D: string;
+  readonly radar2DZoomFit: string;
+  readonly radar2DLegendDone: string;
+  readonly radar2DLegendAhead: string;
+  readonly radar2DLegendMine: string;
+  readonly radarReversedProfileHint: string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -85,6 +96,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'Guardada en mis rutas .gpx',
     discLitShort: 'ilumin.',
     groundLightShort: 'suelo',
+    reverseSuggestBackward: 'Parece que avanzas en sentido contrario al track.',
+    reverseSuggestNearEnd: 'Estás más cerca del final que del inicio de esta ruta.',
+    reverseSuggestSwitchBtn: 'Cambiar',
+    reverseSuggestIgnoreBtn: 'Ignorar',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: 'Ruta 2D',
+    radar2DZoomFit: 'Todo',
+    radar2DLegendDone: 'Hecho',
+    radar2DLegendAhead: 'Por delante',
+    radar2DLegendMine: 'Migas',
+    radarReversedProfileHint: 'Invertido · 0% → 100%',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -127,6 +149,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'Desada a les meves rutes .gpx',
     discLitShort: 'il·lum.',
     groundLightShort: 'sòl',
+    reverseSuggestBackward: 'Sembla que avances en sentit contrari al track.',
+    reverseSuggestNearEnd: 'Ets més a prop del final que de l’inici d’aquesta ruta.',
+    reverseSuggestSwitchBtn: 'Canviar',
+    reverseSuggestIgnoreBtn: 'Ignorar',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: 'Ruta 2D',
+    radar2DZoomFit: 'Tot',
+    radar2DLegendDone: 'Fet',
+    radar2DLegendAhead: 'Per davant',
+    radar2DLegendMine: 'Molles',
+    radarReversedProfileHint: 'Invertit · 0% → 100%',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -169,6 +202,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'Saved to my .gpx routes',
     discLitShort: 'lit',
     groundLightShort: 'ground',
+    reverseSuggestBackward: 'You seem to be moving against the track direction.',
+    reverseSuggestNearEnd: 'You are closer to the end than the start of this route.',
+    reverseSuggestSwitchBtn: 'Switch',
+    reverseSuggestIgnoreBtn: 'Ignore',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: '2D Route',
+    radar2DZoomFit: 'Fit',
+    radar2DLegendDone: 'Done',
+    radar2DLegendAhead: 'Ahead',
+    radar2DLegendMine: 'Mine',
+    radarReversedProfileHint: 'Reversed · 0% → 100%',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -211,6 +255,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'Enregistrée dans mes .gpx',
     discLitShort: 'éclair.',
     groundLightShort: 'sol',
+    reverseSuggestBackward: 'Vous semblez avancer à contresens du tracé.',
+    reverseSuggestNearEnd: 'Vous êtes plus près de la fin que du départ.',
+    reverseSuggestSwitchBtn: 'Inverser',
+    reverseSuggestIgnoreBtn: 'Ignorer',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: 'Tracé 2D',
+    radar2DZoomFit: 'Tout',
+    radar2DLegendDone: 'Fait',
+    radar2DLegendAhead: 'À venir',
+    radar2DLegendMine: 'Traces',
+    radarReversedProfileHint: 'Inversé · 0% → 100%',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -253,6 +308,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'In meinen .gpx gespeichert',
     discLitShort: 'bel.',
     groundLightShort: 'Boden',
+    reverseSuggestBackward: 'Du scheinst dich entgegen der Track-Richtung zu bewegen.',
+    reverseSuggestNearEnd: 'Du bist näher am Ende als am Start dieser Route.',
+    reverseSuggestSwitchBtn: 'Wechseln',
+    reverseSuggestIgnoreBtn: 'Ignorieren',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: '2D-Route',
+    radar2DZoomFit: 'Alles',
+    radar2DLegendDone: 'Erledigt',
+    radar2DLegendAhead: 'Voraus',
+    radar2DLegendMine: 'Spur',
+    radarReversedProfileHint: 'Umgekehrt · 0% → 100%',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -295,6 +361,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: 'Lagret i mine .gpx-ruter',
     discLitShort: 'belyst',
     groundLightShort: 'bakke',
+    reverseSuggestBackward: 'Det ser ut som du går motsatt vei av sporet.',
+    reverseSuggestNearEnd: 'Du er nærmere slutten enn starten av ruten.',
+    reverseSuggestSwitchBtn: 'Bytt',
+    reverseSuggestIgnoreBtn: 'Ignorer',
+    radarViewModeRadar: 'Radar',
+    radarViewMode2D: '2D-rute',
+    radar2DZoomFit: 'Hele',
+    radar2DLegendDone: 'Gått',
+    radar2DLegendAhead: 'Foran',
+    radar2DLegendMine: 'Spor',
+    radarReversedProfileHint: 'Snudd · 0% → 100%',
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -337,6 +414,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: '已保存到 .gpx 路线库',
     discLitShort: '月面',
     groundLightShort: '地面光',
+    reverseSuggestBackward: '你似乎正在沿轨迹反方向前进。',
+    reverseSuggestNearEnd: '你当前更接近终点而非起点。',
+    reverseSuggestSwitchBtn: '切换',
+    reverseSuggestIgnoreBtn: '忽略',
+    radarViewModeRadar: '雷达',
+    radarViewMode2D: '2D路线',
+    radar2DZoomFit: '全局',
+    radar2DLegendDone: '已走',
+    radar2DLegendAhead: '前方',
+    radar2DLegendMine: '足迹',
+    radarReversedProfileHint: '已反转 · 0% → 100%',
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -379,6 +467,17 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     finishSavedOk: '.gpx に保存しました',
     discLitShort: '月面',
     groundLightShort: '地表光',
+    reverseSuggestBackward: 'ルートの逆方向に進んでいるようです。',
+    reverseSuggestNearEnd: '現在地はスタートよりゴールに近いです。',
+    reverseSuggestSwitchBtn: '切替',
+    reverseSuggestIgnoreBtn: '無視',
+    radarViewModeRadar: 'レーダー',
+    radarViewMode2D: '2Dルート',
+    radar2DZoomFit: '全体',
+    radar2DLegendDone: '済',
+    radar2DLegendAhead: '前方',
+    radar2DLegendMine: '軌跡',
+    radarReversedProfileHint: '反転 · 0% → 100%',
   },
 };
 

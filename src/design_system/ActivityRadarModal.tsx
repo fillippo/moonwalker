@@ -33,7 +33,11 @@ import {
 } from '@/core/utils/nightActivityProfiles';
 import { getMoonIlluminationInfo, getMoonPosition } from '@/core/utils/astronomyEngine';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
-import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
+import {
+  buildExternalDirectionsUrl,
+  buildRadar2DGeometry,
+  type Radar2DZoom,
+} from '@/core/utils/gpxTrackFollower';
 import {
   buildGpxFromBreadcrumbs,
   exportBreadcrumbGpx,
@@ -165,6 +169,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const activeGpxTrack = useActivitySessionStore((s) => s.activeGpxTrack);
   const gpxEvaluation = useActivitySessionStore((s) => s.gpxEvaluation);
   const toggleGpxTrackDirection = useActivitySessionStore((s) => s.toggleGpxTrackDirection);
+  const dismissReverseSuggestion = useActivitySessionStore((s) => s.dismissReverseSuggestion);
   const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
   const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
@@ -185,6 +190,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [compassCalOpen, setCompassCalOpen] = useState(false);
   const [sosToast, setSosToast] = useState(false);
   const [gpxSavedToast, setGpxSavedToast] = useState(false);
+  const [radarViewMode, setRadarViewMode] = useState<'radar' | '2d'>('radar');
+  const [radar2DZoom, setRadar2DZoom] = useState<Radar2DZoom>(250);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
 
@@ -967,7 +974,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 type="button"
                 onClick={() => {
                   triggerSubtleHaptic();
-                  toggleGpxTrackDirection();
+                  toggleGpxTrackDirection(false);
                 }}
                 style={{
                   display: 'inline-flex',
@@ -989,6 +996,71 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 <span>{routeFlow.radarReverseBtn}</span>
               </button>
             </div>
+
+            {/* Aviso no destructivo si el motor detecta sentido inverso (nunca invierte a ciegas) */}
+            {gpxEvaluation?.suggestReverse && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  padding: '6px 9px',
+                  borderRadius: '9px',
+                  background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.14)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.58)' : '1px solid rgba(247,210,106,0.5)',
+                  fontSize: '10.5px',
+                  lineHeight: 1.25,
+                }}
+              >
+                <span style={{ color: isRed ? '#fca5a5' : '#fef3c7', fontWeight: 600, flex: 1 }}>
+                  {gpxEvaluation.suggestReverseReason === 'near_end'
+                    ? routeFlow.reverseSuggestNearEnd
+                    : routeFlow.reverseSuggestBackward}
+                </span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      toggleGpxTrackDirection(true);
+                    }}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      background: goldCol,
+                      color: isRed ? '#0b0102' : '#081229',
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {routeFlow.reverseSuggestSwitchBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      dismissReverseSuggestion();
+                    }}
+                    style={{
+                      padding: '3px 7px',
+                      borderRadius: '9999px',
+                      border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(255,255,255,0.2)',
+                      background: 'transparent',
+                      color: 'inherit',
+                      fontSize: '10px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {routeFlow.reverseSuggestIgnoreBtn}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Mini perfil altimétrico con punto de posición actual (invertido automáticamente si sentido inverso) */}
             {gpxEvaluation && gpxEvaluation.profileSampled.length >= 2 && (() => {
@@ -1012,24 +1084,39 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               const dotX = (dotIdx / (prof.length - 1)) * W;
               const dotY = H - 3 - ((prof[dotIdx] - minE) / span) * (H - 7);
               return (
-                <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '30px', display: 'block' }} aria-hidden="true">
-                  <polyline
-                    points={pts}
-                    fill="none"
-                    stroke={isRed ? '#e0483e' : '#38bdf8'}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle
-                    cx={dotX}
-                    cy={dotY}
-                    r="4"
-                    fill={gpxEvaluation.offTrack ? (isRed ? '#e0483e' : '#fbbf24') : goldCol}
-                    stroke={isRed ? '#000000' : '#081229'}
-                    strokeWidth="1.5"
-                  />
-                </svg>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '30px', display: 'block' }} aria-hidden="true">
+                    <polyline
+                      points={pts}
+                      fill="none"
+                      stroke={isRed ? '#e0483e' : '#38bdf8'}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <circle
+                      cx={dotX}
+                      cy={dotY}
+                      r="4"
+                      fill={gpxEvaluation.offTrack ? (isRed ? '#e0483e' : '#fbbf24') : goldCol}
+                      stroke={isRed ? '#000000' : '#081229'}
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                  {activeGpxTrack.reversed && (
+                    <div
+                      style={{
+                        fontSize: '9.5px',
+                        fontWeight: 700,
+                        color: goldCol,
+                        textAlign: 'right',
+                        opacity: 0.9,
+                      }}
+                    >
+                      {routeFlow.radarReversedProfileHint}
+                    </div>
+                  )}
+                </div>
               );
             })()}
 
@@ -1072,7 +1159,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           </div>
         )}
 
-        {/* GRAN RADAR CIRCULAR CON QUESITO ORIENTADO */}
+        {/* GRAN RADAR CIRCULAR (alternable con vista Ruta 2D cuando hay .gpx cargado) */}
         <div
           style={{
             flex: 1,
@@ -1084,6 +1171,103 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             gap: '8px',
           }}
         >
+          {activeGpxTrack && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <div
+                role="tablist"
+                style={{
+                  display: 'inline-flex',
+                  padding: '2px',
+                  borderRadius: '9999px',
+                  background: isRed ? '#140305' : 'rgba(255,255,255,0.08)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.38)' : '1px solid rgba(255,255,255,0.14)',
+                }}
+              >
+                {(['radar', '2d'] as const).map((m) => {
+                  const selected = radarViewMode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        triggerSubtleHaptic();
+                        setRadarViewMode(m);
+                      }}
+                      style={{
+                        padding: '3px 10px',
+                        borderRadius: '9999px',
+                        border: 'none',
+                        background: selected ? (isRed ? 'rgba(224,72,62,0.28)' : 'rgba(247,210,106,0.22)') : 'transparent',
+                        color: selected ? goldCol : isRed ? '#a84740' : '#94a3b8',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {m === 'radar' ? routeFlow.radarViewModeRadar : routeFlow.radarViewMode2D}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {radarViewMode === '2d' && (
+                <div style={{ display: 'inline-flex', gap: '4px' }}>
+                  {([250, 600, 'fit'] as const).map((z) => {
+                    const selected = radar2DZoom === z;
+                    return (
+                      <button
+                        key={String(z)}
+                        type="button"
+                        onClick={() => {
+                          triggerSubtleHaptic();
+                          setRadar2DZoom(z);
+                        }}
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '9999px',
+                          border: selected
+                            ? `1px solid ${goldCol}`
+                            : isRed
+                              ? '1px solid rgba(224,72,62,0.3)'
+                              : '1px solid rgba(255,255,255,0.14)',
+                          background: selected ? (isRed ? 'rgba(224,72,62,0.2)' : 'rgba(56,189,248,0.18)') : 'transparent',
+                          color: selected ? goldCol : isRed ? '#a84740' : '#cbd5e1',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {z === 'fit' ? routeFlow.radar2DZoomFit : `${z} m`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {(() => {
+            const show2D = Boolean(activeGpxTrack && radarViewMode === '2d' && latestGps && gpxEvaluation);
+            const route2D =
+              show2D && activeGpxTrack && latestGps && gpxEvaluation
+                ? buildRadar2DGeometry({
+                    points: activeGpxTrack.points,
+                    reversed: activeGpxTrack.reversed,
+                    progressM: gpxEvaluation.progressM,
+                    userLat: latestGps.lat,
+                    userLon: latestGps.lon,
+                    headingDeg,
+                    zoom: radar2DZoom,
+                    breadcrumbs,
+                    cx: 130,
+                    cy: 130,
+                    radiusPx: 108,
+                  })
+                : null;
+            return (
+              <>
           <div
             style={{
               position: 'relative',
@@ -1095,7 +1279,21 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             }}
           >
             <svg width="256" height="256" viewBox="0 0 260 260" aria-hidden="true">
-              <circle cx="130" cy="130" r="116" fill="none" stroke={ringStroke} strokeWidth="1.5" />
+              {route2D && (
+                <defs>
+                  <clipPath id="mw-radar-2d-clip">
+                    <circle cx="130" cy="130" r="113" />
+                  </clipPath>
+                </defs>
+              )}
+              <circle
+                cx="130"
+                cy="130"
+                r="116"
+                fill={route2D ? innerFill : 'none'}
+                stroke={ringStroke}
+                strokeWidth="1.5"
+              />
               <circle
                 cx="130"
                 cy="130"
@@ -1105,6 +1303,81 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 strokeWidth="1"
                 strokeDasharray="3 4"
               />
+              {route2D && (
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="58"
+                  fill="none"
+                  stroke={ringStroke}
+                  strokeWidth="0.8"
+                  strokeDasharray="2 4"
+                />
+              )}
+
+              {/* Vista Ruta 2D: track recorrido (tenue) + por delante (brillante) + migas propias (punteado) */}
+              {route2D && (
+                <g clipPath="url(#mw-radar-2d-clip)">
+                  {route2D.walkedPoints && (
+                    <polyline
+                      points={route2D.walkedPoints}
+                      fill="none"
+                      stroke={isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)'}
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {route2D.aheadPoints && (
+                    <polyline
+                      points={route2D.aheadPoints}
+                      fill="none"
+                      stroke={isRed ? '#e0483e' : '#38bdf8'}
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {route2D.breadcrumbPoints && (
+                    <polyline
+                      points={route2D.breadcrumbPoints}
+                      fill="none"
+                      stroke={isRed ? 'rgba(255,107,107,0.75)' : 'rgba(247,210,106,0.78)'}
+                      strokeWidth="2"
+                      strokeDasharray="4 4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {route2D.startMarker && (
+                    <circle
+                      cx={route2D.startMarker.x}
+                      cy={route2D.startMarker.y}
+                      r="4.5"
+                      fill={isRed ? '#7f1d1d' : '#22c55e'}
+                      stroke={isRed ? '#fca5a5' : '#052e16'}
+                      strokeWidth="1.2"
+                    />
+                  )}
+                  {route2D.endMarker && (
+                    <circle
+                      cx={route2D.endMarker.x}
+                      cy={route2D.endMarker.y}
+                      r="4.5"
+                      fill={isRed ? '#e0483e' : '#f59e0b'}
+                      stroke={isRed ? '#000000' : '#451a03'}
+                      strokeWidth="1.2"
+                    />
+                  )}
+                  {/* Posición del usuario en el centro (flecha arriba = rumbo actual) */}
+                  <polygon
+                    points="130,121 124,136 130,132 136,136"
+                    fill={goldCol}
+                    stroke={isRed ? '#000000' : '#081229'}
+                    strokeWidth="1"
+                  />
+                </g>
+              )}
 
               {/* Capas secundarias (ej. bosque mientras hay cortado) */}
               {secondaryAlerts.map((sec) => {
@@ -1135,7 +1408,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   d={describeWedgePath(
                     130,
                     130,
-                    74,
+                    route2D ? 92 : 74,
                     116,
                     primaryRelBearing,
                     primaryAlert.wedgeSpanDeg,
@@ -1165,16 +1438,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 />
               )}
 
-              {/* Centro del radar */}
-              <circle
-                cx="130"
-                cy="130"
-                r="73"
-                fill={innerFill}
-                stroke={primaryCol}
-                strokeOpacity="0.72"
-                strokeWidth="1.8"
-              />
+              {/* Centro del radar (solo en modo Radar clásico, o como velo sutil cuando hay alerta sobre 2D) */}
+              {!route2D && (
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="73"
+                  fill={innerFill}
+                  stroke={primaryCol}
+                  strokeOpacity="0.72"
+                  strokeWidth="1.8"
+                />
+              )}
 
               {/* Triángulo fijo arriba: tu frente */}
               <polygon points="130,9 124,20 136,20" fill={goldCol} />
@@ -1213,7 +1488,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               })}
             </svg>
 
-            {/* Mensaje central */}
+            {/* Mensaje central: en modo 2D solo se superpone si hay GPS débil o alerta crítica de peligro */}
+            {(!route2D || evaluation?.gpsWeak || primaryAlert) && (
             <div
               style={{
                 position: 'absolute',
@@ -1225,6 +1501,14 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 textAlign: 'center',
                 padding: '0 44px',
                 pointerEvents: 'none',
+                ...(route2D
+                  ? {
+                      background: isRed ? 'rgba(0,0,0,0.68)' : 'rgba(5,10,24,0.72)',
+                      borderRadius: '9999px',
+                      margin: '38px',
+                      padding: '0 14px',
+                    }
+                  : {}),
               }}
             >
               {evaluation?.gpsWeak ? (
@@ -1298,7 +1582,38 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 </>
               )}
             </div>
+            )}
           </div>
+
+          {route2D && (
+            <div
+              className="mw-tabular"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '10px',
+                color: isRed ? '#c9625b' : '#94a3b8',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)', display: 'inline-block' }} />
+                {routeFlow.radar2DLegendDone}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? '#e0483e' : '#38bdf8', display: 'inline-block' }} />
+                {routeFlow.radar2DLegendAhead}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: 10, height: 0, borderTop: `2px dashed ${isRed ? 'rgba(255,107,107,0.75)' : 'rgba(247,210,106,0.78)'}`, display: 'inline-block' }} />
+                {routeFlow.radar2DLegendMine}
+              </span>
+              <span>· {formatMetersShort(route2D.effectiveRadiusM)}</span>
+            </div>
+          )}
+              </>
+            );
+          })()}
 
           {/* Avisos discretos informativos (sombra de bosque, calibración brújula, sin cartografía) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'center', width: '100%' }}>
@@ -1577,7 +1892,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         </div>
       </div>
 
-      {/* Modal centrado: Confirmar Finalizar (sin scroll) */}
+      {/* Modal centrado: Confirmar Finalizar (legible de noche y con objetivos táctiles amplios) */}
       {confirmFinish && (
         <div
           role="dialog"
@@ -1587,46 +1902,67 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 120,
-            background: isRed ? 'rgba(0,0,0,0.88)' : 'rgba(3,8,22,0.78)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px',
+            background: isRed ? 'rgba(0,0,0,0.9)' : 'rgba(3,8,22,0.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding:
+              'calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px)',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '360px',
-              maxHeight: '88vh',
-              overflowY: 'auto',
-              padding: '16px',
-              borderRadius: '16px',
-              background: isRed ? '#140305' : '#0f172a',
-              border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.48)',
+              maxWidth: '400px',
+              maxHeight: '100%',
               display: 'flex',
               flexDirection: 'column',
-              gap: '9px',
+              borderRadius: '18px',
+              background: isRed ? '#140305' : '#0f172a',
+              border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.48)',
+              overflow: 'hidden',
             }}
           >
-            <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800 }}>
-              {builtBreadcrumbGpx ? routeFlow.finishSaveTitle : v21.finishConfirmTitle}
+            {/* Cabecera fija para que el título nunca se recorte al hacer scroll */}
+            <div
+              style={{
+                padding: '15px 16px 10px',
+                borderBottom: isRed
+                  ? '1px solid rgba(224,72,62,0.22)'
+                  : '1px solid rgba(255,255,255,0.08)',
+                flexShrink: 0,
+              }}
+            >
+              <div className="mw-display" style={{ fontSize: '17px', fontWeight: 800, lineHeight: 1.25 }}>
+                {builtBreadcrumbGpx ? routeFlow.finishSaveTitle : v21.finishConfirmTitle}
+              </div>
+              <div style={{ fontSize: '13px', color: isRed ? '#e07a73' : '#cbd5e1', lineHeight: 1.4, marginTop: '3px' }}>
+                {builtBreadcrumbGpx
+                  ? routeFlow.finishSaveBody(
+                      builtBreadcrumbGpx.distanceKm.toFixed(2),
+                      builtBreadcrumbGpx.points.length,
+                    )
+                  : v21.finishConfirmBody}
+              </div>
             </div>
-            <div style={{ fontSize: '12px', color: isRed ? '#d96b64' : '#cbd5e1', lineHeight: 1.4 }}>
-              {builtBreadcrumbGpx
-                ? routeFlow.finishSaveBody(
-                    builtBreadcrumbGpx.distanceKm.toFixed(2),
-                    builtBreadcrumbGpx.points.length,
-                  )
-                : v21.finishConfirmBody}
-            </div>
+
+            <div
+              style={{
+                padding: '12px 16px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
             {builtBreadcrumbGpx && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {/* Nombre editable (auto-generado online/offline estilo Wikiloc) */}
                 <div>
                   <label
                     htmlFor="mw-gpx-finish-name"
-                    style={{ display: 'block', fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8', marginBottom: '3px', fontWeight: 600 }}
+                    style={{ display: 'block', fontSize: '12.5px', color: isRed ? '#e07a73' : '#cbd5e1', marginBottom: '5px', fontWeight: 600 }}
                   >
                     {np.routeNameLabel}
                   </label>
@@ -1641,12 +1977,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     maxLength={80}
                     style={{
                       width: '100%',
-                      padding: '7px 10px',
-                      borderRadius: '10px',
-                      border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(255,255,255,0.18)',
-                      background: isRed ? '#1b0405' : 'rgba(255,255,255,0.06)',
-                      color: isRed ? '#e0645b' : '#f8fafc',
-                      fontSize: '12.5px',
+                      padding: '10px 12px',
+                      borderRadius: '11px',
+                      border: isRed ? '1px solid rgba(224,72,62,0.45)' : '1px solid rgba(255,255,255,0.22)',
+                      background: isRed ? '#1b0405' : 'rgba(255,255,255,0.07)',
+                      color: isRed ? '#fca5a5' : '#f8fafc',
+                      fontSize: '14px',
                       fontWeight: 600,
                       fontFamily: 'inherit',
                     }}
@@ -1656,21 +1992,23 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 {/* Capa 1: Mi salida real (opcional, 1 toque) */}
                 <div
                   style={{
-                    padding: '9px 10px',
-                    borderRadius: '11px',
-                    border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.12)',
-                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.03)',
+                    padding: '12px',
+                    borderRadius: '13px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.32)' : '1px solid rgba(255,255,255,0.14)',
+                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.04)',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '7px',
+                    gap: '11px',
                   }}
                 >
-                  <div style={{ fontSize: '10.5px', fontWeight: 700, color: goldCol }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: goldCol }}>
                     {np.myHikeTitle}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.headlampLabel}</span>
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                      {np.headlampLabel}
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       {(
                         [
                           { id: 'none', label: np.hlNone },
@@ -1686,22 +2024,22 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                             type="button"
                             onClick={() => setObsHeadlamp(on ? undefined : opt.id)}
                             style={{
-                              padding: '3px 7px',
+                              padding: '7px 12px',
                               borderRadius: '9999px',
-                              fontSize: '10px',
+                              fontSize: '12.5px',
                               fontWeight: 700,
                               cursor: 'pointer',
                               border: on
-                                ? `1px solid ${goldCol}`
+                                ? `1.5px solid ${goldCol}`
                                 : isRed
-                                  ? '1px solid rgba(224,72,62,0.3)'
-                                  : '1px solid rgba(255,255,255,0.16)',
+                                  ? '1px solid rgba(224,72,62,0.34)'
+                                  : '1px solid rgba(255,255,255,0.2)',
                               background: on
                                 ? isRed
-                                  ? 'rgba(224,72,62,0.22)'
-                                  : 'rgba(247,210,106,0.18)'
+                                  ? 'rgba(224,72,62,0.25)'
+                                  : 'rgba(247,210,106,0.2)'
                                 : 'transparent',
-                              color: on ? goldCol : isRed ? '#e0645b' : '#cbd5e1',
+                              color: on ? goldCol : isRed ? '#f08b84' : '#e2e8f0',
                             }}
                           >
                             {opt.label}
@@ -1710,53 +2048,60 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       })}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    {(
-                      [
-                        { id: 'dry', label: np.surfDry },
-                        { id: 'damp', label: np.surfDamp },
-                        { id: 'slippery', label: np.surfSlippery },
-                        { id: 'mud', label: np.surfMud },
-                        { id: 'ice_snow', label: np.surfIce },
-                      ] as const
-                    ).map((opt) => {
-                      const on = obsSurface.includes(opt.id);
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            setObsSurface((prev) =>
-                              on ? prev.filter((s) => s !== opt.id) : [...prev, opt.id],
-                            )
-                          }
-                          style={{
-                            padding: '3px 7px',
-                            borderRadius: '9999px',
-                            fontSize: '10px',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: on
-                              ? `1px solid ${goldCol}`
-                              : isRed
-                                ? '1px solid rgba(224,72,62,0.26)'
-                                : '1px solid rgba(255,255,255,0.14)',
-                            background: on
-                              ? isRed
-                                ? 'rgba(224,72,62,0.2)'
-                                : 'rgba(247,210,106,0.16)'
-                              : 'transparent',
-                            color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                      {np.surfaceLabel}
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {(
+                        [
+                          { id: 'dry', label: np.surfDry },
+                          { id: 'damp', label: np.surfDamp },
+                          { id: 'slippery', label: np.surfSlippery },
+                          { id: 'mud', label: np.surfMud },
+                          { id: 'ice_snow', label: np.surfIce },
+                        ] as const
+                      ).map((opt) => {
+                        const on = obsSurface.includes(opt.id);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setObsSurface((prev) =>
+                                on ? prev.filter((s) => s !== opt.id) : [...prev, opt.id],
+                              )
+                            }
+                            style={{
+                              padding: '7px 12px',
+                              borderRadius: '9999px',
+                              fontSize: '12.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: on
+                                ? `1.5px solid ${goldCol}`
+                                : isRed
+                                  ? '1px solid rgba(224,72,62,0.34)'
+                                  : '1px solid rgba(255,255,255,0.2)',
+                              background: on
+                                ? isRed
+                                  ? 'rgba(224,72,62,0.22)'
+                                  : 'rgba(247,210,106,0.18)'
+                                : 'transparent',
+                              color: on ? goldCol : isRed ? '#f08b84' : '#e2e8f0',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.ratingLabel}</span>
-                    <div style={{ display: 'inline-flex', gap: '3px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                      {np.ratingLabel}
+                    </span>
+                    <div style={{ display: 'inline-flex', gap: '4px' }}>
                       {[1, 2, 3, 4, 5].map((star) => {
                         const active = (obsRating ?? 0) >= star;
                         return (
@@ -1768,12 +2113,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                             style={{
                               background: 'transparent',
                               border: 'none',
-                              padding: '2px',
+                              padding: '4px',
                               cursor: 'pointer',
-                              color: active ? goldCol : isRed ? 'rgba(224,72,62,0.35)' : 'rgba(148,163,184,0.45)',
+                              color: active ? goldCol : isRed ? 'rgba(224,72,62,0.4)' : 'rgba(148,163,184,0.55)',
                             }}
                           >
-                            <Star size={16} fill={active ? goldCol : 'none'} />
+                            <Star size={24} fill={active ? goldCol : 'none'} />
                           </button>
                         );
                       })}
@@ -1784,9 +2129,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 {/* Capa 2 desplegable: Avisos para otras condiciones (mw:advisory) */}
                 <div
                   style={{
-                    borderRadius: '11px',
-                    border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.12)',
-                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.03)',
+                    borderRadius: '13px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.32)' : '1px solid rgba(255,255,255,0.14)',
+                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.04)',
                     overflow: 'hidden',
                   }}
                 >
@@ -1796,11 +2141,11 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     aria-expanded={advOpen}
                     style={{
                       width: '100%',
-                      padding: '8px 10px',
+                      padding: '11px 12px',
                       background: 'transparent',
                       border: 'none',
-                      color: isRed ? '#e0645b' : '#e2e8f0',
-                      fontSize: '11px',
+                      color: isRed ? '#fca5a5' : '#f1f5f9',
+                      fontSize: '13.5px',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
@@ -1810,7 +2155,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   >
                     <span>{np.advisoryToggle}</span>
                     <ChevronDown
-                      size={14}
+                      size={18}
                       style={{
                         transform: advOpen ? 'rotate(180deg)' : 'rotate(0deg)',
                         transition: 'transform 150ms ease',
@@ -1818,7 +2163,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     />
                   </button>
                   {advOpen && (
-                    <div style={{ padding: '0 10px 10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: '11px' }}>
                       {(
                         [
                           {
@@ -1833,9 +2178,11 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                           },
                         ] as const
                       ).map((row) => (
-                        <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                          <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{row.label}</span>
-                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                        <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                            {row.label}
+                          </span>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             {(
                               [
                                 { id: 'low', label: np.riskLow },
@@ -1851,18 +2198,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                                   type="button"
                                   onClick={() => row.set(on ? undefined : r.id)}
                                   style={{
-                                    padding: '2px 7px',
+                                    padding: '6px 11px',
                                     borderRadius: '9999px',
-                                    fontSize: '10px',
+                                    fontSize: '12.5px',
                                     fontWeight: 700,
                                     cursor: 'pointer',
                                     border: on
-                                      ? `1px solid ${goldCol}`
+                                      ? `1.5px solid ${goldCol}`
                                       : isRed
-                                        ? '1px solid rgba(224,72,62,0.28)'
-                                        : '1px solid rgba(255,255,255,0.14)',
-                                    background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
-                                    color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                        ? '1px solid rgba(224,72,62,0.34)'
+                                        : '1px solid rgba(255,255,255,0.2)',
+                                    background: on ? (isRed ? 'rgba(224,72,62,0.24)' : 'rgba(247,210,106,0.18)') : 'transparent',
+                                    color: on ? goldCol : isRed ? '#f08b84' : '#e2e8f0',
                                   }}
                                 >
                                   {r.label}
@@ -1873,9 +2220,11 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                         </div>
                       ))}
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.darknessLabel}</span>
-                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                          {np.darknessLabel}
+                        </span>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           {(
                             [
                               { id: 'open_friendly', label: np.darkOpen },
@@ -1890,18 +2239,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                                 type="button"
                                 onClick={() => setAdvDarkness(on ? undefined : d.id)}
                                 style={{
-                                  padding: '2px 7px',
+                                  padding: '6px 11px',
                                   borderRadius: '9999px',
-                                  fontSize: '10px',
+                                  fontSize: '12.5px',
                                   fontWeight: 700,
                                   cursor: 'pointer',
                                   border: on
-                                    ? `1px solid ${goldCol}`
+                                    ? `1.5px solid ${goldCol}`
                                     : isRed
-                                      ? '1px solid rgba(224,72,62,0.28)'
-                                      : '1px solid rgba(255,255,255,0.14)',
-                                  background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
-                                  color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                      ? '1px solid rgba(224,72,62,0.34)'
+                                      : '1px solid rgba(255,255,255,0.2)',
+                                  background: on ? (isRed ? 'rgba(224,72,62,0.24)' : 'rgba(247,210,106,0.18)') : 'transparent',
+                                  color: on ? goldCol : isRed ? '#f08b84' : '#e2e8f0',
                                 }}
                               >
                                 {d.label}
@@ -1911,9 +2260,11 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.potentialLabel}</span>
-                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
+                          {np.potentialLabel}
+                        </span>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           {(
                             [
                               { id: 'decent', label: np.potDecent },
@@ -1928,18 +2279,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                                 type="button"
                                 onClick={() => setAdvPotential(on ? undefined : p.id)}
                                 style={{
-                                  padding: '2px 7px',
+                                  padding: '6px 11px',
                                   borderRadius: '9999px',
-                                  fontSize: '10px',
+                                  fontSize: '12.5px',
                                   fontWeight: 700,
                                   cursor: 'pointer',
                                   border: on
-                                    ? `1px solid ${goldCol}`
+                                    ? `1.5px solid ${goldCol}`
                                     : isRed
-                                      ? '1px solid rgba(224,72,62,0.28)'
-                                      : '1px solid rgba(255,255,255,0.14)',
-                                  background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
-                                  color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                      ? '1px solid rgba(224,72,62,0.34)'
+                                      : '1px solid rgba(255,255,255,0.2)',
+                                  background: on ? (isRed ? 'rgba(224,72,62,0.24)' : 'rgba(247,210,106,0.18)') : 'transparent',
+                                  color: on ? goldCol : isRed ? '#f08b84' : '#e2e8f0',
                                 }}
                               >
                                 {p.label}
@@ -1957,12 +2308,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                         maxLength={240}
                         style={{
                           width: '100%',
-                          padding: '6px 9px',
-                          borderRadius: '9px',
-                          border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(255,255,255,0.16)',
-                          background: isRed ? '#120304' : 'rgba(255,255,255,0.05)',
-                          color: isRed ? '#e0645b' : '#f8fafc',
-                          fontSize: '11.5px',
+                          padding: '9px 12px',
+                          borderRadius: '10px',
+                          border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(255,255,255,0.2)',
+                          background: isRed ? '#120304' : 'rgba(255,255,255,0.06)',
+                          color: isRed ? '#fca5a5' : '#f8fafc',
+                          fontSize: '13.5px',
                           fontFamily: 'inherit',
                         }}
                       />
@@ -1970,13 +2321,13 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   )}
                 </div>
 
-                <div style={{ fontSize: '9.5px', color: isRed ? '#b64b45' : '#64748b', lineHeight: 1.35 }}>
+                <div style={{ fontSize: '11.5px', color: isRed ? '#d4746e' : '#94a3b8', lineHeight: 1.4 }}>
                   {np.standardHint}{' '}
                   <a
                     href={MW_NIGHT_NAMESPACE}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: goldCol, textDecoration: 'underline', fontWeight: 600 }}
+                    style={{ color: goldCol, textDecoration: 'underline', fontWeight: 700 }}
                   >
                     {np.specLinkLabel}
                   </a>
@@ -1989,19 +2340,19 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '6px',
+                    gap: '7px',
                     width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '11px',
+                    padding: '12px 14px',
+                    borderRadius: '12px',
                     border: isRed ? '1px solid #e0483e' : '1px solid rgba(247,210,106,0.55)',
-                    background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.16)',
+                    background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.18)',
                     color: goldCol,
-                    fontSize: '12.5px',
+                    fontSize: '14px',
                     fontWeight: 800,
                     cursor: 'pointer',
                   }}
                 >
-                  <Save size={14} />
+                  <Save size={16} />
                   <span>{gpxSavedToast ? routeFlow.finishSavedOk : routeFlow.finishSaveToLibrary}</span>
                 </button>
                 <button
@@ -2011,19 +2362,19 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '6px',
+                    gap: '7px',
                     width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '11px',
-                    border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(255,255,255,0.2)',
-                    background: isRed ? '#1b0405' : 'rgba(255,255,255,0.06)',
-                    color: isRed ? '#e0645b' : '#e2e8f0',
-                    fontSize: '12.5px',
+                    padding: '12px 14px',
+                    borderRadius: '12px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.45)' : '1px solid rgba(255,255,255,0.22)',
+                    background: isRed ? '#1b0405' : 'rgba(255,255,255,0.07)',
+                    color: isRed ? '#fca5a5' : '#f1f5f9',
+                    fontSize: '14px',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  <Share2 size={14} />
+                  <Share2 size={16} />
                   <span>{routeFlow.finishExportGpx}</span>
                 </button>
                 <button
@@ -2043,35 +2394,48 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '6px',
+                    gap: '7px',
                     width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: '11px',
-                    border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(148,163,184,0.26)',
-                    background: isRed ? '#140305' : 'rgba(255,255,255,0.04)',
-                    color: isRed ? '#d96b64' : '#cbd5e1',
-                    fontSize: '12px',
+                    padding: '11px 14px',
+                    borderRadius: '12px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.36)' : '1px solid rgba(148,163,184,0.3)',
+                    background: isRed ? '#140305' : 'rgba(255,255,255,0.05)',
+                    color: isRed ? '#e07a73' : '#e2e8f0',
+                    fontSize: '13.5px',
                     fontWeight: 700,
                     cursor: sharingCard ? 'wait' : 'pointer',
                   }}
                 >
-                  <Moon size={13} />
+                  <Moon size={15} />
                   <span>{np.shareCompletedCardBtn}</span>
                 </button>
               </div>
             )}
-            <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+            </div>
+
+            {/* Pie fijo para que Seguir / Descartar estén siempre accesibles sin scroll */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '10px',
+                padding: '10px 16px 14px',
+                borderTop: isRed
+                  ? '1px solid rgba(224,72,62,0.22)'
+                  : '1px solid rgba(255,255,255,0.08)',
+                flexShrink: 0,
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setConfirmFinish(false)}
                 style={{
                   flex: 1,
-                  padding: '10px',
-                  borderRadius: '11px',
-                  border: isRed ? '1px solid rgba(224,72,62,0.35)' : '1px solid rgba(255,255,255,0.2)',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(255,255,255,0.24)',
                   background: 'transparent',
                   color: 'inherit',
-                  fontSize: '12.5px',
+                  fontSize: '14px',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -2088,12 +2452,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 }}
                 style={{
                   flex: 1,
-                  padding: '10px',
-                  borderRadius: '11px',
+                  padding: '12px',
+                  borderRadius: '12px',
                   border: isRed ? '1px solid #e0483e' : 'none',
                   background: isRed ? '#3a0707' : '#dc2626',
-                  color: isRed ? '#e0483e' : '#ffffff',
-                  fontSize: '12.5px',
+                  color: isRed ? '#fca5a5' : '#ffffff',
+                  fontSize: '14px',
                   fontWeight: 800,
                   cursor: 'pointer',
                 }}

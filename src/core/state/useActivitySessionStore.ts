@@ -102,7 +102,8 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   ) => void;
   stopActivity: () => void;
   toggleReturningHome: () => void;
-  toggleGpxTrackDirection: () => void;
+  toggleGpxTrackDirection: (fromSuggestion?: boolean) => void;
+  dismissReverseSuggestion: () => void;
   setReturnFloorIdx: (idx: number | null) => void;
   dismissStartNotice: () => void;
   openRadar: (fromAlert?: boolean) => void;
@@ -205,18 +206,56 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       persist();
     },
 
-    toggleGpxTrackDirection: () => {
+    toggleGpxTrackDirection: (fromSuggestion = false) => {
       const s = get();
       if (!s.activeGpxTrack) return;
       const nextTrack: ActiveGpxTrack = {
         ...s.activeGpxTrack,
         reversed: !s.activeGpxTrack.reversed,
-        manualDirectionLock: true,
+        manualDirectionLock: !fromSuggestion,
+        lastProgressM: null,
+        reverseEvidenceM: 0,
+        reverseEvidenceCount: 0,
+        dismissedReverseAtM: null,
+        anchorProgressM: null,
       };
       const nextEval = s.latestGps
-        ? evaluateGpxTrackProgress(nextTrack, s.latestGps.lat, s.latestGps.lon)
+        ? evaluateGpxTrackProgress(nextTrack, s.latestGps.lat, s.latestGps.lon, {
+            gpsAccuracyM: s.latestGps.accuracyM,
+          })
         : null;
-      set({ activeGpxTrack: nextTrack, gpxEvaluation: nextEval });
+      if (nextEval) {
+        set({
+          activeGpxTrack: {
+            ...nextTrack,
+            lastProgressM: nextEval.nextLastProgressM,
+            reverseEvidenceM: nextEval.nextReverseEvidenceM,
+            reverseEvidenceCount: nextEval.nextReverseEvidenceCount,
+          },
+          gpxEvaluation: nextEval,
+        });
+      } else {
+        set({ activeGpxTrack: nextTrack, gpxEvaluation: null });
+      }
+      persist();
+    },
+
+    dismissReverseSuggestion: () => {
+      const s = get();
+      if (!s.activeGpxTrack) return;
+      const curM = s.gpxEvaluation?.progressM ?? s.activeGpxTrack.lastProgressM ?? 0;
+      const nextTrack: ActiveGpxTrack = {
+        ...s.activeGpxTrack,
+        dismissedReverseAtM: curM,
+        reverseEvidenceM: 0,
+        reverseEvidenceCount: 0,
+      };
+      set({
+        activeGpxTrack: nextTrack,
+        gpxEvaluation: s.gpxEvaluation
+          ? { ...s.gpxEvaluation, suggestReverse: false, suggestReverseReason: null }
+          : null,
+      });
       persist();
     },
 
@@ -308,22 +347,28 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       let nextGpxEval = s.gpxEvaluation;
       let gpxTrackChanged = false;
       if (nextGpxTrack && nextGpxTrack.points.length >= 2) {
-        let evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon);
-        if (evalRes && nextGpxTrack.anchorProgressM === undefined) {
-          nextGpxTrack = {
-            ...nextGpxTrack,
-            anchorProgressM: evalRes.walkedTrackKm * 1000,
-          };
-          gpxTrackChanged = true;
-        }
-        if (evalRes && evalRes.shouldAutoReverse) {
-          nextGpxTrack = {
-            ...nextGpxTrack,
-            reversed: !nextGpxTrack.reversed,
-            anchorProgressM: null,
-          };
-          evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon);
-          gpxTrackChanged = true;
+        const evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon, {
+          gpsAccuracyM: fix.accuracyM,
+        });
+        if (evalRes) {
+          const prevLast = nextGpxTrack.lastProgressM;
+          const prevEvM = nextGpxTrack.reverseEvidenceM ?? 0;
+          const prevEvC = nextGpxTrack.reverseEvidenceCount ?? 0;
+          if (
+            prevLast === undefined ||
+            prevLast === null ||
+            Math.abs(evalRes.nextLastProgressM - prevLast) >= 8 ||
+            evalRes.nextReverseEvidenceM !== prevEvM ||
+            evalRes.nextReverseEvidenceCount !== prevEvC
+          ) {
+            nextGpxTrack = {
+              ...nextGpxTrack,
+              lastProgressM: evalRes.nextLastProgressM,
+              reverseEvidenceM: evalRes.nextReverseEvidenceM,
+              reverseEvidenceCount: evalRes.nextReverseEvidenceCount,
+            };
+            gpxTrackChanged = true;
+          }
         }
         nextGpxEval = evalRes;
       }
