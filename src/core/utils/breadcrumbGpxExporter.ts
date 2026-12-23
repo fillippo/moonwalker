@@ -8,6 +8,12 @@
 import { Capacitor } from '@capacitor/core';
 import { shareNativeFile } from '@/core/native/moonWalkerNative';
 import { haversineMeters, type ActivityBreadcrumb } from '@/core/utils/activityRadarEngine';
+import {
+  buildNightProfileDescription,
+  MW_NIGHT_NAMESPACE,
+  serializeNightProfileXml,
+  type MwNightProfile,
+} from '@/core/utils/gpxNightProfile';
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -157,6 +163,8 @@ export function buildGpxFromBreadcrumbs(
     name?: string;
     toleranceMeters?: number;
     maxPoints?: number;
+    nightProfile?: MwNightProfile | null;
+    creator?: string;
   } = {},
 ): BuiltBreadcrumbGpx | null {
   if (rawPoints.length < 2) return null;
@@ -185,13 +193,40 @@ export function buildGpxFromBreadcrumbs(
     })
     .join('\n');
 
-  const xml = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<gpx version="1.1" creator="MoonWalker" xmlns="http://www.topografix.com/GPX/1/1">',
+  const creator = options.creator ?? 'MoonWalker';
+  const profile = options.nightProfile ?? null;
+  const descAndKw = profile
+    ? buildNightProfileDescription(profile, {
+        distanceKm,
+        elevationGainM,
+        durationMin: elapsedMin,
+      })
+    : null;
+
+  const gpxOpenTag = profile
+    ? `<gpx version="1.1" creator="${escapeXml(creator)}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:mw="${MW_NIGHT_NAMESPACE}">`
+    : `<gpx version="1.1" creator="${escapeXml(creator)}" xmlns="http://www.topografix.com/GPX/1/1">`;
+
+  const metadataLines = [
     '  <metadata>',
     `    <name>${escapeXml(name)}</name>`,
+    ...(descAndKw ? [`    <desc>${escapeXml(descAndKw.desc)}</desc>`] : []),
+    ...(descAndKw ? [`    <keywords>${escapeXml(descAndKw.keywords)}</keywords>`] : []),
     `    <time>${new Date(startMs).toISOString()}</time>`,
+    ...(profile
+      ? [
+          '    <extensions>',
+          serializeNightProfileXml(profile),
+          '    </extensions>',
+        ]
+      : []),
     '  </metadata>',
+  ];
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    gpxOpenTag,
+    ...metadataLines,
     '  <trk>',
     `    <name>${escapeXml(name)}</name>`,
     '    <trkseg>',

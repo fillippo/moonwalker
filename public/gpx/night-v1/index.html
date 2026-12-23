@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#081229" />
+    <meta
+      name="description"
+      content="Especificación abierta MoonWalker Night Trail Profile (mw:night-v1): extensión estándar GPX 1.1 para rutas nocturnas, condiciones reales observadas y avisos preventivos."
+    />
+    <title>MoonWalker Night Trail Profile (mw:night-v1) — Estándar GPX 1.1</title>
+    <style>
+      :root {
+        --bg: #081229;
+        --card: #131c33;
+        --card-soft: #0f172b;
+        --border: #1f2b4d;
+        --gold: #f7d26a;
+        --gold-soft: rgba(247, 210, 106, 0.14);
+        --text: #f3f5fa;
+        --muted: #a4b0c0;
+        --code-bg: #060d1f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.58;
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      section, header {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+        color: var(--gold);
+        line-height: 1.2;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 1.12rem;
+        color: var(--gold);
+      }
+      h3 {
+        margin: 14px 0 8px;
+        font-size: 0.98rem;
+        color: #dde5f2;
+      }
+      p, li { color: #dde5f2; font-size: 0.92rem; }
+      ul { padding-left: 18px; margin: 6px 0 0; }
+      a { color: var(--gold); }
+      .meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        border: 1px solid rgba(247, 210, 106, 0.36);
+        background: var(--gold-soft);
+        color: var(--gold);
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+      .note {
+        border-left: 3px solid var(--gold);
+        background: var(--card-soft);
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        color: #cbd5e1;
+        margin-top: 10px;
+      }
+      .table-wrap { overflow-x: auto; margin-top: 8px; }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.84rem;
+      }
+      th, td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        color: var(--gold);
+        font-weight: 700;
+        background: var(--card-soft);
+        white-space: nowrap;
+      }
+      code {
+        background: var(--code-bg);
+        color: #fde68a;
+        padding: 1px 5px;
+        border-radius: 5px;
+        font-size: 0.84em;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+        overflow-x: auto;
+        font-size: 0.79rem;
+        line-height: 1.5;
+        color: #e2e8f0;
+      }
+      footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.82rem;
+        padding-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>MoonWalker Night Trail Profile (<code>mw:night-v1</code>)</h1>
+        <p style="margin: 0; color: #a4b0c0;">
+          Estándar abierto sobre GPX 1.1 para documentar rutas nocturnas separando las
+          <strong>condiciones reales observadas</strong> de los <strong>avisos preventivos para otros escenarios</strong>.
+        </p>
+        <div class="meta-bar">
+          <span class="pill">Versión 1.0</span>
+          <span class="pill">GPX 1.1 compatible</span>
+          <span class="pill">CC BY 4.0 (esquema)</span>
+          <span class="pill">Copyright © 2026 MoonWalker</span>
+        </div>
+        <div class="note">
+          <strong>Namespace XML canónico:</strong>
+          <code>https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1</code><br />
+          <strong>Prefijo recomendado:</strong> <code>mw</code>
+        </div>
+      </header>
+
+      <section>
+        <h2>1. Copyright, licencia y reserva de marca</h2>
+        <pre>Copyright © 2026 MoonWalker (Alvar Vaillo · com.alvarvaillo.moonwalker).
+All rights reserved.</pre>
+        <ul>
+          <li>
+            <strong>Especificación y esquema XML (<code>mw:night-v1</code>):</strong> licenciados bajo
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+            Cualquier app o reloj deportivo (Wikiloc, Komoot, Strava, AllTrails, OsmAnd, OruxMaps,
+            Outdooractive, Gaia GPS, Garmin, Suunto, TwoNav, etc.) puede leer y escribir este formato
+            manteniendo la atribución a <em>MoonWalker Night Trail Profile (mw:night-v1)</em> y el namespace oficial.
+          </li>
+          <li>
+            <strong>Marca y software reservados:</strong> los nombres <strong>MoonWalker</strong>,
+            <strong>MoonWalker Score</strong>, sus logotipos, identidad visual y código fuente
+            permanecen estrictamente reservados.
+          </li>
+          <li>
+            <strong>No conflicto:</strong> extensiones ajenas a esta especificación deben usar un namespace propio distinto de <code>mw:</code>.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. Arquitectura de 2 capas + contexto</h2>
+        <ul>
+          <li><strong><code>&lt;mw:meta&gt;</code>:</strong> forma del recorrido (<code>circular</code>, <code>linear</code>, <code>out_and_back</code>), fuente climática (<code>live</code>, <code>cached</code>, <code>offline</code>), resolución del nombre y marcas UTC.</li>
+          <li><strong><code>&lt;mw:observed&gt;</code> (Capa 1 · Real):</strong> cómo estaba la luna, el clima y el sendero durante la salida real (incluye uso real de frontal, suelo y valoración 1–5).</li>
+          <li><strong><code>&lt;mw:advisory&gt;</code> (Capa 2 · Otras condiciones):</strong> riesgos si empeoran humedad/lluvia, niebla o viento, dependencia de luz lunar y <em>potencial óptimo</em> si se grabó en una mala noche.</li>
+        </ul>
+        <p class="note">
+          Cualquier app GPX 1.1 que no reconozca <code>mw:</code> ignora <code>&lt;extensions&gt;</code>
+          sin errores y sigue mostrando el resumen humano en <code>&lt;metadata&gt;&lt;desc&gt;</code> y las
+          etiquetas en <code>&lt;metadata&gt;&lt;keywords&gt;</code>.
+        </p>
+      </section>
+
+      <section>
+        <h2>3. Ejemplo GPX 1.1 válido</h2>
+        <pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;gpx version="1.1" creator="MoonWalker 1.2.7"
+  xmlns="http://www.topografix.com/GPX/1/1"
+  xmlns:mw="https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1"&gt;
+  &lt;metadata&gt;
+    &lt;name&gt;Nocturna circular · Taradell&lt;/name&gt;
+    &lt;desc&gt;MoonWalker Nocturna · 7.84 km · +101 m · 1h 42m
+[REAL] Gibosa Creciente (98% ilumin., 68% suelo) · Score 91/100 · Frontal: Casi nada · Suelo: Seco · 5/5
+[AVISOS] Humedad/lluvia: Alto · Niebla: Moderado · Potencial óptimo: Excepcional
+Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
+    &lt;keywords&gt;nocturna, circular, moonwalker, wet-slip-high&lt;/keywords&gt;
+    &lt;time&gt;2026-12-22T20:15:00.000Z&lt;/time&gt;
+    &lt;extensions&gt;
+      &lt;mw:nightProfile version="1.0"&gt;
+        &lt;mw:meta&gt;
+          &lt;mw:routeShape&gt;circular&lt;/mw:routeShape&gt;
+          &lt;mw:weatherSource&gt;live&lt;/mw:weatherSource&gt;
+          &lt;mw:nameResolution&gt;online_geocoded&lt;/mw:nameResolution&gt;
+          &lt;mw:recordedStartUtc&gt;2026-12-22T20:15:00.000Z&lt;/mw:recordedStartUtc&gt;
+          &lt;mw:recordedEndUtc&gt;2026-12-22T21:57:00.000Z&lt;/mw:recordedEndUtc&gt;
+        &lt;/mw:meta&gt;
+        &lt;mw:observed&gt;
+          &lt;mw:moonPhase&gt;waxing_gibbous&lt;/mw:moonPhase&gt;
+          &lt;mw:moonIlluminationPct&gt;98&lt;/mw:moonIlluminationPct&gt;
+          &lt;mw:groundLightPct&gt;68&lt;/mw:groundLightPct&gt;
+          &lt;mw:avgMoonAltDeg&gt;62.4&lt;/mw:avgMoonAltDeg&gt;
+          &lt;mw:headlampUsage&gt;minimal&lt;/mw:headlampUsage&gt;
+          &lt;mw:surface&gt;dry&lt;/mw:surface&gt;
+          &lt;mw:rating&gt;5&lt;/mw:rating&gt;
+        &lt;/mw:observed&gt;
+        &lt;mw:advisory&gt;
+          &lt;mw:wetSlipRisk&gt;high&lt;/mw:wetSlipRisk&gt;
+          &lt;mw:lowVisRisk&gt;moderate&lt;/mw:lowVisRisk&gt;
+          &lt;mw:darknessSensitivity&gt;mixed&lt;/mw:darknessSensitivity&gt;
+          &lt;mw:windExposureRisk&gt;low&lt;/mw:windExposureRisk&gt;
+          &lt;mw:optimalPotential&gt;exceptional&lt;/mw:optimalPotential&gt;
+          &lt;mw:recommendedMinGroundLightPct&gt;45&lt;/mw:recommendedMinGroundLightPct&gt;
+          &lt;mw:note&gt;Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/mw:note&gt;
+        &lt;/mw:advisory&gt;
+      &lt;/mw:nightProfile&gt;
+    &lt;/extensions&gt;
+  &lt;/metadata&gt;
+  &lt;trk&gt;&lt;name&gt;Nocturna circular · Taradell&lt;/name&gt;&lt;trkseg&gt;...&lt;/trkseg&gt;&lt;/trk&gt;
+&lt;/gpx&gt;</pre>
+      </section>
+
+      <section>
+        <h2>4. Diccionario de campos</h2>
+        <h3>4.1 <code>&lt;mw:observed&gt;</code> — Condiciones reales</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Etiqueta</th><th>Tipo / Valores</th><th>Unidades / Guía</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>mw:moonPhase</code></td><td><code>new | waxing_crescent | first_quarter | waxing_gibbous | full | waning_gibbous | last_quarter | waning_crescent</code></td><td>Fase lunar en el punto medio temporal de la salida.</td></tr>
+              <tr><td><code>mw:moonIlluminationPct</code></td><td><code>0..100</code></td><td>% del disco iluminado (cálculo 100 % offline).</td></tr>
+              <tr><td><code>mw:groundLightPct</code></td><td><code>0..100</code></td><td>% de luz efectiva en suelo respecto a 250 mlx.</td></tr>
+              <tr><td><code>mw:avgMoonAltDeg</code></td><td><code>-90.0..90.0</code></td><td>Altura media lunar en grados.</td></tr>
+              <tr><td><code>mw:events</code></td><td>CSV</td><td><code>supermoon, micromoon, lunar_eclipse, solar_eclipse, meteor_shower, solstice, equinox</code></td></tr>
+              <tr><td><code>mw:moonScore</code></td><td><code>0..100</code></td><td>Puntuación media MoonWalker durante la salida.</td></tr>
+              <tr><td><code>mw:cloudsPct / humidityPct</code></td><td><code>0..100</code></td><td>Porcentaje medio (omitir si <code>weatherSource="offline"</code>).</td></tr>
+              <tr><td><code>mw:tempC / feelsLikeC</code></td><td>decimal</td><td>Siempre en <strong>°C</strong> dentro del XML.</td></tr>
+              <tr><td><code>mw:windKmh</code></td><td>decimal</td><td>Siempre en <strong>km/h</strong> dentro del XML.</td></tr>
+              <tr><td><code>mw:visibilityM</code></td><td>entero</td><td>Visibilidad estimada en metros.</td></tr>
+              <tr><td><code>mw:precipMm24h</code></td><td>decimal</td><td>Precipitación acumulada en las 24 h previas (mm).</td></tr>
+              <tr><td><code>mw:fogLevel</code></td><td><code>none | light | dense</code></td><td>Nivel de niebla observado o estimado.</td></tr>
+              <tr><td><code>mw:headlampUsage</code></td><td><code>none | minimal | partial | full</code></td><td><code>none</code>: 0 % · <code>minimal</code>: &lt;15 % · <code>partial</code>: 15–65 % · <code>full</code>: &gt;65 %.</td></tr>
+              <tr><td><code>mw:surface</code></td><td>CSV</td><td><code>dry, damp, slippery, mud, ice_snow, loose_rock</code></td></tr>
+              <tr><td><code>mw:rating</code></td><td><code>1..5</code></td><td>Satisfacción global con la experiencia real esa noche.</td></tr>
+              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Observación breve escapada en XML.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>4.2 <code>&lt;mw:advisory&gt;</code> — Avisos para otras condiciones</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Etiqueta</th><th>Valores</th><th>Cómo interpretar</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>mw:wetSlipRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Riesgo de resbalar si llueve, hay rocío o humedad alta (≥ 85 %).</td></tr>
+              <tr><td><code>mw:lowVisRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Facilidad para perder el trazo con niebla o baja visibilidad.</td></tr>
+              <tr><td><code>mw:darknessSensitivity</code></td><td><code>open_friendly | mixed | headlamp_required</code></td><td><code>headlamp_required</code>: llevar frontal incluso en luna llena.</td></tr>
+              <tr><td><code>mw:windExposureRisk</code></td><td><code>low | moderate | high</code></td><td>Exposición a rachas fuertes y desplome térmico en crestas/pasos.</td></tr>
+              <tr><td><code>mw:optimalPotential</code></td><td><code>poor | decent | great | exceptional</code></td><td>Cuánto mejoraría la ruta en una noche despejada con luna llena.</td></tr>
+              <tr><td><code>mw:recommendedMinGroundLightPct</code></td><td><code>0..100</code></td><td>Luz lunar en suelo mínima sugerida para disfrutarla con comodidad.</td></tr>
+              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Consejo práctico para futuros caminantes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>5. Reglas de interpretación y seguridad</h2>
+        <ul>
+          <li><strong>Cruce con pronóstico futuro:</strong> si <code>wetSlipRisk</code> es <code>high/critical</code> y la previsión supera 1 mm de lluvia previa, 85 % de humedad o ≤ 1 °C, mostrar aviso preventivo. Igual para <code>lowVisRisk</code> con niebla/visibilidad &lt; 4 km y <code>windExposureRisk</code> con viento ≥ 30 km/h.</li>
+          <li><strong>Ausencia de datos ≠ seguridad:</strong> un campo omitido significa <em>desconocido</em>, nunca <code>low</code>.</li>
+          <li><strong>Advertencia de montaña:</strong> todos los metadatos son orientativos y no sustituyen la cartografía, la experiencia propia ni el frontal de respaldo.</li>
+          <li><strong>Versionado:</strong> cambios aditivos mantienen <code>mw:night-v1</code> (<code>version="1.x"</code>); cambios incompatibles usarán un namespace <code>night-v2</code>.</li>
+        </ul>
+      </section>
+
+      <footer>
+        Atribución recomendada: <em>Compatible con MoonWalker Night Trail Profile (mw:night-v1, CC BY 4.0)</em> ·
+        <a href="/">Volver a MoonWalker</a> · <a href="/privacy.html">Privacidad</a>
+      </footer>
+    </main>
+  </body>
+</html>

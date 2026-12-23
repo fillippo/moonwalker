@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
+  ChevronDown,
   Compass,
   ExternalLink,
   Flashlight,
@@ -13,19 +14,37 @@ import {
   Save,
   Share2,
   Square,
+  Star,
   Trees,
   VolumeX,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
+import { reverseGeocodeLocation } from '@/core/network';
+import { getMoonIlluminationInfo, getMoonPosition } from '@/core/utils/astronomyEngine';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
 import {
   buildGpxFromBreadcrumbs,
   exportBreadcrumbGpx,
 } from '@/core/utils/breadcrumbGpxExporter';
+import {
+  computeRouteShape,
+  findFarthestOrHighestPoint,
+  MW_NIGHT_VERSION,
+  suggestNightRouteName,
+  type MwDarknessSensitivity,
+  type MwHeadlampUsage,
+  type MwNameResolution,
+  type MwNightProfile,
+  type MwOptimalPotential,
+  type MwRiskLevel,
+  type MwSurfaceTag,
+} from '@/core/utils/gpxNightProfile';
+import type { MoonPhaseName } from '@/domain/models';
 import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
 import { NightVisionToggle } from './NightVisionToggle';
 import {
@@ -50,6 +69,19 @@ export interface ActivityRadarModalProps {
   readonly moonlightRemainingMinutes: number | null;
   readonly currentIlluminationPercent: number;
   readonly onFinishActivity: () => void;
+}
+
+function mapPhaseToMw(name: MoonPhaseName): string {
+  switch (name) {
+    case 'Luna Nueva': return 'new';
+    case 'Creciente Iluminante': return 'waxing_crescent';
+    case 'Cuarto Creciente': return 'first_quarter';
+    case 'Gibosa Creciente': return 'waxing_gibbous';
+    case 'Luna Llena': return 'full';
+    case 'Gibosa Menguante': return 'waning_gibbous';
+    case 'Cuarto Menguante': return 'last_quarter';
+    case 'Menguante': return 'waning_crescent';
+  }
 }
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -101,6 +133,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const { lang } = useI18n();
   const v21 = getV21Strings(lang);
   const routeFlow = getRouteFlowStrings(lang);
+  const np = getNightProfileStrings(lang);
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -137,12 +170,102 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
 
+  // Estado del perfil nocturno mw:night-v1 (todo opcional al finalizar)
+  const [gpxCustomName, setGpxCustomName] = useState('');
+  const [gpxNameEdited, setGpxNameEdited] = useState(false);
+  const [gpxNameResolution, setGpxNameResolution] = useState<MwNameResolution>('fallback_date');
+  const [obsHeadlamp, setObsHeadlamp] = useState<MwHeadlampUsage | undefined>(undefined);
+  const [obsSurface, setObsSurface] = useState<MwSurfaceTag[]>([]);
+  const [obsRating, setObsRating] = useState<number | undefined>(undefined);
+  const [advOpen, setAdvOpen] = useState(false);
+  const [advWetSlip, setAdvWetSlip] = useState<MwRiskLevel | undefined>(undefined);
+  const [advLowVis, setAdvLowVis] = useState<MwRiskLevel | undefined>(undefined);
+  const [advDarkness, setAdvDarkness] = useState<MwDarknessSensitivity | undefined>(undefined);
+  const [advPotential, setAdvPotential] = useState<MwOptimalPotential | undefined>(undefined);
+  const [advNote, setAdvNote] = useState('');
+
+  // Pre-rellenar nombre inteligente (instantáneo offline + enriquecimiento geocoding online sin bloquear)
+  useEffect(() => {
+    if (!confirmFinish || breadcrumbs.length < 2) return;
+    const shape = computeRouteShape(breadcrumbs);
+    const startPt = breadcrumbs[0];
+    const farPt = findFarthestOrHighestPoint(breadcrumbs);
+    const base = suggestNightRouteName({
+      shape,
+      dateUtcMs: startPt.tsUtcMs,
+      lang,
+      trackedRouteName: activeGpxTrack?.name ?? null,
+    });
+    if (!gpxNameEdited) {
+      setGpxCustomName(base.name);
+      setGpxNameResolution(base.resolution);
+    }
+    if (activeGpxTrack?.name || gpxNameEdited) return;
+
+    let cancelled = false;
+    void Promise.all([
+      reverseGeocodeLocation(startPt.lat, startPt.lon, lang).catch(() => null),
+      farPt ? reverseGeocodeLocation(farPt.lat, farPt.lon, lang).catch(() => null) : Promise.resolve(null),
+    ]).then(([startPlace, farPlace]) => {
+      if (cancelled || !startPlace?.name) return;
+      const enriched = suggestNightRouteName({
+        shape,
+        dateUtcMs: startPt.tsUtcMs,
+        lang,
+        startPlace: startPlace.name,
+        endOrPeakPlace: farPlace?.name ?? null,
+      });
+      setGpxCustomName((prev) => (prev === base.name ? enriched.name : prev));
+      setGpxNameResolution(enriched.resolution);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmFinish, breadcrumbs.length, activeGpxTrack?.name, lang]);
+
+  const builtNightProfile: MwNightProfile | null = (() => {
+    if (!confirmFinish || breadcrumbs.length < 2) return null;
+    const startPt = breadcrumbs[0];
+    const endPt = breadcrumbs[breadcrumbs.length - 1];
+    const midPt = breadcrumbs[Math.floor(breadcrumbs.length / 2)];
+    const midMs = Math.round((startPt.tsUtcMs + endPt.tsUtcMs) / 2);
+    const illum = getMoonIlluminationInfo(midMs);
+    const pos = getMoonPosition(midMs, midPt.lat, midPt.lon);
+    return {
+      version: MW_NIGHT_VERSION,
+      meta: {
+        routeShape: computeRouteShape(breadcrumbs),
+        weatherSource: 'offline',
+        nameResolution: gpxNameEdited ? 'custom_user' : gpxNameResolution,
+        recordedStartUtc: new Date(startPt.tsUtcMs).toISOString(),
+        recordedEndUtc: new Date(endPt.tsUtcMs).toISOString(),
+      },
+      observed: {
+        moonPhase: mapPhaseToMw(illum.phaseName),
+        moonIlluminationPct: Math.round(illum.illuminationPercent),
+        avgMoonAltDeg: Number(pos.altitudeDeg.toFixed(1)),
+        headlampUsage: obsHeadlamp,
+        surface: obsSurface.length > 0 ? obsSurface : undefined,
+        rating: obsRating,
+      },
+      advisory:
+        advWetSlip || advLowVis || advDarkness || advPotential || advNote.trim()
+          ? {
+              wetSlipRisk: advWetSlip,
+              lowVisRisk: advLowVis,
+              darknessSensitivity: advDarkness,
+              optimalPotential: advPotential,
+              note: advNote.trim() || undefined,
+            }
+          : undefined,
+    };
+  })();
+
   const builtBreadcrumbGpx =
     confirmFinish && breadcrumbs.length >= 2
       ? buildGpxFromBreadcrumbs(breadcrumbs, {
-          name: activeGpxTrack?.name
-            ? `${activeGpxTrack.name} (${new Date(breadcrumbs[0].tsUtcMs).toISOString().slice(0, 10)})`
-            : undefined,
+          name: gpxCustomName.trim() || undefined,
+          nightProfile: builtNightProfile,
         })
       : null;
 
@@ -191,6 +314,16 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
       setGpxSavedToast(false);
       setAutoReturnSec(null);
       setStayCancelled(false);
+      setGpxNameEdited(false);
+      setAdvOpen(false);
+      setObsHeadlamp(undefined);
+      setObsSurface([]);
+      setObsRating(undefined);
+      setAdvWetSlip(undefined);
+      setAdvLowVis(undefined);
+      setAdvDarkness(undefined);
+      setAdvPotential(undefined);
+      setAdvNote('');
     }
   }, [radarOpen]);
 
@@ -1257,14 +1390,16 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '340px',
-              padding: '18px',
+              maxWidth: '360px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              padding: '16px',
               borderRadius: '16px',
               background: isRed ? '#140305' : '#0f172a',
               border: isRed ? '1px solid #b91c1c' : '1px solid rgba(239,68,68,0.48)',
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px',
+              gap: '9px',
             }}
           >
             <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800 }}>
@@ -1279,7 +1414,359 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 : v21.finishConfirmBody}
             </div>
             {builtBreadcrumbGpx && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {/* Nombre editable (auto-generado online/offline estilo Wikiloc) */}
+                <div>
+                  <label
+                    htmlFor="mw-gpx-finish-name"
+                    style={{ display: 'block', fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8', marginBottom: '3px', fontWeight: 600 }}
+                  >
+                    {np.routeNameLabel}
+                  </label>
+                  <input
+                    id="mw-gpx-finish-name"
+                    type="text"
+                    value={gpxCustomName}
+                    onChange={(e) => {
+                      setGpxNameEdited(true);
+                      setGpxCustomName(e.target.value);
+                    }}
+                    maxLength={80}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: '10px',
+                      border: isRed ? '1px solid rgba(224,72,62,0.42)' : '1px solid rgba(255,255,255,0.18)',
+                      background: isRed ? '#1b0405' : 'rgba(255,255,255,0.06)',
+                      color: isRed ? '#e0645b' : '#f8fafc',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      fontFamily: 'inherit',
+                    }}
+                  />
+                </div>
+
+                {/* Capa 1: Mi salida real (opcional, 1 toque) */}
+                <div
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: '11px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.12)',
+                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.03)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '7px',
+                  }}
+                >
+                  <div style={{ fontSize: '10.5px', fontWeight: 700, color: goldCol }}>
+                    {np.myHikeTitle}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.headlampLabel}</span>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      {(
+                        [
+                          { id: 'none', label: np.hlNone },
+                          { id: 'minimal', label: np.hlMinimal },
+                          { id: 'partial', label: np.hlPartial },
+                          { id: 'full', label: np.hlFull },
+                        ] as const
+                      ).map((opt) => {
+                        const on = obsHeadlamp === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setObsHeadlamp(on ? undefined : opt.id)}
+                            style={{
+                              padding: '3px 7px',
+                              borderRadius: '9999px',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: on
+                                ? `1px solid ${goldCol}`
+                                : isRed
+                                  ? '1px solid rgba(224,72,62,0.3)'
+                                  : '1px solid rgba(255,255,255,0.16)',
+                              background: on
+                                ? isRed
+                                  ? 'rgba(224,72,62,0.22)'
+                                  : 'rgba(247,210,106,0.18)'
+                                : 'transparent',
+                              color: on ? goldCol : isRed ? '#e0645b' : '#cbd5e1',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    {(
+                      [
+                        { id: 'dry', label: np.surfDry },
+                        { id: 'damp', label: np.surfDamp },
+                        { id: 'slippery', label: np.surfSlippery },
+                        { id: 'mud', label: np.surfMud },
+                        { id: 'ice_snow', label: np.surfIce },
+                      ] as const
+                    ).map((opt) => {
+                      const on = obsSurface.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setObsSurface((prev) =>
+                              on ? prev.filter((s) => s !== opt.id) : [...prev, opt.id],
+                            )
+                          }
+                          style={{
+                            padding: '3px 7px',
+                            borderRadius: '9999px',
+                            fontSize: '10px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            border: on
+                              ? `1px solid ${goldCol}`
+                              : isRed
+                                ? '1px solid rgba(224,72,62,0.26)'
+                                : '1px solid rgba(255,255,255,0.14)',
+                            background: on
+                              ? isRed
+                                ? 'rgba(224,72,62,0.2)'
+                                : 'rgba(247,210,106,0.16)'
+                              : 'transparent',
+                            color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: '10.5px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.ratingLabel}</span>
+                    <div style={{ display: 'inline-flex', gap: '3px' }}>
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const active = (obsRating ?? 0) >= star;
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            aria-label={`${star}/5`}
+                            onClick={() => setObsRating(obsRating === star ? undefined : star)}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              padding: '2px',
+                              cursor: 'pointer',
+                              color: active ? goldCol : isRed ? 'rgba(224,72,62,0.35)' : 'rgba(148,163,184,0.45)',
+                            }}
+                          >
+                            <Star size={16} fill={active ? goldCol : 'none'} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Capa 2 desplegable: Avisos para otras condiciones (mw:advisory) */}
+                <div
+                  style={{
+                    borderRadius: '11px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.12)',
+                    background: isRed ? '#1a0405' : 'rgba(255,255,255,0.03)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setAdvOpen((prev) => !prev)}
+                    aria-expanded={advOpen}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: isRed ? '#e0645b' : '#e2e8f0',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>{np.advisoryToggle}</span>
+                    <ChevronDown
+                      size={14}
+                      style={{
+                        transform: advOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 150ms ease',
+                      }}
+                    />
+                  </button>
+                  {advOpen && (
+                    <div style={{ padding: '0 10px 10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                      {(
+                        [
+                          {
+                            label: np.wetSlipLabel,
+                            val: advWetSlip,
+                            set: setAdvWetSlip,
+                          },
+                          {
+                            label: np.lowVisLabel,
+                            val: advLowVis,
+                            set: setAdvLowVis,
+                          },
+                        ] as const
+                      ).map((row) => (
+                        <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{row.label}</span>
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            {(
+                              [
+                                { id: 'low', label: np.riskLow },
+                                { id: 'moderate', label: np.riskMod },
+                                { id: 'high', label: np.riskHigh },
+                                { id: 'critical', label: np.riskCrit },
+                              ] as const
+                            ).map((r) => {
+                              const on = row.val === r.id;
+                              return (
+                                <button
+                                  key={r.id}
+                                  type="button"
+                                  onClick={() => row.set(on ? undefined : r.id)}
+                                  style={{
+                                    padding: '2px 7px',
+                                    borderRadius: '9999px',
+                                    fontSize: '10px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    border: on
+                                      ? `1px solid ${goldCol}`
+                                      : isRed
+                                        ? '1px solid rgba(224,72,62,0.28)'
+                                        : '1px solid rgba(255,255,255,0.14)',
+                                    background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
+                                    color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                  }}
+                                >
+                                  {r.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.darknessLabel}</span>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {(
+                            [
+                              { id: 'open_friendly', label: np.darkOpen },
+                              { id: 'mixed', label: np.darkMixed },
+                              { id: 'headlamp_required', label: np.darkHeadlamp },
+                            ] as const
+                          ).map((d) => {
+                            const on = advDarkness === d.id;
+                            return (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => setAdvDarkness(on ? undefined : d.id)}
+                                style={{
+                                  padding: '2px 7px',
+                                  borderRadius: '9999px',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  border: on
+                                    ? `1px solid ${goldCol}`
+                                    : isRed
+                                      ? '1px solid rgba(224,72,62,0.28)'
+                                      : '1px solid rgba(255,255,255,0.14)',
+                                  background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
+                                  color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                }}
+                              >
+                                {d.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <span style={{ fontSize: '10px', color: isRed ? '#d96b64' : '#94a3b8' }}>{np.potentialLabel}</span>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {(
+                            [
+                              { id: 'decent', label: np.potDecent },
+                              { id: 'great', label: np.potGreat },
+                              { id: 'exceptional', label: np.potExceptional },
+                            ] as const
+                          ).map((p) => {
+                            const on = advPotential === p.id;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => setAdvPotential(on ? undefined : p.id)}
+                                style={{
+                                  padding: '2px 7px',
+                                  borderRadius: '9999px',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  border: on
+                                    ? `1px solid ${goldCol}`
+                                    : isRed
+                                      ? '1px solid rgba(224,72,62,0.28)'
+                                      : '1px solid rgba(255,255,255,0.14)',
+                                  background: on ? 'rgba(247,210,106,0.16)' : 'transparent',
+                                  color: on ? goldCol : isRed ? '#d96b64' : '#cbd5e1',
+                                }}
+                              >
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={advNote}
+                        onChange={(e) => setAdvNote(e.target.value)}
+                        placeholder={np.advicePlaceholder}
+                        maxLength={240}
+                        style={{
+                          width: '100%',
+                          padding: '6px 9px',
+                          borderRadius: '9px',
+                          border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(255,255,255,0.16)',
+                          background: isRed ? '#120304' : 'rgba(255,255,255,0.05)',
+                          color: isRed ? '#e0645b' : '#f8fafc',
+                          fontSize: '11.5px',
+                          fontFamily: 'inherit',
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ fontSize: '9.5px', color: isRed ? '#b64b45' : '#64748b', lineHeight: 1.3 }}>
+                  {np.standardHint}
+                </div>
+
                 <button
                   type="button"
                   onClick={handleSaveBreadcrumbsToLibrary}

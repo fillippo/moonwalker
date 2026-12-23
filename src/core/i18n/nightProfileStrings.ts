@@ -1,0 +1,284 @@
+import type { AppLanguage } from './translations';
+
+export interface NightProfileStrings {
+  readonly routeNameLabel: string;
+  readonly myHikeTitle: string;
+  readonly headlampLabel: string;
+  readonly hlNone: string;
+  readonly hlMinimal: string;
+  readonly hlPartial: string;
+  readonly hlFull: string;
+  readonly surfaceLabel: string;
+  readonly surfDry: string;
+  readonly surfDamp: string;
+  readonly surfSlippery: string;
+  readonly surfMud: string;
+  readonly surfIce: string;
+  readonly ratingLabel: string;
+  readonly advisoryToggle: string;
+  readonly wetSlipLabel: string;
+  readonly lowVisLabel: string;
+  readonly darknessLabel: string;
+  readonly potentialLabel: string;
+  readonly riskLow: string;
+  readonly riskMod: string;
+  readonly riskHigh: string;
+  readonly riskCrit: string;
+  readonly darkOpen: string;
+  readonly darkMixed: string;
+  readonly darkHeadlamp: string;
+  readonly potDecent: string;
+  readonly potGreat: string;
+  readonly potExceptional: string;
+  readonly advicePlaceholder: string;
+  readonly standardHint: string;
+}
+
+const ES: NightProfileStrings = {
+  routeNameLabel: 'Nombre de la ruta',
+  myHikeTitle: 'Mi salida (opcional)',
+  headlampLabel: 'Frontal necesario',
+  hlNone: 'Nada',
+  hlMinimal: 'Casi nada',
+  hlPartial: 'A ratos',
+  hlFull: 'Todo',
+  surfaceLabel: 'Suelo real',
+  surfDry: 'Seco',
+  surfDamp: 'Húmedo',
+  surfSlippery: 'Resbaladizo',
+  surfMud: 'Barro',
+  surfIce: 'Hielo/nieve',
+  ratingLabel: 'Valoración',
+  advisoryToggle: 'Consejos para otras condiciones',
+  wetSlipLabel: 'Si llueve / rocío',
+  lowVisLabel: 'Con niebla (orientación)',
+  darknessLabel: 'Dependencia de luz',
+  potentialLabel: 'Con luna llena despejada',
+  riskLow: 'Bajo',
+  riskMod: 'Mod.',
+  riskHigh: 'Alto',
+  riskCrit: 'Crítico',
+  darkOpen: 'Abierto',
+  darkMixed: 'Mixto',
+  darkHeadlamp: 'Frontal',
+  potDecent: 'Normal',
+  potGreat: 'Muy buena',
+  potExceptional: 'Excepcional',
+  advicePlaceholder: 'Ej.: Losa lisa en km 3 con rocío…',
+  standardHint: 'Incluye metadatos mw:night-v1 compatibles con Wikiloc, Komoot, Strava y Garmin.',
+};
+
+const CA: NightProfileStrings = {
+  ...ES,
+  routeNameLabel: 'Nom de la ruta',
+  myHikeTitle: 'La meva sortida (opcional)',
+  headlampLabel: 'Frontal necessari',
+  hlNone: 'Res',
+  hlMinimal: 'Gairebé res',
+  hlPartial: 'A estones',
+  hlFull: 'Tot',
+  surfaceLabel: 'Terra real',
+  surfDry: 'Sec',
+  surfDamp: 'Humit',
+  surfSlippery: 'Relliscós',
+  surfMud: 'Fang',
+  surfIce: 'Gel/neu',
+  ratingLabel: 'Valoració',
+  advisoryToggle: 'Consells per a altres condicions',
+  wetSlipLabel: 'Si plou / rosada',
+  lowVisLabel: 'Amb boira (orientació)',
+  darknessLabel: 'Dependència de llum',
+  potentialLabel: 'Amb lluna plena serena',
+  riskLow: 'Baix',
+  riskMod: 'Mod.',
+  riskHigh: 'Alt',
+  riskCrit: 'Crític',
+  darkOpen: 'Obert',
+  darkMixed: 'Mixt',
+  potGreat: 'Molt bona',
+  advicePlaceholder: 'Ex.: Llosa llisa al km 3 amb rosada…',
+  standardHint: 'Inclou metadades mw:night-v1 compatibles amb Wikiloc, Komoot, Strava i Garmin.',
+};
+
+const EN: NightProfileStrings = {
+  routeNameLabel: 'Route name',
+  myHikeTitle: 'My hike (optional)',
+  headlampLabel: 'Headlamp needed',
+  hlNone: 'None',
+  hlMinimal: 'Minimal',
+  hlPartial: 'Sometimes',
+  hlFull: 'Always',
+  surfaceLabel: 'Actual surface',
+  surfDry: 'Dry',
+  surfDamp: 'Damp',
+  surfSlippery: 'Slippery',
+  surfMud: 'Mud',
+  surfIce: 'Ice/snow',
+  ratingLabel: 'Rating',
+  advisoryToggle: 'Advisories for other conditions',
+  wetSlipLabel: 'Wet / dew slip risk',
+  lowVisLabel: 'Fog navigation risk',
+  darknessLabel: 'Light dependency',
+  potentialLabel: 'Under clear full moon',
+  riskLow: 'Low',
+  riskMod: 'Mod.',
+  riskHigh: 'High',
+  riskCrit: 'Critical',
+  darkOpen: 'Open',
+  darkMixed: 'Mixed',
+  darkHeadlamp: 'Headlamp',
+  potDecent: 'Decent',
+  potGreat: 'Great',
+  potExceptional: 'Exceptional',
+  advicePlaceholder: 'E.g., Slick rock slab at km 3 when dewy…',
+  standardHint: 'Embeds mw:night-v1 metadata compatible with Wikiloc, Komoot, Strava & Garmin.',
+};
+
+const FR: NightProfileStrings = {
+  ...EN,
+  routeNameLabel: 'Nom de l’itinéraire',
+  myHikeTitle: 'Ma sortie (optionnel)',
+  headlampLabel: 'Frontale nécessaire',
+  hlNone: 'Aucune',
+  hlMinimal: 'Très peu',
+  hlPartial: 'Parfois',
+  hlFull: 'Toujours',
+  surfaceLabel: 'Terrain réel',
+  surfDry: 'Sec',
+  surfDamp: 'Humide',
+  surfSlippery: 'Glissant',
+  surfMud: 'Boue',
+  surfIce: 'Glace/neige',
+  ratingLabel: 'Note',
+  advisoryToggle: 'Conseils pour d’autres conditions',
+  wetSlipLabel: 'Pluie / rosée',
+  lowVisLabel: 'Brouillard (orientation)',
+  darknessLabel: 'Dépendance lumière',
+  potentialLabel: 'Sous pleine lune claire',
+  riskLow: 'Faible',
+  riskHigh: 'Élevé',
+  riskCrit: 'Critique',
+  darkOpen: 'Ouvert',
+  darkMixed: 'Mixte',
+  darkHeadlamp: 'Frontale',
+  potGreat: 'Très belle',
+  potExceptional: 'Exceptionnelle',
+  advicePlaceholder: 'Ex. : Dalle glissante au km 3 avec la rosée…',
+};
+
+const DE: NightProfileStrings = {
+  ...EN,
+  routeNameLabel: 'Routenname',
+  myHikeTitle: 'Meine Tour (optional)',
+  headlampLabel: 'Stirnlampe nötig',
+  hlNone: 'Keine',
+  hlMinimal: 'Kaum',
+  hlPartial: 'Teilweise',
+  hlFull: 'Immer',
+  surfaceLabel: 'Untergrund',
+  surfDry: 'Trocken',
+  surfDamp: 'Feucht',
+  surfSlippery: 'Rutschig',
+  surfMud: 'Matsch',
+  surfIce: 'Eis/Schnee',
+  ratingLabel: 'Bewertung',
+  advisoryToggle: 'Hinweise für andere Bedingungen',
+  wetSlipLabel: 'Nässe / Tau',
+  lowVisLabel: 'Nebel (Orientierung)',
+  darknessLabel: 'Lichtabhängigkeit',
+  potentialLabel: 'Bei klarem Vollmond',
+  riskLow: 'Gering',
+  riskMod: 'Mäßig',
+  riskHigh: 'Hoch',
+  riskCrit: 'Kritisch',
+  darkOpen: 'Offen',
+  darkMixed: 'Gemischt',
+  darkHeadlamp: 'Lampe',
+  potGreat: 'Sehr gut',
+  potExceptional: 'Außergew.',
+  advicePlaceholder: 'Z. B.: Glatte Felsplatte bei km 3 bei Tau…',
+};
+
+const NO: NightProfileStrings = {
+  ...EN,
+  routeNameLabel: 'Rutenavn',
+  myHikeTitle: 'Min tur (valgfritt)',
+  headlampLabel: 'Hodelykt nødvendig',
+  hlNone: 'Ingen',
+  hlMinimal: 'Minimalt',
+  hlPartial: 'Delvis',
+  hlFull: 'Hele tiden',
+  surfaceLabel: 'Underlag',
+  surfDry: 'Tørt',
+  surfDamp: 'Fuktig',
+  surfSlippery: 'Glatt',
+  surfMud: 'Gjørme',
+  surfIce: 'Is/snø',
+  ratingLabel: 'Vurdering',
+  advisoryToggle: 'Råd for andre forhold',
+  wetSlipLabel: 'Vått / dugg',
+  lowVisLabel: 'Tåke (orientering)',
+  darknessLabel: 'Lysavhengighet',
+  potentialLabel: 'Ved klar fullmåne',
+};
+
+const ZH: NightProfileStrings = {
+  ...EN,
+  routeNameLabel: '路线名称',
+  myHikeTitle: '本次行程（可选）',
+  headlampLabel: '头灯使用',
+  hlNone: '无需',
+  hlMinimal: '极少',
+  hlPartial: '有时',
+  hlFull: '全程',
+  surfaceLabel: '实际路面',
+  surfDry: '干燥',
+  surfDamp: '潮湿',
+  surfSlippery: '湿滑',
+  surfMud: '泥泞',
+  surfIce: '冰雪',
+  ratingLabel: '评分',
+  advisoryToggle: '其他天气条件建议',
+  wetSlipLabel: '雨天/露水打滑',
+  lowVisLabel: '雾天迷路风险',
+  darknessLabel: '对月光依赖',
+  potentialLabel: '晴朗满月潜力',
+};
+
+const JA: NightProfileStrings = {
+  ...EN,
+  routeNameLabel: 'ルート名',
+  myHikeTitle: '今回の記録（任意）',
+  headlampLabel: 'ヘッドライト使用',
+  hlNone: '不要',
+  hlMinimal: 'ほぼ不要',
+  hlPartial: '時々',
+  hlFull: '常時',
+  surfaceLabel: '路面状況',
+  surfDry: '乾燥',
+  surfDamp: '湿り',
+  surfSlippery: '滑りやすい',
+  surfMud: 'ぬかるみ',
+  surfIce: '氷雪',
+  ratingLabel: '評価',
+  advisoryToggle: '別コンディション時の注意',
+  wetSlipLabel: '雨・夜露の滑り',
+  lowVisLabel: '霧での道迷い',
+  darknessLabel: '月光依存度',
+  potentialLabel: '晴れた満月時',
+};
+
+const MAP: Record<AppLanguage, NightProfileStrings> = {
+  es: ES,
+  ca: CA,
+  en: EN,
+  fr: FR,
+  de: DE,
+  no: NO,
+  zh: ZH,
+  ja: JA,
+};
+
+export function getNightProfileStrings(lang: AppLanguage): NightProfileStrings {
+  return MAP[lang] ?? ES;
+}

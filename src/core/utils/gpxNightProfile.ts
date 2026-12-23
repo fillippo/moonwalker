@@ -1,0 +1,501 @@
+/**
+ * MoonWalker Night Trail Profile (`mw:night-v1`)
+ * Especificación pública: https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1
+ * Copyright © 2026 MoonWalker (Alvar Vaillo). Esquema bajo CC BY 4.0.
+ */
+
+import type { AppLanguage } from '@/core/i18n/translations';
+import { haversineMeters, type ActivityBreadcrumb } from '@/core/utils/activityRadarEngine';
+
+export const MW_NIGHT_NAMESPACE = 'https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1';
+export const MW_NIGHT_VERSION = '1.0';
+
+export type MwRouteShape = 'circular' | 'linear' | 'out_and_back';
+export type MwWeatherSource = 'live' | 'cached' | 'offline';
+export type MwNameResolution =
+  | 'tracked_route'
+  | 'online_geocoded'
+  | 'active_location'
+  | 'custom_user'
+  | 'fallback_date';
+export type MwHeadlampUsage = 'none' | 'minimal' | 'partial' | 'full';
+export type MwRiskLevel = 'low' | 'moderate' | 'high' | 'critical';
+export type MwWindRiskLevel = 'low' | 'moderate' | 'high';
+export type MwDarknessSensitivity = 'open_friendly' | 'mixed' | 'headlamp_required';
+export type MwOptimalPotential = 'poor' | 'decent' | 'great' | 'exceptional';
+export type MwFogLevel = 'none' | 'light' | 'dense';
+export type MwSurfaceTag = 'dry' | 'damp' | 'slippery' | 'mud' | 'ice_snow' | 'loose_rock';
+
+export interface MwNightMeta {
+  readonly routeShape: MwRouteShape;
+  readonly weatherSource: MwWeatherSource;
+  readonly nameResolution?: MwNameResolution;
+  readonly recordedStartUtc: string;
+  readonly recordedEndUtc: string;
+}
+
+export interface MwNightObserved {
+  readonly moonPhase?: string;
+  readonly moonIlluminationPct?: number;
+  readonly groundLightPct?: number;
+  readonly avgMoonAltDeg?: number;
+  readonly events?: readonly string[];
+  readonly moonScore?: number;
+  readonly cloudsPct?: number;
+  readonly tempC?: number;
+  readonly feelsLikeC?: number;
+  readonly windKmh?: number;
+  readonly humidityPct?: number;
+  readonly visibilityM?: number;
+  readonly precipMm24h?: number;
+  readonly fogLevel?: MwFogLevel;
+  readonly headlampUsage?: MwHeadlampUsage;
+  readonly surface?: readonly MwSurfaceTag[];
+  readonly rating?: number;
+  readonly note?: string;
+}
+
+export interface MwNightAdvisory {
+  readonly wetSlipRisk?: MwRiskLevel;
+  readonly lowVisRisk?: MwRiskLevel;
+  readonly darknessSensitivity?: MwDarknessSensitivity;
+  readonly windExposureRisk?: MwWindRiskLevel;
+  readonly optimalPotential?: MwOptimalPotential;
+  readonly recommendedMinGroundLightPct?: number;
+  readonly note?: string;
+}
+
+export interface MwNightProfile {
+  readonly version: string;
+  readonly meta: MwNightMeta;
+  readonly observed: MwNightObserved;
+  readonly advisory?: MwNightAdvisory;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .trim();
+}
+
+function cleanSingleLine(value: string, maxLen = 280): string {
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function clampInt(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function computeRouteShape(points: readonly ActivityBreadcrumb[]): MwRouteShape {
+  if (points.length < 2) return 'linear';
+  const first = points[0];
+  const last = points[points.length - 1];
+  const endDistM = haversineMeters(first.lat, first.lon, last.lat, last.lon);
+  return endDistM < 300 ? 'circular' : 'linear';
+}
+
+export function findFarthestOrHighestPoint(
+  points: readonly ActivityBreadcrumb[],
+): ActivityBreadcrumb | null {
+  if (points.length < 2) return null;
+  const start = points[0];
+  let best = points[1];
+  let bestScore = -1;
+  for (let i = 1; i < points.length; i += 1) {
+    const pt = points[i];
+    const dist = haversineMeters(start.lat, start.lon, pt.lat, pt.lon);
+    if (dist > bestScore) {
+      bestScore = dist;
+      best = pt;
+    }
+  }
+  return bestScore >= 250 ? best : null;
+}
+
+export function suggestNightRouteName(options: {
+  readonly shape: MwRouteShape;
+  readonly dateUtcMs: number;
+  readonly lang: AppLanguage;
+  readonly trackedRouteName?: string | null;
+  readonly startPlace?: string | null;
+  readonly endOrPeakPlace?: string | null;
+  readonly fallbackLocationName?: string | null;
+}): { name: string; resolution: MwNameResolution } {
+  const dateObj = new Date(options.dateUtcMs);
+  const locale =
+    options.lang === 'ca'
+      ? 'ca-ES'
+      : options.lang === 'fr'
+        ? 'fr-FR'
+        : options.lang === 'de'
+          ? 'de-DE'
+          : options.lang === 'no'
+            ? 'nb-NO'
+            : options.lang === 'zh'
+              ? 'zh-CN'
+              : options.lang === 'ja'
+                ? 'ja-JP'
+                : options.lang === 'en'
+                  ? 'en-GB'
+                  : 'es-ES';
+  const shortDate = dateObj.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const nightWord =
+    options.lang === 'en'
+      ? 'Night'
+      : options.lang === 'fr'
+        ? 'Nocturne'
+        : options.lang === 'de'
+          ? 'Nacht'
+          : options.lang === 'no'
+            ? 'Natt'
+            : options.lang === 'zh'
+              ? '夜行'
+              : options.lang === 'ja'
+                ? 'ナイト'
+                : 'Nocturna';
+  const loopWord =
+    options.lang === 'en'
+      ? 'loop'
+      : options.lang === 'fr'
+        ? 'boucle'
+        : options.lang === 'de'
+          ? 'Rundtour'
+          : options.lang === 'no'
+            ? 'runde'
+            : options.lang === 'zh'
+              ? '环线'
+              : options.lang === 'ja'
+                ? '周回'
+                : 'circular';
+
+  if (options.trackedRouteName?.trim()) {
+    return {
+      name: `${options.trackedRouteName.trim()} · ${shortDate}`,
+      resolution: 'tracked_route',
+    };
+  }
+
+  const start = options.startPlace?.trim();
+  const dest = options.endOrPeakPlace?.trim();
+
+  if (start) {
+    if (options.shape === 'circular') {
+      return {
+        name:
+          dest && dest.toLowerCase() !== start.toLowerCase()
+            ? `${nightWord} ${loopWord} · ${start} (${dest})`
+            : `${nightWord} ${loopWord} · ${start}`,
+        resolution: 'online_geocoded',
+      };
+    }
+    if (dest && dest.toLowerCase() !== start.toLowerCase()) {
+      return {
+        name: `${start} → ${dest} (${nightWord.toLowerCase()})`,
+        resolution: 'online_geocoded',
+      };
+    }
+    return {
+      name: `${nightWord} · ${start}`,
+      resolution: 'online_geocoded',
+    };
+  }
+
+  if (options.fallbackLocationName?.trim()) {
+    return {
+      name:
+        options.shape === 'circular'
+          ? `${nightWord} ${loopWord} · ${options.fallbackLocationName.trim()}`
+          : `${nightWord} · ${options.fallbackLocationName.trim()}`,
+      resolution: 'active_location',
+    };
+  }
+
+  return {
+    name: `MoonWalker ${nightWord} · ${shortDate}`,
+    resolution: 'fallback_date',
+  };
+}
+
+export function serializeNightProfileXml(profile: MwNightProfile): string {
+  const lines: string[] = [];
+  lines.push(`      <mw:nightProfile version="${escapeXml(profile.version || MW_NIGHT_VERSION)}">`);
+
+  lines.push('        <mw:meta>');
+  lines.push(`          <mw:routeShape>${escapeXml(profile.meta.routeShape)}</mw:routeShape>`);
+  lines.push(`          <mw:weatherSource>${escapeXml(profile.meta.weatherSource)}</mw:weatherSource>`);
+  if (profile.meta.nameResolution) {
+    lines.push(`          <mw:nameResolution>${escapeXml(profile.meta.nameResolution)}</mw:nameResolution>`);
+  }
+  lines.push(`          <mw:recordedStartUtc>${escapeXml(profile.meta.recordedStartUtc)}</mw:recordedStartUtc>`);
+  lines.push(`          <mw:recordedEndUtc>${escapeXml(profile.meta.recordedEndUtc)}</mw:recordedEndUtc>`);
+  lines.push('        </mw:meta>');
+
+  const obs = profile.observed;
+  lines.push('        <mw:observed>');
+  if (obs.moonPhase) lines.push(`          <mw:moonPhase>${escapeXml(obs.moonPhase)}</mw:moonPhase>`);
+  if (typeof obs.moonIlluminationPct === 'number' && Number.isFinite(obs.moonIlluminationPct)) {
+    lines.push(`          <mw:moonIlluminationPct>${clampInt(obs.moonIlluminationPct, 0, 100)}</mw:moonIlluminationPct>`);
+  }
+  if (typeof obs.groundLightPct === 'number' && Number.isFinite(obs.groundLightPct)) {
+    lines.push(`          <mw:groundLightPct>${clampInt(obs.groundLightPct, 0, 100)}</mw:groundLightPct>`);
+  }
+  if (typeof obs.avgMoonAltDeg === 'number' && Number.isFinite(obs.avgMoonAltDeg)) {
+    lines.push(`          <mw:avgMoonAltDeg>${Math.max(-90, Math.min(90, obs.avgMoonAltDeg)).toFixed(1)}</mw:avgMoonAltDeg>`);
+  }
+  if (obs.events && obs.events.length > 0) {
+    lines.push(`          <mw:events>${escapeXml(obs.events.join(','))}</mw:events>`);
+  }
+  if (typeof obs.moonScore === 'number' && Number.isFinite(obs.moonScore)) {
+    lines.push(`          <mw:moonScore>${clampInt(obs.moonScore, 0, 100)}</mw:moonScore>`);
+  }
+  if (typeof obs.cloudsPct === 'number' && Number.isFinite(obs.cloudsPct)) {
+    lines.push(`          <mw:cloudsPct>${clampInt(obs.cloudsPct, 0, 100)}</mw:cloudsPct>`);
+  }
+  if (typeof obs.tempC === 'number' && Number.isFinite(obs.tempC)) {
+    lines.push(`          <mw:tempC>${obs.tempC.toFixed(1)}</mw:tempC>`);
+  }
+  if (typeof obs.feelsLikeC === 'number' && Number.isFinite(obs.feelsLikeC)) {
+    lines.push(`          <mw:feelsLikeC>${obs.feelsLikeC.toFixed(1)}</mw:feelsLikeC>`);
+  }
+  if (typeof obs.windKmh === 'number' && Number.isFinite(obs.windKmh)) {
+    lines.push(`          <mw:windKmh>${Math.max(0, obs.windKmh).toFixed(1)}</mw:windKmh>`);
+  }
+  if (typeof obs.humidityPct === 'number' && Number.isFinite(obs.humidityPct)) {
+    lines.push(`          <mw:humidityPct>${clampInt(obs.humidityPct, 0, 100)}</mw:humidityPct>`);
+  }
+  if (typeof obs.visibilityM === 'number' && Number.isFinite(obs.visibilityM)) {
+    lines.push(`          <mw:visibilityM>${Math.max(0, Math.round(obs.visibilityM))}</mw:visibilityM>`);
+  }
+  if (typeof obs.precipMm24h === 'number' && Number.isFinite(obs.precipMm24h)) {
+    lines.push(`          <mw:precipMm24h>${Math.max(0, obs.precipMm24h).toFixed(1)}</mw:precipMm24h>`);
+  }
+  if (obs.fogLevel) lines.push(`          <mw:fogLevel>${escapeXml(obs.fogLevel)}</mw:fogLevel>`);
+  if (obs.headlampUsage) {
+    lines.push(`          <mw:headlampUsage>${escapeXml(obs.headlampUsage)}</mw:headlampUsage>`);
+  }
+  if (obs.surface && obs.surface.length > 0) {
+    lines.push(`          <mw:surface>${escapeXml(obs.surface.join(','))}</mw:surface>`);
+  }
+  if (typeof obs.rating === 'number' && Number.isFinite(obs.rating)) {
+    lines.push(`          <mw:rating>${clampInt(obs.rating, 1, 5)}</mw:rating>`);
+  }
+  if (obs.note?.trim()) {
+    lines.push(`          <mw:note>${escapeXml(cleanSingleLine(obs.note))}</mw:note>`);
+  }
+  lines.push('        </mw:observed>');
+
+  const adv = profile.advisory;
+  const hasAdv =
+    adv &&
+    Boolean(
+      adv.wetSlipRisk ||
+        adv.lowVisRisk ||
+        adv.darknessSensitivity ||
+        adv.windExposureRisk ||
+        adv.optimalPotential ||
+        typeof adv.recommendedMinGroundLightPct === 'number' ||
+        adv.note?.trim(),
+    );
+
+  if (hasAdv && adv) {
+    lines.push('        <mw:advisory>');
+    if (adv.wetSlipRisk) lines.push(`          <mw:wetSlipRisk>${escapeXml(adv.wetSlipRisk)}</mw:wetSlipRisk>`);
+    if (adv.lowVisRisk) lines.push(`          <mw:lowVisRisk>${escapeXml(adv.lowVisRisk)}</mw:lowVisRisk>`);
+    if (adv.darknessSensitivity) {
+      lines.push(`          <mw:darknessSensitivity>${escapeXml(adv.darknessSensitivity)}</mw:darknessSensitivity>`);
+    }
+    if (adv.windExposureRisk) {
+      lines.push(`          <mw:windExposureRisk>${escapeXml(adv.windExposureRisk)}</mw:windExposureRisk>`);
+    }
+    if (adv.optimalPotential) {
+      lines.push(`          <mw:optimalPotential>${escapeXml(adv.optimalPotential)}</mw:optimalPotential>`);
+    }
+    if (typeof adv.recommendedMinGroundLightPct === 'number' && Number.isFinite(adv.recommendedMinGroundLightPct)) {
+      lines.push(`          <mw:recommendedMinGroundLightPct>${clampInt(adv.recommendedMinGroundLightPct, 0, 100)}</mw:recommendedMinGroundLightPct>`);
+    }
+    if (adv.note?.trim()) {
+      lines.push(`          <mw:note>${escapeXml(cleanSingleLine(adv.note))}</mw:note>`);
+    }
+    lines.push('        </mw:advisory>');
+  }
+
+  lines.push('      </mw:nightProfile>');
+  return lines.join('\n');
+}
+
+function readTag(block: string, tagName: string): string | undefined {
+  const re = new RegExp(`<(?:mw:)?${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:mw:)?${tagName}>`, 'i');
+  const m = block.match(re);
+  return m?.[1] !== undefined ? decodeXml(m[1]) : undefined;
+}
+
+function readNum(block: string, tagName: string): number | undefined {
+  const raw = readTag(block, tagName);
+  if (raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function readCsv(block: string, tagName: string): string[] | undefined {
+  const raw = readTag(block, tagName);
+  if (!raw) return undefined;
+  const list = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : undefined;
+}
+
+export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
+  if (!xmlText || !xmlText.includes('nightProfile')) return null;
+  const rootMatch = xmlText.match(
+    /<(?:mw:)?nightProfile(?:\s+[^>]*version=["']([^"']+)["'])?[^>]*>([\s\S]*?)<\/(?:mw:)?nightProfile>/i,
+  );
+  if (!rootMatch) return null;
+  const version = rootMatch[1] || MW_NIGHT_VERSION;
+  const body = rootMatch[2];
+
+  const metaBlock = readTag(body, 'meta') ?? '';
+  const obsBlock = readTag(body, 'observed') ?? '';
+  const advBlock = readTag(body, 'advisory') ?? '';
+
+  const routeShapeRaw = readTag(metaBlock, 'routeShape');
+  const routeShape: MwRouteShape =
+    routeShapeRaw === 'circular' || routeShapeRaw === 'out_and_back' ? routeShapeRaw : 'linear';
+  const weatherSourceRaw = readTag(metaBlock, 'weatherSource');
+  const weatherSource: MwWeatherSource =
+    weatherSourceRaw === 'live' || weatherSourceRaw === 'cached' ? weatherSourceRaw : 'offline';
+  const nameResolution = readTag(metaBlock, 'nameResolution') as MwNameResolution | undefined;
+
+  const observed: MwNightObserved = {
+    moonPhase: readTag(obsBlock, 'moonPhase'),
+    moonIlluminationPct: readNum(obsBlock, 'moonIlluminationPct'),
+    groundLightPct: readNum(obsBlock, 'groundLightPct'),
+    avgMoonAltDeg: readNum(obsBlock, 'avgMoonAltDeg'),
+    events: readCsv(obsBlock, 'events'),
+    moonScore: readNum(obsBlock, 'moonScore'),
+    cloudsPct: readNum(obsBlock, 'cloudsPct'),
+    tempC: readNum(obsBlock, 'tempC'),
+    feelsLikeC: readNum(obsBlock, 'feelsLikeC'),
+    windKmh: readNum(obsBlock, 'windKmh'),
+    humidityPct: readNum(obsBlock, 'humidityPct'),
+    visibilityM: readNum(obsBlock, 'visibilityM'),
+    precipMm24h: readNum(obsBlock, 'precipMm24h'),
+    fogLevel: readTag(obsBlock, 'fogLevel') as MwFogLevel | undefined,
+    headlampUsage: readTag(obsBlock, 'headlampUsage') as MwHeadlampUsage | undefined,
+    surface: readCsv(obsBlock, 'surface') as MwSurfaceTag[] | undefined,
+    rating: readNum(obsBlock, 'rating'),
+    note: readTag(obsBlock, 'note'),
+  };
+
+  const advisory: MwNightAdvisory | undefined = advBlock
+    ? {
+        wetSlipRisk: readTag(advBlock, 'wetSlipRisk') as MwRiskLevel | undefined,
+        lowVisRisk: readTag(advBlock, 'lowVisRisk') as MwRiskLevel | undefined,
+        darknessSensitivity: readTag(advBlock, 'darknessSensitivity') as
+          | MwDarknessSensitivity
+          | undefined,
+        windExposureRisk: readTag(advBlock, 'windExposureRisk') as MwWindRiskLevel | undefined,
+        optimalPotential: readTag(advBlock, 'optimalPotential') as MwOptimalPotential | undefined,
+        recommendedMinGroundLightPct: readNum(advBlock, 'recommendedMinGroundLightPct'),
+        note: readTag(advBlock, 'note'),
+      }
+    : undefined;
+
+  return {
+    version,
+    meta: {
+      routeShape,
+      weatherSource,
+      nameResolution,
+      recordedStartUtc: readTag(metaBlock, 'recordedStartUtc') ?? '',
+      recordedEndUtc: readTag(metaBlock, 'recordedEndUtc') ?? '',
+    },
+    observed,
+    advisory,
+  };
+}
+
+export function buildNightProfileDescription(
+  profile: MwNightProfile,
+  summary: { distanceKm: number; elevationGainM: number; durationMin: number },
+): { desc: string; keywords: string } {
+  const obs = profile.observed;
+  const adv = profile.advisory;
+  const realParts: string[] = [];
+  if (typeof obs.moonIlluminationPct === 'number') {
+    realParts.push(`Luna ${Math.round(obs.moonIlluminationPct)}%`);
+  }
+  if (typeof obs.groundLightPct === 'number') {
+    realParts.push(`luz suelo ${Math.round(obs.groundLightPct)}%`);
+  }
+  if (typeof obs.moonScore === 'number') {
+    realParts.push(`Score ${Math.round(obs.moonScore)}/100`);
+  }
+  if (typeof obs.cloudsPct === 'number') {
+    realParts.push(`${Math.round(obs.cloudsPct)}% nubes`);
+  }
+  if (typeof obs.tempC === 'number') {
+    realParts.push(`${obs.tempC.toFixed(1)} °C`);
+  }
+  if (obs.headlampUsage) {
+    realParts.push(`Frontal: ${obs.headlampUsage}`);
+  }
+  if (obs.surface && obs.surface.length > 0) {
+    realParts.push(`Suelo: ${obs.surface.join('/')}`);
+  }
+  if (typeof obs.rating === 'number') {
+    realParts.push(`${Math.round(obs.rating)}/5`);
+  }
+
+  const advParts: string[] = [];
+  if (adv?.wetSlipRisk && adv.wetSlipRisk !== 'low') {
+    advParts.push(`Humedad/lluvia: ${adv.wetSlipRisk}`);
+  }
+  if (adv?.lowVisRisk && adv.lowVisRisk !== 'low') {
+    advParts.push(`Niebla/orientación: ${adv.lowVisRisk}`);
+  }
+  if (adv?.darknessSensitivity === 'headlamp_required') {
+    advParts.push('Requiere frontal incluso en luna llena');
+  }
+  if (adv?.optimalPotential) {
+    advParts.push(`Potencial óptimo: ${adv.optimalPotential}`);
+  }
+
+  const h = Math.floor(summary.durationMin / 60);
+  const m = summary.durationMin % 60;
+  const durStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
+
+  const lines = [
+    `MoonWalker Nocturna · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
+  ];
+  if (realParts.length > 0) lines.push(`[REAL] ${realParts.join(' · ')}`);
+  if (advParts.length > 0) lines.push(`[AVISOS] ${advParts.join(' · ')}`);
+  if (adv?.note?.trim()) lines.push(`Consejo: ${cleanSingleLine(adv.note)}`);
+  else if (obs.note?.trim()) lines.push(`Nota: ${cleanSingleLine(obs.note)}`);
+
+  const kw = ['nocturna', profile.meta.routeShape, 'moonwalker'];
+  if (adv?.wetSlipRisk === 'high' || adv?.wetSlipRisk === 'critical') kw.push('wet-slip-high');
+  if (adv?.lowVisRisk === 'high' || adv?.lowVisRisk === 'critical') kw.push('low-vis-risk');
+  if (adv?.optimalPotential === 'exceptional') kw.push('optimal-exceptional');
+
+  return {
+    desc: lines.join('\n'),
+    keywords: kw.join(', '),
+  };
+}

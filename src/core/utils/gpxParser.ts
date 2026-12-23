@@ -4,6 +4,8 @@
  * desnivel positivo/negativo acumulado (+D m / -D m) y duración estimada de caminata (regla Naismith/MIDE).
  */
 
+import { parseNightProfileXml, type MwNightProfile } from '@/core/utils/gpxNightProfile';
+
 export interface GpxThirdSlopeStats {
   /** Pendiente máxima sostenida de ascenso en % (positivo, ej. 14) */
   readonly maxClimbPercent: number;
@@ -75,6 +77,8 @@ export interface ParsedGpxRoute {
   readonly backtrackInfo?: GpxBacktrackInfo | null;
   /** Enlace original embebido en `<link href="https://...">` (Wikiloc, Komoot, AllTrails, etc.) */
   readonly sourceUrl?: string | null;
+  /** Perfil nocturno estructurado `mw:night-v1` (si el GPX fue exportado por MoonWalker u otra app compatible) */
+  readonly nightProfile?: MwNightProfile | null;
 }
 
 interface GpxSpurSpan {
@@ -586,5 +590,6 @@ export function parseGpxXml(
     estimatedDurationMinutes: rawMinutes,
     backtrackInfo,
     sourceUrl,
+    nightProfile: parseNightProfileXml(xmlText),
   };
 }
