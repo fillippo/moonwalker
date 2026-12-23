@@ -1612,6 +1612,7 @@ export const App: React.FC = () => {
         moonlightRemainingMinutes={liveMoonRadarInfo.remainingMinutes}
         currentIlluminationPercent={liveMoonRadarInfo.illuminationPercent}
         onFinishActivity={handleFinishActivity}
+        activeForecast={todayWidgetForecast}
       />
 
       {/* Aviso legal y seguridad nocturna obligatorio la primera vez (también para actualizaciones) */}

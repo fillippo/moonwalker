@@ -499,3 +499,111 @@ export function buildNightProfileDescription(
     keywords: kw.join(', '),
   };
 }
+
+export interface NightForecastSnapshot {
+  readonly groundLightPct?: number;
+  readonly cloudsPct?: number;
+  readonly tempC?: number;
+  readonly windKmh?: number;
+  readonly humidityPct?: number;
+  readonly visibilityM?: number;
+  readonly precipMm?: number;
+  readonly hasFog?: boolean;
+}
+
+export type NightAdvisoryKind =
+  | 'wet_slip'
+  | 'low_vis'
+  | 'headlamp_required'
+  | 'wind_exposure'
+  | 'optimal_upside'
+  | 'below_min_light';
+
+export interface EvaluatedNightAdvisory {
+  readonly kind: NightAdvisoryKind;
+  readonly severity: 'danger' | 'warn' | 'info' | 'positive';
+  readonly value?: number;
+  readonly target?: number;
+}
+
+/**
+ * Cruza `<mw:advisory>` contra la previsión de la noche elegida siguiendo
+ * las reglas IF → THEN oficiales publicadas en `/gpx/night-v1`.
+ */
+export function evaluateNightProfileAdvisories(
+  profile: MwNightProfile | null | undefined,
+  forecast: NightForecastSnapshot,
+): EvaluatedNightAdvisory[] {
+  if (!profile) return [];
+  const adv = profile.advisory;
+  const obs = profile.observed;
+  const out: EvaluatedNightAdvisory[] = [];
+
+  if (adv?.wetSlipRisk === 'high' || adv?.wetSlipRisk === 'critical') {
+    const wetNow =
+      (typeof forecast.precipMm === 'number' && forecast.precipMm >= 1.0) ||
+      (typeof forecast.humidityPct === 'number' && forecast.humidityPct >= 85) ||
+      (typeof forecast.tempC === 'number' && forecast.tempC <= 1.0);
+    if (wetNow) {
+      out.push({
+        kind: 'wet_slip',
+        severity: adv.wetSlipRisk === 'critical' ? 'danger' : 'warn',
+        value: forecast.humidityPct,
+      });
+    }
+  }
+
+  if (adv?.lowVisRisk === 'high' || adv?.lowVisRisk === 'critical') {
+    const badVisNow =
+      Boolean(forecast.hasFog) ||
+      (typeof forecast.visibilityM === 'number' && forecast.visibilityM < 4000) ||
+      (typeof forecast.cloudsPct === 'number' && forecast.cloudsPct >= 85);
+    if (badVisNow) {
+      out.push({
+        kind: 'low_vis',
+        severity: adv.lowVisRisk === 'critical' ? 'danger' : 'warn',
+        value: forecast.visibilityM,
+      });
+    }
+  }
+
+  if (adv?.darknessSensitivity === 'headlamp_required') {
+    out.push({ kind: 'headlamp_required', severity: 'info' });
+  }
+
+  if (adv?.windExposureRisk === 'high') {
+    if (typeof forecast.windKmh === 'number' && forecast.windKmh >= 30) {
+      out.push({
+        kind: 'wind_exposure',
+        severity: 'warn',
+        value: Math.round(forecast.windKmh),
+      });
+    }
+  }
+
+  if (adv?.optimalPotential === 'great' || adv?.optimalPotential === 'exceptional') {
+    const recordedPoor =
+      (typeof obs.groundLightPct === 'number' && obs.groundLightPct < 30) ||
+      (typeof obs.cloudsPct === 'number' && obs.cloudsPct > 70) ||
+      (typeof obs.rating === 'number' && obs.rating <= 2);
+    if (recordedPoor) {
+      out.push({ kind: 'optimal_upside', severity: 'positive' });
+    }
+  }
+
+  if (
+    typeof adv?.recommendedMinGroundLightPct === 'number' &&
+    typeof forecast.groundLightPct === 'number' &&
+    forecast.groundLightPct < adv.recommendedMinGroundLightPct
+  ) {
+    out.push({
+      kind: 'below_min_light',
+      severity: 'info',
+      value: Math.round(forecast.groundLightPct),
+      target: Math.round(adv.recommendedMinGroundLightPct),
+    });
+  }
+
+  return out;
+}
+

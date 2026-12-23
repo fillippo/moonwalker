@@ -15,6 +15,7 @@ import {
   saveNativeAppConfigBackup,
 } from '@/core/native/moonWalkerNative';
 import type { GpxSlopeSummary, GpxTrackPoint } from '@/core/utils/gpxParser';
+import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
 import type { RouteTerrainAnalysis } from '@/core/utils/routeTerrainAnalyzer';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import {
@@ -70,6 +71,8 @@ export interface LinkedRouteSession {
   readonly terrainAnalysis?: RouteTerrainAnalysis | null;
   /** true si las coordenadas se infirieron por geocodificación del título y conviene ofrecer ajuste rápido */
   readonly locationNeedsConfirm?: boolean;
+  /** Perfil nocturno `mw:night-v1` para mostrar insignias y avisos cruzados en Inicio y Ruta */
+  readonly nightProfile?: MwNightProfile | null;
 }
 
 export interface HomeCollapsedBlocks {

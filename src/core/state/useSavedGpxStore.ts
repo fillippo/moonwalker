@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
 
 export interface SavedGpxRoute {
   readonly id: string;
@@ -21,6 +22,8 @@ export interface SavedGpxRoute {
   readonly detectedSpurMeters?: number;
   /** Enlace original opcional (Wikiloc, Komoot, Strava, etc.) extraído del GPX si existía. */
   readonly sourceUrl?: string;
+  /** Perfil nocturno estructurado `mw:night-v1` para mostrar insignias y avisos cruzados offline. */
+  readonly nightProfile?: MwNightProfile | null;
 }
 
 export const SAVED_GPX_STORAGE_KEY = 'moonwalker_saved_gpx_v1';
@@ -151,6 +154,8 @@ export interface SaveGpxRouteInput {
   readonly detectedSpurMeters?: number;
   /** Enlace original opcional (Wikiloc, Komoot, Strava, etc.) extraído del GPX si existía. */
   readonly sourceUrl?: string;
+  /** Perfil nocturno estructurado `mw:night-v1` para mostrar insignias y avisos cruzados offline. */
+  readonly nightProfile?: MwNightProfile | null;
 }
 
 interface SavedGpxState {
@@ -198,6 +203,11 @@ export const useSavedGpxStore = create<SavedGpxState>((set, get) => ({
       ...(input.sourceUrl || prev?.sourceUrl
         ? { sourceUrl: input.sourceUrl || prev?.sourceUrl }
         : {}),
+      ...(input.nightProfile !== undefined
+        ? { nightProfile: input.nightProfile }
+        : prev?.nightProfile
+          ? { nightProfile: prev.nightProfile }
+          : {}),
     };
 
     const withoutMatch =

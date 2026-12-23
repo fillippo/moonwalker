@@ -134,6 +134,7 @@ import {
   ZoomDetailModal,
   type ZoomDetailData,
 } from '@/design_system';
+import { NightAdvisoryStrip } from '@/design_system/NightAdvisoryStrip';
 import type { HourlyMoonEvaluation, SavedLocation } from '@/domain/models';
 
 export interface HomeScreenProps {
@@ -2461,6 +2462,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </>
             )}
           </div>
+
+          {!simpleOptimal && !activityActive && linkedRoute?.nightProfile && (
+            <NightAdvisoryStrip
+              profile={linkedRoute.nightProfile}
+              forecast={{
+                groundLightPct: Math.round(currentNaturalLight.totalOptimalRefPercent),
+                cloudsPct: current.weather.cloudsPercent,
+                tempC: current.weather.temperatureC,
+                windKmh: current.weather.windSpeedMs * 3.6,
+                humidityPct: current.weather.relativeHumidityPercent,
+                visibilityM: current.weather.visibilityMeters,
+                precipMm: current.weather.precipitationMm,
+                hasFog: current.weather.visibilityMeters < 4000,
+              }}
+            />
+          )}
 
           {!simpleOptimal && !activityActive && (
             <div

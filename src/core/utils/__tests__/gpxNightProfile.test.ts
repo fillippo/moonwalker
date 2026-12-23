@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildNightProfileDescription,
   computeRouteShape,
+  evaluateNightProfileAdvisories,
   MW_NIGHT_NAMESPACE,
   parseNightProfileXml,
   suggestNightRouteName,
@@ -142,5 +143,44 @@ describe('mw:night-v1 GPX standard', () => {
     expect(desc.desc).toContain('Luna 40%');
     expect(desc.keywords).toContain('linear');
     expect(parseNightProfileXml('<gpx></gpx>')).toBeNull();
+  });
+
+  it('evaluates crossed mw:advisory warnings and upside against future forecast', () => {
+    const warningsModerate = evaluateNightProfileAdvisories(sampleProfile, {
+      humidityPct: 90,
+      visibilityM: 2500,
+      groundLightPct: 22,
+    });
+    expect(warningsModerate.map((w) => w.kind)).toEqual(
+      expect.arrayContaining(['wet_slip', 'below_min_light']),
+    );
+    expect(warningsModerate.map((w) => w.kind)).not.toContain('low_vis');
+
+    const highLowVisProfile: MwNightProfile = {
+      ...sampleProfile,
+      advisory: { ...sampleProfile.advisory, lowVisRisk: 'high' },
+    };
+    const warningsHigh = evaluateNightProfileAdvisories(highLowVisProfile, {
+      humidityPct: 90,
+      visibilityM: 2500,
+      groundLightPct: 22,
+    });
+    expect(warningsHigh.map((w) => w.kind)).toEqual(
+      expect.arrayContaining(['wet_slip', 'low_vis', 'below_min_light']),
+    );
+
+    const poorNightProfile: MwNightProfile = {
+      ...sampleProfile,
+      observed: { groundLightPct: 12, cloudsPct: 95, rating: 2 },
+      advisory: { optimalPotential: 'exceptional', darknessSensitivity: 'headlamp_required' },
+    };
+    const upside = evaluateNightProfileAdvisories(poorNightProfile, {
+      groundLightPct: 80,
+      humidityPct: 45,
+      visibilityM: 20000,
+    });
+    expect(upside.map((w) => w.kind)).toEqual(
+      expect.arrayContaining(['headlamp_required', 'optimal_upside']),
+    );
   });
 });

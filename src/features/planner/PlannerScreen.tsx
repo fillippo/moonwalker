@@ -34,11 +34,9 @@ import {
   formatLocalShortDate,
   formatLocalTime,
 } from '@/core/utils/timeUtils';
-import {
-  GlassCard,
-  NightVisionToggle,
-  ProBadge,
-} from '@/design_system';
+import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
+import { NightAdvisoryStrip, NightProfileBadges } from '@/design_system/NightAdvisoryStrip';
+import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
 import type { SavedLocation } from '@/domain/models';
 
 export interface PlannerScreenProps {
@@ -128,6 +126,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           detectedSpurCount: parsed.backtrackInfo?.detectedSpurCount,
           detectedSpurMeters: parsed.backtrackInfo?.detectedSpurMeters,
           sourceUrl: parsed.sourceUrl ?? undefined,
+          nightProfile: parsed.nightProfile ?? null,
         });
         if (stored) {
           setGpxSavedToast(true);
@@ -162,6 +161,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
         sourceApp: 'gpx' as const,
         sourceLabel: resolvedSourceApp || 'GPX',
         ...(parsed.sourceUrl ? { sourceUrl: parsed.sourceUrl } : {}),
+        ...(parsed.nightProfile ? { nightProfile: parsed.nightProfile } : {}),
         latitude: parsed.centerLat,
         longitude: parsed.centerLon,
         distanceKm: parsed.distanceKm,
@@ -464,6 +464,26 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                     )}
                   </div>
                 )}
+                <NightProfileBadges profile={importedGpx.nightProfile} />
+                {importedGpx.nightProfile && (() => {
+                  const midEv = forecast.evaluations[Math.floor(forecast.evaluations.length / 2)];
+                  const nl = midEv ? calculateNaturalNightLight(midEv.moon, midEv.weather) : null;
+                  return (
+                    <NightAdvisoryStrip
+                      profile={importedGpx.nightProfile}
+                      forecast={{
+                        groundLightPct: nl ? Math.round(nl.totalOptimalRefPercent) : undefined,
+                        cloudsPct: midEv?.weather.cloudsPercent,
+                        tempC: midEv?.weather.temperatureC,
+                        windKmh: midEv ? midEv.weather.windSpeedMs * 3.6 : undefined,
+                        humidityPct: midEv?.weather.relativeHumidityPercent,
+                        visibilityM: midEv?.weather.visibilityMeters,
+                        precipMm: midEv?.weather.precipitationMm,
+                        hasFog: midEv ? midEv.weather.visibilityMeters < 4000 : false,
+                      }}
+                    />
+                  );
+                })()}
               </div>
               <button
                 type="button"
@@ -872,6 +892,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                           {gpxLib.spursBadge(route.detectedSpurCount, route.detectedSpurMeters ?? 0)}
                         </div>
                       )}
+                      <NightProfileBadges profile={route.nightProfile} />
                     </button>
                     <button
                       type="button"

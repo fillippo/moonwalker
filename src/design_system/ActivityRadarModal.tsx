@@ -31,6 +31,9 @@ import {
   buildGpxFromBreadcrumbs,
   exportBreadcrumbGpx,
 } from '@/core/utils/breadcrumbGpxExporter';
+import { shareCompletedRouteCard } from '@/core/utils/completedRouteCard';
+import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
+import type { OperationalNightForecast } from '@/core/network';
 import {
   computeRouteShape,
   findFarthestOrHighestPoint,
@@ -69,6 +72,8 @@ export interface ActivityRadarModalProps {
   readonly moonlightRemainingMinutes: number | null;
   readonly currentIlluminationPercent: number;
   readonly onFinishActivity: () => void;
+  /** Previsión activa para enriquecer automáticamente `mw:observed` al finalizar (opcional) */
+  readonly activeForecast?: OperationalNightForecast | null;
 }
 
 function mapPhaseToMw(name: MoonPhaseName): string {
@@ -129,6 +134,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   moonlightRemainingMinutes,
   currentIlluminationPercent,
   onFinishActivity,
+  activeForecast = null,
 }) => {
   const { lang } = useI18n();
   const v21 = getV21Strings(lang);
@@ -183,6 +189,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [advDarkness, setAdvDarkness] = useState<MwDarknessSensitivity | undefined>(undefined);
   const [advPotential, setAdvPotential] = useState<MwOptimalPotential | undefined>(undefined);
   const [advNote, setAdvNote] = useState('');
+  const [sharingCard, setSharingCard] = useState(false);
 
   // Pre-rellenar nombre inteligente (instantáneo offline + enriquecimiento geocoding online sin bloquear)
   useEffect(() => {
@@ -231,11 +238,76 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
     const midMs = Math.round((startPt.tsUtcMs + endPt.tsUtcMs) / 2);
     const illum = getMoonIlluminationInfo(midMs);
     const pos = getMoonPosition(midMs, midPt.lat, midPt.lon);
+
+    // Extraer datos meteo/score/luz suelo de la previsión activa en el tramo caminado
+    const weatherSource: 'live' | 'cached' | 'offline' = !activeForecast
+      ? 'offline'
+      : activeForecast.dataSource === 'offline_fallback'
+        ? 'offline'
+        : activeForecast.dataSource === 'stale_cache'
+          ? 'cached'
+          : 'live';
+    const evals = activeForecast?.evaluations ?? [];
+    const walkedEvals = evals.filter(
+      (e) => e.timestampUtcMs >= startPt.tsUtcMs - 900_000 && e.timestampUtcMs <= endPt.tsUtcMs + 900_000,
+    );
+    const sampleEvals = walkedEvals.length > 0 ? walkedEvals : evals;
+    let avgClouds: number | undefined;
+    let avgTemp: number | undefined;
+    let avgFeels: number | undefined;
+    let avgWindKmh: number | undefined;
+    let avgHumidity: number | undefined;
+    let avgVisM: number | undefined;
+    let avgScore: number | undefined;
+    let avgGroundPct: number | undefined;
+    let precip24h = 0;
+    let fogLevel: 'none' | 'light' | 'dense' | undefined;
+
+    if (sampleEvals.length > 0) {
+      const realEvals = sampleEvals.filter((e) => e.weather.hasRealWeather !== false);
+      const src = realEvals.length > 0 ? realEvals : [];
+      if (src.length > 0) {
+        avgClouds = Math.round(src.reduce((a, e) => a + e.weather.cloudsPercent, 0) / src.length);
+        avgTemp = Number((src.reduce((a, e) => a + e.weather.temperatureC, 0) / src.length).toFixed(1));
+        avgFeels = Number(
+          (src.reduce((a, e) => a + (e.weather.feelsLikeC ?? e.weather.temperatureC), 0) / src.length).toFixed(1),
+        );
+        avgWindKmh = Number(
+          ((src.reduce((a, e) => a + e.weather.windSpeedMs, 0) / src.length) * 3.6).toFixed(1),
+        );
+        const humList = src
+          .map((e) => e.weather.relativeHumidityPercent)
+          .filter((v): v is number => typeof v === 'number');
+        if (humList.length > 0) {
+          avgHumidity = Math.round(humList.reduce((a, v) => a + v, 0) / humList.length);
+        }
+        avgVisM = Math.round(src.reduce((a, e) => a + e.weather.visibilityMeters, 0) / src.length);
+        precip24h = Number(
+          evals
+            .filter((e) => e.timestampUtcMs >= startPt.tsUtcMs - 24 * 3_600_000 && e.timestampUtcMs <= startPt.tsUtcMs)
+            .reduce((a, e) => a + e.weather.precipitationMm, 0)
+            .toFixed(1),
+        );
+        fogLevel =
+          avgVisM < 1000
+            ? 'dense'
+            : avgVisM < 4000 || (typeof avgHumidity === 'number' && avgHumidity >= 90)
+              ? 'light'
+              : 'none';
+      }
+      avgScore = Math.round(sampleEvals.reduce((a, e) => a + e.score, 0) / sampleEvals.length);
+      const midEval = sampleEvals[Math.floor(sampleEvals.length / 2)];
+      if (midEval) {
+        const nl = calculateNaturalNightLight(midEval.moon, midEval.weather);
+        avgGroundPct = Math.round(nl.totalOptimalRefPercent);
+      }
+    }
+
     return {
       version: MW_NIGHT_VERSION,
       meta: {
         routeShape: computeRouteShape(breadcrumbs),
-        weatherSource: 'offline',
+        weatherSource: avgClouds !== undefined ? weatherSource : 'offline',
         nameResolution: gpxNameEdited ? 'custom_user' : gpxNameResolution,
         recordedStartUtc: new Date(startPt.tsUtcMs).toISOString(),
         recordedEndUtc: new Date(endPt.tsUtcMs).toISOString(),
@@ -243,7 +315,17 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
       observed: {
         moonPhase: mapPhaseToMw(illum.phaseName),
         moonIlluminationPct: Math.round(illum.illuminationPercent),
+        groundLightPct: avgGroundPct,
         avgMoonAltDeg: Number(pos.altitudeDeg.toFixed(1)),
+        moonScore: avgScore,
+        cloudsPct: avgClouds,
+        tempC: avgTemp,
+        feelsLikeC: avgFeels,
+        windKmh: avgWindKmh,
+        humidityPct: avgHumidity,
+        visibilityM: avgVisM,
+        precipMm24h: avgClouds !== undefined ? precip24h : undefined,
+        fogLevel,
         headlampUsage: obsHeadlamp,
         surface: obsSurface.length > 0 ? obsSurface : undefined,
         rating: obsRating,
@@ -291,6 +373,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
       centerLat: sumLat / builtBreadcrumbGpx.points.length,
       centerLon: sumLon / builtBreadcrumbGpx.points.length,
       xml: builtBreadcrumbGpx.xml,
+      nightProfile: builtNightProfile,
     });
     setGpxSavedToast(true);
     triggerSubtleHaptic();
@@ -1810,6 +1893,38 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 >
                   <Share2 size={14} />
                   <span>{routeFlow.finishExportGpx}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={sharingCard}
+                  onClick={() => {
+                    if (!builtBreadcrumbGpx) return;
+                    setSharingCard(true);
+                    triggerSubtleHaptic();
+                    void shareCompletedRouteCard({
+                      builtGpx: builtBreadcrumbGpx,
+                      profile: builtNightProfile,
+                      lang,
+                    }).finally(() => setSharingCard(false));
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: '11px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(148,163,184,0.26)',
+                    background: isRed ? '#140305' : 'rgba(255,255,255,0.04)',
+                    color: isRed ? '#d96b64' : '#cbd5e1',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: sharingCard ? 'wait' : 'pointer',
+                  }}
+                >
+                  <Moon size={13} />
+                  <span>{np.shareCompletedCardBtn}</span>
                 </button>
               </div>
             )}

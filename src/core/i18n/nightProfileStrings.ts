@@ -32,6 +32,15 @@ export interface NightProfileStrings {
   readonly potExceptional: string;
   readonly advicePlaceholder: string;
   readonly standardHint: string;
+  readonly advWetSlipMsg: (hum?: number) => string;
+  readonly advLowVisMsg: string;
+  readonly advHeadlampMsg: string;
+  readonly advWindMsg: (kmh?: number) => string;
+  readonly advUpsideMsg: string;
+  readonly advBelowLightMsg: (now: number, min: number) => string;
+  readonly shareCompletedCardBtn: string;
+  readonly completedCardTitle: string;
+  readonly completedCardFooter: string;
 }
 
 const ES: NightProfileStrings = {
@@ -66,6 +75,21 @@ const ES: NightProfileStrings = {
   potExceptional: 'Excepcional',
   advicePlaceholder: 'Ej.: Losa lisa en km 3 con rocío…',
   standardHint: 'Incluye metadatos mw:night-v1 compatibles con Wikiloc, Komoot, Strava y Garmin.',
+  advWetSlipMsg: (hum) =>
+    hum !== undefined
+      ? `Aviso de autor: riesgo de suelo resbaladizo con humedad (${hum}% hoy).`
+      : 'Aviso de autor: riesgo de suelo resbaladizo con lluvia o rocío.',
+  advLowVisMsg: 'Aviso de autor: fácil perder el sendero con niebla o nubes bajas.',
+  advHeadlampMsg: 'Incluso con luna llena el autor recomienda frontal (bosque/obstáculos).',
+  advWindMsg: (kmh) =>
+    kmh !== undefined
+      ? `Aviso de autor: tramo expuesto al viento (${kmh} km/h previstos).`
+      : 'Aviso de autor: tramo expuesto al viento.',
+  advUpsideMsg: 'Grabada en condiciones pobres, pero muy recomendable bajo luna llena despejada.',
+  advBelowLightMsg: (now, min) => `Luz prevista ${now}% · autor recomienda ≥ ${min}% en suelo.`,
+  shareCompletedCardBtn: 'Compartir tarjeta resumen',
+  completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
+  completedCardFooter: 'Estándar abierto mw:night-v1 · MoonWalker',
 };
 
 const CA: NightProfileStrings = {
@@ -98,9 +122,20 @@ const CA: NightProfileStrings = {
   potGreat: 'Molt bona',
   advicePlaceholder: 'Ex.: Llosa llisa al km 3 amb rosada…',
   standardHint: 'Inclou metadades mw:night-v1 compatibles amb Wikiloc, Komoot, Strava i Garmin.',
+  advWetSlipMsg: (hum) =>
+    hum !== undefined
+      ? `Avís d’autor: risc de terra relliscós amb humitat (${hum}% avui).`
+      : 'Avís d’autor: risc de terra relliscós amb pluja o rosada.',
+  advLowVisMsg: 'Avís d’autor: fàcil perdre el camí amb boira o núvols baixos.',
+  advHeadlampMsg: 'Fins i tot amb lluna plena l’autor recomana frontal.',
+  advUpsideMsg: 'Gravada en males condicions, però molt recomanable sota lluna plena serena.',
+  advBelowLightMsg: (now, min) => `Llum prevista ${now}% · l’autor recomana ≥ ${min}% al sòl.`,
+  shareCompletedCardBtn: 'Compartir targeta resum',
+  completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
 };
 
 const EN: NightProfileStrings = {
+  ...ES,
   routeNameLabel: 'Route name',
   myHikeTitle: 'My hike (optional)',
   headlampLabel: 'Headlamp needed',
@@ -132,6 +167,21 @@ const EN: NightProfileStrings = {
   potExceptional: 'Exceptional',
   advicePlaceholder: 'E.g., Slick rock slab at km 3 when dewy…',
   standardHint: 'Embeds mw:night-v1 metadata compatible with Wikiloc, Komoot, Strava & Garmin.',
+  advWetSlipMsg: (hum) =>
+    hum !== undefined
+      ? `Author advisory: slippery trail risk when humid (${hum}% tonight).`
+      : 'Author advisory: slippery trail risk when wet or dewy.',
+  advLowVisMsg: 'Author advisory: easy to lose the trail in fog or low cloud.',
+  advHeadlampMsg: 'Author notes a headlamp is needed even under a full moon.',
+  advWindMsg: (kmh) =>
+    kmh !== undefined
+      ? `Author advisory: exposed section (${kmh} km/h wind forecast).`
+      : 'Author advisory: exposed to wind.',
+  advUpsideMsg: 'Recorded in poor conditions, but rated great/exceptional under a clear full moon.',
+  advBelowLightMsg: (now, min) => `Forecast light ${now}% · author suggests ≥ ${min}% on ground.`,
+  shareCompletedCardBtn: 'Share summary card',
+  completedCardTitle: 'NIGHT HIKE COMPLETED',
+  completedCardFooter: 'Open standard mw:night-v1 · MoonWalker',
 };
 
 const FR: NightProfileStrings = {
