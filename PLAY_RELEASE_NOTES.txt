@@ -1,36 +1,36 @@
 <es-ES>
-- Guarda y exporta tus rutas en .gpx ligero (Douglas-Peucker) al finalizar, listas para Wikiloc, Komoot o repetir offline.
-- Linterna por giro un 20% más suave y mucho más fiable con pantalla apagada (menos batería).
-- En ruta activa: tarjeta limpia con solo acceso a Radar y botón Desactivar brújula.
-- Mejoras clave: rojo OLED #000 puro, cero solapamientos, mayor claridad en luz lunar/suelo y correcciones en iOS/Android.
+- Nuevo estándar abierto GPX mw:night-v1: guarda condiciones reales, avisos preventivos, valoración, nombre inteligente y tarjeta resumen.
+- 3 perfiles nocturnos: Caminata, Trineos/Nieve (radar por velocidad, viento aparente y alertas caninas) y Estrellas y Aurora (Kp/OVATION).
+- Inicio con flechas ↓/↑ limpias sin barra inferior y fila Superluna en 1 línea.
+- Ajustes simplificados, linterna solo en actividad, aviso GPX destacado y compartir .gpx + enlace.
 </es-ES>
 <ca>
-- Desa i exporta les rutes en .gpx lleuger (Douglas-Peucker) en finalitzar, llestes per a Wikiloc, Komoot o repetir offline.
-- Llanterna per gir un 20% més suau i més fiable amb pantalla apagada (menys bateria).
-- En ruta activa: targeta neta amb només accés a Radar i botó Desactivar brúixola.
-- Millores clau: vermell OLED #000 pur, sense solapaments, més claredat llum lunar/sòl i correccions iOS/Android.
+- Nou estàndard obert GPX mw:night-v1: desa condicions reals, avisos preventius, valoració, nom intel·ligent i targeta resum.
+- 3 perfils nocturns: Caminada, Trineus/Neu (radar per velocitat, vent aparent i alertes canines) i Estrelles i Aurora (Kp/OVATION).
+- Inici amb fletxes ↓/↑ netes sense barra inferior i fila Superlluna en 1 línia.
+- Ajustos simplificats, llanterna només en activitat, avís GPX destacat i compartir .gpx + enllaç.
 </ca>
 <de-DE>
-- Touren beim Beenden als leichtes .gpx speichern oder für Wikiloc/Komoot teilen.
-- Taschenlampe per Handgelenksdreh 20 % sanfter, sparsamer und zuverlässiger bei gesperrtem Bildschirm.
-- Aktive Route: aufgeräumte Karte nur mit Radar-Button und Kompass-Aus-Schalter.
-- Reines OLED-Rot #000 ohne Überlappungen, klarere Mond-/Bodenlicht-Anzeige sowie Android-/iOS-Fixes.
+- Neuer offener GPX-Standard mw:night-v1: reale Daten, Warnhinweise, Bewertung, smarter Name & Zusammenfassungskarte.
+- 3 Nachtprofile: Wanderung, Schlitten/Schnee (Tempo-Radar, Windchill, Hundewarnung) & Sterne/Aurora (Kp/OVATION).
+- Saubere ↓/↑-Pfeile ohne untere Leiste, 1-zeiliges Supermond-Band & vereinfachte Einstellungen.
+- Taschenlampe nur bei Aktivität & .gpx-Teilen samt Link.
 </de-DE>
 <en-GB>
-- Save or share your recorded walk as a compact .gpx (Douglas-Peucker) for Wikiloc, Komoot or offline replay.
-- Wrist-twist torch is 20% gentler, uses less battery and stays reliable with screen off.
-- Active route card streamlined to a single Radar button plus a Turn off compass control.
-- Pure OLED red #000, zero overlap, clearer disc vs ground light labels and Android/iOS fixes.
+- New open GPX standard mw:night-v1: records real conditions, advisories, rating, smart naming & summary card.
+- 3 night profiles: Hike, Sled/Snow (speed radar, wind chill, dog advisories) & Stars & Aurora (live Kp/OVATION).
+- Clean ↓/↑ scroll arrows with no bottom rail, 1-line Supermoon row & simpler Settings.
+- Activity-only torch saver, red GPX prompt & .gpx + link sharing.
 </en-GB>
 <en-US>
-- Save or share your recorded walk as a compact .gpx (Douglas-Peucker) for Wikiloc, Komoot or offline replay.
-- Wrist-twist torch is 20% gentler, uses less battery and stays reliable with screen off.
-- Active route card streamlined to a single Radar button plus a Turn off compass control.
-- Pure OLED red #000, zero overlap, clearer disc vs ground light labels and Android/iOS fixes.
+- New open GPX standard mw:night-v1: records real conditions, advisories, rating, smart naming & summary card.
+- 3 night profiles: Hike, Sled/Snow (speed radar, wind chill, dog advisories) & Stars & Aurora (live Kp/OVATION).
+- Clean ↓/↑ scroll arrows with no bottom rail, 1-line Supermoon row & simpler Settings.
+- Activity-only torch saver, red GPX prompt & .gpx + link sharing.
 </en-US>
 <fr-FR>
-- Enregistrez ou partagez votre trace en .gpx léger (Douglas-Peucker) pour Wikiloc, Komoot ou hors ligne.
-- Torche par rotation du poignet 20 % plus douce, économe et fiable écran éteint.
-- Carte active épurée : bouton Radar unique et bouton Désactiver la boussole.
-- Rouge OLED #000 pur, sans chevauchement, lumière disque/sol clarifiée et correctifs iOS/Android.
+- Nouveau standard GPX ouvert mw:night-v1 : conditions réelles, avis, note, nom intelligent et carte récapitulative.
+- 3 profils : Rando, Traîneau/Neige (radar adaptatif, vent ressenti) et Étoiles/Aurores (Kp/OVATION).
+- Flèches ↓/↑ épurées sans barre inférieure, Super-lune sur 1 ligne et Réglages simplifiés.
+- Torche en activité seule et partage .gpx + lien.
 </fr-FR>
