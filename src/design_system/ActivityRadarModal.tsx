@@ -36,6 +36,7 @@ import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
   buildExternalDirectionsUrl,
   buildRadar2DGeometry,
+  computeTrackCenter,
   type Radar2DZoom,
 } from '@/core/utils/gpxTrackFollower';
 import {
@@ -175,6 +176,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
   const latestGps = useActivitySessionStore((s) => s.latestGps);
   const hazardsOffline = useActivitySessionStore((s) => s.hazardsOffline);
+  const hazards = useActivitySessionStore((s) => s.hazards);
+  const canopyPoints = useActivitySessionStore((s) => s.canopyPoints);
   const evaluation = useActivitySessionStore((s) => s.evaluation);
   const torchActive = useActivitySessionStore((s) => s.torchActive);
   const setTorchActive = useActivitySessionStore((s) => s.setTorchActive);
@@ -961,12 +964,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       marginTop: '1px',
                     }}
                   >
-                    {gpxEvaluation.offTrack
-                      ? routeFlow.radarOffTrack(gpxEvaluation.distanceToTrackM)
-                      : routeFlow.radarOnTrack(
-                          gpxEvaluation.progressPercent,
-                          gpxEvaluation.remainingKm.toFixed(1),
-                        )}
+                    {gpxEvaluation.routePhase === 'returning_home'
+                      ? routeFlow.radarReturningGpxPaused
+                      : gpxEvaluation.routePhase === 'approaching_start'
+                        ? routeFlow.radarApproachingStart(formatMetersShort(gpxEvaluation.distanceToStartM))
+                        : gpxEvaluation.routePhase === 'near_finish'
+                          ? routeFlow.radarNearFinish(gpxEvaluation.distanceToEndM)
+                          : gpxEvaluation.offTrack
+                            ? routeFlow.radarOffTrack(gpxEvaluation.distanceToTrackM)
+                            : routeFlow.radarOnTrack(
+                                gpxEvaluation.progressPercent,
+                                gpxEvaluation.remainingKm.toFixed(1),
+                              )}
                   </div>
                 )}
               </div>
@@ -1249,18 +1258,28 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           )}
 
           {(() => {
-            const show2D = Boolean(activeGpxTrack && radarViewMode === '2d' && latestGps && gpxEvaluation);
+            const show2D = Boolean(activeGpxTrack && radarViewMode === '2d');
+            const isPreview2D = show2D && (!latestGps || !gpxEvaluation);
+            const fallbackCenter =
+              isPreview2D && activeGpxTrack ? computeTrackCenter(activeGpxTrack.points) : null;
+            const activeHazardIds = [
+              ...(primaryAlert ? [primaryAlert.id] : []),
+              ...secondaryAlerts.map((a) => a.id),
+            ];
             const route2D =
-              show2D && activeGpxTrack && latestGps && gpxEvaluation
+              show2D && activeGpxTrack
                 ? buildRadar2DGeometry({
                     points: activeGpxTrack.points,
                     reversed: activeGpxTrack.reversed,
-                    progressM: gpxEvaluation.progressM,
-                    userLat: latestGps.lat,
-                    userLon: latestGps.lon,
-                    headingDeg,
-                    zoom: radar2DZoom,
+                    progressM: gpxEvaluation?.progressM ?? 0,
+                    userLat: latestGps?.lat ?? fallbackCenter!.lat,
+                    userLon: latestGps?.lon ?? fallbackCenter!.lon,
+                    headingDeg: isPreview2D ? 0 : headingDeg,
+                    zoom: isPreview2D ? 'fit' : radar2DZoom,
                     breadcrumbs,
+                    hazards,
+                    activeHazardIds,
+                    canopyPoints,
                     cx: 130,
                     cy: 130,
                     radiusPx: 108,
@@ -1315,9 +1334,50 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 />
               )}
 
-              {/* Vista Ruta 2D: track recorrido (tenue) + por delante (brillante) + migas propias (punteado) */}
+              {/* Vista Ruta 2D: bosque + peligros reales + track recorrido + por delante + migas propias */}
               {route2D && (
                 <g clipPath="url(#mw-radar-2d-clip)">
+                  {/* Puntos de bosque denso (anticipan tramos sin luz lunar) */}
+                  {route2D.forestDots.map((dot, idx) => (
+                    <circle
+                      key={`f-${idx}`}
+                      cx={dot.x.toFixed(1)}
+                      cy={dot.y.toFixed(1)}
+                      r="11"
+                      fill={isRed ? 'rgba(185,56,48,0.16)' : 'rgba(34,197,94,0.14)'}
+                    />
+                  ))}
+                  {/* Líneas reales de peligros cartografiados (escala exacta) */}
+                  {route2D.hazardLines.map((h) => {
+                    const stroke =
+                      h.kind === 'cliff'
+                        ? isRed
+                          ? h.isActive ? '#ff5b50' : 'rgba(224,72,62,0.75)'
+                          : h.isActive ? '#ef4444' : 'rgba(248,113,113,0.72)'
+                        : h.kind === 'rail'
+                          ? isRed
+                            ? 'rgba(210,90,50,0.72)'
+                            : 'rgba(249,115,22,0.78)'
+                          : h.kind === 'road'
+                            ? isRed
+                              ? 'rgba(190,85,55,0.62)'
+                              : 'rgba(251,191,36,0.62)'
+                            : isRed
+                              ? 'rgba(160,65,65,0.52)'
+                              : 'rgba(56,189,248,0.45)';
+                    return (
+                      <polyline
+                        key={h.id}
+                        points={h.points}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth={h.isActive ? '3.5' : h.kind === 'cliff' ? '2.4' : '1.8'}
+                        strokeDasharray={h.kind === 'cliff' ? '5 3' : h.kind === 'rail' ? '2 3' : undefined}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    );
+                  })}
                   {route2D.walkedPoints && (
                     <polyline
                       points={route2D.walkedPoints}
@@ -1369,13 +1429,15 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       strokeWidth="1.2"
                     />
                   )}
-                  {/* Posición del usuario en el centro (flecha arriba = rumbo actual) */}
-                  <polygon
-                    points="130,121 124,136 130,132 136,136"
-                    fill={goldCol}
-                    stroke={isRed ? '#000000' : '#081229'}
-                    strokeWidth="1"
-                  />
+                  {/* Posición del usuario en el centro (solo con fix GPS real) */}
+                  {!isPreview2D && (
+                    <polygon
+                      points="130,121 124,136 130,132 136,136"
+                      fill={goldCol}
+                      stroke={isRed ? '#000000' : '#081229'}
+                      strokeWidth="1"
+                    />
+                  )}
                 </g>
               )}
 
@@ -1589,26 +1651,46 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             <div
               className="mw-tabular"
               style={{
-                display: 'inline-flex',
+                display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: '10px',
+                justifyContent: 'center',
+                gap: '8px',
                 fontSize: '10px',
                 color: isRed ? '#c9625b' : '#94a3b8',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)', display: 'inline-block' }} />
-                {routeFlow.radar2DLegendDone}
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? '#e0483e' : '#38bdf8', display: 'inline-block' }} />
-                {routeFlow.radar2DLegendAhead}
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: 10, height: 0, borderTop: `2px dashed ${isRed ? 'rgba(255,107,107,0.75)' : 'rgba(247,210,106,0.78)'}`, display: 'inline-block' }} />
-                {routeFlow.radar2DLegendMine}
-              </span>
-              <span>· {formatMetersShort(route2D.effectiveRadiusM)}</span>
+              {isPreview2D ? (
+                <span style={{ color: goldCol, fontWeight: 600 }}>{routeFlow.radarWaitingGpsPreview}</span>
+              ) : (
+                <>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)', display: 'inline-block' }} />
+                    {routeFlow.radar2DLegendDone}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? '#e0483e' : '#38bdf8', display: 'inline-block' }} />
+                    {routeFlow.radar2DLegendAhead}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: 10, height: 0, borderTop: `2px dashed ${isRed ? 'rgba(255,107,107,0.75)' : 'rgba(247,210,106,0.78)'}`, display: 'inline-block' }} />
+                    {routeFlow.radar2DLegendMine}
+                  </span>
+                  {route2D.hasHazardsInView && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ width: 10, height: 0, borderTop: `2.5px dashed ${isRed ? '#e0483e' : '#ef4444'}`, display: 'inline-block' }} />
+                      {routeFlow.radar2DLegendHazard}
+                    </span>
+                  )}
+                  {route2D.hasForestInView && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ width: 7, height: 7, borderRadius: 99, background: isRed ? 'rgba(185,56,48,0.45)' : 'rgba(34,197,94,0.45)', display: 'inline-block' }} />
+                      {routeFlow.radar2DLegendForest}
+                    </span>
+                  )}
+                  <span>· {formatMetersShort(route2D.effectiveRadiusM)}</span>
+                </>
+              )}
             </div>
           )}
               </>

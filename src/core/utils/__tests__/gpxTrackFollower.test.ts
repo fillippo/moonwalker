@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildExternalDirectionsUrl,
   buildRadar2DGeometry,
+  computeTrackCenter,
   evaluateGpxTrackProgress,
   isCircularTrack,
   type ActiveGpxTrack,
@@ -49,14 +50,108 @@ describe('gpxTrackFollower', () => {
     const res = evaluateGpxTrackProgress(track, 41.805, 2.3);
     expect(res).not.toBeNull();
     expect(res!.offTrack).toBe(false);
+    expect(res!.routePhase).toBe('on_track');
     expect(res!.progressPercent).toBeGreaterThan(40);
     expect(res!.progressPercent).toBeLessThan(55);
     expect(res!.bearingToGuideDeg).toBeLessThan(15); // apuntando al Norte (~0°)
-    expect(res!.farFromStart).toBe(true); // ~556 m del inicio
+    // Una vez unido al track (< 50 m), NO debe pedir «abrir en Maps hacia el inicio»
+    expect(res!.hasJoinedTrack).toBe(true);
+    expect(res!.farFromStart).toBe(false);
     expect(res!.suggestReverse).toBe(false);
   });
 
-  it('detecta desvío fuera del track (> 50 m)', () => {
+  it('orienta hacia el inicio real cuando aún no te has unido y estás lejos del track', () => {
+    const res = evaluateGpxTrackProgress(
+      {
+        id: 'far1',
+        name: 'U lejana',
+        points: U_LOOP_POINTS,
+        totalDistanceKm: 1.3,
+        elevationGainM: 40,
+        reversed: false,
+      },
+      41.8720,
+      2.2846, // ~620 m al sur del inicio real
+    );
+    expect(res!.routePhase).toBe('approaching_start');
+    expect(res!.farFromStart).toBe(true);
+    expect(res!.bearingToGuideDeg).toBeLessThan(15); // apunta al Norte hacia startPoint
+  });
+
+  it('mantiene persistente la sugerencia near_end en lecturas sucesivas y la pausa en modo Regresar', () => {
+    let track: ActiveGpxTrack = {
+      id: 'ne1',
+      name: 'U final',
+      points: U_LOOP_POINTS,
+      totalDistanceKm: 1.3,
+      elevationGainM: 40,
+      reversed: false,
+    };
+    const f1 = evaluateGpxTrackProgress(track, 41.87635, 2.28315, { gpsAccuracyM: 8 });
+    expect(f1!.suggestReverse).toBe(true);
+    expect(f1!.suggestReverseReason).toBe('near_end');
+
+    // Simular 2.º fix con lastProgressM, hasJoinedTrack y startedNearEnd ya guardados → debe SEGUIR visible
+    track = {
+      ...track,
+      hasJoinedTrack: f1!.nextHasJoinedTrack,
+      startedNearEnd: f1!.nextStartedNearEnd,
+      lastProgressM: f1!.nextLastProgressM,
+      reverseEvidenceM: f1!.nextReverseEvidenceM,
+      reverseEvidenceCount: f1!.nextReverseEvidenceCount,
+    };
+    const f2 = evaluateGpxTrackProgress(track, 41.87638, 2.28318, { gpsAccuracyM: 8 });
+    expect(f2!.suggestReverse).toBe(true);
+    expect(f2!.suggestReverseReason).toBe('near_end');
+
+    // Al activar «Regresar», se pausa cualquier sugerencia inversa
+    const ret = evaluateGpxTrackProgress(track, 41.87638, 2.28318, {
+      gpsAccuracyM: 8,
+      returningHome: true,
+    });
+    expect(ret!.routePhase).toBe('returning_home');
+    expect(ret!.suggestReverse).toBe(false);
+  });
+
+  it('no marca hasJoinedTrack ni near_end con GPS muy impreciso (> 45 m)', () => {
+    const res = evaluateGpxTrackProgress(
+      {
+        id: 'noisy',
+        name: 'Ruido GPS',
+        points: U_LOOP_POINTS,
+        totalDistanceKm: 1.3,
+        elevationGainM: 40,
+        reversed: false,
+      },
+      41.87635,
+      2.28315,
+      { gpsAccuracyM: 72 },
+    );
+    expect(res!.hasJoinedTrack).toBe(false);
+    expect(res!.suggestReverse).toBe(false);
+  });
+
+  it('detecta meta cercana al final de la ruta tras haberse unido', () => {
+    const res = evaluateGpxTrackProgress(
+      {
+        id: 'fin1',
+        name: 'Meta',
+        points: LINEAR_POINTS,
+        totalDistanceKm: 1.22,
+        elevationGainM: 220,
+        reversed: false,
+        hasJoinedTrack: true,
+        startedNearEnd: false,
+        lastProgressM: 1120,
+      },
+      41.8106,
+      2.3,
+    );
+    expect(res!.routePhase).toBe('near_finish');
+    expect(res!.suggestReverse).toBe(false);
+  });
+
+  it('detecta desvío fuera del track (> 50 m) cuando ya estabas en ruta', () => {
     const track: ActiveGpxTrack = {
       id: 't2',
       name: 'Test desvío',
@@ -64,9 +159,12 @@ describe('gpxTrackFollower', () => {
       totalDistanceKm: 1.22,
       elevationGainM: 220,
       reversed: false,
+      hasJoinedTrack: true,
     };
     const res = evaluateGpxTrackProgress(track, 41.805, 2.302); // ~166 m al este
     expect(res!.offTrack).toBe(true);
+    expect(res!.routePhase).toBe('off_track');
+    expect(res!.farFromStart).toBe(false);
     expect(res!.distanceToTrackM).toBeGreaterThan(100);
     expect(res!.bearingToGuideDeg).toBeGreaterThan(250);
     expect(res!.bearingToGuideDeg).toBeLessThan(290); // apuntando al Oeste hacia la ruta
@@ -180,7 +278,7 @@ describe('gpxTrackFollower', () => {
     expect(rev!.profileSampled[0]).toBeGreaterThan(rev!.profileSampled[rev!.profileSampled.length - 1]);
   });
 
-  it('proyecta la ruta 2D dividiendo tramo recorrido y tramo por delante', () => {
+  it('proyecta la ruta 2D con peligros reales, bosque y vista previa sin GPS', () => {
     const geom = buildRadar2DGeometry({
       points: LINEAR_POINTS,
       reversed: false,
@@ -193,13 +291,45 @@ describe('gpxTrackFollower', () => {
         { lat: 41.800, lon: 2.3 },
         { lat: 41.804, lon: 2.3 },
       ],
+      hazards: [
+        {
+          id: 'cliff-1',
+          kind: 'cliff',
+          points: [
+            [41.8045, 2.3005],
+            [41.8052, 2.3008],
+          ],
+        },
+        {
+          id: 'far-road',
+          kind: 'road',
+          points: [
+            [42.0, 2.5],
+            [42.01, 2.51],
+          ],
+        },
+      ],
+      activeHazardIds: ['cliff-1'],
+      canopyPoints: [
+        { lat: 41.8043, lon: 2.3002, isForest: true },
+        { lat: 41.8043, lon: 2.3003, isForest: false },
+      ],
     });
     expect(geom.walkedPoints.length).toBeGreaterThan(0);
     expect(geom.aheadPoints.length).toBeGreaterThan(0);
     expect(geom.breadcrumbPoints.length).toBeGreaterThan(0);
+    expect(geom.hazardLines).toHaveLength(1);
+    expect(geom.hazardLines[0].isActive).toBe(true);
+    expect(geom.forestDots).toHaveLength(1);
+    expect(geom.hasHazardsInView).toBe(true);
+    expect(geom.hasForestInView).toBe(true);
     expect(geom.startMarker).not.toBeNull();
     expect(geom.endMarker).not.toBeNull();
     expect(geom.effectiveRadiusM).toBe(600);
+
+    const center = computeTrackCenter(LINEAR_POINTS);
+    expect(center.lat).toBeCloseTo(41.8055, 3);
+    expect(center.lon).toBeCloseTo(2.3, 3);
   });
 
   it('genera URL de direcciones nativa según plataforma (Apple Maps en iOS, Google Maps en Android)', () => {

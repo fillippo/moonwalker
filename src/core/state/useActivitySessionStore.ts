@@ -213,6 +213,8 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         ...s.activeGpxTrack,
         reversed: !s.activeGpxTrack.reversed,
         manualDirectionLock: !fromSuggestion,
+        hasJoinedTrack: false,
+        startedNearEnd: null,
         lastProgressM: null,
         reverseEvidenceM: 0,
         reverseEvidenceCount: 0,
@@ -222,12 +224,15 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       const nextEval = s.latestGps
         ? evaluateGpxTrackProgress(nextTrack, s.latestGps.lat, s.latestGps.lon, {
             gpsAccuracyM: s.latestGps.accuracyM,
+            returningHome: s.returningHome,
           })
         : null;
       if (nextEval) {
         set({
           activeGpxTrack: {
             ...nextTrack,
+            hasJoinedTrack: nextEval.nextHasJoinedTrack,
+            startedNearEnd: nextEval.nextStartedNearEnd,
             lastProgressM: nextEval.nextLastProgressM,
             reverseEvidenceM: nextEval.nextReverseEvidenceM,
             reverseEvidenceCount: nextEval.nextReverseEvidenceCount,
@@ -263,9 +268,17 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       const s = get();
       if (!s.active || s.mode !== 'full') return;
       const nextReturning = !s.returningHome;
+      const nextGpxEval =
+        s.activeGpxTrack && s.latestGps
+          ? evaluateGpxTrackProgress(s.activeGpxTrack, s.latestGps.lat, s.latestGps.lon, {
+              gpsAccuracyM: s.latestGps.accuracyM,
+              returningHome: nextReturning,
+            })
+          : s.gpxEvaluation;
       set({
         returningHome: nextReturning,
         returnFloorIdx: null,
+        gpxEvaluation: nextGpxEval,
         radarOpen: nextReturning ? true : s.radarOpen,
       });
       persist();
@@ -349,20 +362,31 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       if (nextGpxTrack && nextGpxTrack.points.length >= 2) {
         const evalRes = evaluateGpxTrackProgress(nextGpxTrack, fix.lat, fix.lon, {
           gpsAccuracyM: fix.accuracyM,
+          returningHome: s.returningHome,
         });
         if (evalRes) {
           const prevLast = nextGpxTrack.lastProgressM;
+          const prevJoined = Boolean(nextGpxTrack.hasJoinedTrack);
+          const prevStartedNearEnd =
+            typeof nextGpxTrack.startedNearEnd === 'boolean' ? nextGpxTrack.startedNearEnd : null;
           const prevEvM = nextGpxTrack.reverseEvidenceM ?? 0;
           const prevEvC = nextGpxTrack.reverseEvidenceCount ?? 0;
+          const lastChanged =
+            evalRes.nextLastProgressM !== null &&
+            (prevLast === undefined ||
+              prevLast === null ||
+              Math.abs(evalRes.nextLastProgressM - prevLast) >= 8);
           if (
-            prevLast === undefined ||
-            prevLast === null ||
-            Math.abs(evalRes.nextLastProgressM - prevLast) >= 8 ||
+            lastChanged ||
+            evalRes.nextHasJoinedTrack !== prevJoined ||
+            evalRes.nextStartedNearEnd !== prevStartedNearEnd ||
             evalRes.nextReverseEvidenceM !== prevEvM ||
             evalRes.nextReverseEvidenceCount !== prevEvC
           ) {
             nextGpxTrack = {
               ...nextGpxTrack,
+              hasJoinedTrack: evalRes.nextHasJoinedTrack,
+              startedNearEnd: evalRes.nextStartedNearEnd,
               lastProgressM: evalRes.nextLastProgressM,
               reverseEvidenceM: evalRes.nextReverseEvidenceM,
               reverseEvidenceCount: evalRes.nextReverseEvidenceCount,

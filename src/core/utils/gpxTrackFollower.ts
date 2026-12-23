@@ -1,16 +1,19 @@
 /**
  * Motor puro 100 % offline de seguimiento de rutas .GPX (en paralelo a las migas de pan propias).
- * - Proyección exacta punto→segmento con ventana de continuidad (evita saltos en rutas en U / bucles).
- * - Detección robusta de sentido inverso con histéresis (~80 m netos en ≥ 2 lecturas) y sugerencia
- *   explícita no intrusiva (nunca invierte a ciegas ni se bloquea permanentemente tras cambiar).
- * - Perfil altimétrico invertido (0 % → 100 % izquierda → derecha) cuando `reversed = true`.
- * - Proyección 2D vectorial ligera (camino recorrido + por delante + migas propias) para la vista Ruta 2D.
+ * - Proyección exacta punto→segmento con ventana de continuidad (evita saltos en U / ida y vuelta / bucles).
+ * - Distingue estados claros: `approaching_start` (aún lejos del inicio), `on_track`, `off_track`,
+ *   `near_finish` y `returning_home` (pausa avisos inversos mientras regresas sobre tus migas).
+ * - Detección robusta de sentido inverso con histéresis (~80 m netos en ≥ 2 lecturas) y `near_end`
+ *   persistente hasta que el usuario pulsa «Cambiar» o «Ignorar».
+ * - Proyección 2D vectorial exacta (ruta hecha + por delante + migas propias + peligros reales + bosque).
  */
 
 import {
   bearingDegrees,
   haversineMeters,
   pointToSegmentNearest,
+  type CanopySamplePoint,
+  type HazardFeature,
 } from '@/core/utils/activityRadarEngine';
 import type { GpxTrackPoint } from '@/core/utils/gpxParser';
 
@@ -21,12 +24,18 @@ export const REVERSE_SUGGEST_MIN_FIXES = 2;
 export const REVERSE_REDISMISS_M = 120;
 export const CIRCULAR_GAP_THRESHOLD_M = 250;
 export const NEAR_END_MARGIN_M = 180;
+export const NEAR_FINISH_DISTANCE_M = 120;
 const CONTINUITY_WINDOW_M = 260;
 const CONTINUITY_MAX_PENALTY_M = 28;
-const CONTINUITY_LOCAL_OK_M = 55;
 const DEG_TO_RAD = Math.PI / 180;
 
 export type ReverseSuggestionReason = 'moving_backward' | 'near_end';
+export type GpxRoutePhase =
+  | 'approaching_start'
+  | 'on_track'
+  | 'off_track'
+  | 'near_finish'
+  | 'returning_home';
 
 export interface ActiveGpxTrack {
   readonly id: string;
@@ -35,8 +44,12 @@ export interface ActiveGpxTrack {
   readonly totalDistanceKm: number;
   readonly elevationGainM: number;
   readonly reversed: boolean;
-  /** Si el usuario pulsó manualmente Invertir sentido, no insistir con sugerencias hasta >= 120 m en contra */
+  /** Si el usuario pulsó manualmente Invertir sentido, exige >= 120 m en contra para volver a sugerir */
   readonly manualDirectionLock?: boolean;
+  /** true una vez que el usuario ha tocado el track (<= 50 m con GPS fiable <= 45 m) */
+  readonly hasJoinedTrack?: boolean;
+  /** true si el primer fix fiable de la sesión se registró junto al FINAL del track (para distinguir arranque inverso de llegada real) */
+  readonly startedNearEnd?: boolean | null;
   /** Última distancia acumulada (m) válida sobre la ruta para ventana de continuidad */
   readonly lastProgressM?: number | null;
   /** Acumulado neto de retroceso (m) en lecturas consecutivas */
@@ -56,6 +69,8 @@ export interface GpxTrackEvaluation {
   readonly totalTrackM: number;
   readonly distanceToTrackM: number;
   readonly offTrack: boolean;
+  readonly routePhase: GpxRoutePhase;
+  readonly hasJoinedTrack: boolean;
   readonly bearingToGuideDeg: number;
   readonly progressPercent: number;
   readonly walkedTrackKm: number;
@@ -63,6 +78,7 @@ export interface GpxTrackEvaluation {
   readonly totalKm: number;
   readonly distanceToStartM: number;
   readonly distanceToEndM: number;
+  /** true solo si aún no se ha unido al track y el inicio queda a > 500 m */
   readonly farFromStart: boolean;
   readonly isCircular: boolean;
   readonly reversed: boolean;
@@ -70,7 +86,9 @@ export interface GpxTrackEvaluation {
   readonly suggestReverse: boolean;
   readonly suggestReverseReason: ReverseSuggestionReason | null;
   /** Metadatos actualizados de continuidad/histéresis para persistir en la sesión */
-  readonly nextLastProgressM: number;
+  readonly nextHasJoinedTrack: boolean;
+  readonly nextStartedNearEnd: boolean | null;
+  readonly nextLastProgressM: number | null;
   readonly nextReverseEvidenceM: number;
   readonly nextReverseEvidenceCount: number;
   readonly currentElevationM: number | null;
@@ -199,8 +217,10 @@ function interpolatePointAtProgress(
 }
 
 export interface EvaluateGpxOptions {
-  /** Precisión actual del GPS en metros (se ignoran fixes muy ruidosos > 45 m para evidencia de sentido inverso) */
+  /** Precisión actual del GPS en metros (se ignoran fixes muy ruidosos > 45 m para ancla y sentido inverso) */
   readonly gpsAccuracyM?: number;
+  /** true cuando el usuario activó el modo Regresar sobre sus migas propias */
+  readonly returningHome?: boolean;
 }
 
 export function evaluateGpxTrackProgress(
@@ -215,11 +235,15 @@ export function evaluateGpxTrackProgress(
   const pts = getDirectedPoints(track.points, track.reversed);
   const cumM = buildCumulativeDistancesM(pts);
   const totalM = Math.max(1, cumM[cumM.length - 1] ?? 1);
+  const gpsAccuracyM = options?.gpsAccuracyM;
+  const gpsReliable = gpsAccuracyM === undefined || gpsAccuracyM <= 45;
+  const returningHome = Boolean(options?.returningHome);
 
   const prevProgress =
     typeof track.lastProgressM === 'number' && Number.isFinite(track.lastProgressM)
       ? Math.max(0, Math.min(totalM, track.lastProgressM))
       : null;
+  const prevJoined = Boolean(track.hasJoinedTrack);
 
   let globalBest: SegmentProjection | null = null;
   let localBest: SegmentProjection | null = null;
@@ -232,8 +256,7 @@ export function evaluateGpxTrackProgress(
     if (prevProgress !== null) {
       const segMidM = (cumM[i] + cumM[i + 1]) * 0.5;
       const distAlong = Math.abs(segMidM - prevProgress);
-      const inLocalWindow = distAlong <= CONTINUITY_WINDOW_M;
-      if (inLocalWindow && (!localBest || proj.distanceM < localBest.distanceM)) {
+      if (distAlong <= CONTINUITY_WINDOW_M && (!localBest || proj.distanceM < localBest.distanceM)) {
         localBest = proj;
       }
     }
@@ -241,10 +264,15 @@ export function evaluateGpxTrackProgress(
 
   if (!globalBest) return null;
 
-  // Ventana de continuidad: en rutas en U / bucles / cruces, no saltar al tramo opuesto salvo evidencia clara
+  // Ventana de continuidad reforzada para rutas en U / ida y vuelta / cruces en 8:
+  // prefiere el tramo continuo hasta (gpsAccuracy + 55 m), salvo que el otro brazo esté encima (< 20 m)
+  // y el local esté claramente lejos (> 90 m).
+  const localOkRadiusM = Math.max(55, (gpsAccuracyM ?? 15) + 55);
+  const clearlySwitchedArm = globalBest.distanceM < 20 && (localBest?.distanceM ?? Infinity) > 90;
   const chosen =
     localBest &&
-    (localBest.distanceM <= CONTINUITY_LOCAL_OK_M ||
+    !clearlySwitchedArm &&
+    (localBest.distanceM <= localOkRadiusM ||
       localBest.distanceM <= globalBest.distanceM + CONTINUITY_MAX_PENALTY_M)
       ? localBest
       : globalBest;
@@ -252,12 +280,54 @@ export function evaluateGpxTrackProgress(
   const nearestIdx = chosen.t >= 0.5 ? chosen.segIdx + 1 : chosen.segIdx;
   const progressM = chosen.progressM;
   const offTrack = chosen.distanceM > OFF_TRACK_THRESHOLD_M;
+  const nextHasJoinedTrack = prevJoined || (gpsReliable && !offTrack);
 
-  // Punto objetivo adelantado ~50 m a lo largo del track dirigido (o el punto más cercano si estamos fuera de ruta)
+  const startPoint = pts[0];
+  const endPoint = pts[pts.length - 1];
+  const distanceToStartM = Math.round(haversineMeters(lat, lon, startPoint.lat, startPoint.lon));
+  const distanceToEndM = Math.round(haversineMeters(lat, lon, endPoint.lat, endPoint.lon));
+  const progressPercent = Math.max(0, Math.min(100, Math.round((progressM / totalM) * 100)));
+
+  // Distinguir con precisión si el usuario ARRANCÓ junto al final (p. ej. hacerla al revés)
+  // vs si LLEGÓ al final tras haberla recorrido desde el principio.
+  let nextStartedNearEnd: boolean | null =
+    typeof track.startedNearEnd === 'boolean' ? track.startedNearEnd : null;
+  if (nextStartedNearEnd === null && gpsReliable) {
+    nextStartedNearEnd =
+      distanceToEndM <= NEAR_END_MARGIN_M && distanceToEndM + 50 < distanceToStartM;
+  }
+
+  // Fase explícita para guiar al usuario correctamente en todos los escenarios
+  const isNearFinish =
+    prevJoined &&
+    !nextStartedNearEnd &&
+    progressPercent >= 88 &&
+    distanceToEndM <= NEAR_FINISH_DISTANCE_M;
+  let routePhase: GpxRoutePhase;
+  if (returningHome) {
+    routePhase = 'returning_home';
+  } else if (!nextHasJoinedTrack && offTrack && distanceToStartM > 80) {
+    routePhase = 'approaching_start';
+  } else if (offTrack) {
+    routePhase = 'off_track';
+  } else if (isNearFinish) {
+    routePhase = 'near_finish';
+  } else {
+    routePhase = 'on_track';
+  }
+
+  // Punto objetivo:
+  // - approaching_start → apunta al inicio real del track (no a un tramo intermedio de una U)
+  // - off_track (ya unido) → apunta al punto de reincorporación más cercano en ventana continua
+  // - on_track / near_finish → ~50 m adelantado por el track dirigido
   let targetLat = chosen.nearestLat;
   let targetLon = chosen.nearestLon;
   let targetIdx = nearestIdx;
-  if (!offTrack) {
+  if (routePhase === 'approaching_start') {
+    targetLat = startPoint.lat;
+    targetLon = startPoint.lon;
+    targetIdx = 0;
+  } else if (!offTrack) {
     const ahead = interpolatePointAtProgress(pts, cumM, Math.min(totalM, progressM + 50));
     targetLat = ahead.lat;
     targetLon = ahead.lon;
@@ -265,34 +335,27 @@ export function evaluateGpxTrackProgress(
   }
   const bearingToGuideDeg = Math.round(bearingDegrees(lat, lon, targetLat, targetLon));
 
-  const startPoint = pts[0];
-  const endPoint = pts[pts.length - 1];
-  const distanceToStartM = Math.round(haversineMeters(lat, lon, startPoint.lat, startPoint.lon));
-  const distanceToEndM = Math.round(haversineMeters(lat, lon, endPoint.lat, endPoint.lon));
-  const farFromStart = distanceToStartM > FAR_FROM_START_THRESHOLD_M;
+  // «Inicio a X — abrir en Maps» solo tiene sentido antes de incorporarse al track
+  const farFromStart = !nextHasJoinedTrack && distanceToStartM > FAR_FROM_START_THRESHOLD_M;
 
   // Histéresis de sentido inverso (nunca invierte a ciegas ni se bloquea permanentemente)
-  const gpsReliable = options?.gpsAccuracyM === undefined || options.gpsAccuracyM <= 45;
   let nextEvidenceM = track.reverseEvidenceM ?? 0;
   let nextEvidenceCount = track.reverseEvidenceCount ?? 0;
-  let nextLastProgressM = prevProgress ?? progressM;
+  let nextLastProgressM: number | null = prevProgress;
 
-  if (gpsReliable && !offTrack) {
+  if (gpsReliable && !offTrack && !returningHome) {
     if (prevProgress === null) {
       nextLastProgressM = progressM;
       nextEvidenceM = 0;
       nextEvidenceCount = 0;
     } else {
       const stepDeltaM = progressM - prevProgress;
-      // Filtrar saltos irreales (> 250 m en un único fix)
       if (Math.abs(stepDeltaM) <= 250) {
         if (stepDeltaM <= -4) {
-          // Retroceso real acumulado en la dirección actual
           nextEvidenceM = Math.min(500, nextEvidenceM + Math.abs(stepDeltaM));
           nextEvidenceCount += 1;
           nextLastProgressM = progressM;
         } else if (stepDeltaM >= 6) {
-          // Avance claro hacia delante: reduce/reinicia la evidencia de retroceso
           nextEvidenceM = Math.max(0, nextEvidenceM - stepDeltaM * 1.5);
           if (nextEvidenceM < 15) {
             nextEvidenceM = 0;
@@ -300,9 +363,8 @@ export function evaluateGpxTrackProgress(
           }
           nextLastProgressM = progressM;
         }
-        // Micro-movimientos (-4..+6 m, p. ej. parado): no alterar evidencia ni ancla
       } else {
-        // Salto grande (ej. re-anclaje legítimo a otro punto): actualizar ancla sin disparar sugerencia
+        // Salto grande legítimo: re-anclar sin falso disparo
         nextLastProgressM = progressM;
         nextEvidenceM = 0;
         nextEvidenceCount = 0;
@@ -319,15 +381,16 @@ export function evaluateGpxTrackProgress(
   let suggestReverse = false;
   let suggestReverseReason: ReverseSuggestionReason | null = null;
 
-  if (!suppressedByDismiss) {
+  if (!returningHome && !isNearFinish && !suppressedByDismiss && gpsReliable) {
     // 1) Evidencia sostenida de marcha atrás en ≥ 2 fixes consecutivos
     if (nextEvidenceCount >= REVERSE_SUGGEST_MIN_FIXES && nextEvidenceM >= requiredNetM) {
       suggestReverse = true;
       suggestReverseReason = 'moving_backward';
     } else if (
-      // 2) Al inicio de la sesión, si estás claramente más cerca del FINAL que del INICIO
+      // 2) Si la sesión arrancó claramente más cerca del FINAL que del INICIO, mantener la sugerencia
+      //    visible en lecturas sucesivas hasta que el usuario pulse Cambiar o Ignorar.
       !track.manualDirectionLock &&
-      prevProgress === null &&
+      nextStartedNearEnd === true &&
       distanceToEndM <= NEAR_END_MARGIN_M &&
       distanceToEndM + 50 < distanceToStartM
     ) {
@@ -339,7 +402,6 @@ export function evaluateGpxTrackProgress(
   const walkedTrackKm = Number((progressM / 1000).toFixed(2));
   const totalKm = Number(Math.max(track.totalDistanceKm, totalM / 1000).toFixed(2));
   const remainingKm = Number(Math.max(0, totalKm - walkedTrackKm).toFixed(2));
-  const progressPercent = Math.max(0, Math.min(100, Math.round((progressM / totalM) * 100)));
   const currentElevationM =
     typeof pts[nearestIdx]?.ele === 'number' ? Math.round(pts[nearestIdx].ele as number) : null;
 
@@ -350,6 +412,8 @@ export function evaluateGpxTrackProgress(
     totalTrackM: totalM,
     distanceToTrackM: Math.round(chosen.distanceM),
     offTrack,
+    routePhase,
+    hasJoinedTrack: nextHasJoinedTrack,
     bearingToGuideDeg,
     progressPercent,
     walkedTrackKm,
@@ -362,6 +426,8 @@ export function evaluateGpxTrackProgress(
     reversed: track.reversed,
     suggestReverse,
     suggestReverseReason,
+    nextHasJoinedTrack,
+    nextStartedNearEnd,
     nextLastProgressM,
     nextReverseEvidenceM: Math.round(nextEvidenceM),
     nextReverseEvidenceCount: nextEvidenceCount,
@@ -393,19 +459,48 @@ export interface Radar2DPoint {
   readonly y: number;
 }
 
+export interface Radar2DHazardLine {
+  readonly id: string;
+  readonly kind: HazardFeature['kind'];
+  readonly points: string;
+  readonly isActive: boolean;
+}
+
 export interface Radar2DGeometry {
   readonly walkedPoints: string;
   readonly aheadPoints: string;
   readonly breadcrumbPoints: string;
+  readonly hazardLines: readonly Radar2DHazardLine[];
+  readonly forestDots: readonly Radar2DPoint[];
   readonly startMarker: Radar2DPoint | null;
   readonly endMarker: Radar2DPoint | null;
   readonly effectiveRadiusM: number;
+  readonly hasHazardsInView: boolean;
+  readonly hasForestInView: boolean;
 }
 
 /**
- * Proyecta el track .gpx dirigido y las migas de pan propias al espacio SVG del radar (centro `cx, cy`, radio `radiusPx`),
- * rotado según `-headingDeg` para que ARRIBA sea hacia donde miras (o Norte si `headingDeg = 0`).
- * Divide el track exactamente en `progressM` → `walkedPoints` (tenue) y `aheadPoints` (brillante).
+ * Calcula un centro aproximado de la ruta para la vista previa 2D cuando aún no hay señal GPS.
+ */
+export function computeTrackCenter(points: readonly GpxTrackPoint[]): { lat: number; lon: number } {
+  if (points.length === 0) return { lat: 0, lon: 0 };
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const p of points) {
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lon < minLon) minLon = p.lon;
+    if (p.lon > maxLon) maxLon = p.lon;
+  }
+  return { lat: (minLat + maxLat) * 0.5, lon: (minLon + maxLon) * 0.5 };
+}
+
+/**
+ * Proyecta el track .gpx dirigido, las migas de pan propias, los peligros cartografiados reales
+ * (barranco/carretera/vía/agua) y los puntos de bosque denso al espacio SVG del radar con una
+ * ÚNICA escala exacta (`radiusPx / effectiveRadiusM`) y rotación `-headingDeg`.
  */
 export function buildRadar2DGeometry(params: {
   readonly points: readonly GpxTrackPoint[];
@@ -416,6 +511,9 @@ export function buildRadar2DGeometry(params: {
   readonly headingDeg: number;
   readonly zoom: Radar2DZoom;
   readonly breadcrumbs?: readonly { readonly lat: number; readonly lon: number }[];
+  readonly hazards?: readonly HazardFeature[];
+  readonly activeHazardIds?: readonly string[];
+  readonly canopyPoints?: readonly CanopySamplePoint[];
   readonly cx?: number;
   readonly cy?: number;
   readonly radiusPx?: number;
@@ -429,6 +527,9 @@ export function buildRadar2DGeometry(params: {
     headingDeg,
     zoom,
     breadcrumbs = [],
+    hazards = [],
+    activeHazardIds = [],
+    canopyPoints = [],
     cx = 130,
     cy = 130,
     radiusPx = 108,
@@ -439,9 +540,13 @@ export function buildRadar2DGeometry(params: {
       walkedPoints: '',
       aheadPoints: '',
       breadcrumbPoints: '',
+      hazardLines: [],
+      forestDots: [],
       startMarker: null,
       endMarker: null,
       effectiveRadiusM: typeof zoom === 'number' ? zoom : 250,
+      hasHazardsInView: false,
+      hasForestInView: false,
     };
   }
 
@@ -457,11 +562,10 @@ export function buildRadar2DGeometry(params: {
   const toLocalMeters = (lat: number, lon: number): { rx: number; ry: number } => {
     const eastM = (lon - userLon) * metersPerLon;
     const northM = (lat - userLat) * metersPerLat;
-    // Rotar por -headingDeg (Norte arriba cuando heading=0):
-    // En pantalla x crece a la derecha (Este), y crece hacia abajo (-Norte)
-    const rx = eastM * cosH + northM * sinH;
-    const ry = -eastM * sinH + northM * cosH;
-    return { rx, ry };
+    return {
+      rx: eastM * cosH + northM * sinH,
+      ry: -eastM * sinH + northM * cosH,
+    };
   };
 
   let effectiveRadiusM = typeof zoom === 'number' ? zoom : 250;
@@ -515,6 +619,44 @@ export function buildRadar2DGeometry(params: {
     crumbPts.push(`${lp.x.toFixed(1)},${lp.y.toFixed(1)}`);
   }
 
+  // Peligros reales (barranco, carretera, vía, agua) proyectados a la MISMA escala exacta
+  const cullRadiusM = effectiveRadiusM * 1.45;
+  const activeSet = new Set(activeHazardIds);
+  const hazardLines: Radar2DHazardLine[] = [];
+  for (const h of hazards) {
+    if (h.points.length < 2) continue;
+    let inView = false;
+    const svgPts: string[] = [];
+    for (const [hLat, hLon] of h.points) {
+      const lm = toLocalMeters(hLat, hLon);
+      if (Math.hypot(lm.rx, lm.ry) <= cullRadiusM) {
+        inView = true;
+      }
+      svgPts.push(`${(cx + lm.rx * scale).toFixed(1)},${(cy - lm.ry * scale).toFixed(1)}`);
+    }
+    if (inView) {
+      hazardLines.push({
+        id: h.id,
+        kind: h.kind,
+        points: svgPts.join(' '),
+        isActive: activeSet.has(h.id),
+      });
+    }
+  }
+
+  // Bosque denso proyectado con la misma escala exacta
+  const forestDots: Radar2DPoint[] = [];
+  for (const cp of canopyPoints) {
+    if (!cp.isForest) continue;
+    const lm = toLocalMeters(cp.lat, cp.lon);
+    if (Math.hypot(lm.rx, lm.ry) <= effectiveRadiusM * 1.15) {
+      forestDots.push({
+        x: cx + lm.rx * scale,
+        y: cy - lm.ry * scale,
+      });
+    }
+  }
+
   const startMarker = toSvg(directed[0].lat, directed[0].lon);
   const endMarker = toSvg(directed[directed.length - 1].lat, directed[directed.length - 1].lon);
 
@@ -522,8 +664,12 @@ export function buildRadar2DGeometry(params: {
     walkedPoints: walked.length >= 2 ? walked.join(' ') : '',
     aheadPoints: aheadWithStart.length >= 2 ? aheadWithStart.join(' ') : '',
     breadcrumbPoints: crumbPts.length >= 2 ? crumbPts.join(' ') : '',
+    hazardLines,
+    forestDots,
     startMarker,
     endMarker,
     effectiveRadiusM: Math.round(effectiveRadiusM),
+    hasHazardsInView: hazardLines.length > 0,
+    hasForestInView: forestDots.length > 0,
   };
 }

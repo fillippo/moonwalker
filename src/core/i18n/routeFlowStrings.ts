@@ -52,6 +52,12 @@ export interface RouteFlowStrings {
   readonly radar2DLegendAhead: string;
   readonly radar2DLegendMine: string;
   readonly radarReversedProfileHint: string;
+  readonly radarApproachingStart: (distText: string) => string;
+  readonly radarNearFinish: (distM: number) => string;
+  readonly radarReturningGpxPaused: string;
+  readonly radarWaitingGpsPreview: string;
+  readonly radar2DLegendHazard: string;
+  readonly radar2DLegendForest: string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -107,6 +113,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'Por delante',
     radar2DLegendMine: 'Migas',
     radarReversedProfileHint: 'Invertido · 0% → 100%',
+    radarApproachingStart: (d) => `Hacia el inicio · ${d}`,
+    radarNearFinish: (m) => `Meta cerca · ${m} m`,
+    radarReturningGpxPaused: 'Regresando sobre tus pasos (GPX en pausa)',
+    radarWaitingGpsPreview: 'Vista previa de ruta · esperando GPS',
+    radar2DLegendHazard: 'Peligro',
+    radar2DLegendForest: 'Bosque',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -160,6 +172,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'Per davant',
     radar2DLegendMine: 'Molles',
     radarReversedProfileHint: 'Invertit · 0% → 100%',
+    radarApproachingStart: (d) => `Cap a l’inici · ${d}`,
+    radarNearFinish: (m) => `Meta a prop · ${m} m`,
+    radarReturningGpxPaused: 'Tornant sobre els teus passos (GPX en pausa)',
+    radarWaitingGpsPreview: 'Vista prèvia de ruta · esperant GPS',
+    radar2DLegendHazard: 'Perill',
+    radar2DLegendForest: 'Bosc',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -213,6 +231,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'Ahead',
     radar2DLegendMine: 'Mine',
     radarReversedProfileHint: 'Reversed · 0% → 100%',
+    radarApproachingStart: (d) => `Heading to start · ${d}`,
+    radarNearFinish: (m) => `Finish near · ${m} m`,
+    radarReturningGpxPaused: 'Returning on your breadcrumbs (GPX paused)',
+    radarWaitingGpsPreview: 'Route preview · waiting for GPS',
+    radar2DLegendHazard: 'Hazard',
+    radar2DLegendForest: 'Forest',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -266,6 +290,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'À venir',
     radar2DLegendMine: 'Traces',
     radarReversedProfileHint: 'Inversé · 0% → 100%',
+    radarApproachingStart: (d) => `Vers le départ · ${d}`,
+    radarNearFinish: (m) => `Arrivée proche · ${m} m`,
+    radarReturningGpxPaused: 'Retour sur vos pas (GPX en pause)',
+    radarWaitingGpsPreview: 'Aperçu du tracé · attente GPS',
+    radar2DLegendHazard: 'Danger',
+    radar2DLegendForest: 'Forêt',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -319,6 +349,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'Voraus',
     radar2DLegendMine: 'Spur',
     radarReversedProfileHint: 'Umgekehrt · 0% → 100%',
+    radarApproachingStart: (d) => `Zum Start · ${d}`,
+    radarNearFinish: (m) => `Ziel nah · ${m} m`,
+    radarReturningGpxPaused: 'Rückweg auf eigener Spur (GPX pausiert)',
+    radarWaitingGpsPreview: 'Routenvorschau · warte auf GPS',
+    radar2DLegendHazard: 'Gefahr',
+    radar2DLegendForest: 'Wald',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -372,6 +408,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: 'Foran',
     radar2DLegendMine: 'Spor',
     radarReversedProfileHint: 'Snudd · 0% → 100%',
+    radarApproachingStart: (d) => `Mot start · ${d}`,
+    radarNearFinish: (m) => `Mål nær · ${m} m`,
+    radarReturningGpxPaused: 'Tilbake på egne spor (GPX pauset)',
+    radarWaitingGpsPreview: 'Ruteforhåndsvisning · venter på GPS',
+    radar2DLegendHazard: 'Fare',
+    radar2DLegendForest: 'Skog',
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -425,6 +467,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: '前方',
     radar2DLegendMine: '足迹',
     radarReversedProfileHint: '已反转 · 0% → 100%',
+    radarApproachingStart: (d) => `前往起点 · ${d}`,
+    radarNearFinish: (m) => `接近终点 · ${m} 米`,
+    radarReturningGpxPaused: '正沿足迹返回（GPX 已暂停）',
+    radarWaitingGpsPreview: '路线预览 · 等待 GPS',
+    radar2DLegendHazard: '危险',
+    radar2DLegendForest: '森林',
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -478,6 +526,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radar2DLegendAhead: '前方',
     radar2DLegendMine: '軌跡',
     radarReversedProfileHint: '反転 · 0% → 100%',
+    radarApproachingStart: (d) => `スタートへ移動中 · ${d}`,
+    radarNearFinish: (m) => `ゴール付近 · ${m} m`,
+    radarReturningGpxPaused: '自分の軌跡で戻り中（GPX一時停止）',
+    radarWaitingGpsPreview: 'ルートプレビュー · GPS待機中',
+    radar2DLegendHazard: '危険',
+    radar2DLegendForest: '森林',
   },
 };
 
