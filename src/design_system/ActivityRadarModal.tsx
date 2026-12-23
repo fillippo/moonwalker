@@ -136,6 +136,36 @@ function formatMetersShort(m: number): string {
   return `${Math.round(m)} m`;
 }
 
+function pickCurrentEvaluation(
+  forecast: OperationalNightForecast | null,
+  nowMs: number,
+) {
+  const list = forecast?.evaluations;
+  if (!list || list.length === 0) return null;
+  let best = list[0];
+  let bestDiff = Math.abs(list[0].timestampUtcMs - nowMs);
+  for (let i = 1; i < list.length; i += 1) {
+    const d = Math.abs(list[i].timestampUtcMs - nowMs);
+    if (d < bestDiff) {
+      best = list[i];
+      bestDiff = d;
+    }
+  }
+  return best;
+}
+
+function findNextMoonriseMinutes(lat: number, lon: number, nowMs: number): number | null {
+  const curAlt = getMoonPosition(nowMs, lat, lon).altitudeDeg;
+  if (curAlt > 0) return 0;
+  // Escaneo ligero cada 10 min hasta 18 h adelante
+  for (let min = 10; min <= 18 * 60; min += 10) {
+    if (getMoonPosition(nowMs + min * 60_000, lat, lon).altitudeDeg > 0) {
+      return min;
+    }
+  }
+  return null;
+}
+
 /**
  * Pantalla completa de Radar de Actividad Nocturna en vivo:
  * - Anillo-brújula con "quesito" orientado dinámicamente según el error GPS.
@@ -195,6 +225,15 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [gpxSavedToast, setGpxSavedToast] = useState(false);
   const [radarViewMode, setRadarViewMode] = useState<'radar' | '2d'>('radar');
   const [radar2DZoom, setRadar2DZoom] = useState<Radar2DZoom>(250);
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
+
+  // Tick ligero cada 15 s para detectar GPS congelado y refrescar evaluación horaria real
+  useEffect(() => {
+    if (!active || !radarOpen) return;
+    setClockNowMs(Date.now());
+    const id = window.setInterval(() => setClockNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, [active, radarOpen]);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
 
@@ -693,37 +732,75 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           </div>
         </div>
 
-        {/* Franja de luz lunar en vivo */}
-        <div
-          className="mw-tabular"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            padding: '8px 12px',
-            borderRadius: '12px',
-            background: isRed ? '#0a0102' : 'rgba(255,255,255,0.05)',
-            border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.09)',
-            fontSize: '12px',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-            <Moon size={13} color={goldCol} />
-            {moonlightRemainingMinutes !== null && moonlightRemainingMinutes > 0
-              ? v21.radarMoonLightLeft(formatDurationMinutes(moonlightRemainingMinutes))
-              : v21.radarNoMoonNow}
-          </span>
-          <span style={{ color: goldCol, fontWeight: 700 }}>
-            {nightActivityId === 'mushing_snow' && snowCoverEnabled
-              ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true)}% ❄`
-              : `${currentIlluminationPercent}%`}
-          </span>
-        </div>
+        {/* Franja de luz lunar en vivo (adaptada a Estrellas y Aurora: la ausencia de Luna es positiva) */}
+        {(() => {
+          const isStars = nightActivityId === 'stars_aurora';
+          const moonIsUp = moonlightRemainingMinutes !== null && moonlightRemainingMinutes > 0;
+          const nextRiseMin =
+            isStars && !moonIsUp && latestGps
+              ? findNextMoonriseMinutes(latestGps.lat, latestGps.lon, clockNowMs)
+              : null;
+          return (
+            <div
+              className="mw-tabular"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                padding: '8px 12px',
+                borderRadius: '12px',
+                background: isRed ? '#0a0102' : 'rgba(255,255,255,0.05)',
+                border: isRed ? '1px solid rgba(224,72,62,0.28)' : '1px solid rgba(255,255,255,0.09)',
+                fontSize: '12px',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                <Moon size={13} color={goldCol} />
+                {isStars
+                  ? moonIsUp
+                    ? routeFlow.radarStarsMoonUp
+                    : nextRiseMin && nextRiseMin > 0
+                      ? routeFlow.radarStarsNextRise(formatDurationMinutes(nextRiseMin))
+                      : routeFlow.radarStarsMoonDown
+                  : moonIsUp
+                    ? v21.radarMoonLightLeft(formatDurationMinutes(moonlightRemainingMinutes!))
+                    : v21.radarNoMoonNow}
+              </span>
+              <span style={{ color: goldCol, fontWeight: 700 }}>
+                {nightActivityId === 'mushing_snow' && snowCoverEnabled
+                  ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true)}% ❄`
+                  : `${currentIlluminationPercent}%`}
+              </span>
+            </div>
+          );
+        })()}
+
+        {/* Aviso si el GPS lleva ≥ 90 s sin actualizarse (ahorro de batería / pérdida de señal) */}
+        {latestGps && clockNowMs - latestGps.tsUtcMs >= 90_000 && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '7px',
+              padding: '6px 10px',
+              borderRadius: '10px',
+              background: isRed ? 'rgba(224,72,62,0.16)' : 'rgba(245,158,11,0.16)',
+              border: isRed ? '1px solid rgba(224,72,62,0.52)' : '1px solid rgba(245,158,11,0.48)',
+              color: isRed ? '#fca5a5' : '#fde68a',
+              fontSize: '11.5px',
+              fontWeight: 700,
+            }}
+          >
+            <AlertTriangle size={14} />
+            <span>{routeFlow.radarStaleGps(Math.max(1, Math.round((clockNowMs - latestGps.tsUtcMs) / 60_000)))}</span>
+          </div>
+        )}
 
         {/* Píldora específica del perfil activo: Trineos / Nieve (térmica canina) o Estrellas y Aurora (Kp/OVATION) */}
         {nightActivityId === 'mushing_snow' && (() => {
-          const evNow = activeForecast?.evaluations[0];
+          const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
           if (!evNow) return null;
           const adv = evaluateCanineThermalAdvisory({
             tempC: evNow.weather.temperatureC,
@@ -771,7 +848,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         })()}
 
         {nightActivityId === 'stars_aurora' && (() => {
-          const evNow = activeForecast?.evaluations[0];
+          const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
           const score = computeDarkSkyAuroraScore({
             moonIlluminationPct: currentIlluminationPercent,
             moonAltitudeDeg: evNow?.moon.position.altitudeDeg ?? -10,
@@ -1036,12 +1113,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       toggleGpxTrackDirection(true);
                     }}
                     style={{
-                      padding: '3px 8px',
+                      padding: '6px 11px',
                       borderRadius: '9999px',
                       border: 'none',
                       background: goldCol,
                       color: isRed ? '#0b0102' : '#081229',
-                      fontSize: '10px',
+                      fontSize: '11.5px',
                       fontWeight: 800,
                       cursor: 'pointer',
                     }}
@@ -1055,12 +1132,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       dismissReverseSuggestion();
                     }}
                     style={{
-                      padding: '3px 7px',
+                      padding: '6px 10px',
                       borderRadius: '9999px',
                       border: isRed ? '1px solid rgba(224,72,62,0.4)' : '1px solid rgba(255,255,255,0.2)',
                       background: 'transparent',
                       color: 'inherit',
-                      fontSize: '10px',
+                      fontSize: '11.5px',
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -1068,6 +1145,39 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     {routeFlow.reverseSuggestIgnoreBtn}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Aviso de giro brusco próximo (≥ 70° entre 20 y 75 m adelante) */}
+            {gpxEvaluation?.upcomingTurn && (
+              <div
+                className="mw-tabular"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  alignSelf: 'flex-start',
+                  padding: '4px 9px',
+                  borderRadius: '9999px',
+                  background: isRed ? 'rgba(224,72,62,0.16)' : 'rgba(56,189,248,0.15)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.45)' : '1px solid rgba(56,189,248,0.4)',
+                  color: isRed ? '#fca5a5' : '#bae6fd',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                }}
+              >
+                <span>{gpxEvaluation.upcomingTurn.direction === 'left' ? '↰' : '↱'}</span>
+                <span>
+                  {gpxEvaluation.upcomingTurn.direction === 'left'
+                    ? routeFlow.radarSharpTurnLeft(
+                        gpxEvaluation.upcomingTurn.angleDeg,
+                        gpxEvaluation.upcomingTurn.distanceM,
+                      )
+                    : routeFlow.radarSharpTurnRight(
+                        gpxEvaluation.upcomingTurn.angleDeg,
+                        gpxEvaluation.upcomingTurn.distanceM,
+                      )}
+                </span>
               </div>
             )}
 
@@ -1205,12 +1315,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                         setRadarViewMode(m);
                       }}
                       style={{
-                        padding: '3px 10px',
+                        padding: '6px 13px',
                         borderRadius: '9999px',
                         border: 'none',
                         background: selected ? (isRed ? 'rgba(224,72,62,0.28)' : 'rgba(247,210,106,0.22)') : 'transparent',
                         color: selected ? goldCol : isRed ? '#a84740' : '#94a3b8',
-                        fontSize: '10.5px',
+                        fontSize: '12px',
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
@@ -1234,7 +1344,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                           setRadar2DZoom(z);
                         }}
                         style={{
-                          padding: '3px 8px',
+                          padding: '6px 10px',
                           borderRadius: '9999px',
                           border: selected
                             ? `1px solid ${goldCol}`
@@ -1243,7 +1353,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                               : '1px solid rgba(255,255,255,0.14)',
                           background: selected ? (isRed ? 'rgba(224,72,62,0.2)' : 'rgba(56,189,248,0.18)') : 'transparent',
                           color: selected ? goldCol : isRed ? '#a84740' : '#cbd5e1',
-                          fontSize: '10px',
+                          fontSize: '11.5px',
                           fontWeight: 700,
                           cursor: 'pointer',
                         }}
@@ -1610,6 +1720,16 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     style={{ fontSize: '12.5px', fontWeight: 800, color: goldCol, marginTop: '3px' }}
                   >
                     ~{primaryAlert.distanceM} m (±{primaryAlert.gpsAccuracyM} m)
+                    {(() => {
+                      const spd = latestGps?.speedMs ?? 0;
+                      const showEta =
+                        (nightActivityId === 'mushing_snow' || spd >= 2.2) &&
+                        spd >= 1.2 &&
+                        primaryAlert.distanceM <= 250;
+                      if (!showEta) return null;
+                      const sec = Math.max(1, Math.round(primaryAlert.distanceM / spd));
+                      return ` · ~${sec} s`;
+                    })()}
                   </div>
                   <div
                     style={{

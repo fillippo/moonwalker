@@ -62,6 +62,12 @@ export interface ActiveGpxTrack {
   readonly anchorProgressM?: number | null;
 }
 
+export interface UpcomingTurnInfo {
+  readonly direction: 'left' | 'right';
+  readonly angleDeg: number;
+  readonly distanceM: number;
+}
+
 export interface GpxTrackEvaluation {
   readonly nearestIdx: number;
   readonly targetIdx: number;
@@ -72,6 +78,7 @@ export interface GpxTrackEvaluation {
   readonly routePhase: GpxRoutePhase;
   readonly hasJoinedTrack: boolean;
   readonly bearingToGuideDeg: number;
+  readonly upcomingTurn: UpcomingTurnInfo | null;
   readonly progressPercent: number;
   readonly walkedTrackKm: number;
   readonly remainingKm: number;
@@ -335,6 +342,28 @@ export function evaluateGpxTrackProgress(
   }
   const bearingToGuideDeg = Math.round(bearingDegrees(lat, lon, targetLat, targetLon));
 
+  // Giro brusco próximo (>= 70° entre 20 y 75 m adelante) para avisar en bifurcaciones nocturnas
+  let upcomingTurn: UpcomingTurnInfo | null = null;
+  if (!offTrack && !returningHome && progressM + 75 < totalM) {
+    const pBack = interpolatePointAtProgress(pts, cumM, Math.max(0, progressM));
+    for (let lookM = 20; lookM <= 75; lookM += 10) {
+      const pPivot = interpolatePointAtProgress(pts, cumM, Math.min(totalM, progressM + lookM));
+      const pAfter = interpolatePointAtProgress(pts, cumM, Math.min(totalM, progressM + lookM + 25));
+      const hIn = bearingDegrees(pBack.lat, pBack.lon, pPivot.lat, pPivot.lon);
+      const hOut = bearingDegrees(pPivot.lat, pPivot.lon, pAfter.lat, pAfter.lon);
+      let delta = ((hOut - hIn + 540) % 360) - 180;
+      const absDelta = Math.abs(delta);
+      if (absDelta >= 70 && absDelta <= 165) {
+        upcomingTurn = {
+          direction: delta < 0 ? 'left' : 'right',
+          angleDeg: Math.round(absDelta),
+          distanceM: lookM,
+        };
+        break;
+      }
+    }
+  }
+
   // «Inicio a X — abrir en Maps» solo tiene sentido antes de incorporarse al track
   const farFromStart = !nextHasJoinedTrack && distanceToStartM > FAR_FROM_START_THRESHOLD_M;
 
@@ -415,6 +444,7 @@ export function evaluateGpxTrackProgress(
     routePhase,
     hasJoinedTrack: nextHasJoinedTrack,
     bearingToGuideDeg,
+    upcomingTurn,
     progressPercent,
     walkedTrackKm,
     remainingKm,

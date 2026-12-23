@@ -332,6 +332,29 @@ describe('gpxTrackFollower', () => {
     expect(center.lon).toBeCloseTo(2.3, 3);
   });
 
+  it('detecta giros bruscos próximos (>= 70°) en los siguientes 20–75 m', () => {
+    const cornerTrack = [
+      { lat: 41.8000, lon: 2.3000, ele: 500 },
+      { lat: 41.8004, lon: 2.3000, ele: 505 }, // ~44 m al norte
+      { lat: 41.8004, lon: 2.3008, ele: 508 }, // giro cerrado 90° a la derecha
+    ];
+    const res = evaluateGpxTrackProgress(
+      {
+        id: 'turn1',
+        name: 'Esquina',
+        points: cornerTrack,
+        totalDistanceKm: 0.11,
+        elevationGainM: 8,
+        reversed: false,
+      },
+      41.80005,
+      2.3000,
+    );
+    expect(res!.upcomingTurn).not.toBeNull();
+    expect(res!.upcomingTurn!.direction).toBe('right');
+    expect(res!.upcomingTurn!.angleDeg).toBeGreaterThanOrEqual(70);
+  });
+
   it('genera URL de direcciones nativa según plataforma (Apple Maps en iOS, Google Maps en Android)', () => {
     expect(buildExternalDirectionsUrl(41.8, 2.3, 'ios')).toContain('maps.apple.com');
     expect(buildExternalDirectionsUrl(41.8, 2.3, 'android')).toContain('google.com/maps/dir');

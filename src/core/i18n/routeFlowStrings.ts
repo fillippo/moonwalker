@@ -58,6 +58,12 @@ export interface RouteFlowStrings {
   readonly radarWaitingGpsPreview: string;
   readonly radar2DLegendHazard: string;
   readonly radar2DLegendForest: string;
+  readonly radarSharpTurnLeft: (angleDeg: number, distM: number) => string;
+  readonly radarSharpTurnRight: (angleDeg: number, distM: number) => string;
+  readonly radarStaleGps: (minutes: number) => string;
+  readonly radarStarsMoonUp: string;
+  readonly radarStarsMoonDown: string;
+  readonly radarStarsNextRise: (dur: string) => string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -119,6 +125,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Vista previa de ruta · esperando GPS',
     radar2DLegendHazard: 'Peligro',
     radar2DLegendForest: 'Bosque',
+    radarSharpTurnLeft: (a, m) => `Giro izq. ${a}° en ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Giro der. ${a}° en ~${m} m`,
+    radarStaleGps: (min) => `GPS sin actualizar desde hace ${min} min`,
+    radarStarsMoonUp: 'Luna sobre el horizonte (más luz)',
+    radarStarsMoonDown: 'Cielo oscuro sin Luna',
+    radarStarsNextRise: (d) => `Sin Luna durante ${d}`,
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -178,6 +190,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Vista prèvia de ruta · esperant GPS',
     radar2DLegendHazard: 'Perill',
     radar2DLegendForest: 'Bosc',
+    radarSharpTurnLeft: (a, m) => `Gir esq. ${a}° en ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Gir dre. ${a}° en ~${m} m`,
+    radarStaleGps: (min) => `GPS sense actualitzar fa ${min} min`,
+    radarStarsMoonUp: 'Lluna sobre l’horitzó (més llum)',
+    radarStarsMoonDown: 'Cel fosc sense Lluna',
+    radarStarsNextRise: (d) => `Sense Lluna durant ${d}`,
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -237,6 +255,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Route preview · waiting for GPS',
     radar2DLegendHazard: 'Hazard',
     radar2DLegendForest: 'Forest',
+    radarSharpTurnLeft: (a, m) => `Left turn ${a}° in ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Right turn ${a}° in ~${m} m`,
+    radarStaleGps: (min) => `GPS paused for ${min} min`,
+    radarStarsMoonUp: 'Moon above horizon (brighter sky)',
+    radarStarsMoonDown: 'Dark sky — no Moon',
+    radarStarsNextRise: (d) => `Moon-free for ${d}`,
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -296,6 +320,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Aperçu du tracé · attente GPS',
     radar2DLegendHazard: 'Danger',
     radar2DLegendForest: 'Forêt',
+    radarSharpTurnLeft: (a, m) => `Virage g. ${a}° à ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Virage d. ${a}° à ~${m} m`,
+    radarStaleGps: (min) => `GPS figé depuis ${min} min`,
+    radarStarsMoonUp: 'Lune levée (ciel plus clair)',
+    radarStarsMoonDown: 'Ciel sombre sans Lune',
+    radarStarsNextRise: (d) => `Sans Lune pendant ${d}`,
   },
   de: {
     scheduleBtn: 'Planen',
@@ -355,6 +385,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Routenvorschau · warte auf GPS',
     radar2DLegendHazard: 'Gefahr',
     radar2DLegendForest: 'Wald',
+    radarSharpTurnLeft: (a, m) => `Linksabbiegung ${a}° in ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Rechtsabbiegung ${a}° in ~${m} m`,
+    radarStaleGps: (min) => `GPS seit ${min} Min. unverändert`,
+    radarStarsMoonUp: 'Mond über Horizont (heller)',
+    radarStarsMoonDown: 'Dunkler Himmel ohne Mond',
+    radarStarsNextRise: (d) => `Mondfrei für ${d}`,
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -414,6 +450,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'Ruteforhåndsvisning · venter på GPS',
     radar2DLegendHazard: 'Fare',
     radar2DLegendForest: 'Skog',
+    radarSharpTurnLeft: (a, m) => `Venstresving ${a}° om ~${m} m`,
+    radarSharpTurnRight: (a, m) => `Høyresving ${a}° om ~${m} m`,
+    radarStaleGps: (min) => `GPS ikke oppdatert på ${min} min`,
+    radarStarsMoonUp: 'Månen er oppe (lysere himmel)',
+    radarStarsMoonDown: 'Mørk himmel uten måne',
+    radarStarsNextRise: (d) => `Månefri i ${d}`,
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -473,6 +515,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: '路线预览 · 等待 GPS',
     radar2DLegendHazard: '危险',
     radar2DLegendForest: '森林',
+    radarSharpTurnLeft: (a, m) => `前方 ~${m} 米左转 ${a}°`,
+    radarSharpTurnRight: (a, m) => `前方 ~${m} 米右转 ${a}°`,
+    radarStaleGps: (min) => `GPS 已 ${min} 分钟未更新`,
+    radarStarsMoonUp: '月亮在地平线上（较亮）',
+    radarStarsMoonDown: '无月暗夜天空',
+    radarStarsNextRise: (d) => `无月时段剩余 ${d}`,
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -532,6 +580,12 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarWaitingGpsPreview: 'ルートプレビュー · GPS待機中',
     radar2DLegendHazard: '危険',
     radar2DLegendForest: '森林',
+    radarSharpTurnLeft: (a, m) => `約 ${m} m 先を左折 ${a}°`,
+    radarSharpTurnRight: (a, m) => `約 ${m} m 先を右折 ${a}°`,
+    radarStaleGps: (min) => `GPS が ${min} 分間更新されていません`,
+    radarStarsMoonUp: '月が出ています（明るい空）',
+    radarStarsMoonDown: '月なしの暗い空',
+    radarStarsNextRise: (d) => `月なし残り ${d}`,
   },
 };
 

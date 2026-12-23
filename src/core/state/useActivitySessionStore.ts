@@ -17,8 +17,61 @@ import {
 export type ActivityRunMode = 'full' | 'companion';
 
 const ACTIVITY_STORAGE_KEY = 'moonwalker_active_session_v1';
+const HAZARD_BUBBLE_STORAGE_KEY = 'moonwalker_hazard_bubble_v1';
 const MIN_BREADCRUMB_STEP_M = 16;
 const MAX_BREADCRUMBS = 1500;
+const MAX_PERSISTED_HAZARDS = 140;
+
+interface PersistedHazardBubble {
+  hazards: readonly HazardFeature[];
+  canopyPoints: readonly CanopySamplePoint[];
+  center: readonly [number, number] | null;
+  offline: boolean;
+}
+
+function loadPersistedHazardBubble(): PersistedHazardBubble {
+  const empty: PersistedHazardBubble = {
+    hazards: [],
+    canopyPoints: [],
+    center: null,
+    offline: false,
+  };
+  if (typeof window === 'undefined') return empty;
+  try {
+    const raw = window.localStorage.getItem(HAZARD_BUBBLE_STORAGE_KEY);
+    if (!raw) return empty;
+    const p = JSON.parse(raw) as Partial<PersistedHazardBubble>;
+    return {
+      hazards: Array.isArray(p.hazards) ? p.hazards.slice(0, MAX_PERSISTED_HAZARDS) : [],
+      canopyPoints: Array.isArray(p.canopyPoints) ? p.canopyPoints.slice(0, 40) : [],
+      center: Array.isArray(p.center) && p.center.length === 2 ? [p.center[0], p.center[1]] : null,
+      offline: Boolean(p.offline),
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function savePersistedHazardBubble(bubble: PersistedHazardBubble | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!bubble) {
+      window.localStorage.removeItem(HAZARD_BUBBLE_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        HAZARD_BUBBLE_STORAGE_KEY,
+        JSON.stringify({
+          hazards: bubble.hazards.slice(0, MAX_PERSISTED_HAZARDS),
+          canopyPoints: bubble.canopyPoints.slice(0, 40),
+          center: bubble.center,
+          offline: bubble.offline,
+        }),
+      );
+    }
+  } catch {
+    // ignore quota errors
+  }
+}
 
 interface PersistedActivitySlice {
   active: boolean;
@@ -123,6 +176,14 @@ export interface ActivitySessionState extends PersistedActivitySlice {
 }
 
 const initialPersisted = loadPersistedActivity();
+const initialBubble = initialPersisted.active
+  ? loadPersistedHazardBubble()
+  : {
+      hazards: [] as readonly HazardFeature[],
+      canopyPoints: [] as readonly CanopySamplePoint[],
+      center: null as readonly [number, number] | null,
+      offline: false,
+    };
 
 export const useActivitySessionStore = create<ActivitySessionState>((set, get) => {
   const persist = () => {
@@ -144,10 +205,10 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     returnFloorIdx: null,
     startNoticeKind: null,
     latestGps: null,
-    hazards: [],
-    canopyPoints: [],
-    hazardsBubbleCenter: null,
-    hazardsOffline: false,
+    hazards: initialBubble.hazards,
+    canopyPoints: initialBubble.canopyPoints,
+    hazardsBubbleCenter: initialBubble.center,
+    hazardsOffline: initialBubble.offline,
     evaluation: null,
     gpxEvaluation: null,
     mutedUntilByKind: {},
@@ -178,6 +239,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         lastNotifiedAlertKey: null,
         lastNotifiedAtUtcMs: 0,
       });
+      savePersistedHazardBubble(null);
       persist();
     },
 
@@ -203,6 +265,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         lastNotifiedAlertKey: null,
         lastNotifiedAtUtcMs: 0,
       });
+      savePersistedHazardBubble(null);
       persist();
     },
 
@@ -415,6 +478,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         hazardsBubbleCenter: center,
         hazardsOffline: offline,
       });
+      savePersistedHazardBubble({ hazards, canopyPoints, center, offline });
     },
 
     setEvaluation: (ev) => set({ evaluation: ev }),
