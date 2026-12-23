@@ -1497,12 +1497,130 @@ async function handleHazardsLookup(
   }
 }
 
+const AURORA_CACHE_SECONDS = 900; // 15 min
+
+async function handleAuroraLookup(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const rawLat = Number(url.searchParams.get('lat'));
+  const rawLon = Number(url.searchParams.get('lon'));
+  if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon) || rawLat < -90 || rawLat > 90 || rawLon < -180 || rawLon > 180) {
+    return jsonError(400, 'Invalid lat/lon coordinates');
+  }
+
+  const cellLat = Math.round(rawLat);
+  const cellLon = ((Math.round(rawLon) % 360) + 360) % 360;
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/aurora?lat=${cellLat}&lon=${cellLon}`,
+    { method: 'GET' },
+  );
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  let kpIndex: number | null = null;
+  let auroraProbPct: number | null = null;
+  let obsTime: string | null = null;
+
+  try {
+    const [kpRes, ovRes] = await Promise.all([
+      fetch('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json', {
+        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
+      }).catch(() => null),
+      fetch('https://services.swpc.noaa.gov/json/ovation_aurora_latest.json', {
+        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
+      }).catch(() => null),
+    ]);
+
+    if (kpRes && kpRes.ok) {
+      const kpData = (await kpRes.json()) as unknown;
+      if (Array.isArray(kpData) && kpData.length > 0) {
+        const last = kpData[kpData.length - 1] as Record<string, unknown> | unknown[];
+        // Soporta formato objeto post-SCN 26-21 y array heredado
+        if (Array.isArray(last)) {
+          const val = Number(last[1]);
+          if (Number.isFinite(val)) kpIndex = Number(val.toFixed(1));
+        } else if (last && typeof last === 'object') {
+          const val = Number(last.kp_index ?? last.estimated_kp ?? last.Kp);
+          if (Number.isFinite(val)) kpIndex = Number(val.toFixed(1));
+          if (typeof last.time_tag === 'string') obsTime = last.time_tag;
+        }
+      }
+    }
+
+    if (ovRes && ovRes.ok) {
+      const ovData = (await ovRes.json()) as {
+        'Observation Time'?: string;
+        coordinates?: [number, number, number][];
+      };
+      if (!obsTime && typeof ovData['Observation Time'] === 'string') {
+        obsTime = ovData['Observation Time'];
+      }
+      if (Array.isArray(ovData.coordinates)) {
+        let bestDist = Infinity;
+        let bestProb: number | null = null;
+        for (const row of ovData.coordinates) {
+          if (!Array.isArray(row) || row.length < 3) continue;
+          const rLon = ((row[0] % 360) + 360) % 360;
+          const rLat = row[1];
+          const dLon = Math.min(Math.abs(rLon - cellLon), 360 - Math.abs(rLon - cellLon));
+          const dLat = Math.abs(rLat - cellLat);
+          const d = dLat + dLon;
+          if (d < bestDist) {
+            bestDist = d;
+            bestProb = Number(row[2]);
+            if (d === 0) break;
+          }
+        }
+        if (bestProb !== null && Number.isFinite(bestProb)) {
+          auroraProbPct = Math.max(0, Math.min(100, Math.round(bestProb)));
+        }
+      }
+    }
+  } catch {
+    // Respuesta offline-safe sin lanzar 500
+  }
+
+  const out = new Response(
+    JSON.stringify({
+      kpIndex,
+      auroraProbPct,
+      obsTime,
+      source: kpIndex !== null || auroraProbPct !== null ? 'noaa_swpc' : 'unavailable',
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${AURORA_CACHE_SECONDS}`,
+        ...CORS_HEADERS,
+      },
+    },
+  );
+  if (kpIndex !== null || auroraProbPct !== null) {
+    ctx.waitUntil(cache.put(cacheKey, out.clone()));
+  }
+  return out;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/weather') {
       return handleWeatherProxy(request, url, ctx);
+    }
+    if (url.pathname === '/api/aurora') {
+      return handleAuroraLookup(request, url, ctx);
     }
     if (url.pathname === '/api/horizon') {
       return handleHorizonProxy(request, url, ctx);

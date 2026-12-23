@@ -140,7 +140,7 @@
           <strong>condiciones reales observadas</strong> de los <strong>avisos preventivos para otros escenarios</strong>.
         </p>
         <div class="meta-bar">
-          <span class="pill">Versión 1.0</span>
+          <span class="pill">Versión 1.1 (retrocompatible 1.0)</span>
           <span class="pill">GPX 1.1 compatible</span>
           <span class="pill">CC BY 4.0 (esquema)</span>
           <span class="pill">Copyright © 2026 MoonWalker</span>
@@ -280,6 +280,10 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
               <tr><td><code>mw:optimalPotential</code></td><td><code>poor | decent | great | exceptional</code></td><td>Cuánto mejoraría la ruta en una noche despejada con luna llena.</td></tr>
               <tr><td><code>mw:recommendedMinGroundLightPct</code></td><td><code>0..100</code></td><td>Luz lunar en suelo mínima sugerida para disfrutarla con comodidad.</td></tr>
               <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Consejo práctico para futuros caminantes.</td></tr>
+              <tr><td><code>mw:activity</code> *(v1.1)*</td><td><code>hiking | mushing_snow | stars_aurora</code></td><td>En <code>&lt;mw:meta&gt;</code>: perfil funcional activo durante la salida.</td></tr>
+              <tr><td><code>mw:snowCover</code> *(v1.1)*</td><td><code>true</code></td><td>En <code>&lt;mw:observed&gt;</code>: indica terreno nevado confirmado manualmente.</td></tr>
+              <tr><td><code>mw:apparentWindChillC</code> *(v1.1)*</td><td>decimal (°C)</td><td>En <code>&lt;mw:observed&gt;</code>: sensación térmica con viento aparente por velocidad.</td></tr>
+              <tr><td><code>mw:kpIndex</code> *(v1.1)*</td><td><code>0.0..9.0</code></td><td>En <code>&lt;mw:observed&gt;</code>: índice geomagnético Kp (NOAA SWPC) registrado.</td></tr>
             </tbody>
           </table>
         </div>

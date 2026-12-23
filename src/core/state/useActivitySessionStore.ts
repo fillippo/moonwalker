@@ -279,8 +279,9 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
             typeof fix.ele === 'number' && Number.isFinite(fix.ele)
               ? Number(fix.ele.toFixed(1))
               : undefined;
-          nextBreadcrumbs = [
-            ...s.breadcrumbs.slice(-(MAX_BREADCRUMBS - 1)),
+          // Decimación progresiva: preserva SIEMPRE el punto 0 (inicio) y la cola reciente en rutas largas (> 24 km)
+          const appended = [
+            ...s.breadcrumbs,
             {
               lat: fix.lat,
               lon: fix.lon,
@@ -288,6 +289,15 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
               ...(eleVal !== undefined ? { ele: eleVal } : {}),
             },
           ];
+          if (appended.length > MAX_BREADCRUMBS) {
+            const keepRecent = 300;
+            const older = appended.slice(0, appended.length - keepRecent);
+            const recent = appended.slice(appended.length - keepRecent);
+            const decimatedOlder = older.filter((_pt, idx) => idx === 0 || idx % 2 === 0);
+            nextBreadcrumbs = [...decimatedOlder, ...recent];
+          } else {
+            nextBreadcrumbs = appended;
+          }
         }
       }
 

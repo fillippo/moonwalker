@@ -20,10 +20,17 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { reverseGeocodeLocation } from '@/core/network';
+import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
+import {
+  computeDarkSkyAuroraScore,
+  computeSnowAdjustedLightPct,
+  evaluateCanineThermalAdvisory,
+} from '@/core/utils/nightActivityProfiles';
 import { getMoonIlluminationInfo, getMoonPosition } from '@/core/utils/astronomyEngine';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import { buildExternalDirectionsUrl } from '@/core/utils/gpxTrackFollower';
@@ -141,6 +148,10 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const v21 = getV21Strings(lang);
   const routeFlow = getRouteFlowStrings(lang);
   const np = getNightProfileStrings(lang);
+  const ap = getActivityProfilesStrings(lang);
+  const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
+  const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
+  const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -312,21 +323,40 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         nameResolution: gpxNameEdited ? 'custom_user' : gpxNameResolution,
         recordedStartUtc: new Date(startPt.tsUtcMs).toISOString(),
         recordedEndUtc: new Date(endPt.tsUtcMs).toISOString(),
+        activity: nightActivityId,
       },
       observed: {
         moonPhase: mapPhaseToMw(illum.phaseName),
         moonIlluminationPct: Math.round(illum.illuminationPercent),
-        groundLightPct: avgGroundPct,
+        groundLightPct:
+          avgGroundPct !== undefined
+            ? computeSnowAdjustedLightPct(avgGroundPct, nightActivityId === 'mushing_snow' && snowCoverEnabled)
+            : undefined,
         avgMoonAltDeg: Number(pos.altitudeDeg.toFixed(1)),
         moonScore: avgScore,
         cloudsPct: avgClouds,
         tempC: avgTemp,
         feelsLikeC: avgFeels,
+        apparentWindChillC:
+          avgTemp !== undefined && avgWindKmh !== undefined && nightActivityId === 'mushing_snow'
+            ? evaluateCanineThermalAdvisory({
+                tempC: avgTemp,
+                humidityPct: avgHumidity,
+                ambientWindMs: avgWindKmh / 3.6,
+                gpsSpeedMs: latestGps?.speedMs,
+                snowCover: snowCoverEnabled,
+              }).apparentChillC
+            : undefined,
         windKmh: avgWindKmh,
         humidityPct: avgHumidity,
         visibilityM: avgVisM,
         precipMm24h: avgClouds !== undefined ? precip24h : undefined,
         fogLevel,
+        snowCover: nightActivityId === 'mushing_snow' && snowCoverEnabled ? true : undefined,
+        kpIndex:
+          nightActivityId === 'stars_aurora' && auroraSnap?.kpIndex !== null && auroraSnap?.kpIndex !== undefined
+            ? auroraSnap.kpIndex
+            : undefined,
         headlampUsage: obsHeadlamp,
         surface: obsSurface.length > 0 ? obsSurface : undefined,
         rating: obsRating,
@@ -390,6 +420,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const secondaryAlerts = evaluation?.secondaryAlerts ?? [];
   const canopyInfo = evaluation?.canopyInfo ?? null;
   const returnGuidance = evaluation?.returnGuidance ?? null;
+
+  // Consultar índice Kp / OVATION (NOAA SWPC vía Worker) solo cuando se usa Estrellas y Aurora
+  useEffect(() => {
+    if (!radarOpen || nightActivityId !== 'stars_aurora' || !latestGps) return;
+    let cancelled = false;
+    void fetchAuroraSnapshot(latestGps.lat, latestGps.lon).then((snap) => {
+      if (!cancelled) setAuroraSnap(snap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [radarOpen, nightActivityId, latestGps?.lat ? Math.round(latestGps.lat) : null, latestGps?.lon ? Math.round(latestGps.lon) : null]);
 
   // Reiniciar estado de confirmación al abrir/cerrar
   useEffect(() => {
@@ -663,9 +705,90 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               : v21.radarNoMoonNow}
           </span>
           <span style={{ color: goldCol, fontWeight: 700 }}>
-            {currentIlluminationPercent}%
+            {nightActivityId === 'mushing_snow' && snowCoverEnabled
+              ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true)}% ❄`
+              : `${currentIlluminationPercent}%`}
           </span>
         </div>
+
+        {/* Píldora específica del perfil activo: Trineos / Nieve (térmica canina) o Estrellas y Aurora (Kp/OVATION) */}
+        {nightActivityId === 'mushing_snow' && (() => {
+          const evNow = activeForecast?.evaluations[0];
+          if (!evNow) return null;
+          const adv = evaluateCanineThermalAdvisory({
+            tempC: evNow.weather.temperatureC,
+            humidityPct: evNow.weather.relativeHumidityPercent,
+            ambientWindMs: evNow.weather.windSpeedMs,
+            gpsSpeedMs: latestGps?.speedMs,
+            snowCover: snowCoverEnabled,
+          });
+          const msg =
+            adv.kind === 'heat_ifss' || adv.kind === 'heat_f_hum'
+              ? adv.level === 'danger'
+                ? ap.canineHeatDanger(adv.heatIndexFPlusH)
+                : ap.canineHeatCaution(adv.heatIndexFPlusH)
+              : adv.kind === 'cold_extreme'
+                ? ap.canineColdDanger(adv.apparentChillC)
+                : adv.kind === 'cold_ifss'
+                  ? ap.canineColdCaution(adv.apparentChillC)
+                  : adv.kind === 'overflow_risk'
+                    ? ap.canineOverflowCaution
+                    : ap.canineOkLabel(adv.apparentChillC);
+          return (
+            <div
+              style={{
+                padding: '6px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                lineHeight: 1.32,
+                border: isRed
+                  ? '1px solid rgba(224,72,62,0.34)'
+                  : adv.level === 'danger'
+                    ? '1px solid rgba(248,113,113,0.5)'
+                    : '1px solid rgba(125,211,252,0.3)',
+                background: isRed
+                  ? '#120204'
+                  : adv.level === 'danger'
+                    ? 'rgba(239,68,68,0.12)'
+                    : 'rgba(56,189,248,0.08)',
+                color: isRed ? '#e0645b' : adv.level === 'danger' ? '#fecaca' : '#bae6fd',
+              }}
+            >
+              <div style={{ fontWeight: 700 }}>🐾 {msg}</div>
+              <div style={{ opacity: 0.78, fontSize: '9.5px', marginTop: '2px' }}>{ap.canineVetDisclaimer}</div>
+            </div>
+          );
+        })()}
+
+        {nightActivityId === 'stars_aurora' && (() => {
+          const evNow = activeForecast?.evaluations[0];
+          const score = computeDarkSkyAuroraScore({
+            moonIlluminationPct: currentIlluminationPercent,
+            moonAltitudeDeg: evNow?.moon.position.altitudeDeg ?? -10,
+            sunAltitudeDeg: evNow?.moon.sunAltitudeDeg ?? -20,
+            cloudsPct: evNow?.weather.cloudsPercent ?? 20,
+            kpIndex: auroraSnap?.kpIndex,
+            auroraProbPct: auroraSnap?.auroraProbPct,
+          });
+          return (
+            <div
+              style={{
+                padding: '6px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(74,222,128,0.35)',
+                background: isRed ? '#120204' : 'rgba(34,197,94,0.1)',
+                color: isRed ? '#e0645b' : '#86efac',
+              }}
+            >
+              ✨{' '}
+              {auroraSnap?.source === 'noaa_swpc'
+                ? ap.auroraPillLabel(score, auroraSnap.kpIndex, auroraSnap.auroraProbPct)
+                : ap.auroraOfflineLabel(score)}
+            </div>
+          );
+        })()}
 
         {/* Recordatorio contextual al iniciar (prueba diurna >2h o cautela nocturna) */}
         {startNoticeKind && (

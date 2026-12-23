@@ -228,7 +228,7 @@ El nombre generado es **siempre editable** por el usuario antes de guardar o com
 
 ## 8. Versionado y evolución
 
-- **Cambios compatibles (aditivos):** añadir nuevas etiquetas opcionales o nuevos valores documentados dentro de `mw:night-v1` incrementa la versión menor del atributo `version="1.x"` sin cambiar el namespace. Los lectores deben **ignorar** etiquetas desconocidas sin fallar.
+- **Cambios compatibles (aditivos en `1.1`):** se añaden los campos opcionales `mw:activity` (en `<mw:meta>`: `hiking | mushing_snow | stars_aurora`), `mw:snowCover` (`true`), `mw:apparentWindChillC` (°C) y `mw:kpIndex` (`0.0..9.0`) en `<mw:observed>`. Los lectores `1.0` deben **ignorar** etiquetas desconocidas sin fallar.
 - **Cambios incompatibles:** solo se incrementará el namespace a `https://moonwalker.app/gpx/night-v2` si cambia el significado o tipo de un campo existente.
 - **Referencia de atribución recomendada para terceros:**
   > *«Compatible con MoonWalker Night Trail Profile (`mw:night-v1`, CC BY 4.0) — https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1»*

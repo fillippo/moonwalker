@@ -250,6 +250,8 @@ export function evaluateActivityRadar(params: {
   readonly forestAlertsEnabled: boolean;
   readonly mutedUntilByKind?: Readonly<Partial<Record<HazardCategory, number>>>;
   readonly nowUtcMs?: number;
+  /** Margen de reacción en segundos para escalar avisos según velocidad (mushing / esquí) */
+  readonly hazardReactionSeconds?: number;
 }): ActivityRadarEvaluation {
   const {
     gps,
@@ -258,6 +260,7 @@ export function evaluateActivityRadar(params: {
     gpxTrackCoords,
     breadcrumbs,
     returningHome,
+    hazardReactionSeconds = 0,
     returnFloorIdx = null,
     radarEnabled,
     forestAlertsEnabled,
@@ -368,7 +371,12 @@ export function evaluateActivityRadar(params: {
   const isMuted = (kind: HazardCategory) => (mutedUntilByKind[kind] ?? 0) > nowUtcMs;
 
   // 3) Peligros físicos cartografiados (Rojo: barranco/cortado, carretera, vía férrea, cauce/agua)
-  const physicalTriggerM = computeDynamicTriggerDistance(PHYSICAL_HAZARD_BASE_M, accuracyM);
+  const scaledPhysBase = computeDynamicHazardRadiusM(
+    PHYSICAL_HAZARD_BASE_M,
+    gps.speedMs,
+    hazardReactionSeconds,
+  );
+  const physicalTriggerM = computeDynamicTriggerDistance(scaledPhysBase, accuracyM);
   const bestByKind = new Map<HazardFeature['kind'], ActiveHazardHit>();
 
   for (const f of hazards) {
@@ -424,7 +432,12 @@ export function evaluateActivityRadar(params: {
     nearestForestDist !== null &&
     nearestForestBearing !== null
   ) {
-    const forestTriggerM = computeDynamicTriggerDistance(FOREST_ALERT_BASE_M, accuracyM);
+    const scaledForestBase = computeDynamicHazardRadiusM(
+      FOREST_ALERT_BASE_M,
+      gps.speedMs,
+      hazardReactionSeconds,
+    );
+    const forestTriggerM = computeDynamicTriggerDistance(scaledForestBase, accuracyM);
     if (nearestForestDist <= forestTriggerM) {
       const distM = Math.round(nearestForestDist);
       hits.push({
@@ -505,6 +518,33 @@ function buildLocalForestGrid(lat: number, lon: number): Array<readonly [number,
  * Pre-descarga en ~1 segundo la burbuja offline de 2,8 km (OSM barrancos/carreteras/vías/agua + bosque ESA 10m).
  * Si no hay cobertura, devuelve `offline: true` sin lanzar errores ni bloquear la actividad.
  */
+function uniformSampleCoords(
+  coords: readonly (readonly [number, number])[],
+  maxCount: number,
+): readonly (readonly [number, number])[] {
+  if (coords.length <= maxCount) return coords;
+  const out: (readonly [number, number])[] = [];
+  for (let i = 0; i < maxCount; i += 1) {
+    const idx = Math.round((i / (maxCount - 1)) * (coords.length - 1));
+    out.push(coords[Math.min(coords.length - 1, idx)]);
+  }
+  return out;
+}
+
+/**
+ * Escala la distancia de aviso según velocidad de desplazamiento para perfiles rápidos (mushing / esquí / fatbike).
+ */
+export function computeDynamicHazardRadiusM(
+  baseM: number,
+  speedMs: number | null | undefined,
+  reactionSeconds = 0,
+): number {
+  if (reactionSeconds <= 0 || typeof speedMs !== 'number' || !Number.isFinite(speedMs) || speedMs <= 0) {
+    return baseM;
+  }
+  return Math.max(baseM, Math.round(speedMs * reactionSeconds));
+}
+
 export async function fetchActivityHazardBubble(
   lat: number,
   lon: number,
@@ -517,7 +557,7 @@ export async function fetchActivityHazardBubble(
 }> {
   const forestCoords =
     gpxSampledCoords && gpxSampledCoords.length >= 3
-      ? gpxSampledCoords.slice(0, 15)
+      ? uniformSampleCoords(gpxSampledCoords, 15)
       : buildLocalForestGrid(lat, lon);
 
   const [hazardsRes, canopyRes] = await Promise.all([

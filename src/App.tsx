@@ -55,6 +55,7 @@ import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
 import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
+import { NIGHT_ACTIVITY_PROFILES } from '@/core/utils/nightActivityProfiles';
 import { getLocalDateKey, resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
   calculateOptimalWindow,
@@ -1229,6 +1230,8 @@ export const App: React.FC = () => {
       radarEnabled: settings.activitySupportRadarEnabled,
       forestAlertsEnabled: settings.activityForestAlertsEnabled,
       mutedUntilByKind: activityMutedUntilByKind,
+      hazardReactionSeconds:
+        NIGHT_ACTIVITY_PROFILES[settings.nightActivityId ?? 'hiking'].hazardReactionSeconds,
     });
     st.setEvaluation(ev);
     if (ev.returnGuidance) {

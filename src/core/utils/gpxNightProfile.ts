@@ -8,7 +8,7 @@ import type { AppLanguage } from '@/core/i18n/translations';
 import { haversineMeters, type ActivityBreadcrumb } from '@/core/utils/activityRadarEngine';
 
 export const MW_NIGHT_NAMESPACE = 'https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1';
-export const MW_NIGHT_VERSION = '1.0';
+export const MW_NIGHT_VERSION = '1.1';
 
 export type MwRouteShape = 'circular' | 'linear' | 'out_and_back';
 export type MwWeatherSource = 'live' | 'cached' | 'offline';
@@ -32,6 +32,8 @@ export interface MwNightMeta {
   readonly nameResolution?: MwNameResolution;
   readonly recordedStartUtc: string;
   readonly recordedEndUtc: string;
+  /** Perfil de actividad (aditivo en v1.1: hiking | mushing_snow | stars_aurora) */
+  readonly activity?: string;
 }
 
 export interface MwNightObserved {
@@ -44,11 +46,14 @@ export interface MwNightObserved {
   readonly cloudsPct?: number;
   readonly tempC?: number;
   readonly feelsLikeC?: number;
+  readonly apparentWindChillC?: number;
   readonly windKmh?: number;
   readonly humidityPct?: number;
   readonly visibilityM?: number;
   readonly precipMm24h?: number;
   readonly fogLevel?: MwFogLevel;
+  readonly snowCover?: boolean;
+  readonly kpIndex?: number;
   readonly headlampUsage?: MwHeadlampUsage;
   readonly surface?: readonly MwSurfaceTag[];
   readonly rating?: number;
@@ -243,6 +248,9 @@ export function serializeNightProfileXml(profile: MwNightProfile): string {
   }
   lines.push(`          <mw:recordedStartUtc>${escapeXml(profile.meta.recordedStartUtc)}</mw:recordedStartUtc>`);
   lines.push(`          <mw:recordedEndUtc>${escapeXml(profile.meta.recordedEndUtc)}</mw:recordedEndUtc>`);
+  if (profile.meta.activity) {
+    lines.push(`          <mw:activity>${escapeXml(profile.meta.activity)}</mw:activity>`);
+  }
   lines.push('        </mw:meta>');
 
   const obs = profile.observed;
@@ -272,6 +280,9 @@ export function serializeNightProfileXml(profile: MwNightProfile): string {
   if (typeof obs.feelsLikeC === 'number' && Number.isFinite(obs.feelsLikeC)) {
     lines.push(`          <mw:feelsLikeC>${obs.feelsLikeC.toFixed(1)}</mw:feelsLikeC>`);
   }
+  if (typeof obs.apparentWindChillC === 'number' && Number.isFinite(obs.apparentWindChillC)) {
+    lines.push(`          <mw:apparentWindChillC>${obs.apparentWindChillC.toFixed(1)}</mw:apparentWindChillC>`);
+  }
   if (typeof obs.windKmh === 'number' && Number.isFinite(obs.windKmh)) {
     lines.push(`          <mw:windKmh>${Math.max(0, obs.windKmh).toFixed(1)}</mw:windKmh>`);
   }
@@ -285,6 +296,10 @@ export function serializeNightProfileXml(profile: MwNightProfile): string {
     lines.push(`          <mw:precipMm24h>${Math.max(0, obs.precipMm24h).toFixed(1)}</mw:precipMm24h>`);
   }
   if (obs.fogLevel) lines.push(`          <mw:fogLevel>${escapeXml(obs.fogLevel)}</mw:fogLevel>`);
+  if (obs.snowCover === true) lines.push('          <mw:snowCover>true</mw:snowCover>');
+  if (typeof obs.kpIndex === 'number' && Number.isFinite(obs.kpIndex)) {
+    lines.push(`          <mw:kpIndex>${Math.max(0, Math.min(9, obs.kpIndex)).toFixed(1)}</mw:kpIndex>`);
+  }
   if (obs.headlampUsage) {
     lines.push(`          <mw:headlampUsage>${escapeXml(obs.headlampUsage)}</mw:headlampUsage>`);
   }
@@ -392,11 +407,14 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
     cloudsPct: readNum(obsBlock, 'cloudsPct'),
     tempC: readNum(obsBlock, 'tempC'),
     feelsLikeC: readNum(obsBlock, 'feelsLikeC'),
+    apparentWindChillC: readNum(obsBlock, 'apparentWindChillC'),
     windKmh: readNum(obsBlock, 'windKmh'),
     humidityPct: readNum(obsBlock, 'humidityPct'),
     visibilityM: readNum(obsBlock, 'visibilityM'),
     precipMm24h: readNum(obsBlock, 'precipMm24h'),
     fogLevel: readTag(obsBlock, 'fogLevel') as MwFogLevel | undefined,
+    snowCover: readTag(obsBlock, 'snowCover') === 'true' ? true : undefined,
+    kpIndex: readNum(obsBlock, 'kpIndex'),
     headlampUsage: readTag(obsBlock, 'headlampUsage') as MwHeadlampUsage | undefined,
     surface: readCsv(obsBlock, 'surface') as MwSurfaceTag[] | undefined,
     rating: readNum(obsBlock, 'rating'),
@@ -425,6 +443,7 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
       nameResolution,
       recordedStartUtc: readTag(metaBlock, 'recordedStartUtc') ?? '',
       recordedEndUtc: readTag(metaBlock, 'recordedEndUtc') ?? '',
+      activity: readTag(metaBlock, 'activity'),
     },
     observed,
     advisory,

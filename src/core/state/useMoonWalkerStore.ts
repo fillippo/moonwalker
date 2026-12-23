@@ -16,6 +16,7 @@ import {
 } from '@/core/native/moonWalkerNative';
 import type { GpxSlopeSummary, GpxTrackPoint } from '@/core/utils/gpxParser';
 import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
+import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
 import type { RouteTerrainAnalysis } from '@/core/utils/routeTerrainAnalyzer';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import {
@@ -142,6 +143,10 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly activityRadarDisclaimerAcceptedAtUtcMs?: number | null;
   /** Distancia máx. (m, solo ida) para limpiar idas y vueltas erróneas en .gpx (Pro). 0 = desactivado */
   readonly gpxBacktrackCleanupMeters?: number;
+  /** Perfil de actividad nocturna activo ('hiking' | 'mushing_snow' | 'stars_aurora') */
+  readonly nightActivityId?: NightActivityId;
+  /** Toggle manual de terreno nevado (multiplicador conservador de albedo, 0 €/mes) */
+  readonly snowCoverEnabled?: boolean;
 }
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
@@ -186,6 +191,8 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   activityPreferredMode: 'ask',
   activityRadarDisclaimerAcceptedAtUtcMs: null,
   gpxBacktrackCleanupMeters: 0,
+  nightActivityId: 'hiking',
+  snowCoverEnabled: false,
 };
 
 function getTodayIsoLocal(): string {

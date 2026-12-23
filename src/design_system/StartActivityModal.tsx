@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Compass, Footprints, Radio, X } from 'lucide-react';
+import { Compass, Footprints, Radio, Snowflake, Sparkles, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import type { ActivityRunMode } from '@/core/state/useActivitySessionStore';
+import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
 
 export interface StartActivityModalProps {
   readonly open: boolean;
@@ -14,6 +17,7 @@ export interface StartActivityModalProps {
 /**
  * Selector rápido de 1 toque al pulsar "Iniciar actividad" cuando el usuario tiene activados
  * los avisos de apoyo en Ajustes y `activityPreferredMode === 'ask'`.
+ * Incluye los 3 perfiles funcionales de actividad nocturna con descripción clara.
  */
 export const StartActivityModal: React.FC<StartActivityModalProps> = ({
   open,
@@ -22,10 +26,40 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
 }) => {
   const { lang } = useI18n();
   const v21 = getV21Strings(lang);
+  const ap = getActivityProfilesStrings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
+  const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
+  const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const [remember, setRemember] = useState(false);
 
   if (!open) return null;
+
+  const profileOptions: readonly {
+    id: NightActivityId;
+    title: string;
+    desc: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: 'hiking',
+      title: ap.hikingTitle,
+      desc: ap.hikingDesc,
+      icon: <Footprints size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+    {
+      id: 'mushing_snow',
+      title: ap.mushingTitle,
+      desc: ap.mushingDesc,
+      icon: <Snowflake size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+    {
+      id: 'stars_aurora',
+      title: ap.auroraTitle,
+      desc: ap.auroraDesc,
+      icon: <Sparkles size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+  ];
 
   return (
     <div
@@ -50,7 +84,9 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '400px',
+          maxWidth: '410px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
           borderRadius: '22px',
           padding: '16px',
           background: nightVision
@@ -60,7 +96,7 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
           boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '11px',
+          gap: '10px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
@@ -90,7 +126,75 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
           </button>
         </div>
 
-        <p style={{ margin: 0, fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.4 }}>
+        {/* Selector de perfil funcional de actividad nocturna con explicación clara */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-gold)', letterSpacing: '0.03em' }}>
+            {ap.profileSectionLabel}
+          </div>
+          {profileOptions.map((opt) => {
+            const active = nightActivityId === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateSettings({ nightActivityId: opt.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: '9px 11px',
+                  borderRadius: '12px',
+                  border: active ? '1.5px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                  background: active ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '9px',
+                  cursor: 'pointer',
+                }}
+              >
+                {opt.icon}
+                <div style={{ minWidth: 0 }}>
+                  <div
+                    className="mw-display"
+                    style={{
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      color: active ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                    }}
+                  >
+                    {opt.title}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', lineHeight: 1.32, marginTop: '1px' }}>
+                    {opt.desc}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+          {nightActivityId === 'mushing_snow' && (
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '11.5px',
+                color: 'var(--mw-text-secondary)',
+                padding: '3px 6px',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={snowCoverEnabled}
+                onChange={(e) => updateSettings({ snowCoverEnabled: e.target.checked })}
+                style={{ width: 14, height: 14, accentColor: 'var(--mw-gold)' }}
+              />
+              <span>{ap.snowCoverToggle}</span>
+            </label>
+          )}
+        </div>
+
+        <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: 'var(--mw-text-secondary)', lineHeight: 1.35 }}>
           {v21.startModalSubtitle}
         </p>
 
@@ -99,7 +203,7 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
           onClick={() => onSelect('full', remember)}
           style={{
             textAlign: 'left',
-            padding: '12px',
+            padding: '11px 12px',
             borderRadius: '14px',
             border: '1.5px solid var(--mw-border-hero)',
             background: 'var(--mw-gold-soft)',
@@ -110,12 +214,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          <Footprints size={18} color="var(--mw-gold)" style={{ marginTop: '2px', flexShrink: 0 }} />
+          <Footprints size={17} color="var(--mw-gold)" style={{ marginTop: '2px', flexShrink: 0 }} />
           <div>
-            <div className="mw-display" style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--mw-gold)' }}>
+            <div className="mw-display" style={{ fontSize: '13px', fontWeight: 800, color: 'var(--mw-gold)' }}>
               {v21.startFullTitle}
             </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '3px', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.32 }}>
               {v21.startFullDesc}
             </div>
           </div>
@@ -126,7 +230,7 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
           onClick={() => onSelect('companion', remember)}
           style={{
             textAlign: 'left',
-            padding: '12px',
+            padding: '11px 12px',
             borderRadius: '14px',
             border: '1px solid var(--mw-border)',
             background: 'var(--mw-surface-subtle)',
@@ -137,12 +241,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          <Compass size={18} color="var(--mw-gold)" style={{ marginTop: '2px', flexShrink: 0 }} />
+          <Compass size={17} color="var(--mw-gold)" style={{ marginTop: '2px', flexShrink: 0 }} />
           <div>
-            <div className="mw-display" style={{ fontSize: '13.5px', fontWeight: 800 }}>
+            <div className="mw-display" style={{ fontSize: '13px', fontWeight: 800 }}>
               {v21.startCompanionTitle}
             </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '3px', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '11px', color: 'var(--mw-text-secondary)', marginTop: '2px', lineHeight: 1.32 }}>
               {v21.startCompanionDesc}
             </div>
           </div>
@@ -153,7 +257,7 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            fontSize: '12px',
+            fontSize: '11.5px',
             color: 'var(--mw-text-secondary)',
             cursor: 'pointer',
             paddingTop: '2px',
