@@ -1,36 +1,36 @@
 <es-ES>
-- Nuevo estándar abierto GPX mw:night-v1: guarda condiciones reales, avisos preventivos, valoración, nombre inteligente y tarjeta resumen.
-- 3 perfiles nocturnos: Caminata, Trineos/Nieve (radar por velocidad, viento aparente y alertas caninas) y Estrellas y Aurora (Kp/OVATION).
-- Inicio con flechas ↓/↑ limpias sin barra inferior y fila Superluna en 1 línea.
-- Ajustes simplificados, linterna solo en actividad, aviso GPX destacado y compartir .gpx + enlace.
+- Nuevo seguimiento .gpx más fiable en rutas en U, bucles e ida/vuelta: sin saltos de tramo, aviso claro si vas al revés (Cambiar/Ignorar) y giros bruscos.
+- Nueva vista Ruta 2D en el Radar con tramo hecho, por delante, migas propias, peligros y bosque a escala real (zoom 250 m / 600 m / Todo).
+- Franja lunar adaptada a Estrellas y Aurora, ETA en segundos para nieve/trineos y aviso de GPS congelado.
+- Modal Finalizar mucho más legible de noche y botones más grandes.
 </es-ES>
 <ca>
-- Nou estàndard obert GPX mw:night-v1: desa condicions reals, avisos preventius, valoració, nom intel·ligent i targeta resum.
-- 3 perfils nocturns: Caminada, Trineus/Neu (radar per velocitat, vent aparent i alertes canines) i Estrelles i Aurora (Kp/OVATION).
-- Inici amb fletxes ↓/↑ netes sense barra inferior i fila Superlluna en 1 línia.
-- Ajustos simplificats, llanterna només en activitat, avís GPX destacat i compartir .gpx + enllaç.
+- Seguiment .gpx més fiable en rutes en U, bucles i anada/tornada: sense salts de tram, avís clar si vas al revés (Canviar/Ignorar) i girs bruscos.
+- Nova vista Ruta 2D al Radar amb tram fet, per davant, molles pròpies, perills i bosc a escala real (zoom 250 m / 600 m / Tot).
+- Franja lunar adaptada a Estrelles i Aurora, ETA en segons per a neu/trineus i avís de GPS congelat.
+- Modal Finalitzar més llegible de nit i botons més grans.
 </ca>
 <de-DE>
-- Neuer offener GPX-Standard mw:night-v1: reale Daten, Warnhinweise, Bewertung, smarter Name & Zusammenfassungskarte.
-- 3 Nachtprofile: Wanderung, Schlitten/Schnee (Tempo-Radar, Windchill, Hundewarnung) & Sterne/Aurora (Kp/OVATION).
-- Saubere ↓/↑-Pfeile ohne untere Leiste, 1-zeiliges Supermond-Band & vereinfachte Einstellungen.
-- Taschenlampe nur bei Aktivität & .gpx-Teilen samt Link.
+- Zuverlässigeres .gpx-Tracking bei U-, Rund- & Pendeltouren: kein Abschnitts-Sprung, klarer Umkehr-Hinweis & Warnung vor scharfen Kurven.
+- Neue 2D-Routenansicht im Radar mit erledigtem/kommendem Weg, eigener Spur, Gefahren & Wald im exakten Maßstab (250 m / 600 m / Alles).
+- Mond-Leiste für Sterne/Aurora, Sekunden-ETA für Schlitten/Schnee & Warnung bei eingefrorenem GPS.
+- Besser lesbares Beenden-Menü & größere Tasten.
 </de-DE>
 <en-GB>
-- New open GPX standard mw:night-v1: records real conditions, advisories, rating, smart naming & summary card.
-- 3 night profiles: Hike, Sled/Snow (speed radar, wind chill, dog advisories) & Stars & Aurora (live Kp/OVATION).
-- Clean ↓/↑ scroll arrows with no bottom rail, 1-line Supermoon row & simpler Settings.
-- Activity-only torch saver, red GPX prompt & .gpx + link sharing.
+- More reliable .gpx tracking on U-loops & out-and-back trails: no leg jumping, clear reverse suggestion (Switch/Ignore) & sharp-turn alerts.
+- New 2D Route view in Radar showing completed & upcoming trail, breadcrumbs, hazards & forest at true scale (250 m / 600 m / Fit).
+- Dark-sky Moon bar for Stars & Aurora, seconds-to-hazard ETA for snow/sled & stale GPS warning.
+- Much more readable Finish modal at night & glove-friendly controls.
 </en-GB>
 <en-US>
-- New open GPX standard mw:night-v1: records real conditions, advisories, rating, smart naming & summary card.
-- 3 night profiles: Hike, Sled/Snow (speed radar, wind chill, dog advisories) & Stars & Aurora (live Kp/OVATION).
-- Clean ↓/↑ scroll arrows with no bottom rail, 1-line Supermoon row & simpler Settings.
-- Activity-only torch saver, red GPX prompt & .gpx + link sharing.
+- More reliable .gpx tracking on U-loops & out-and-back trails: no leg jumping, clear reverse suggestion (Switch/Ignore) & sharp-turn alerts.
+- New 2D Route view in Radar showing completed & upcoming trail, breadcrumbs, hazards & forest at true scale (250 m / 600 m / Fit).
+- Dark-sky Moon bar for Stars & Aurora, seconds-to-hazard ETA for snow/sled & stale GPS warning.
+- Much more readable Finish modal at night & glove-friendly controls.
 </en-US>
 <fr-FR>
-- Nouveau standard GPX ouvert mw:night-v1 : conditions réelles, avis, note, nom intelligent et carte récapitulative.
-- 3 profils : Rando, Traîneau/Neige (radar adaptatif, vent ressenti) et Étoiles/Aurores (Kp/OVATION).
-- Flèches ↓/↑ épurées sans barre inférieure, Super-lune sur 1 ligne et Réglages simplifiés.
-- Torche en activité seule et partage .gpx + lien.
+- Suivi .gpx plus fiable en U, boucles et aller-retour : sans sauts, suggestion claire de contresens (Inverser/Ignorer) et virages serrés.
+- Nouvelle vue Tracé 2D dans le Radar : chemin fait, à venir, vos traces, dangers et forêt à l’échelle (250 m / 600 m / Tout).
+- Bandeau lunaire adapté Étoiles/Aurores, ETA en secondes (neige/traîneau) et alerte GPS figé.
+- Fenêtre Terminer bien plus lisible la nuit et boutons élargis.
 </fr-FR>

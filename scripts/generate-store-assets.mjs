@@ -92,9 +92,10 @@ const SLIDES = {
   es: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · SIN ANUNCIOS · LUZ NATURAL',
-      title: 'Planifica tus salidas bajo la Luna',
-      subtitle: 'Luna hiperrealista, luz natural (Luna + estrellas), clima por capas y ventana óptima',
+      ambientBg: true,
+      badge: 'MOONWALKER · GUÍA NOCTURNA',
+      title: 'Organiza tus salidas nocturnas con datos',
+      subtitle: 'Luz natural real, nubosidad por capas y la ventana óptima para salir bajo la Luna',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -129,9 +130,9 @@ const SLIDES = {
     },
     {
       file: '04_live_radar_gpx.png',
-      badge: 'CAMINATA · TRINEOS/NIEVE · ESTRELLAS Y AURORA',
-      title: 'Perfiles nocturnos y seguimiento offline',
-      subtitle: 'Radar por velocidad, viento aparente, índice Kp/Aurora, migas .gpx y botón SOS',
+      badge: 'RUTA 2D · PERFILES · 100 % OFFLINE',
+      title: 'Orientación 2D y alertas sin cobertura',
+      subtitle: 'Tramo hecho y por delante, peligros a escala, giros bruscos, Aurora y botón SOS',
       tabIndex: 0,
       openAction: 'live_radar_gpx',
       scrollY: 0,
@@ -154,9 +155,10 @@ const SLIDES = {
     },
     {
       file: '06_oled_red_night_vision.png',
-      badge: 'ROJO OLED #000 · LINTERNA POR GIRO',
-      title: 'Protege tu visión nocturna en montaña',
-      subtitle: 'Filtro rojo puro #000, linterna con 3 giros suaves y modo solo en actividad',
+      ambientBg: true,
+      badge: 'VISIÓN ESCOTÓPICA · ROJO OLED #000',
+      title: 'Conservas una visión nocturna única',
+      subtitle: 'Sin deslumbrarte ves en blanco y negro tras 20 min · filtro rojo #000 y linterna discreta',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
@@ -211,9 +213,10 @@ const SLIDES = {
   ca: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · SENSE ANUNCIS · LLUM NATURAL',
-      title: 'Planifica les sortides sota la Lluna',
-      subtitle: 'Lluna hiperrealista, llum natural (Lluna + estrelles), clima i finestra òptima',
+      ambientBg: true,
+      badge: 'MOONWALKER · GUIA NOCTURNA',
+      title: 'Organitza les sortides nocturnes amb dades',
+      subtitle: 'Llum natural real, nuvolositat per capes i la finestra òptima sota la Lluna',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -248,9 +251,9 @@ const SLIDES = {
     },
     {
       file: '04_live_radar_gpx.png',
-      badge: 'CAMINADA · TRINEUS/NEU · ESTRELLES I AURORA',
-      title: 'Perfils nocturns i seguiment offline',
-      subtitle: 'Radar per velocitat, vent aparent, índex Kp/Aurora, migues .gpx i botó SOS',
+      badge: 'RUTA 2D · PERFILS · 100 % OFFLINE',
+      title: 'Orientació 2D i alertes sense cobertura',
+      subtitle: 'Tram fet i per davant, perills a escala, girs bruscos, Aurora i botó SOS',
       tabIndex: 0,
       openAction: 'live_radar_gpx',
       scrollY: 0,
@@ -273,9 +276,10 @@ const SLIDES = {
     },
     {
       file: '06_oled_red_night_vision.png',
-      badge: 'VERMELL OLED #000 · LLANTERNA PER GIR',
-      title: 'Protegeix la visió nocturna a muntanya',
-      subtitle: 'Filtre vermell pur #000, llanterna amb 3 girs suaus i mode només en activitat',
+      ambientBg: true,
+      badge: 'VISIÓ ESCOTÒPICA · VERMELL OLED #000',
+      title: 'Conserves una visió nocturna única',
+      subtitle: 'Sense enlluernar-te veus en blanc i negre als 20 min · filtre #000 i llanterna discreta',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
@@ -330,9 +334,10 @@ const SLIDES = {
   en: [
     {
       file: '01_home_moon_score.png',
-      badge: 'FREE · AD-FREE · NATURAL LIGHT',
-      title: 'Plan night hikes under real moonlight',
-      subtitle: 'Hyperrealistic Moon, natural light (Moon + stars), layered weather & optimal window',
+      ambientBg: true,
+      badge: 'MOONWALKER · NIGHT GUIDE',
+      title: 'Plan night activities with real data',
+      subtitle: 'True natural skylight, layered weather & the optimal window under the Moon',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -367,9 +372,9 @@ const SLIDES = {
     },
     {
       file: '04_live_radar_gpx.png',
-      badge: 'HIKE · SLED/SNOW · STARS & AURORA',
-      title: 'Night profiles & offline trail tracking',
-      subtitle: 'Speed-scaled radar, wind chill, live Kp/Aurora, .gpx breadcrumbs & 1-tap SOS',
+      badge: '2D ROUTE · PROFILES · 100% OFFLINE',
+      title: '2D guidance & alerts with no signal',
+      subtitle: 'Done vs. ahead trail, scaled hazards, sharp turns, Aurora & 1-tap SOS',
       tabIndex: 0,
       openAction: 'live_radar_gpx',
       scrollY: 0,
@@ -392,9 +397,10 @@ const SLIDES = {
     },
     {
       file: '06_oled_red_night_vision.png',
-      badge: 'OLED RED #000 · WRIST-TWIST TORCH',
-      title: 'Protect your night vision on the trail',
-      subtitle: 'Pure #000 red OLED filter, 3-twist LED torch & activity-only battery saver',
+      ambientBg: true,
+      badge: 'SCOTOPIC VISION · OLED RED #000',
+      title: 'Your eyes retain true night vision',
+      subtitle: 'After 20 min without glare you see in B&W · pure #000 red filter & subtle torch',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
@@ -449,9 +455,10 @@ const SLIDES = {
   fr: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATUIT · SANS PUB · LUMIÈRE NATURELLE',
-      title: 'Planifiez vos sorties sous la Lune',
-      subtitle: 'Lune réaliste, lumière naturelle (Lune + étoiles), météo par couches et créneau idéal',
+      ambientBg: true,
+      badge: 'MOONWALKER · GUIDE NOCTURNE',
+      title: 'Organisez vos sorties avec de vraies données',
+      subtitle: 'Lumière naturelle réelle, météo par couches et créneau idéal sous la Lune',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -486,9 +493,9 @@ const SLIDES = {
     },
     {
       file: '04_live_radar_gpx.png',
-      badge: 'RANDO · TRAÎNEAU/NEIGE · ÉTOILES & AURORES',
-      title: 'Profils nocturnes et suivi hors ligne',
-      subtitle: 'Radar adaptatif, vent ressenti, indice Kp/Aurores, trace .gpx et bouton SOS',
+      badge: 'TRACÉ 2D · PROFILS · 100 % HORS LIGNE',
+      title: 'Guidage 2D et alertes sans réseau',
+      subtitle: 'Chemin fait et à venir, dangers à l’échelle, virages serrés, Aurores et SOS',
       tabIndex: 0,
       openAction: 'live_radar_gpx',
       scrollY: 0,
@@ -511,9 +518,10 @@ const SLIDES = {
     },
     {
       file: '06_oled_red_night_vision.png',
-      badge: 'ROUGE OLED #000 · TORCHE POIGNET',
-      title: 'Préservez votre vision nocturne',
-      subtitle: 'Filtre rouge pur #000, torche à 3 rotations douces et mode activité uniquement',
+      ambientBg: true,
+      badge: 'VISION SCOTOPIQUE · ROUGE OLED #000',
+      title: 'Vous gardez une vraie vision nocturne',
+      subtitle: 'Sans éblouir, vous voyez en N&B après 20 min · filtre #000 et torche discrète',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
@@ -568,9 +576,10 @@ const SLIDES = {
   de: [
     {
       file: '01_home_moon_score.png',
-      badge: 'GRATIS · WERBEFREI · NATURLICHT',
-      title: 'Plane Nachttouren im echten Mondlicht',
-      subtitle: 'Realistischer Mond, Naturlicht (Mond + Sterne), Wetterlagen & bestes Zeitfenster',
+      ambientBg: true,
+      badge: 'MOONWALKER · NACHT-GUIDE',
+      title: 'Plane Nachtaktivitäten mit echten Daten',
+      subtitle: 'Echtes Naturlicht, Wetterlagen und das beste Zeitfenster unter dem Mond',
       tabIndex: 0,
       scrollY: 0,
       nightVision: false,
@@ -605,9 +614,9 @@ const SLIDES = {
     },
     {
       file: '04_live_radar_gpx.png',
-      badge: 'WANDERN · SCHLITTEN/SCHNEE · STERNE & AURORA',
-      title: 'Nachtprofile & Offline-Tracking',
-      subtitle: 'Tempo-Radar, Windchill, Live-Kp/Aurora, .gpx-Brotkrumen & SOS-Knopf',
+      badge: '2D-ROUTE · PROFILE · 100 % OFFLINE',
+      title: '2D-Orientierung & Warnungen ohne Netz',
+      subtitle: 'Erledigter & kommender Weg, Gefahren im Maßstab, Kurven, Aurora & SOS',
       tabIndex: 0,
       openAction: 'live_radar_gpx',
       scrollY: 0,
@@ -630,9 +639,10 @@ const SLIDES = {
     },
     {
       file: '06_oled_red_night_vision.png',
-      badge: 'OLED-ROTLICHT #000 · HANDGELENK-LICHT',
-      title: 'Schütze deine Nachtsicht am Berg',
-      subtitle: 'Reines #000 Rotlicht, 3-Dreh-Taschenlampe & Aktivitäts-Energiesparmodus',
+      ambientBg: true,
+      badge: 'SKOTOPISCHES SEHEN · OLED-ROT #000',
+      title: 'Du bewahrst echtes Nachtsehen',
+      subtitle: 'Ohne Blendung siehst du nach 20 Min. in S/W · #000 Rotlicht & dezentes Licht',
       tabIndex: 0,
       scrollY: 0,
       nightVision: true,
@@ -688,34 +698,34 @@ const SLIDES = {
 
 const FEATURE_COPY = {
   es: {
-    pill: 'LA LUNA Y ACTIVIDADES NOCTURNAS',
-    tagline: 'Luz natural real (Luna + estrellas), guía de frontal, eclipses y rutas en 3 segundos.',
-    chips: ['Puntuación 0–100', 'Luz natural + Frontal', 'Eclipses 2027', 'Rojo OLED #000'],
-    trust: 'Gratis sin anuncios · 100% Offline · Móvil, Foldable y Tablet',
+    pill: 'GUÍA NOCTURNA · DATOS Y VISIÓN REAL',
+    tagline: 'Organiza tus actividades nocturnas con datos reales y preserva tu visión en blanco y negro.',
+    chips: ['Luz natural + Frontal', 'Ruta 2D offline', '3 perfiles', 'Rojo OLED #000'],
+    trust: 'Gratis sin anuncios · Astronomía 100 % offline · Móvil, Foldable y Tablet',
   },
   ca: {
-    pill: 'LA LLUNA I ACTIVITATS NOCTURNES',
-    tagline: 'Llum natural real (Lluna + estrelles), guia de frontal, eclipsis i rutes en 3 segons.',
-    chips: ['Puntuació 0–100', 'Llum natural + Frontal', 'Eclipsis 2027', 'Vermell OLED #000'],
-    trust: 'Gratis sense anuncis · 100% Offline · Mòbil, Foldable i Tablet',
+    pill: 'GUIA NOCTURNA · DADES I VISIÓ REAL',
+    tagline: 'Organitza les activitats nocturnes amb dades reals i preserva la visió en blanc i negre.',
+    chips: ['Llum natural + Frontal', 'Ruta 2D offline', '3 perfils', 'Vermell OLED #000'],
+    trust: 'Gratis sense anuncis · Astronomia 100 % offline · Mòbil, Foldable i Tablet',
   },
   en: {
-    pill: 'THE MOON & NIGHT ACTIVITIES',
-    tagline: 'Real natural light (Moon + stars), headlamp guidance, eclipses & trails in 3 seconds.',
-    chips: ['Night Score 0–100', 'Natural Light Guide', '2027 Eclipses', 'OLED Red #000'],
-    trust: 'Free & ad-free · 100% Offline · Phone, Foldable & Tablet',
+    pill: 'NIGHT GUIDE · DATA & REAL VISION',
+    tagline: 'Plan night activities with real data and preserve your natural black-and-white night vision.',
+    chips: ['Natural Light Guide', 'Offline 2D Route', '3 Profiles', 'OLED Red #000'],
+    trust: 'Free & ad-free · 100% offline astronomy · Phone, Foldable & Tablet',
   },
   fr: {
-    pill: 'LA LUNE & SORTIES NOCTURNES',
-    tagline: 'Lumière naturelle réelle (Lune + étoiles), guide frontale, éclipses et traces en 3 s.',
-    chips: ['Note 0–100', 'Lumière naturelle', 'Éclipses 2027', 'Rouge OLED #000'],
-    trust: 'Gratuit sans pub · 100% Hors ligne · Mobile, Pliable & Tablette',
+    pill: 'GUIDE NOCTURNE · DONNÉES & VISION',
+    tagline: 'Organisez vos activités nocturnes avec des données réelles sans perdre la vision en N&B.',
+    chips: ['Lumière naturelle', 'Tracé 2D hors ligne', '3 profils', 'Rouge OLED #000'],
+    trust: 'Gratuit sans pub · Astronomie 100 % hors ligne · Mobile, Pliable & Tablette',
   },
   de: {
-    pill: 'MOND & NACHTAKTIVITÄTEN',
-    tagline: 'Echtes Naturlicht (Mond + Sterne), Stirnlampen-Guide, Finsternisse & Routen in 3 Sek.',
-    chips: ['Wertung 0–100', 'Naturlicht-Guide', 'Finsternis 2027', 'OLED-Rot #000'],
-    trust: 'Gratis & werbefrei · 100% Offline · Handy, Foldable & Tablet',
+    pill: 'NACHT-GUIDE · DATEN & NACHTSEHEN',
+    tagline: 'Plane Nachtaktivitäten mit echten Daten und bewahre dein natürliches Schwarz-Weiß-Sehen.',
+    chips: ['Naturlicht-Guide', 'Offline 2D-Route', '3 Profile', 'OLED-Rot #000'],
+    trust: 'Gratis & werbefrei · 100 % offline · Handy, Foldable & Tablet',
   },
 };
 
@@ -723,6 +733,7 @@ const FOLDABLE_SLIDES = {
   es: [
     {
       file: 'FOLDABLE_01_4x3_home_2col.png',
+      ambientBg: true,
       aspect: '4:3',
       width: 1920,
       height: 1440,
@@ -839,6 +850,7 @@ const FOLDABLE_SLIDES = {
     },
     {
       file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      ambientBg: true,
       aspect: '10:16',
       width: 1200,
       height: 1920,
@@ -857,6 +869,7 @@ const FOLDABLE_SLIDES = {
   ca: [
     {
       file: 'FOLDABLE_01_4x3_home_2col.png',
+      ambientBg: true,
       aspect: '4:3',
       width: 1920,
       height: 1440,
@@ -973,6 +986,7 @@ const FOLDABLE_SLIDES = {
     },
     {
       file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      ambientBg: true,
       aspect: '10:16',
       width: 1200,
       height: 1920,
@@ -991,6 +1005,7 @@ const FOLDABLE_SLIDES = {
   en: [
     {
       file: 'FOLDABLE_01_4x3_home_2col.png',
+      ambientBg: true,
       aspect: '4:3',
       width: 1920,
       height: 1440,
@@ -1107,6 +1122,7 @@ const FOLDABLE_SLIDES = {
     },
     {
       file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      ambientBg: true,
       aspect: '10:16',
       width: 1200,
       height: 1920,
@@ -1125,6 +1141,7 @@ const FOLDABLE_SLIDES = {
   fr: [
     {
       file: 'FOLDABLE_01_4x3_home_2col.png',
+      ambientBg: true,
       aspect: '4:3',
       width: 1920,
       height: 1440,
@@ -1241,6 +1258,7 @@ const FOLDABLE_SLIDES = {
     },
     {
       file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      ambientBg: true,
       aspect: '10:16',
       width: 1200,
       height: 1920,
@@ -1259,6 +1277,7 @@ const FOLDABLE_SLIDES = {
   de: [
     {
       file: 'FOLDABLE_01_4x3_home_2col.png',
+      ambientBg: true,
       aspect: '4:3',
       width: 1920,
       height: 1440,
@@ -1375,6 +1394,7 @@ const FOLDABLE_SLIDES = {
     },
     {
       file: 'FOLDABLE_08_10x16_folded_oled_red.png',
+      ambientBg: true,
       aspect: '10:16',
       width: 1200,
       height: 1920,
@@ -1599,6 +1619,7 @@ function buildComparisonSlideHtml(lang, slide) {
 </head>
 <body>
   <div class="canvas">
+    ${slide.ambientBg ? '<div class="ambient-bg"></div><div class="ambient-vignette"></div>' : ''}
     <div class="badge">${slide.badge}</div>
     <h1>${slide.title}</h1>
     <p class="sub">${slide.subtitle}</p>
@@ -1673,12 +1694,39 @@ function buildSlideHtml(lang, slide) {
     color: ${titleColor};
   }
   .canvas {
+    position: relative;
     width: 1080px;
     height: 1920px;
     padding: 72px 64px 0;
     display: flex;
     flex-direction: column;
     align-items: center;
+  }
+  .ambient-bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('/_banner_src');
+    background-size: cover;
+    background-position: 62% 36%;
+    filter: ${isRed ? 'grayscale(100%) sepia(100%) hue-rotate(-48deg) saturate(2.8) brightness(0.42) contrast(1.16)' : 'grayscale(78%) brightness(0.72) contrast(1.08)'};
+    opacity: ${isRed ? '0.46' : '0.46'};
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ambient-vignette {
+    position: absolute;
+    inset: 0;
+    background: ${
+      isRed
+        ? 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(18,2,3,0.28) 32%, rgba(0,0,0,0.72) 60%, rgba(0,0,0,0.98) 100%)'
+        : 'linear-gradient(180deg, rgba(4,8,18,0.8) 0%, rgba(4,8,18,0.22) 30%, rgba(4,8,18,0.68) 58%, rgba(4,8,18,0.96) 100%)'
+    };
+    pointer-events: none;
+    z-index: 0;
+  }
+  .canvas > *:not(.ambient-bg):not(.ambient-vignette) {
+    position: relative;
+    z-index: 2;
   }
   .badge {
     display: inline-block;
@@ -1773,6 +1821,7 @@ function buildSlideHtml(lang, slide) {
 </head>
 <body>
   <div class="canvas">
+    ${slide.ambientBg ? '<div class="ambient-bg"></div><div class="ambient-vignette"></div>' : ''}
     <div class="badge">${slide.badge}</div>
     <h1>${slide.title}</h1>
     <p>${slide.subtitle}</p>
@@ -1904,6 +1953,38 @@ function buildSlideHtml(lang, slide) {
           });
         }
         localStorage.setItem(
+          'moonwalker_hazard_bubble_v1',
+          JSON.stringify({
+            center: [41.787, 2.379],
+            offline: false,
+            hazards: [
+              {
+                id: 'demo_cliff_1',
+                kind: 'cliff',
+                points: [
+                  [41.7884, 2.3774],
+                  [41.7892, 2.3784],
+                  [41.7898, 2.3796]
+                ]
+              },
+              {
+                id: 'demo_road_1',
+                kind: 'road',
+                points: [
+                  [41.7848, 2.3765],
+                  [41.7852, 2.3792],
+                  [41.7855, 2.3822]
+                ]
+              }
+            ],
+            canopyPoints: [
+              { lat: 41.7881, lon: 2.3795, isForest: true },
+              { lat: 41.7874, lon: 2.3804, isForest: true },
+              { lat: 41.7865, lon: 2.3781, isForest: true }
+            ]
+          })
+        );
+        localStorage.setItem(
           'moonwalker_active_session_v1',
           JSON.stringify({
             active: true,
@@ -1979,6 +2060,12 @@ function buildSlideHtml(lang, slide) {
                     tsUtcMs: Date.now()
                   }
                 }));
+                setTimeout(() => {
+                  const tabs = doc.querySelectorAll('[role="tab"]');
+                  if (tabs[1]) tabs[1].click();
+                  const zBtn = Array.from(doc.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === '600 m');
+                  if (zBtn) zBtn.click();
+                }, 220);
               } else if (${slide.scrollY} > 0) {
                 win.scrollTo({ top: ${slide.scrollY}, behavior: 'instant' });
               } else if (${slide.scrollY} === 0) {
@@ -2097,12 +2184,39 @@ function buildFoldableSlideHtml(lang, slide) {
     color: ${isRed ? '#FFD4CF' : '#F3F5FA'};
   }
   .canvas {
+    position: relative;
     width: ${canvasW}px;
     height: ${canvasH}px;
     padding: ${cfg.padTop}px ${cfg.padX}px 0;
     display: flex;
     flex-direction: column;
     align-items: center;
+  }
+  .ambient-bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('/_banner_src');
+    background-size: cover;
+    background-position: 54% 40%;
+    filter: ${isRed ? 'grayscale(100%) sepia(100%) hue-rotate(-48deg) saturate(2.8) brightness(0.4) contrast(1.16)' : 'grayscale(76%) brightness(0.68) contrast(1.08)'};
+    opacity: ${isRed ? '0.44' : '0.42'};
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ambient-vignette {
+    position: absolute;
+    inset: 0;
+    background: ${
+      isRed
+        ? 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(18,2,3,0.28) 34%, rgba(0,0,0,0.72) 66%, rgba(0,0,0,0.98) 100%)'
+        : 'linear-gradient(180deg, rgba(4,8,18,0.82) 0%, rgba(4,8,18,0.28) 34%, rgba(4,8,18,0.68) 68%, rgba(4,8,18,0.96) 100%)'
+    };
+    pointer-events: none;
+    z-index: 0;
+  }
+  .canvas > *:not(.ambient-bg):not(.ambient-vignette) {
+    position: relative;
+    z-index: 2;
   }
   .badge {
     display: inline-block;
@@ -2210,6 +2324,7 @@ function buildFoldableSlideHtml(lang, slide) {
 </head>
 <body>
   <div class="canvas">
+    ${slide.ambientBg ? '<div class="ambient-bg"></div><div class="ambient-vignette"></div>' : ''}
     <div class="badge">${slide.badge}</div>
     <h1>${slide.title}</h1>
     <p>${slide.subtitle}</p>
@@ -2340,6 +2455,38 @@ function buildFoldableSlideHtml(lang, slide) {
             ele: Math.round(1120 + Math.sin(frac * Math.PI) * 577)
           });
         }
+        localStorage.setItem(
+          'moonwalker_hazard_bubble_v1',
+          JSON.stringify({
+            center: [41.787, 2.379],
+            offline: false,
+            hazards: [
+              {
+                id: 'demo_cliff_1',
+                kind: 'cliff',
+                points: [
+                  [41.7884, 2.3774],
+                  [41.7892, 2.3784],
+                  [41.7898, 2.3796]
+                ]
+              },
+              {
+                id: 'demo_road_1',
+                kind: 'road',
+                points: [
+                  [41.7848, 2.3765],
+                  [41.7852, 2.3792],
+                  [41.7855, 2.3822]
+                ]
+              }
+            ],
+            canopyPoints: [
+              { lat: 41.7881, lon: 2.3795, isForest: true },
+              { lat: 41.7874, lon: 2.3804, isForest: true },
+              { lat: 41.7865, lon: 2.3781, isForest: true }
+            ]
+          })
+        );
         localStorage.setItem(
           'moonwalker_active_session_v1',
           JSON.stringify({
