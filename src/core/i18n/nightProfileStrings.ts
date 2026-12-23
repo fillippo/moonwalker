@@ -41,6 +41,7 @@ export interface NightProfileStrings {
   readonly shareCompletedCardBtn: string;
   readonly completedCardTitle: string;
   readonly completedCardFooter: string;
+  readonly specLinkLabel: string;
 }
 
 const ES: NightProfileStrings = {
@@ -90,6 +91,7 @@ const ES: NightProfileStrings = {
   shareCompletedCardBtn: 'Compartir tarjeta resumen',
   completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
   completedCardFooter: 'Estándar abierto mw:night-v1 · MoonWalker',
+  specLinkLabel: 'Ver especificación mw:night-v1 ↗',
 };
 
 const CA: NightProfileStrings = {
@@ -132,6 +134,7 @@ const CA: NightProfileStrings = {
   advBelowLightMsg: (now, min) => `Llum prevista ${now}% · l’autor recomana ≥ ${min}% al sòl.`,
   shareCompletedCardBtn: 'Compartir targeta resum',
   completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
+  specLinkLabel: 'Veure especificació mw:night-v1 ↗',
 };
 
 const EN: NightProfileStrings = {
@@ -182,6 +185,7 @@ const EN: NightProfileStrings = {
   shareCompletedCardBtn: 'Share summary card',
   completedCardTitle: 'NIGHT HIKE COMPLETED',
   completedCardFooter: 'Open standard mw:night-v1 · MoonWalker',
+  specLinkLabel: 'View mw:night-v1 spec ↗',
 };
 
 const FR: NightProfileStrings = {

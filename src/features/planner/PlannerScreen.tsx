@@ -36,6 +36,8 @@ import {
 } from '@/core/utils/timeUtils';
 import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import { NightAdvisoryStrip, NightProfileBadges } from '@/design_system/NightAdvisoryStrip';
+import { MW_NIGHT_NAMESPACE } from '@/core/utils/gpxNightProfile';
+import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
 import type { SavedLocation } from '@/domain/models';
 
@@ -59,6 +61,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const gpxBt = getGpxBacktrackStrings(lang);
   const gpxLib = getSavedGpxStrings(lang);
   const routeFlow = getRouteFlowStrings(lang);
+  const np = getNightProfileStrings(lang);
   const isIosNative = Capacitor.getPlatform() === 'ios';
 
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
@@ -956,7 +959,15 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
             <li>{isIosNative ? gpxLib.shareGuideStep3Ios : gpxLib.shareGuideStep3}</li>
           </ol>
           <div style={{ marginTop: '5px', fontSize: '10.5px', lineHeight: 1.35, color: 'var(--mw-text-muted)' }}>
-            {isIosNative ? gpxLib.shareGuideNoteIos : gpxLib.shareGuideNote}
+            {isIosNative ? gpxLib.shareGuideNoteIos : gpxLib.shareGuideNote}{' '}
+            <a
+              href={MW_NIGHT_NAMESPACE}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'var(--mw-gold)', textDecoration: 'underline', fontWeight: 600 }}
+            >
+              {np.specLinkLabel}
+            </a>
           </div>
         </GlassCard>
 

@@ -38,6 +38,8 @@ import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV20Strings } from '@/core/i18n/v20Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { getV22Strings } from '@/core/i18n/v22Strings';
+import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
+import { MW_NIGHT_NAMESPACE } from '@/core/utils/gpxNightProfile';
 import {
   openNativeBatterySettings,
   phaseToMoonEmoji,
@@ -163,6 +165,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const v20 = getV20Strings(lang);
   const v21 = getV21Strings(lang);
   const v22 = getV22Strings(lang);
+  const np = getNightProfileStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
 
   const compassRemSec = getCompass3dRemainingSeconds();
@@ -1920,6 +1923,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
           >
             MET Norway (CC BY 4.0)
+          </a>
+          {' · '}
+          <a
+            href={MW_NIGHT_NAMESPACE}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
+          >
+            {np.specLinkLabel}
           </a>
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>

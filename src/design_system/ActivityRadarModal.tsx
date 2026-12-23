@@ -37,6 +37,7 @@ import type { OperationalNightForecast } from '@/core/network';
 import {
   computeRouteShape,
   findFarthestOrHighestPoint,
+  MW_NIGHT_NAMESPACE,
   MW_NIGHT_VERSION,
   suggestNightRouteName,
   type MwDarknessSensitivity,
@@ -1846,8 +1847,16 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                   )}
                 </div>
 
-                <div style={{ fontSize: '9.5px', color: isRed ? '#b64b45' : '#64748b', lineHeight: 1.3 }}>
-                  {np.standardHint}
+                <div style={{ fontSize: '9.5px', color: isRed ? '#b64b45' : '#64748b', lineHeight: 1.35 }}>
+                  {np.standardHint}{' '}
+                  <a
+                    href={MW_NIGHT_NAMESPACE}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: goldCol, textDecoration: 'underline', fontWeight: 600 }}
+                  >
+                    {np.specLinkLabel}
+                  </a>
                 </div>
 
                 <button
