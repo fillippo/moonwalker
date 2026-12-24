@@ -1290,7 +1290,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             gap: '8px',
           }}
         >
-          {activeGpxTrack && (
+          {(activeGpxTrack || latestGps || breadcrumbs.length > 0 || hazards.length > 0) && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <div
                 role="tablist"
@@ -1368,22 +1368,28 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           )}
 
           {(() => {
-            const show2D = Boolean(activeGpxTrack && radarViewMode === '2d');
-            const isPreview2D = show2D && (!latestGps || !gpxEvaluation);
-            const fallbackCenter =
-              isPreview2D && activeGpxTrack ? computeTrackCenter(activeGpxTrack.points) : null;
+            const canShow2D = Boolean(
+              activeGpxTrack || latestGps || breadcrumbs.length > 0 || hazards.length > 0,
+            );
+            const show2D = canShow2D && radarViewMode === '2d';
+            const isPreview2D = show2D && !latestGps && Boolean(activeGpxTrack);
+            const fallbackCenter = isPreview2D && activeGpxTrack
+              ? computeTrackCenter(activeGpxTrack.points)
+              : null;
+            const centerLat = latestGps?.lat ?? fallbackCenter?.lat ?? breadcrumbs[0]?.lat ?? null;
+            const centerLon = latestGps?.lon ?? fallbackCenter?.lon ?? breadcrumbs[0]?.lon ?? null;
             const activeHazardIds = [
               ...(primaryAlert ? [primaryAlert.id] : []),
               ...secondaryAlerts.map((a) => a.id),
             ];
             const route2D =
-              show2D && activeGpxTrack
+              show2D && centerLat !== null && centerLon !== null
                 ? buildRadar2DGeometry({
-                    points: activeGpxTrack.points,
-                    reversed: activeGpxTrack.reversed,
+                    points: activeGpxTrack?.points ?? [],
+                    reversed: activeGpxTrack?.reversed ?? false,
                     progressM: gpxEvaluation?.progressM ?? 0,
-                    userLat: latestGps?.lat ?? fallbackCenter!.lat,
-                    userLon: latestGps?.lon ?? fallbackCenter!.lon,
+                    userLat: centerLat,
+                    userLon: centerLon,
                     headingDeg: isPreview2D ? 0 : headingDeg,
                     zoom: isPreview2D ? 'fit' : radar2DZoom,
                     breadcrumbs,
@@ -1784,14 +1790,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 <span style={{ color: goldCol, fontWeight: 600 }}>{routeFlow.radarWaitingGpsPreview}</span>
               ) : (
                 <>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)', display: 'inline-block' }} />
-                    {routeFlow.radar2DLegendDone}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? '#e0483e' : '#38bdf8', display: 'inline-block' }} />
-                    {routeFlow.radar2DLegendAhead}
-                  </span>
+                  {activeGpxTrack && (
+                    <>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? 'rgba(224,72,62,0.42)' : 'rgba(148,163,184,0.6)', display: 'inline-block' }} />
+                        {routeFlow.radar2DLegendDone}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ width: 10, height: 2.5, borderRadius: 2, background: isRed ? '#e0483e' : '#38bdf8', display: 'inline-block' }} />
+                        {routeFlow.radar2DLegendAhead}
+                      </span>
+                    </>
+                  )}
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <span style={{ width: 10, height: 0, borderTop: `2px dashed ${isRed ? 'rgba(255,107,107,0.75)' : 'rgba(247,210,106,0.78)'}`, display: 'inline-block' }} />
                     {routeFlow.radar2DLegendMine}

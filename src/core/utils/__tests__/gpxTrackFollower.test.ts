@@ -355,6 +355,43 @@ describe('gpxTrackFollower', () => {
     expect(res!.upcomingTurn!.angleDeg).toBeGreaterThanOrEqual(70);
   });
 
+  it('proyecta migas propias, peligros reales y bosque en 2D incluso SIN .gpx cargado', () => {
+    const geom = buildRadar2DGeometry({
+      points: [],
+      reversed: false,
+      progressM: 0,
+      userLat: 41.804,
+      userLon: 2.3,
+      headingDeg: 0,
+      zoom: 250,
+      breadcrumbs: [
+        { lat: 41.8025, lon: 2.3 },
+        { lat: 41.8035, lon: 2.3 },
+        { lat: 41.804, lon: 2.3 },
+      ],
+      hazards: [
+        {
+          id: 'road-free',
+          kind: 'road',
+          points: [
+            [41.8044, 2.299],
+            [41.8044, 2.301],
+          ],
+        },
+      ],
+      canopyPoints: [{ lat: 41.8042, lon: 2.3003, isForest: true }],
+    });
+    expect(geom.walkedPoints).toBe('');
+    expect(geom.aheadPoints).toBe('');
+    expect(geom.breadcrumbPoints.length).toBeGreaterThan(0);
+    expect(geom.startMarker).not.toBeNull();
+    expect(geom.endMarker).toBeNull();
+    expect(geom.hazardLines).toHaveLength(1);
+    expect(geom.forestDots).toHaveLength(1);
+    expect(geom.hasHazardsInView).toBe(true);
+    expect(geom.hasForestInView).toBe(true);
+  });
+
   it('genera URL de direcciones nativa según plataforma (Apple Maps en iOS, Google Maps en Android)', () => {
     expect(buildExternalDirectionsUrl(41.8, 2.3, 'ios')).toContain('maps.apple.com');
     expect(buildExternalDirectionsUrl(41.8, 2.3, 'android')).toContain('google.com/maps/dir');

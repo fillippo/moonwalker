@@ -565,23 +565,9 @@ export function buildRadar2DGeometry(params: {
     radiusPx = 108,
   } = params;
 
-  if (points.length < 2) {
-    return {
-      walkedPoints: '',
-      aheadPoints: '',
-      breadcrumbPoints: '',
-      hazardLines: [],
-      forestDots: [],
-      startMarker: null,
-      endMarker: null,
-      effectiveRadiusM: typeof zoom === 'number' ? zoom : 250,
-      hasHazardsInView: false,
-      hasForestInView: false,
-    };
-  }
-
-  const directed = getDirectedPoints(points, reversed);
-  const cumM = buildCumulativeDistancesM(directed);
+  const hasTrack = points.length >= 2;
+  const directed = hasTrack ? getDirectedPoints(points, reversed) : [];
+  const cumM = hasTrack ? buildCumulativeDistancesM(directed) : [];
   const cosLat = Math.cos(userLat * DEG_TO_RAD);
   const metersPerLat = 111_320;
   const metersPerLon = 111_320 * cosLat;
@@ -601,7 +587,8 @@ export function buildRadar2DGeometry(params: {
   let effectiveRadiusM = typeof zoom === 'number' ? zoom : 250;
   if (zoom === 'fit') {
     let maxDist = 120;
-    for (const p of directed) {
+    const fitPts = hasTrack ? directed : breadcrumbs;
+    for (const p of fitPts) {
       const m = toLocalMeters(p.lat, p.lon);
       const d = Math.hypot(m.rx, m.ry);
       if (d > maxDist) maxDist = d;
@@ -618,24 +605,26 @@ export function buildRadar2DGeometry(params: {
     };
   };
 
-  const split = interpolatePointAtProgress(directed, cumM, progressM);
-  const splitSvg = toSvg(split.lat, split.lon);
-
   const walked: string[] = [];
   const ahead: string[] = [];
-  for (let i = 0; i < directed.length; i += 1) {
-    const pt = toSvg(directed[i].lat, directed[i].lon);
-    const s = `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-    const ptM = cumM[i] ?? 0;
-    if (ptM <= progressM) {
-      walked.push(s);
-    } else {
-      ahead.push(s);
+  let aheadWithStart: string[] = [];
+  if (hasTrack) {
+    const split = interpolatePointAtProgress(directed, cumM, progressM);
+    const splitSvg = toSvg(split.lat, split.lon);
+    for (let i = 0; i < directed.length; i += 1) {
+      const pt = toSvg(directed[i].lat, directed[i].lon);
+      const s = `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      const ptM = cumM[i] ?? 0;
+      if (ptM <= progressM) {
+        walked.push(s);
+      } else {
+        ahead.push(s);
+      }
     }
+    const splitStr = `${splitSvg.x.toFixed(1)},${splitSvg.y.toFixed(1)}`;
+    if (walked.length > 0) walked.push(splitStr);
+    aheadWithStart = ahead.length > 0 ? [splitStr, ...ahead] : [];
   }
-  const splitStr = `${splitSvg.x.toFixed(1)},${splitSvg.y.toFixed(1)}`;
-  if (walked.length > 0) walked.push(splitStr);
-  const aheadWithStart = ahead.length > 0 ? [splitStr, ...ahead] : [];
 
   const crumbPts: string[] = [];
   if (breadcrumbs.length >= 2) {
@@ -687,8 +676,14 @@ export function buildRadar2DGeometry(params: {
     }
   }
 
-  const startMarker = toSvg(directed[0].lat, directed[0].lon);
-  const endMarker = toSvg(directed[directed.length - 1].lat, directed[directed.length - 1].lon);
+  const startMarker = hasTrack
+    ? toSvg(directed[0].lat, directed[0].lon)
+    : breadcrumbs.length > 0
+      ? toSvg(breadcrumbs[0].lat, breadcrumbs[0].lon)
+      : null;
+  const endMarker = hasTrack
+    ? toSvg(directed[directed.length - 1].lat, directed[directed.length - 1].lon)
+    : null;
 
   return {
     walkedPoints: walked.length >= 2 ? walked.join(' ') : '',
