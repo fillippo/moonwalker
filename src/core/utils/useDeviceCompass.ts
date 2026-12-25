@@ -295,6 +295,8 @@ export function useDeviceCompass(options?: { autoStart?: boolean }) {
     setHeadingDeg(null);
     setPitchDeg(null);
     setIsAbsolute(false);
+    setCalibrationState('unknown');
+    setNativeMagAccuracy(null);
     setStatus(needsUserGesture ? 'needs_permission' : 'idle');
   }, [detachListeners, needsUserGesture]);
 

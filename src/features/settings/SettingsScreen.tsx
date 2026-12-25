@@ -49,7 +49,7 @@ import {
   toggleNativeTorch,
 } from '@/core/native/moonWalkerNative';
 import { geospatialWeatherCache, type OperationalNightForecast } from '@/core/network';
-import { isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import { DEFAULT_ROUTE_DURATION_MINUTES, isTodayIso, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { formatTemperature } from '@/core/utils/formatters';
@@ -242,10 +242,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const minStartUtcMs = isTodayIso(selectedDateIso)
       ? getFutureMinStartUtcMs(Date.now())
       : undefined;
-    const opt =
-      forecast && isPro && plannedDurationMinutes !== null
-        ? findBestWindowForDuration(forecast.evaluations, plannedDurationMinutes, true, minStartUtcMs)
-        : forecast?.optimalWindow ?? null;
+    const barDuration = isPro
+      ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES)
+      : DEFAULT_ROUTE_DURATION_MINUTES;
+    const opt = forecast
+      ? findBestWindowForDuration(forecast.evaluations, barDuration, true, minStartUtcMs)
+      : null;
     const mid =
       (opt && forecast
         ? forecast.evaluations.find((e) => e.timestampUtcMs >= (opt.startUtcMs + opt.endUtcMs) / 2)

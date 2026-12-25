@@ -95,7 +95,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrastra el gráfico para viajar en el tiempo',
         body: 'Desliza horizontalmente el propio gráfico del simulador para avanzar o retroceder días (+1), (+2)… y ver las franjas doradas de las noches futuras con clima disponible. Toca «Inicio Ventana» o «Ahora» para volver.',
-        proHint: 'Básico: scroll libre + clima 3d · Pro: clima completo 7d y En Vivo',
+        proHint: 'Básico: hasta 3 días · Pro: 7 días completos y En Vivo',
       },
       {
         title: 'Brújula 3D, condiciones y flechas ↑/↓',
@@ -175,7 +175,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Arrossega el gràfic per moure el temps',
         body: "Llisca horitzontalment el gràfic del simulador per avançar o retrocedir dies (+1), (+2)… i veure les franges daurades de les nits futures amb temps disponible. Toca «Inici Finestra» o «Ara» per tornar.",
-        proHint: 'Bàsic: scroll lliure + temps 3d · Pro: temps complet 7d i En Viu',
+        proHint: 'Bàsic: fins a 3 dies · Pro: 7 dies complets i En Viu',
       },
       {
         title: 'Brúixola 3D, condicions i fletxes ↑/↓',
@@ -255,7 +255,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Drag the Chart to Shift Days',
         body: 'Swipe the simulator graph horizontally across days (+1), (+2)… to see golden optimal bands for upcoming nights with forecast data. Tap "Window Start" or "Now" to jump back anytime.',
-        proHint: 'Basic: unlimited scroll + 3d weather · Pro: full 7d weather & Live',
+        proHint: 'Basic: up to 3 days · Pro: full 7 days & Live',
       },
       {
         title: '3D Compass, Conditions & Draggable ↑/↓',
@@ -335,7 +335,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Faites glisser le graphique sur plusieurs jours',
         body: "Glissez le graphique horizontalement (+1), (+2)… pour voir les bandes dorées des nuits futures avec météo disponible. Touchez « Début fenêtre » ou « Maintenant » pour revenir.",
-        proHint: 'Basique : défilement libre + météo 3j · Pro : météo 7j et En Direct',
+        proHint: 'Basique : jusqu’à 3 jours · Pro : 7 jours complets et En Direct',
       },
       {
         title: 'Boussole 3D, conseils et barre ↑/↓',
@@ -415,7 +415,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Ziehe die Kurve über mehrere Tage',
         body: 'Wische das Diagramm seitlich (+1), (+2)…, um die goldenen Fenster kommender Nächte mit Wetterdaten zu sehen. Mit „Fensterstart“ oder „Jetzt“ springst du sofort zurück.',
-        proHint: 'Basis: freies Scrollen + 3T-Wetter · Pro: volles 7T-Wetter & Live',
+        proHint: 'Basis: bis zu 3 Tage · Pro: volle 7 Tage & Live',
       },
       {
         title: '3D-Kompass, Tipps & verschiebbare ↑/↓',
@@ -495,7 +495,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'Dra grafen for å flytte i tid',
         body: 'Sveip grafen sideveis (+1), (+2)… for å se gylne vinduer for kommende netter med værdata. Trykk «Vindustart» eller «Nå» for å hoppe rett tilbake.',
-        proHint: 'Basis: fri rulling + 3d vær · Pro: fullt 7d vær og Direkte',
+        proHint: 'Basis: opptil 3 dager · Pro: fulle 7 dager og Direkte',
       },
       {
         title: '3D-kompass, råd og flyttbare ↑/↓',
@@ -575,7 +575,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: '左右拖动曲线穿越多天',
         body: '横向拖动曲线 (+1)、(+2)… 可查看未来有天气数据夜晚的金色最佳窗口。点击“窗口起点”或“当前”可随时一键返回。',
-        proHint: '基础版：自由滑动 + 3天天气 · Pro：完整7天天气与实时追踪',
+        proHint: '基础版：最多 3 天 · Pro：完整 7 天与实时追踪',
       },
       {
         title: '3D 罗盘、建议与可拖动 ↑/↓',
@@ -655,7 +655,7 @@ export const TOUR_STRINGS: Record<AppLanguage, TourStrings> = {
       {
         title: 'グラフを横にドラッグして日付移動',
         body: 'グラフを横へドラッグすると (+1)・(+2) の各夜で、天気データのある未来の黄金ウィンドウを確認できます。「最適開始」や「現在」で即戻れます。',
-        proHint: '基本プラン：自由スクロール＋3日天気 · Pro：7日天気＋ライブ追従',
+        proHint: '基本プラン：最大3日間 · Pro：7日間完全＋ライブ追従',
       },
       {
         title: '3Dコンパス・装備目安・移動できる ↑/↓',

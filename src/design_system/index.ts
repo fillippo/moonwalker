@@ -16,6 +16,9 @@ export type { NightVisionToggleProps } from './NightVisionToggle';
 export { AzimuthCompass } from './AzimuthCompass';
 export type { AzimuthCompassProps } from './AzimuthCompass';
 
+export { CompassCalibrationModal } from './CompassCalibrationModal';
+export type { CompassCalibrationModalProps } from './CompassCalibrationModal';
+
 export { ElevationInclinometer, ELEVATION_TOLERANCE_DEG } from './ElevationInclinometer';
 export type { ElevationInclinometerProps } from './ElevationInclinometer';
 

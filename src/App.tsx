@@ -41,6 +41,7 @@ import {
   type WeatherSeriesResult,
 } from '@/core/network';
 import {
+  DEFAULT_ROUTE_DURATION_MINUTES,
   getSelectedLocation,
   hydrateStateFromNativeBackup,
   isTodayIso,
@@ -58,11 +59,9 @@ import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters'
 import { NIGHT_ACTIVITY_PROFILES } from '@/core/utils/nightActivityProfiles';
 import { getLocalDateKey, resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
-  calculateOptimalWindow,
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
 } from '@/core/utils/optimalWindowCalculator';
-import { AstronomyConstants } from '@/core/constants/appConstants';
 import {
   aggregateAreaCanopyAnalysis,
   aggregateGpxCanopyAnalysis,
@@ -700,26 +699,15 @@ export const App: React.FC = () => {
       ? getFutureMinStartUtcMs(Math.max(Date.now(), calendarModalOpenedAtMs))
       : undefined;
 
-    if (isPro && plannedDurationMinutes !== null) {
-      return findBestWindowForDuration(
-        forecast.evaluations,
-        plannedDurationMinutes,
-        true,
-        futureCutoffUtcMs,
-      );
-    }
-    if (
-      typeof futureCutoffUtcMs === 'number' &&
-      forecast.optimalWindow &&
-      forecast.optimalWindow.startUtcMs < futureCutoffUtcMs
-    ) {
-      return calculateOptimalWindow(
-        forecast.evaluations,
-        AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
-        futureCutoffUtcMs,
-      );
-    }
-    return forecast.optimalWindow;
+    const effectiveDuration = isPro
+      ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES)
+      : DEFAULT_ROUTE_DURATION_MINUTES;
+    return findBestWindowForDuration(
+      forecast.evaluations,
+      effectiveDuration,
+      true,
+      futureCutoffUtcMs,
+    );
   }, [
     selectedDateIso,
     calendarModalOpenedAtMs,
@@ -776,15 +764,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!onboardingCompleted) return;
     const widgetMinStartUtcMs = getFutureMinStartUtcMs(Date.now());
-    const opt =
-      isPro && plannedDurationMinutes !== null
-        ? findBestWindowForDuration(
-            todayWidgetForecast.evaluations,
-            plannedDurationMinutes,
-            true,
-            widgetMinStartUtcMs,
-          )
-        : todayWidgetForecast.optimalWindow;
+    const widgetDuration = isPro
+      ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES)
+      : DEFAULT_ROUTE_DURATION_MINUTES;
+    const opt = findBestWindowForDuration(
+      todayWidgetForecast.evaluations,
+      widgetDuration,
+      true,
+      widgetMinStartUtcMs,
+    );
     const mid =
       (opt
         ? todayWidgetForecast.evaluations.find(
@@ -1399,7 +1387,7 @@ export const App: React.FC = () => {
         location={location}
         optimalWindow={effectiveOptimalWindow}
         simulatorUtcMs={simulatorSelectedUtcMs}
-        defaultDurationMinutes={plannedDurationMinutes}
+        defaultDurationMinutes={isPro ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES) : DEFAULT_ROUTE_DURATION_MINUTES}
         hasRealWeather={forecast.hasRealWeatherForNight}
         linkedRoute={linkedRoute}
         onClose={() => setCalendarModalOpen(false)}

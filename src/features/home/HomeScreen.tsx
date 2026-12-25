@@ -48,6 +48,7 @@ import {
   type WeatherSeriesResult,
 } from '@/core/network';
 import {
+  DEFAULT_ROUTE_DURATION_MINUTES,
   isTodayIso,
   useMoonWalkerStore,
 } from '@/core/state/useMoonWalkerStore';
@@ -90,7 +91,6 @@ import {
   formatTwilightLightPercent,
 } from '@/core/utils/naturalNightLight';
 import {
-  calculateOptimalWindow,
   computeFutureOptimalWindows,
   findBestWindowForDuration,
   getFutureMinStartUtcMs,
@@ -103,11 +103,12 @@ import {
   formatLocalShortDate,
   formatLocalTime,
   formatShortDateWithOffset,
-  getCalendarDayOffsetFromToday,
   getLocalDateKey,
+  getOperationalNightBounds,
   getTimeZoneOffsetLabel,
   isDifferentFromDeviceTimeZone,
   parseDateIsoAtNoon,
+  resolveLocationTimeZone,
 } from '@/core/utils/timeUtils';
 import {
   computeSignedAngleDelta,
@@ -120,6 +121,7 @@ import {
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
   AzimuthCompass,
+  CompassCalibrationModal,
   ELEVATION_TOLERANCE_DEG,
   ElevationInclinometer,
   GlassCard,
@@ -284,7 +286,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [exactMomentUtcMs, setExactMomentUtcMs] = useState<number | null>(null);
   const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
   const [moonHeroZoomOpen, setMoonHeroZoomOpen] = useState<boolean>(false);
+  const [compassCalOpen, setCompassCalOpen] = useState<boolean>(false);
   const [compassClockMs, setCompassClockMs] = useState<number>(() => Date.now());
+  const calPromptShownForRunRef = useRef<boolean>(false);
+  const prevCompassStatusRef = useRef<string>('idle');
 
   // Contador regresivo en vivo (1s) solo mientras la prueba diaria de 5 min de Brújula 3D esté activa en Básico
   useEffect(() => {
@@ -305,15 +310,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const compass3dUnlocked = isPro || compass3dRemainingSec > 0;
   const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
 
-  // Buffer continuo: Básico (-12h .. +84h), Pro (-72h / 3 días .. +84h) + corrección de relieve
+  // Buffer continuo: Básico (-12h .. fin de la 3.ª noche gratis), Pro (-72h / 3 días .. +84h) + corrección de relieve
   const pastBufferSteps = isPro ? PAST_BUFFER_STEPS_PRO : PAST_BUFFER_STEPS;
   const effectiveTerrainMode =
     settings.terrainMode === 'auto' && !isPro ? 'flat' : settings.terrainMode;
 
   const todayDateKey = getLocalDateKey(liveNowUtcMs);
+  const locationTimeZone = resolveLocationTimeZone(location);
+  const freeCeilingKey = `${todayDateKey}-${new Date(liveNowUtcMs).getHours() < 7 ? 'pre7' : 'post7'}`;
+  const freeCeilingUtcMs = useMemo(
+    () =>
+      getOperationalNightBounds(new Date(liveNowUtcMs), true, locationTimeZone).endUtcMs +
+      (BASIC_LIMITS.FORECAST_FREE_DAYS - 1) * 86_400_000,
+    [freeCeilingKey, locationTimeZone],
+  );
+
   const extendedEvaluations = useMemo<HourlyMoonEvaluation[]>(() => {
     const extStartUtcMs = forecast.bounds.startUtcMs - pastBufferSteps * STEP_MS;
-    const extEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
+    const rawEndUtcMs = forecast.bounds.endUtcMs + FUTURE_BUFFER_STEPS * STEP_MS;
+    const extEndUtcMs = isPro
+      ? rawEndUtcMs
+      : Math.max(forecast.bounds.endUtcMs, Math.min(rawEndUtcMs, freeCeilingUtcMs));
     const { series } = computeOperationalNightAstronomySeries(
       extStartUtcMs,
       extEndUtcMs,
@@ -323,10 +340,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       settings.twilightThresholdDeg,
     );
 
-    const refNowMs = Date.now();
     const rawSeries = series.map((moon) => {
-      const dayOffset = getCalendarDayOffsetFromToday(moon.timestampUtcMs, refNowMs);
-      const isProWeatherGated = !isPro && dayOffset >= BASIC_LIMITS.FORECAST_FREE_DAYS;
+      const isProWeatherGated = !isPro && moon.timestampUtcMs > freeCeilingUtcMs;
       const weather = isProWeatherGated
         ? createAstronomicalReferenceWeather(moon.timestampUtcMs)
         : interpolateWeatherAt(weatherResult.hourly, moon.timestampUtcMs).weather;
@@ -341,6 +356,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     forecast.bounds.startUtcMs,
     forecast.bounds.endUtcMs,
     pastBufferSteps,
+    freeCeilingUtcMs,
     location.latitude,
     location.longitude,
     settings.twilightThresholdDeg,
@@ -355,38 +371,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const maxViewStart = Math.max(0, extendedEvaluations.length - VISIBLE_COUNT);
 
   // Si el usuario Pro fijó una duración en la pestaña Ruta, toda la Home (tarjeta, arco dorado, alerta) se adapta a ella.
-  // En plan Básico o en modo Auto, siempre se sincroniza exactamente con forecast.optimalWindow.
+  // En plan Básico o instalaciones nuevas siempre parte de 2 h (120 min) en lugar de "Auto" (7h 30m).
   // Para la noche de hoy, jamás se aconsejan ventanas cuyo inicio ya haya pasado.
-  const effectivePlannedDuration = isPro ? plannedDurationMinutes : null;
+  const effectivePlannedDuration = isPro
+    ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES)
+    : DEFAULT_ROUTE_DURATION_MINUTES;
   const futureSlotCutoffUtcMs = viewingToday ? getFutureMinStartUtcMs(liveNowUtcMs) : undefined;
-  const activeWindow = useMemo(() => {
-    if (effectivePlannedDuration !== null) {
-      return findBestWindowForDuration(
+  const activeWindow = useMemo(
+    () =>
+      findBestWindowForDuration(
         forecast.evaluations,
         effectivePlannedDuration,
         true,
         futureSlotCutoffUtcMs,
-      );
-    }
-    if (
-      typeof futureSlotCutoffUtcMs === 'number' &&
-      forecast.optimalWindow &&
-      forecast.optimalWindow.startUtcMs < futureSlotCutoffUtcMs
-    ) {
-      return calculateOptimalWindow(
-        forecast.evaluations,
-        AstronomyConstants.OPTIMAL_WINDOW_MIN_SCORE,
-        futureSlotCutoffUtcMs,
-      );
-    }
-    return forecast.optimalWindow;
-  }, [
-    forecast.evaluations,
-    forecast.optimalWindow,
-    effectivePlannedDuration,
-    futureSlotCutoffUtcMs,
-    lang,
-  ]);
+      ),
+    [
+      forecast.evaluations,
+      effectivePlannedDuration,
+      futureSlotCutoffUtcMs,
+      lang,
+    ],
+  );
 
   const simulatorOptimalWindows = useMemo(
     () =>
@@ -462,6 +467,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const nowIndexRef = useRef<number | null>(nowIndex);
   nowIndexRef.current = nowIndex;
   const compass = useDeviceCompass({ autoStart: isPro });
+
+  // Al activar la brújula, abrir automáticamente el popup de calibración (∞) una sola vez si se detecta baja precisión
+  useEffect(() => {
+    const prev = prevCompassStatusRef.current;
+    prevCompassStatusRef.current = compass.status;
+    if (prev !== 'active' && compass.status === 'active') {
+      calPromptShownForRunRef.current = false;
+    } else if (compass.status !== 'active') {
+      calPromptShownForRunRef.current = false;
+    }
+    if (
+      compass.status === 'active' &&
+      compass.needsCalibration &&
+      !calPromptShownForRunRef.current &&
+      !welcomeTourOpen &&
+      compass3dUnlocked
+    ) {
+      calPromptShownForRunRef.current = true;
+      setCompassCalOpen(true);
+    }
+  }, [compass.status, compass.needsCalibration, welcomeTourOpen, compass3dUnlocked]);
 
   // Referencias a los 3 bloques verticales limpios (sin cortes al hacer scroll):
   // 0 = Cabecera + Ventana Óptima | 1 = Luna + Score + Simulador Horario | 2 = Brújula + Condiciones + Métricas
@@ -665,8 +691,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     maxViewStart,
   ]);
 
-  // Scroll 100% libre e indefinido en todo el arco disponible (sin frenos ni pop-up automático al arrastrar).
-  // En plan Básico, los días >= FORECAST_FREE_DAYS muestran astronomía real offline + aviso discreto opcional.
+  // Scroll acotado al rango real de extendedEvaluations (Básico: hasta fin de la 3.ª noche; Pro: libre).
   const handlePanViewStart = (nextStart: number) => {
     const clampedStart = Math.max(0, Math.min(maxViewStart, nextStart));
     setViewStartIndex(clampedStart);
@@ -772,6 +797,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       }
     };
 
+    const onTourScrollTarget = (evt: Event) => {
+      const target = (evt as CustomEvent<{ target?: string }>).detail?.target;
+      if (!target) return;
+      const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+      if (!el) return;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const safeTop = getSafeTopOffset();
+      const topOffset = Math.max(0, Math.min(maxScroll, el.getBoundingClientRect().top + window.scrollY - safeTop - 10));
+      window.scrollTo({ top: topOffset, behavior: 'smooth' });
+      if (target === 'simulator') setActiveBlock(1);
+      else if (target === 'compass-block') setActiveBlock(2);
+    };
+
     const onTourDemoScrub = (evt: Event) => {
       const active = Boolean((evt as CustomEvent<{ active?: boolean }>).detail?.active);
       if (demoInterval) {
@@ -847,12 +885,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
 
     window.addEventListener('mw-tour-scroll-block', onTourScrollBlock);
+    window.addEventListener('mw-tour-scroll-target', onTourScrollTarget);
     window.addEventListener('mw-tour-demo-scrub', onTourDemoScrub);
     window.addEventListener('mw-tour-demo-pan', onTourDemoPan);
     return () => {
       if (demoInterval) clearInterval(demoInterval);
       if (panInterval) clearInterval(panInterval);
       window.removeEventListener('mw-tour-scroll-block', onTourScrollBlock);
+      window.removeEventListener('mw-tour-scroll-target', onTourScrollTarget);
       window.removeEventListener('mw-tour-demo-scrub', onTourDemoScrub);
       window.removeEventListener('mw-tour-demo-pan', onTourDemoPan);
       if (tourSavedViewStartRef.current !== null) {
@@ -2497,11 +2537,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
                 <span className="mw-tabular" style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--mw-gold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   {!isPro && <Crown size={10} />}
-                  {formatDurationMinutes(
-                    isPro && plannedDurationMinutes !== null
-                      ? plannedDurationMinutes
-                      : activeWindow?.durationMinutes ?? 120,
-                  )}
+                  {formatDurationMinutes(effectivePlannedDuration)}
                 </span>
               </div>
 
@@ -2513,10 +2549,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 step={15}
                 value={Math.max(
                   30,
-                  Math.min(
-                    480,
-                    Math.round((isPro && plannedDurationMinutes !== null ? plannedDurationMinutes : activeWindow?.durationMinutes ?? 120) / 15) * 15,
-                  ),
+                  Math.min(480, Math.round(effectivePlannedDuration / 15) * 15),
                 )}
                 onChange={(e) => {
                   const val = Number(e.target.value);
@@ -2533,7 +2566,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 {[60, 120, 240, 360, 480].map((preset) => {
-                  const active = isPro && plannedDurationMinutes === preset;
+                  const active = effectivePlannedDuration === preset;
                   return (
                     <button
                       key={preset}
@@ -3413,8 +3446,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {t.home.simulatorTitle}
             </span>
             {!isPro &&
-              getCalendarDayOffsetFromToday(current.timestampUtcMs, liveNowUtcMs) >=
-                BASIC_LIMITS.FORECAST_FREE_DAYS && (
+              (viewEndIndex >= extendedEvaluations.length - 1 ||
+                current.timestampUtcMs > freeCeilingUtcMs) && (
                 <button
                   type="button"
                   onClick={() => openPaywall('forecast_7d')}
@@ -4114,9 +4147,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
 
               {compass.needsCalibration && (
-                <div
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setCompassCalOpen(true);
+                  }}
                   style={{
-                    fontSize: '11px',
+                    width: '100%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    fontSize: '11.5px',
                     fontWeight: 700,
                     color: nightVision ? 'var(--mw-gold)' : '#fbbf24',
                     background: nightVision ? 'rgba(224,72,62,0.12)' : 'rgba(245,158,11,0.12)',
@@ -4124,12 +4167,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? '1px solid rgba(224,72,62,0.34)'
                       : '1px solid rgba(245,158,11,0.32)',
                     borderRadius: '10px',
-                    padding: '5px 9px',
-                    textAlign: 'center',
+                    padding: '6px 9px',
+                    cursor: 'pointer',
                   }}
                 >
-                  ⚠ {v21.compassNeedsCal}
-                </div>
+                  <span>⚠ {v21.compassNeedsCal}</span>
+                  <span style={{ textDecoration: 'underline', fontWeight: 800 }}>
+                    {routeFlow.compassCalBtn}
+                  </span>
+                </button>
               )}
 
               {isCompassActive && currentSolarProximity.level === 'danger' && (
@@ -4307,30 +4353,56 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 )}
 
                 {isCompassActive && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerSubtleHaptic();
-                      compass.stop();
-                    }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      minHeight: '34px',
-                      padding: '6px 11px',
-                      borderRadius: '9999px',
-                      border: '1px solid var(--mw-border)',
-                      background: 'var(--mw-surface-subtle)',
-                      color: 'var(--mw-text-secondary)',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <span>{routeFlow.compassOffBtn}</span>
-                  </button>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerSubtleHaptic();
+                        setCompassCalOpen(true);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        minHeight: '34px',
+                        padding: '6px 10px',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--mw-border-hero)',
+                        background: 'var(--mw-gold-soft)',
+                        color: 'var(--mw-gold)',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span>{routeFlow.compassCalBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerSubtleHaptic();
+                        compass.stop();
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        minHeight: '34px',
+                        padding: '6px 11px',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--mw-border)',
+                        background: 'var(--mw-surface-subtle)',
+                        color: 'var(--mw-text-secondary)',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span>{routeFlow.compassOffBtn}</span>
+                    </button>
+                  </div>
                 )}
 
                 {showSensorRetryButton && (
@@ -4955,6 +5027,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           setShareFeedback(true);
           setTimeout(() => setShareFeedback(false), 2200);
         }}
+      />
+
+      {/* Popup guiado de calibración de brújula (figura en 8 / ∞) */}
+      <CompassCalibrationModal
+        open={compassCalOpen}
+        needsCalibration={compass.needsCalibration}
+        isCalibrated={compass.status === 'active' && compass.calibrationState === 'calibrated'}
+        onClose={() => setCompassCalOpen(false)}
       />
     </div>
   );

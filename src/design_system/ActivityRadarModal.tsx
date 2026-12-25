@@ -62,6 +62,7 @@ import {
 } from '@/core/utils/gpxNightProfile';
 import type { MoonPhaseName } from '@/domain/models';
 import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
+import { CompassCalibrationModal } from './CompassCalibrationModal';
 import { NightVisionToggle } from './NightVisionToggle';
 import {
   dismissNativeActivityHazardAlert,
@@ -2762,75 +2763,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
       )}
 
       {/* Modal centrado: Guía de calibración de brújula (figura en 8) */}
-      {compassCalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setCompassCalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 120,
-            background: isRed ? 'rgba(0,0,0,0.88)' : 'rgba(3,8,22,0.78)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px',
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '340px',
-              padding: '18px',
-              borderRadius: '16px',
-              background: isRed ? '#140305' : '#0f172a',
-              border: isRed ? '1px solid #e0483e' : '1px solid rgba(247,210,106,0.45)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
-          >
-            <div className="mw-display" style={{ fontSize: '15px', fontWeight: 800, color: goldCol }}>
-              ∞ {routeFlow.compassCalTitle}
-            </div>
-            <div style={{ display: 'grid', placeItems: 'center', padding: '6px 0' }}>
-              <svg width="130" height="58" viewBox="0 0 130 58" aria-hidden="true">
-                <path
-                  d="M32,29 C32,12 52,12 65,29 C78,46 98,46 98,29 C98,12 78,12 65,29 C52,46 32,46 32,29 Z"
-                  fill="none"
-                  stroke={goldCol}
-                  strokeWidth="3"
-                  strokeDasharray="6 4"
-                />
-                <circle cx="32" cy="29" r="4" fill={goldCol} />
-              </svg>
-            </div>
-            <ol style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', lineHeight: 1.45, color: isRed ? '#fca5a5' : '#e2e8f0', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <li>{routeFlow.compassCalStep1}</li>
-              <li>{routeFlow.compassCalStep2}</li>
-              <li>{routeFlow.compassCalStep3}</li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setCompassCalOpen(false)}
-              style={{
-                marginTop: '4px',
-                padding: '9px',
-                borderRadius: '11px',
-                border: `1px solid ${goldCol}`,
-                background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(247,210,106,0.16)',
-                color: goldCol,
-                fontSize: '12.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              {routeFlow.compassCalDone}
-            </button>
-          </div>
-        </div>
-      )}
+      <CompassCalibrationModal
+        open={compassCalOpen}
+        needsCalibration={compass.needsCalibration}
+        isCalibrated={compass.status === 'active' && compass.calibrationState === 'calibrated'}
+        onClose={() => setCompassCalOpen(false)}
+      />
     </div>
   );
 };

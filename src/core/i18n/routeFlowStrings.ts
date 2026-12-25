@@ -26,6 +26,9 @@ export interface RouteFlowStrings {
   readonly compassCalStep1: string;
   readonly compassCalStep2: string;
   readonly compassCalStep3: string;
+  readonly compassCalAlwaysTip: string;
+  readonly compassCalStatusLow: string;
+  readonly compassCalStatusOk: string;
   readonly compassCalDone: string;
   readonly returnConfirmTitle: string;
   readonly returnConfirmBody: string;
@@ -93,6 +96,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Aléjate de metales, imanes o fundas magnéticas.',
     compassCalStep2: 'Mueve el móvil en el aire dibujando un «8» amplio 3–4 veces.',
     compassCalStep3: 'Gira también la muñeca suavemente en cada bucle hasta estabilizar.',
+    compassCalAlwaysTip: 'Puedes hacer este movimiento «∞» en cualquier momento para recalibrar la brújula del móvil, aunque no aparezca este aviso.',
+    compassCalStatusLow: 'Precisión baja · calibración recomendada',
+    compassCalStatusOk: 'Brújula calibrada correctamente',
     compassCalDone: 'Listo',
     returnConfirmTitle: '¿Iniciar regreso al inicio?',
     returnConfirmBody: 'La brújula empezará a guiarte de vuelta sobre tus pasos grabados (sin añadir nuevas migas).',
@@ -158,6 +164,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Allunya’t de metalls, imants o fundes magnètiques.',
     compassCalStep2: 'Mou el mòbil a l’aire dibuixant un «8» ampli 3–4 vegades.',
     compassCalStep3: 'Gira també el canell suaument en cada volta fins que s’estabilitzi.',
+    compassCalAlwaysTip: 'Pots fer aquest moviment «∞» en qualsevol moment per recalibrar la brúixola del mòbil, encara que no aparegui aquest avís.',
+    compassCalStatusLow: 'Precisió baixa · calibració recomanada',
+    compassCalStatusOk: 'Brúixola calibrada correctament',
     compassCalDone: 'Fet',
     returnConfirmTitle: 'Iniciar tornada a l’inici?',
     returnConfirmBody: 'La brúixola et guiarà de tornada sobre els teus passos enregistrats (sense afegir noves molles).',
@@ -223,6 +232,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Step away from metal, magnets or magnetic cases.',
     compassCalStep2: 'Move the phone in the air in a wide figure-8 motion 3–4 times.',
     compassCalStep3: 'Gently tilt your wrist through each loop until accuracy improves.',
+    compassCalAlwaysTip: 'You can perform this figure-8 (“∞”) motion anytime to recalibrate your phone’s compass, even if no alert is shown.',
+    compassCalStatusLow: 'Low accuracy · calibration recommended',
+    compassCalStatusOk: 'Compass calibrated',
     compassCalDone: 'Done',
     returnConfirmTitle: 'Start returning to start?',
     returnConfirmBody: 'The compass will guide you back along your recorded breadcrumbs (pausing new points).',
@@ -288,6 +300,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Éloignez-vous des métaux, aimants ou coques magnétiques.',
     compassCalStep2: 'Déplacez le téléphone en formant un grand « 8 » 3 à 4 fois.',
     compassCalStep3: 'Inclinez doucement le poignet à chaque boucle jusqu’à stabilisation.',
+    compassCalAlwaysTip: 'Vous pouvez effectuer ce mouvement « ∞ » à tout moment pour recalibrer la boussole du téléphone, même sans cette alerte.',
+    compassCalStatusLow: 'Précision faible · calibrage recommandé',
+    compassCalStatusOk: 'Boussole calibrée',
     compassCalDone: 'OK',
     returnConfirmTitle: 'Démarrer le retour ?',
     returnConfirmBody: 'La boussole vous guidera en arrière sur vos traces enregistrées (sans ajouter de points).',
@@ -353,6 +368,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Abstand zu Metall, Magneten oder magnetischen Hüllen halten.',
     compassCalStep2: 'Smartphone 3–4 Mal in einer großen Acht (∞) durch die Luft bewegen.',
     compassCalStep3: 'Dabei das Handgelenk leicht drehen, bis die Genauigkeit steigt.',
+    compassCalAlwaysTip: 'Du kannst diese Acht-Bewegung („∞“) jederzeit ausführen, um den Kompass neu zu kalibrieren — auch ohne Hinweis.',
+    compassCalStatusLow: 'Geringe Genauigkeit · Kalibrierung empfohlen',
+    compassCalStatusOk: 'Kompass kalibriert',
     compassCalDone: 'Fertig',
     returnConfirmTitle: 'Rückweg starten?',
     returnConfirmBody: 'Der Kompass führt dich über deine aufgezeichnete Spur zurück.',
@@ -418,6 +436,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: 'Hold avstand fra metall, magneter eller magnetdeksler.',
     compassCalStep2: 'Beveg mobilen i en stor 8-tallsfigur 3–4 ganger.',
     compassCalStep3: 'Vri håndleddet forsiktig i hver sløyfe til kompasset stabiliseres.',
+    compassCalAlwaysTip: 'Du kan gjøre denne 8-tallsbevegelsen («∞») når som helst for å kalibrere kompasset på nytt, selv uten varsel.',
+    compassCalStatusLow: 'Lav nøyaktighet · kalibrering anbefalt',
+    compassCalStatusOk: 'Kompasset er kalibrert',
     compassCalDone: 'Ferdig',
     returnConfirmTitle: 'Starte retur til start?',
     returnConfirmBody: 'Kompasset leder deg tilbake langs sporet du har gått.',
@@ -483,6 +504,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: '远离金属、磁铁或磁吸手机壳。',
     compassCalStep2: '手持手机在空中画大「8」字 3–4 次。',
     compassCalStep3: '每次转弯轻轻转动手腕，直至精度稳定。',
+    compassCalAlwaysTip: '即使没有弹出此提示，你也可以随时画「∞」字重新校准手机罗盘。',
+    compassCalStatusLow: '精度较低 · 建议校准',
+    compassCalStatusOk: '罗盘已校准',
     compassCalDone: '完成',
     returnConfirmTitle: '开始返回起点？',
     returnConfirmBody: '罗盘将沿你记录的足迹指引返回（期间暂停记录新点）。',
@@ -548,6 +572,9 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     compassCalStep1: '金属や磁石、マグネット付きケースから離れてください。',
     compassCalStep2: 'スマホを空中で大きく「8」の字に3〜4回動かします。',
     compassCalStep3: 'ループごとに手首を軽く傾け、精度が安定するまで続けます。',
+    compassCalAlwaysTip: 'この案内が出ていないときでも、いつでも「∞」の動きでスマホのコンパスを再較正できます。',
+    compassCalStatusLow: '精度低下 · 較正をおすすめします',
+    compassCalStatusOk: 'コンパスの較正が完了しました',
     compassCalDone: '完了',
     returnConfirmTitle: 'スタート地点へ戻りますか？',
     returnConfirmBody: '記録した軌跡に沿って戻る方向を案内します（新規記録は一時停止）。',

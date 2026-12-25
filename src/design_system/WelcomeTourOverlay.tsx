@@ -11,7 +11,7 @@ interface TourStepMeta {
   /** Selector exacto opcional para centrar la pulsación en un botón concreto dentro del spotlight */
   readonly rippleTarget?: string;
   readonly act: 'home' | 'tabs';
-  readonly scrollMode: 'none' | 'top' | 'block1' | 'block2' | 'center';
+  readonly scrollMode: 'none' | 'top' | 'block1' | 'block2' | 'center' | 'target-top';
   readonly tapVisual: 'none' | 'center' | 'right' | 'dual-zoom' | 'slider' | 'graph-pan';
   readonly demoScrub?: boolean;
   readonly demoPan?: boolean;
@@ -24,8 +24,8 @@ const TOUR_STEPS_META: readonly TourStepMeta[] = [
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'none' },
   { target: 'moon-score', act: 'home', scrollMode: 'block1', tapVisual: 'dual-zoom' },
   { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'slider', demoScrub: true },
-  { target: 'simulator', act: 'home', scrollMode: 'block1', tapVisual: 'graph-pan', demoPan: true },
-  { target: 'compass-block', act: 'home', scrollMode: 'block2', tapVisual: 'none' },
+  { target: 'simulator', act: 'home', scrollMode: 'target-top', tapVisual: 'graph-pan', demoPan: true },
+  { target: 'compass-block', act: 'home', scrollMode: 'target-top', tapVisual: 'none' },
   { target: 'nav-forecast', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-ephemerides', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
   { target: 'nav-favorites', act: 'tabs', scrollMode: 'none', tapVisual: 'center' },
@@ -183,6 +183,12 @@ export const WelcomeTourOverlay: React.FC = () => {
           detail: { block: meta.scrollMode === 'block1' ? 1 : 2 },
         }),
       );
+    } else if (meta.scrollMode === 'target-top' && meta.target) {
+      window.dispatchEvent(
+        new CustomEvent('mw-tour-scroll-target', {
+          detail: { target: meta.target },
+        }),
+      );
     } else if (meta.scrollMode === 'center' && meta.target) {
       const el = document.querySelector<HTMLElement>(`[data-tour="${meta.target}"]`);
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -191,6 +197,7 @@ export const WelcomeTourOverlay: React.FC = () => {
     measureTarget();
     const t1 = setTimeout(measureTarget, 160);
     const t2 = setTimeout(measureTarget, 420);
+    const t3 = setTimeout(measureTarget, 720);
 
     let rafMeasure = 0;
     const scheduleMeasure = () => {
@@ -221,6 +228,7 @@ export const WelcomeTourOverlay: React.FC = () => {
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
       if (rafMeasure) cancelAnimationFrame(rafMeasure);
       ro?.disconnect();
       window.removeEventListener('scroll', onUpdate);

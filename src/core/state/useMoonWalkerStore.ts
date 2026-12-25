@@ -151,6 +151,9 @@ export interface ExtendedUserSettings extends UserSettings {
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
 
+/** Duración inicial estándar (2 h) para la Ventana Óptima en plan Básico e instalaciones nuevas */
+export const DEFAULT_ROUTE_DURATION_MINUTES = 120;
+
 interface PersistedSlice {
   onboardingCompleted: boolean;
   savedLocations: SavedLocation[];
@@ -245,7 +248,7 @@ function parsePersistedJson(raw: string, defaults: PersistedSlice): PersistedSli
     parsed.plannedDurationMinutes >= 30 &&
     parsed.plannedDurationMinutes <= 480
       ? parsed.plannedDurationMinutes
-      : null;
+      : DEFAULT_ROUTE_DURATION_MINUTES;
 
   const mergedLanguage = isSupportedLanguage(parsed.settings?.language)
     ? parsed.settings.language
@@ -281,7 +284,7 @@ function getDefaultPersistedSlice(): PersistedSlice {
     onboardingCompleted: false,
     savedLocations: DefaultPresetLocations.map((l) => ({ ...l })),
     selectedLocationId: DefaultPresetLocations[0].id,
-    plannedDurationMinutes: null,
+    plannedDurationMinutes: DEFAULT_ROUTE_DURATION_MINUTES,
     settings: { ...DEFAULT_SETTINGS },
   };
 }
