@@ -1,36 +1,36 @@
 <es-ES>
-- Nuevo seguimiento .gpx más fiable en rutas en U, bucles e ida/vuelta: sin saltos de tramo, aviso claro si vas al revés (Cambiar/Ignorar) y giros bruscos.
-- Nueva vista Ruta 2D en el Radar con tramo hecho, por delante, migas propias, peligros y bosque a escala real (zoom 250 m / 600 m / Todo).
-- Franja lunar adaptada a Estrellas y Aurora, ETA en segundos para nieve/trineos y aviso de GPS congelado.
-- Modal Finalizar mucho más legible de noche y botones más grandes.
+- Ruta 2D en Radar con track, migas, peligros/arroyos y línea de vuelta con flechas; seguimiento .gpx más fiable y aviso de auto-regreso.
+- Restaurado compartir/abrir .gpx desde Wikiloc y otras apps; GPS con cola en segundo plano, filtro anti-saltos y desnivel real (+ele).
+- Popup guiado de calibración de brújula (∞), duración inicial 2 h y tope de 3 días unificado en Básico.
+- Tour afinado (pasos 7 y 8), arranque limpio y modal Finalizar claro de día/noche (mw:night-v1).
 </es-ES>
 <ca>
-- Seguiment .gpx més fiable en rutes en U, bucles i anada/tornada: sense salts de tram, avís clar si vas al revés (Canviar/Ignorar) i girs bruscos.
-- Nova vista Ruta 2D al Radar amb tram fet, per davant, molles pròpies, perills i bosc a escala real (zoom 250 m / 600 m / Tot).
-- Franja lunar adaptada a Estrelles i Aurora, ETA en segons per a neu/trineus i avís de GPS congelat.
-- Modal Finalitzar més llegible de nit i botons més grans.
+- Ruta 2D al Radar amb track, molles, perills/rierols i línia de tornada amb fletxes; seguiment .gpx fiable i avís d’auto-retorn.
+- Restaurat compartir/obrir .gpx des de Wikiloc i altres apps; GPS amb cua en 2n pla, filtre anti-salts i desnivell real (+ele).
+- Popup guiat de calibració de brúixola (∞), durada inicial 2 h i límit de 3 dies unificat a Bàsic.
+- Tour afinat (passos 7 i 8), inici net i modal Finalitzar clar de dia/nit (mw:night-v1).
 </ca>
 <de-DE>
-- Zuverlässigeres .gpx-Tracking bei U-, Rund- & Pendeltouren: kein Abschnitts-Sprung, klarer Umkehr-Hinweis & Warnung vor scharfen Kurven.
-- Neue 2D-Routenansicht im Radar mit erledigtem/kommendem Weg, eigener Spur, Gefahren & Wald im exakten Maßstab (250 m / 600 m / Alles).
-- Mond-Leiste für Sterne/Aurora, Sekunden-ETA für Schlitten/Schnee & Warnung bei eingefrorenem GPS.
-- Besser lesbares Beenden-Menü & größere Tasten.
+- 2D-Route im Radar mit Track, Spur, Gefahren/Bächen & Rückweg-Pfeilen; besseres .gpx-Tracking & Auto-Rückkehr-Hinweis.
+- .gpx-Teilen/Öffnen aus Wikiloc & anderen Apps wiederhergestellt; GPS-Puffer, Sprungfilter & echte Höhe (+ele).
+- Geführte Kompass-Kalibrierung (∞), 2 h Standarddauer & einheitliches 3-Tage-Limit im Basisplan.
+- Tour (Schritt 7/8), sauberer Neustart & klares Tag/Nacht-Speichern (mw:night-v1).
 </de-DE>
 <en-GB>
-- More reliable .gpx tracking on U-loops & out-and-back trails: no leg jumping, clear reverse suggestion (Switch/Ignore) & sharp-turn alerts.
-- New 2D Route view in Radar showing completed & upcoming trail, breadcrumbs, hazards & forest at true scale (250 m / 600 m / Fit).
-- Dark-sky Moon bar for Stars & Aurora, seconds-to-hazard ETA for snow/sled & stale GPS warning.
-- Much more readable Finish modal at night & glove-friendly controls.
+- 2D Route in Radar with trail, breadcrumbs, hazards/streams & arrowed return line; smarter .gpx tracking & auto-return prompt.
+- Restored .gpx sharing/opening from Wikiloc & other apps; background GPS buffer, spike filter & real elevation (+ele).
+- Guided ∞ compass calibration popup, 2 h default duration & unified 3-day Free limit.
+- Refined tour (steps 7 & 8), clean reinstall start & clear day/night Finish modal (mw:night-v1).
 </en-GB>
 <en-US>
-- More reliable .gpx tracking on U-loops & out-and-back trails: no leg jumping, clear reverse suggestion (Switch/Ignore) & sharp-turn alerts.
-- New 2D Route view in Radar showing completed & upcoming trail, breadcrumbs, hazards & forest at true scale (250 m / 600 m / Fit).
-- Dark-sky Moon bar for Stars & Aurora, seconds-to-hazard ETA for snow/sled & stale GPS warning.
-- Much more readable Finish modal at night & glove-friendly controls.
+- 2D Route in Radar with trail, breadcrumbs, hazards/streams & arrowed return line; smarter .gpx tracking & auto-return prompt.
+- Restored .gpx sharing/opening from Wikiloc & other apps; background GPS buffer, spike filter & real elevation (+ele).
+- Guided ∞ compass calibration popup, 2 h default duration & unified 3-day Free limit.
+- Refined tour (steps 7 & 8), clean reinstall start & clear day/night Finish modal (mw:night-v1).
 </en-US>
 <fr-FR>
-- Suivi .gpx plus fiable en U, boucles et aller-retour : sans sauts, suggestion claire de contresens (Inverser/Ignorer) et virages serrés.
-- Nouvelle vue Tracé 2D dans le Radar : chemin fait, à venir, vos traces, dangers et forêt à l’échelle (250 m / 600 m / Tout).
-- Bandeau lunaire adapté Étoiles/Aurores, ETA en secondes (neige/traîneau) et alerte GPS figé.
-- Fenêtre Terminer bien plus lisible la nuit et boutons élargis.
+- Tracé 2D dans le Radar : trace, dangers/ruisseaux & retour fléché ; suivi .gpx fiabilisé & alerte d’auto-retour.
+- Partage/ouverture .gpx depuis Wikiloc & autres apps rétabli ; tampon GPS, filtre anti-sauts & dénivelé réel (+ele).
+- Popup guidé de calibrage boussole (∞), durée initiale 2 h & limite 3 j unifiée en Basique.
+- Tour ajusté (étapes 7–8), démarrage propre & fenêtre Terminer jour/nuit (mw:night-v1).
 </fr-FR>

@@ -1938,7 +1938,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.8 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.9 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
