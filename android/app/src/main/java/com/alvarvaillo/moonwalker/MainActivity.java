@@ -2,9 +2,11 @@ package com.alvarvaillo.moonwalker;
 
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -255,6 +257,36 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         activeInstance = new WeakReference<>(this);
         flushBufferedActivityGps();
+        dispatchBatteryStatus();
+    }
+
+    private void dispatchBatteryStatus() {
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            Intent bat = registerReceiver(null, filter);
+            if (bat == null) return;
+            int level = bat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = bat.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            int status = bat.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            if (level < 0 || scale <= 0) return;
+            int pct = Math.round((level * 100f) / scale);
+            boolean charging =
+                status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL;
+            final String js =
+                "window.dispatchEvent(new CustomEvent('mw-battery-level',{detail:{levelPct:" +
+                pct +
+                ",charging:" +
+                charging +
+                "}}));";
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (bridge != null && bridge.getWebView() != null) {
+                    bridge.getWebView().evaluateJavascript(js, null);
+                }
+            }, 600L);
+        } catch (Exception ignored) {
+            // ignore
+        }
     }
 
     private void flushBufferedActivityGps() {

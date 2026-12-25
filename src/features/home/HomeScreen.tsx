@@ -272,12 +272,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const refreshAccentActive = isRefreshing || refreshHighlight;
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const isPro = useEntitlementsStore((s) => s.isPro);
-  const compass3dActiveUntilUtcMs = useEntitlementsStore((s) => s.compass3dActiveUntilUtcMs);
-  const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
-  const startCompass3dTrial = useEntitlementsStore((s) => s.startCompass3dTrial);
-  const getCompass3dRemainingSeconds = useEntitlementsStore(
-    (s) => s.getCompass3dRemainingSeconds,
-  );
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
 
   const viewingToday = isTodayIso(selectedDateIso);
@@ -287,28 +281,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [zoomDetail, setZoomDetail] = useState<ZoomDetailData | null>(null);
   const [moonHeroZoomOpen, setMoonHeroZoomOpen] = useState<boolean>(false);
   const [compassCalOpen, setCompassCalOpen] = useState<boolean>(false);
-  const [compassClockMs, setCompassClockMs] = useState<number>(() => Date.now());
   const calPromptShownForRunRef = useRef<boolean>(false);
   const prevCompassStatusRef = useRef<string>('idle');
 
-  // Contador regresivo en vivo (1s) solo mientras la prueba diaria de 5 min de Brújula 3D esté activa en Básico
-  useEffect(() => {
-    if (isPro || !compass3dActiveUntilUtcMs) return;
-    if (Date.now() >= compass3dActiveUntilUtcMs) return;
-    const id = setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
-      const now = Date.now();
-      setCompassClockMs(now);
-      if (now >= compass3dActiveUntilUtcMs) {
-        clearInterval(id);
-      }
-    }, 1000);
-    return () => clearInterval(id);
-  }, [isPro, compass3dActiveUntilUtcMs]);
-
-  const compass3dRemainingSec = isPro ? Infinity : getCompass3dRemainingSeconds(compassClockMs);
-  const compass3dUnlocked = isPro || compass3dRemainingSec > 0;
-  const compass3dCanTryToday = !isPro && canStartCompass3dTrial(compassClockMs);
+  // Brújula 3D + Inclinómetro 100 % gratuitos e ilimitados en plan Básico y Pro (seguridad nocturna)
+  const compass3dRemainingSec = Infinity;
+  const compass3dUnlocked = true;
+  const compass3dCanTryToday = false;
 
   // Buffer continuo: Básico (-12h .. fin de la 3.ª noche gratis), Pro (-72h / 3 días .. +84h) + corrección de relieve
   const pastBufferSteps = isPro ? PAST_BUFFER_STEPS_PRO : PAST_BUFFER_STEPS;
@@ -4073,18 +4052,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             (compass.status === 'needs_permission' || compass.status === 'denied');
 
           const handleStartCompassTrial = () => {
-            const started = startCompass3dTrial();
-            if (started) {
-              setCompassClockMs(Date.now());
-              void compass.start();
-              triggerSubtleHaptic();
-            } else {
-              openPaywall('compass_3d');
-            }
+            void compass.start();
+            triggerSubtleHaptic();
           };
 
           const isCompactActivateOnly =
-            compass3dUnlocked && compass.status === 'needs_permission' && isPro;
+            compass3dUnlocked && compass.status === 'needs_permission';
 
           return (
             <div

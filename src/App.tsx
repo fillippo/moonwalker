@@ -32,6 +32,7 @@ import {
 import {
   evaluateActivityRadar,
   fetchActivityHazardBubble,
+  fetchCorridorHazardBubbles,
   haversineMeters,
   type HazardCategory,
   type LiveGpsFix,
@@ -447,9 +448,9 @@ export const App: React.FC = () => {
     startWelcomeTour,
   ]);
 
-  // Análisis automático en segundo plano de bosque (ESA WorldCover 10m) + pendientes para rutas vinculadas (Pro)
+  // Análisis automático en segundo plano de bosque (ESA WorldCover 10m) + pendientes para rutas vinculadas (gratis por seguridad)
   useEffect(() => {
-    if (!isPro || !linkedRoute || linkedRoute.terrainAnalysis) return;
+    if (!linkedRoute || linkedRoute.terrainAnalysis) return;
     const routeId = linkedRoute.id;
     const hasGpxCoords = Boolean(linkedRoute.sampledCoords && linkedRoute.sampledCoords.length >= 3);
     const coords = hasGpxCoords
@@ -624,12 +625,12 @@ export const App: React.FC = () => {
     weatherResult,
   ]);
 
-  // Servicio nativo Android/iOS de linterna por doble giro de muñeca + intensidad (solo MoonWalker Pro)
+  // Servicio nativo Android/iOS de linterna por doble giro de muñeca + intensidad (gratis por seguridad)
   // Respeta opcionalmente "Solo durante una actividad iniciada" para ahorrar batería en reposo.
   useEffect(() => {
     if (!onboardingCompleted) return;
     const onlyDuring = Boolean(settings.wristTorchOnlyDuringActivity);
-    const activeByPref = isPro && settings.wristTorchGestureEnabled && (!onlyDuring || activityActive);
+    const activeByPref = settings.wristTorchGestureEnabled && (!onlyDuring || activityActive);
     void syncNativeTorchGesture(
       activeByPref,
       settings.wristTorchBrightnessPercent ?? 100,
@@ -637,7 +638,6 @@ export const App: React.FC = () => {
     );
   }, [
     onboardingCompleted,
-    isPro,
     settings.wristTorchGestureEnabled,
     settings.wristTorchOnlyDuringActivity,
     settings.wristTorchBrightnessPercent,
@@ -1032,7 +1032,11 @@ export const App: React.FC = () => {
         const initLon = gpxTrack?.points[0]?.lon ?? linkedRoute?.longitude ?? location.longitude;
         const activeCoords = gpxTrack?.points.map((p) => [p.lat, p.lon] as readonly [number, number]);
         bubbleFetchInFlightRef.current = true;
-        void fetchActivityHazardBubble(initLat, initLon, activeCoords)
+        const fetchPromise =
+          activeCoords && activeCoords.length >= 2
+            ? fetchCorridorHazardBubbles(activeCoords, initLat, initLon)
+            : fetchActivityHazardBubble(initLat, initLon, activeCoords);
+        void fetchPromise
           .then((res) => {
             useActivitySessionStore.getState().setHazardBubble({
               hazards: res.hazards,

@@ -600,3 +600,133 @@ export async function fetchActivityHazardBubble(
     offline: hazardsRes === null && canopyRes === null,
   };
 }
+
+/**
+ * Selecciona hasta `maxBubbles` centros equidistantes a lo largo de un track .gpx largo
+ * (ej. mushing / esquí > 3.5 km) para pre-descargar su corredor de peligros offline.
+ */
+export function sampleCorridorCenters(
+  coords: readonly (readonly [number, number])[],
+  spacingM = 3500,
+  maxBubbles = 4,
+): Array<readonly [number, number]> {
+  if (coords.length === 0) return [];
+  const centers: Array<readonly [number, number]> = [coords[0]];
+  let accumM = 0;
+  for (let i = 1; i < coords.length && centers.length < maxBubbles; i += 1) {
+    accumM += haversineMeters(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+    if (accumM >= spacingM) {
+      centers.push(coords[i]);
+      accumM = 0;
+    }
+  }
+  const last = coords[coords.length - 1];
+  const prev = centers[centers.length - 1];
+  if (centers.length < maxBubbles && haversineMeters(prev[0], prev[1], last[0], last[1]) >= 1800) {
+    centers.push(last);
+  }
+  return centers;
+}
+
+/**
+ * Pre-descarga y deduplica múltiples burbujas de peligros a lo largo de un corredor .gpx
+ * para rutas rápidas o extensas (sin bloquear si falta cobertura).
+ */
+export async function fetchCorridorHazardBubbles(
+  trackCoords: readonly (readonly [number, number])[],
+  fallbackLat: number,
+  fallbackLon: number,
+  signal?: AbortSignal,
+): Promise<{
+  readonly hazards: readonly HazardFeature[];
+  readonly canopyPoints: readonly CanopySamplePoint[];
+  readonly offline: boolean;
+}> {
+  if (trackCoords.length < 2) {
+    return fetchActivityHazardBubble(fallbackLat, fallbackLon, undefined, signal);
+  }
+  const centers = sampleCorridorCenters(trackCoords, 3500, 4);
+  if (centers.length <= 1) {
+    return fetchActivityHazardBubble(centers[0][0], centers[0][1], trackCoords, signal);
+  }
+  const results = await Promise.all(
+    centers.map(([la, lo], idx) =>
+      fetchActivityHazardBubble(la, lo, idx === 0 ? trackCoords : undefined, signal),
+    ),
+  );
+  const hazardMap = new Map<string, HazardFeature>();
+  const canopyList: CanopySamplePoint[] = [];
+  const canopyKeys = new Set<string>();
+  let anyOnline = false;
+  for (const r of results) {
+    if (!r.offline) anyOnline = true;
+    for (const h of r.hazards) {
+      if (!hazardMap.has(h.id)) hazardMap.set(h.id, h);
+    }
+    for (const c of r.canopyPoints) {
+      const k = `${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
+      if (!canopyKeys.has(k)) {
+        canopyKeys.add(k);
+        canopyList.push(c);
+      }
+    }
+  }
+  return {
+    hazards: Array.from(hazardMap.values()),
+    canopyPoints: canopyList,
+    offline: !anyOnline,
+  };
+}
+
+/**
+ * Cruza riesgo de overflow/agua bajo hielo (-1 °C a +1.5 °C) con proximidad real a cauces/lagos (`water`).
+ */
+export function evaluateOverflowWaterRisk(params: {
+  readonly gps: Pick<LiveGpsFix, 'lat' | 'lon'>;
+  readonly hazards: readonly HazardFeature[];
+  readonly tempC: number | null | undefined;
+  readonly maxDistanceM?: number;
+}): { readonly distanceM: number; readonly bearingDeg: number } | null {
+  const { gps, hazards, tempC, maxDistanceM = 180 } = params;
+  if (typeof tempC !== 'number' || !Number.isFinite(tempC) || tempC < -1 || tempC > 1.5) {
+    return null;
+  }
+  let best: { distanceM: number; bearingDeg: number } | null = null;
+  for (const h of hazards) {
+    if (h.kind !== 'water') continue;
+    const nearest = nearestPointOnPolyline(gps.lat, gps.lon, h.points);
+    if (!nearest || nearest.distanceM > maxDistanceM) continue;
+    const d = Math.round(nearest.distanceM);
+    if (!best || d < best.distanceM) {
+      best = {
+        distanceM: d,
+        bearingDeg: bearingDegrees(gps.lat, gps.lon, nearest.nearestLat, nearest.nearestLon),
+      };
+    }
+  }
+  return best;
+}
+
+/**
+ * Detecta si existe bosque denso bloqueando el horizonte NORTE (315°..45°), clave para Estrellas y Aurora.
+ */
+export function evaluateNorthHorizonForestBlock(
+  gps: Pick<LiveGpsFix, 'lat' | 'lon'>,
+  canopyPoints: readonly CanopySamplePoint[],
+  maxDistanceM = 220,
+): { readonly distanceM: number; readonly bearingDeg: number } | null {
+  let best: { distanceM: number; bearingDeg: number } | null = null;
+  for (const pt of canopyPoints) {
+    if (!pt.isForest) continue;
+    const d = haversineMeters(gps.lat, gps.lon, pt.lat, pt.lon);
+    if (d > maxDistanceM) continue;
+    const b = bearingDegrees(gps.lat, gps.lon, pt.lat, pt.lon);
+    if (b >= 315 || b <= 45) {
+      const distM = Math.round(d);
+      if (!best || distM < best.distanceM) {
+        best = { distanceM: distM, bearingDeg: b };
+      }
+    }
+  }
+  return best;
+}

@@ -22,6 +22,7 @@ import {
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
+import { getPhase2Strings } from '@/core/i18n/phase2Strings';
 import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { reverseGeocodeLocation } from '@/core/network';
@@ -76,9 +77,17 @@ import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
   computeBreadcrumbsLengthM,
+  evaluateNorthHorizonForestBlock,
+  evaluateOverflowWaterRisk,
   FOREST_ALERT_BASE_M,
+  haversineMeters,
   PHYSICAL_HAZARD_BASE_M,
 } from '@/core/utils/activityRadarEngine';
+import {
+  saveLowBatteryGpxDraft,
+  shouldTriggerLowBatteryAutosave,
+  useBatteryStatus,
+} from '@/core/utils/batteryMonitor';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
 import { formatDurationMinutes } from '@/core/utils/timeUtils';
 import { useDeviceCompass } from '@/core/utils/useDeviceCompass';
@@ -187,11 +196,13 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const routeFlow = getRouteFlowStrings(lang);
   const np = getNightProfileStrings(lang);
   const ap = getActivityProfilesStrings(lang);
+  const p2 = getPhase2Strings(lang);
   const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
+  const setNightVision = useVisionModeStore((s) => s.setNightVision);
   const settings = useMoonWalkerStore((s) => s.settings);
   const setActiveTab = useMoonWalkerStore((s) => s.setActiveTab);
 
@@ -241,6 +252,26 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   }, [active, radarOpen]);
   const [autoReturnSec, setAutoReturnSec] = useState<number | null>(null);
   const [stayCancelled, setStayCancelled] = useState(false);
+  const [lowBatterySaved, setLowBatterySaved] = useState(false);
+  const [starsRedDismissed, setStarsRedDismissed] = useState(false);
+  const battery = useBatteryStatus(active);
+
+  // Autoguardado preventivo .gpx cuando la batería baja de ≤ 20 % (Android + bridge nativo iOS)
+  useEffect(() => {
+    if (!active) {
+      setLowBatterySaved(false);
+      setStarsRedDismissed(false);
+      return;
+    }
+    if (shouldTriggerLowBatteryAutosave(battery.levelPct, battery.charging, lowBatterySaved, breadcrumbs.length)) {
+      const draft = buildGpxFromBreadcrumbs(breadcrumbs, {
+        name: activeGpxTrack?.name ?? 'MoonWalker autosave',
+      });
+      if (draft && saveLowBatteryGpxDraft(draft.xml, draft.fileName)) {
+        setLowBatterySaved(true);
+      }
+    }
+  }, [active, battery.levelPct, battery.charging, lowBatterySaved, breadcrumbs, activeGpxTrack?.name]);
 
   // Estado del perfil nocturno mw:night-v1 (todo opcional al finalizar)
   const [gpxCustomName, setGpxCustomName] = useState('');
@@ -2016,6 +2047,171 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                 <span>{v21.radarForestInfo(canopyInfo.estimatedShadowMeters)}</span>
               </div>
             )}
+
+            {/* Fase 2: Riesgo de agua bajo hielo (overflow) -1..+1.5 °C cerca de cauce */}
+            {(() => {
+              if (!latestGps || hazards.length === 0) return null;
+              const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
+              const overflowHit = evaluateOverflowWaterRisk({
+                gps: latestGps,
+                hazards,
+                tempC: evNow?.weather.temperatureC,
+              });
+              if (!overflowHit) return null;
+              return (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '5px 11px',
+                    borderRadius: '9999px',
+                    background: isRed ? 'rgba(224,72,62,0.22)' : 'rgba(239,68,68,0.18)',
+                    border: isRed ? '1px solid rgba(224,72,62,0.55)' : '1px solid rgba(248,113,113,0.48)',
+                    color: isRed ? '#fca5a5' : '#fecaca',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                  }}
+                >
+                  <AlertTriangle size={13} style={{ flexShrink: 0 }} />
+                  <span>{p2.overflowWaterWarn(overflowHit.distanceM)}</span>
+                </div>
+              );
+            })()}
+
+            {/* Fase 2: Bosque bloqueando horizonte NORTE para Estrellas y Aurora */}
+            {(() => {
+              if (nightActivityId !== 'stars_aurora' || !latestGps || canopyPoints.length === 0) return null;
+              const northHit = evaluateNorthHorizonForestBlock(latestGps, canopyPoints);
+              if (!northHit) return null;
+              return (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '5px 11px',
+                    borderRadius: '9999px',
+                    background: isRed ? 'rgba(224,72,62,0.12)' : 'rgba(99,102,241,0.18)',
+                    border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(129,140,248,0.42)',
+                    color: isRed ? '#e07a73' : '#c7d2fe',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Trees size={13} style={{ flexShrink: 0 }} />
+                  <span>{p2.northForestWarn(northHit.distanceM)}</span>
+                </div>
+              );
+            })()}
+
+            {/* Fase 2: Sugerir Rojo OLED al iniciar Estrellas y Aurora */}
+            {nightActivityId === 'stars_aurora' && !nightVision && !starsRedDismissed && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '5px 10px',
+                  borderRadius: '9999px',
+                  background: 'rgba(127,29,29,0.28)',
+                  border: '1px solid rgba(248,113,113,0.45)',
+                  color: '#fecaca',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                }}
+              >
+                <span>{p2.starsRedSuggest}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setNightVision(true);
+                  }}
+                  style={{
+                    padding: '2px 9px',
+                    borderRadius: '9999px',
+                    border: 'none',
+                    background: '#ef4444',
+                    color: '#fff',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {p2.starsRedEnableBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStarsRedDismissed(true)}
+                  aria-label={routeFlow.cancelBtn}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#fca5a5',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    padding: '0 2px',
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {/* Fase 2: Batería baja con copia preventiva .gpx */}
+            {lowBatterySaved && typeof battery.levelPct === 'number' && battery.levelPct <= 25 && (
+              <div
+                role="alert"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 11px',
+                  borderRadius: '9999px',
+                  background: isRed ? 'rgba(224,72,62,0.2)' : 'rgba(245,158,11,0.18)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.52)' : '1px solid rgba(251,191,36,0.45)',
+                  color: isRed ? '#fca5a5' : '#fde68a',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                }}
+              >
+                <AlertTriangle size={13} style={{ flexShrink: 0 }} />
+                <span>{p2.lowBatteryWarn(battery.levelPct)}</span>
+              </div>
+            )}
+
+            {/* Fase 2: Acceso rápido "Volver al coche" cuando caminas lejos del inicio */}
+            {mode === 'full' &&
+              !returningHome &&
+              latestGps &&
+              breadcrumbs.length >= 4 &&
+              haversineMeters(latestGps.lat, latestGps.lon, breadcrumbs[0].lat, breadcrumbs[0].lon) >= 200 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setConfirmReturn(true);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '4px 11px',
+                    borderRadius: '9999px',
+                    border: isRed ? '1px solid rgba(224,72,62,0.48)' : '1px solid rgba(52,211,153,0.45)',
+                    background: isRed ? 'rgba(224,72,62,0.12)' : 'rgba(16,185,129,0.14)',
+                    color: isRed ? '#fca5a5' : '#a7f3d0',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={12} />
+                  <span>{p2.returnToCarBtn}</span>
+                </button>
+              )}
 
             {(compass.needsCalibration || northLockedMode) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>

@@ -91,10 +91,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const isDebugBuild = useEntitlementsStore((s) => s.isDebugBuild);
   const debugProOverride = useEntitlementsStore((s) => s.debugProOverride);
   const setDebugProOverride = useEntitlementsStore((s) => s.setDebugProOverride);
-  const canStartCompass3dTrial = useEntitlementsStore((s) => s.canStartCompass3dTrial);
-  const getCompass3dRemainingSeconds = useEntitlementsStore(
-    (s) => s.getCompass3dRemainingSeconds,
-  );
   const openPaywall = useEntitlementsStore((s) => s.openPaywall);
   const isBusy = useEntitlementsStore((s) => s.isBusy);
   const billingFeedbackKey = useEntitlementsStore((s) => s.billingFeedbackKey);
@@ -169,9 +165,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const np = getNightProfileStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
 
-  const compassRemSec = getCompass3dRemainingSeconds();
-  const compassAvail = canStartCompass3dTrial();
-
   const handleToggleEphemerisNotifications = async () => {
     const next = !settings.ephemerisNotificationsEnabled;
     if (next) {
@@ -211,10 +204,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleToggleWristTorch = async () => {
-    if (!isPro) {
-      openPaywall('general');
-      return;
-    }
     const next = !settings.wristTorchGestureEnabled;
     if (next) {
       await requestNativeNotificationPermission();
@@ -223,10 +212,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleTestTorch = async () => {
-    if (!isPro) {
-      openPaywall('general');
-      return;
-    }
     const res = await toggleNativeTorch(settings.wristTorchBrightnessPercent ?? 100);
     if (res === null) {
       setTorchWebFeedback(true);
@@ -350,28 +335,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               ? t.pro.planAnnualLabel
               : t.pro.planFreeLabel}
         </div>
-
-        {!isPro && (
-          <div
-            style={{
-              marginTop: '8px',
-              padding: '8px 10px',
-              borderRadius: '11px',
-              background: 'var(--mw-surface-subtle)',
-              border: '1px solid var(--mw-border)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              fontSize: '11.5px',
-              color: 'var(--mw-text-secondary)',
-            }}
-          >
-            <span style={{ fontWeight: 600, color: 'var(--mw-text-primary)' }}>
-              {t.pro.dailyQuotasLabel}
-            </span>
-            <span className="mw-tabular">• {t.pro.compassQuota(compassAvail, compassRemSec)}</span>
-          </div>
-        )}
 
         {billingFeedbackKey && (
           <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '8px' }}>
@@ -977,14 +940,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </GlassCard>
 
-      {/* Linterna rápida por doble giro de muñeca (Android) o Toque trasero + Atajo (iOS · Pro) */}
+      {/* Linterna rápida por doble giro de muñeca (Android) o Toque trasero + Atajo (iOS) · Gratis para todos (seguridad) */}
       <GlassCard padding="md">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
           <Flashlight size={15} color="var(--mw-gold)" />
           <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
             {Capacitor.getPlatform() === 'ios' ? v12.iosTorchTitle : v12.torchGestureTitle}
           </span>
-          {!isPro && <ProBadge compact />}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -999,7 +961,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <button
             type="button"
             role="switch"
-            aria-checked={isPro && settings.wristTorchGestureEnabled}
+            aria-checked={Boolean(settings.wristTorchGestureEnabled)}
             onClick={() => void handleToggleWristTorch()}
             style={{
               minWidth: '52px',
@@ -1007,13 +969,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               borderRadius: '9999px',
               border: '1px solid var(--mw-border)',
               background:
-                isPro && settings.wristTorchGestureEnabled
+                settings.wristTorchGestureEnabled
                   ? 'var(--mw-gold)'
                   : 'var(--mw-surface-subtle)',
               padding: '3px',
               display: 'flex',
               justifyContent:
-                isPro && settings.wristTorchGestureEnabled ? 'flex-end' : 'flex-start',
+                settings.wristTorchGestureEnabled ? 'flex-end' : 'flex-start',
               cursor: 'pointer',
               flexShrink: 0,
             }}
@@ -1024,7 +986,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 height: 22,
                 borderRadius: '9999px',
                 background:
-                  isPro && settings.wristTorchGestureEnabled
+                  settings.wristTorchGestureEnabled
                     ? '#000000'
                     : 'var(--mw-text-secondary)',
               }}
@@ -1033,7 +995,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         {/* Solo durante una actividad iniciada (Android + iOS paridad) */}
-        {isPro && settings.wristTorchGestureEnabled && (
+        {settings.wristTorchGestureEnabled && (
           <div
             style={{
               marginTop: '11px',
@@ -1097,8 +1059,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         )}
 
-        {/* Slider de intensidad de linterna (visible al activar la opción en Pro) */}
-        {isPro && settings.wristTorchGestureEnabled && (
+        {/* Slider de intensidad de linterna (disponible para todos por seguridad) */}
+        {settings.wristTorchGestureEnabled && (
           <div
             style={{
               marginTop: '11px',
@@ -1159,7 +1121,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <Flashlight size={13} />
             <span>{v12.torchTestBtn}</span>
           </button>
-          {Capacitor.getPlatform() === 'android' && isPro && settings.wristTorchGestureEnabled && (
+          {Capacitor.getPlatform() === 'android' && settings.wristTorchGestureEnabled && (
             <button
               type="button"
               onClick={() => void openNativeBatterySettings()}
@@ -1186,7 +1148,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </span>
           )}
         </div>
-        {Capacitor.getPlatform() === 'android' && isPro && settings.wristTorchGestureEnabled && (
+        {Capacitor.getPlatform() === 'android' && settings.wristTorchGestureEnabled && (
           <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '7px', lineHeight: 1.38 }}>
             {v12.torchPowerNote} {v12.torchBatteryHint}
           </div>

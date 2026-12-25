@@ -639,9 +639,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           </GlassCard>
         )}
 
-        {/* Análisis de bosque / cubierta arbórea + pendientes (solo cuando hay ruta cargada) */}
+        {/* Análisis de bosque / cubierta arbórea + pendientes (solo cuando hay ruta cargada · gratis por seguridad) */}
         {importedGpx && linkedRoute && (
-          isPro ? (
+          true ? (
             linkedRoute.terrainAnalysis ? (
               (() => {
                 const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
