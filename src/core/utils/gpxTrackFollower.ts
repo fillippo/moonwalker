@@ -496,10 +496,19 @@ export interface Radar2DHazardLine {
   readonly isActive: boolean;
 }
 
+export interface Radar2DChevron {
+  readonly x: number;
+  readonly y: number;
+  readonly angleDeg: number;
+}
+
 export interface Radar2DGeometry {
   readonly walkedPoints: string;
   readonly aheadPoints: string;
   readonly breadcrumbPoints: string;
+  readonly breadcrumbReturnDonePoints: string;
+  readonly breadcrumbReturnAheadPoints: string;
+  readonly returnChevrons: readonly Radar2DChevron[];
   readonly hazardLines: readonly Radar2DHazardLine[];
   readonly forestDots: readonly Radar2DPoint[];
   readonly startMarker: Radar2DPoint | null;
@@ -541,6 +550,8 @@ export function buildRadar2DGeometry(params: {
   readonly headingDeg: number;
   readonly zoom: Radar2DZoom;
   readonly breadcrumbs?: readonly { readonly lat: number; readonly lon: number }[];
+  readonly returningHome?: boolean;
+  readonly returnTargetIndex?: number | null;
   readonly hazards?: readonly HazardFeature[];
   readonly activeHazardIds?: readonly string[];
   readonly canopyPoints?: readonly CanopySamplePoint[];
@@ -557,6 +568,8 @@ export function buildRadar2DGeometry(params: {
     headingDeg,
     zoom,
     breadcrumbs = [],
+    returningHome = false,
+    returnTargetIndex = null,
     hazards = [],
     activeHazardIds = [],
     canopyPoints = [],
@@ -627,15 +640,61 @@ export function buildRadar2DGeometry(params: {
   }
 
   const crumbPts: string[] = [];
+  const crumbDonePts: string[] = [];
+  const crumbAheadPts: string[] = [];
+  const returnChevrons: Radar2DChevron[] = [];
+
   if (breadcrumbs.length >= 2) {
     const step = breadcrumbs.length > 180 ? Math.ceil(breadcrumbs.length / 180) : 1;
-    for (let i = 0; i < breadcrumbs.length; i += step) {
-      const p = toSvg(breadcrumbs[i].lat, breadcrumbs[i].lon);
-      crumbPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    if (returningHome && typeof returnTargetIndex === 'number') {
+      const clampedTarget = Math.max(0, Math.min(breadcrumbs.length - 1, returnTargetIndex));
+      const aheadSvgPts: Radar2DPoint[] = [];
+      for (let i = 0; i <= clampedTarget; i += step) {
+        const p = toSvg(breadcrumbs[i].lat, breadcrumbs[i].lon);
+        aheadSvgPts.push(p);
+        crumbAheadPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+      }
+      const targetPt = toSvg(breadcrumbs[clampedTarget].lat, breadcrumbs[clampedTarget].lon);
+      if (aheadSvgPts.length === 0 || Math.hypot(aheadSvgPts[aheadSvgPts.length - 1].x - targetPt.x, aheadSvgPts[aheadSvgPts.length - 1].y - targetPt.y) > 0.5) {
+        aheadSvgPts.push(targetPt);
+        crumbAheadPts.push(`${targetPt.x.toFixed(1)},${targetPt.y.toFixed(1)}`);
+      }
+      // Unir visualmente desde el usuario (centro cx,cy) hasta el siguiente punto objetivo
+      crumbAheadPts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
+
+      // Colocar micro-flechas (chevrones) a lo largo de la vuelta apuntando hacia el inicio (índice 0)
+      let distAccum = 0;
+      for (let i = aheadSvgPts.length - 1; i > 0; i -= 1) {
+        const from = aheadSvgPts[i];
+        const to = aheadSvgPts[i - 1];
+        const segLen = Math.hypot(to.x - from.x, to.y - from.y);
+        distAccum += segLen;
+        if (distAccum >= 46 && segLen >= 8 && returnChevrons.length < 5) {
+          distAccum = 0;
+          const mx = (from.x + to.x) * 0.5;
+          const my = (from.y + to.y) * 0.5;
+          const angleDeg = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+          returnChevrons.push({ x: mx, y: my, angleDeg });
+        }
+      }
+
+      // Tramo ya desandado (clampedTarget -> último punto registrado)
+      for (let i = clampedTarget; i < breadcrumbs.length; i += step) {
+        const p = toSvg(breadcrumbs[i].lat, breadcrumbs[i].lon);
+        crumbDonePts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+      }
+      const last = breadcrumbs[breadcrumbs.length - 1];
+      const lp = toSvg(last.lat, last.lon);
+      crumbDonePts.push(`${lp.x.toFixed(1)},${lp.y.toFixed(1)}`);
+    } else {
+      for (let i = 0; i < breadcrumbs.length; i += step) {
+        const p = toSvg(breadcrumbs[i].lat, breadcrumbs[i].lon);
+        crumbPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+      }
+      const last = breadcrumbs[breadcrumbs.length - 1];
+      const lp = toSvg(last.lat, last.lon);
+      crumbPts.push(`${lp.x.toFixed(1)},${lp.y.toFixed(1)}`);
     }
-    const last = breadcrumbs[breadcrumbs.length - 1];
-    const lp = toSvg(last.lat, last.lon);
-    crumbPts.push(`${lp.x.toFixed(1)},${lp.y.toFixed(1)}`);
   }
 
   // Peligros reales (barranco, carretera, vía, agua) proyectados a la MISMA escala exacta
@@ -689,6 +748,9 @@ export function buildRadar2DGeometry(params: {
     walkedPoints: walked.length >= 2 ? walked.join(' ') : '',
     aheadPoints: aheadWithStart.length >= 2 ? aheadWithStart.join(' ') : '',
     breadcrumbPoints: crumbPts.length >= 2 ? crumbPts.join(' ') : '',
+    breadcrumbReturnDonePoints: crumbDonePts.length >= 2 ? crumbDonePts.join(' ') : '',
+    breadcrumbReturnAheadPoints: crumbAheadPts.length >= 2 ? crumbAheadPts.join(' ') : '',
+    returnChevrons,
     hazardLines,
     forestDots,
     startMarker,

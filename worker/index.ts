@@ -1333,7 +1333,7 @@ function classifyOsmHazardTags(tags: Record<string, string> | undefined): Worker
   if (tags.railway === 'rail') {
     return 'rail';
   }
-  if (tags.waterway === 'river' || tags.waterway === 'canal' || nat === 'water') {
+  if (tags.waterway === 'river' || tags.waterway === 'canal' || tags.waterway === 'stream' || nat === 'water') {
     return 'water';
   }
   return null;
@@ -1390,7 +1390,7 @@ async function handleHazardsLookup(
     `node["natural"~"^(cliff|gorge|ravine)$"](around:${radiusM},${latKey},${lonKey});` +
     `way["highway"~"^(motorway|trunk|primary|secondary)$"](around:${radiusM},${latKey},${lonKey});` +
     `way["railway"="rail"](around:${radiusM},${latKey},${lonKey});` +
-    `way["waterway"~"^(river|canal)$"](around:${radiusM},${latKey},${lonKey});` +
+    `way["waterway"~"^(river|canal|stream)$"](around:${radiusM},${latKey},${lonKey});` +
     `way["natural"="water"](around:${Math.min(radiusM, 2000)},${latKey},${lonKey});` +
     `);out geom 180;`;
 

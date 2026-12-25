@@ -22,6 +22,8 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
+import java.util.ArrayList;
+import java.util.List;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -57,6 +59,9 @@ public class MoonWalkerActivityService extends Service implements LocationListen
 
     /** Auto-apagado de seguridad tras 8 horas para evitar drenaje si el usuario olvida finalizar */
     private static final long MAX_ACTIVITY_DURATION_MS = 8L * 60L * 60L * 1000L;
+    private static final int MAX_BUFFERED_GPS_FIXES = 240;
+    private static final List<String> pendingGpsJsonQueue = new ArrayList<>();
+    private static volatile long lastGpsFixAtMs = 0L;
 
     private LocationManager locationManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -208,17 +213,49 @@ public class MoonWalkerActivityService extends Service implements LocationListen
         }
     }
 
+    public static void enqueuePendingGpsJson(String json) {
+        synchronized (pendingGpsJsonQueue) {
+            if (pendingGpsJsonQueue.size() >= MAX_BUFFERED_GPS_FIXES) {
+                pendingGpsJsonQueue.remove(0);
+            }
+            pendingGpsJsonQueue.add(json);
+        }
+    }
+
+    public static List<String> drainPendingGpsJson() {
+        synchronized (pendingGpsJsonQueue) {
+            if (pendingGpsJsonQueue.isEmpty()) {
+                return new ArrayList<>();
+            }
+            List<String> copy = new ArrayList<>(pendingGpsJsonQueue);
+            pendingGpsJsonQueue.clear();
+            return copy;
+        }
+    }
+
     @Override
     public void onLocationChanged(@NonNull Location location) {
+        long nowMs = System.currentTimeMillis();
+        String provider = location.getProvider();
+        float acc = location.hasAccuracy() ? location.getAccuracy() : 25f;
+        // Evita saltos de red/Wi-Fi imprecisos mientras el chip GPS está activo y entregando posiciones recientes
+        if (LocationManager.NETWORK_PROVIDER.equals(provider) && (acc > 45f || (nowMs - lastGpsFixAtMs) < 25_000L)) {
+            return;
+        }
+        if (LocationManager.GPS_PROVIDER.equals(provider)) {
+            lastGpsFixAtMs = nowMs;
+        }
         MainActivity.dispatchActivityGps(
             location.getLatitude(),
             location.getLongitude(),
-            location.hasAccuracy() ? location.getAccuracy() : 25f,
+            acc,
+            location.hasAltitude(),
+            location.getAltitude(),
             location.hasBearing(),
             location.getBearing(),
             location.hasSpeed(),
             location.getSpeed(),
-            location.getTime() > 0 ? location.getTime() : System.currentTimeMillis()
+            location.getTime() > 0 ? location.getTime() : nowMs
         );
     }
 

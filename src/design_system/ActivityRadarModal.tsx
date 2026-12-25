@@ -31,7 +31,7 @@ import {
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
 } from '@/core/utils/nightActivityProfiles';
-import { getMoonIlluminationInfo, getMoonPosition } from '@/core/utils/astronomyEngine';
+import { getMoonIlluminationInfo, getMoonPosition, getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
 import {
   buildExternalDirectionsUrl,
@@ -48,11 +48,13 @@ import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
 import type { OperationalNightForecast } from '@/core/network';
 import {
   computeRouteShape,
+  computeSeasonForDate,
   findFarthestOrHighestPoint,
   MW_NIGHT_NAMESPACE,
   MW_NIGHT_VERSION,
   suggestNightRouteName,
   type MwDarknessSensitivity,
+  type MwDaylightContext,
   type MwHeadlampUsage,
   type MwNameResolution,
   type MwNightProfile,
@@ -202,6 +204,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const gpxEvaluation = useActivitySessionStore((s) => s.gpxEvaluation);
   const toggleGpxTrackDirection = useActivitySessionStore((s) => s.toggleGpxTrackDirection);
   const dismissReverseSuggestion = useActivitySessionStore((s) => s.dismissReverseSuggestion);
+  const suggestAutoReturn = useActivitySessionStore((s) => s.suggestAutoReturn);
+  const dismissAutoReturn = useActivitySessionStore((s) => s.dismissAutoReturn);
   const startNoticeKind = useActivitySessionStore((s) => s.startNoticeKind);
   const dismissStartNotice = useActivitySessionStore((s) => s.dismissStartNotice);
   const breadcrumbs = useActivitySessionStore((s) => s.breadcrumbs);
@@ -253,6 +257,26 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const [advNote, setAdvNote] = useState('');
   const [sharingCard, setSharingCard] = useState(false);
 
+  // Contexto solar real de la salida (día / crepúsculo / noche) para adaptar textos y nombre sugerido
+  const finishDaylightContext: MwDaylightContext = (() => {
+    if (breadcrumbs.length < 1) return 'night';
+    const startPt = breadcrumbs[0];
+    const endPt = breadcrumbs[breadcrumbs.length - 1] ?? startPt;
+    const midMs = Math.round((startPt.tsUtcMs + endPt.tsUtcMs) / 2);
+    const sunAlt = getSunAltitudeDeg(midMs, startPt.lat, startPt.lon);
+    if (sunAlt > 0) return 'day';
+    if (sunAlt > -12) return 'twilight';
+    return 'night';
+  })();
+  const isDaytimeWalk = finishDaylightContext === 'day';
+
+  // Auto-desplegar "Situaciones que pueden complicar una salida nocturna" cuando se grabó de día
+  useEffect(() => {
+    if (confirmFinish) {
+      setAdvOpen(isDaytimeWalk);
+    }
+  }, [confirmFinish, isDaytimeWalk]);
+
   // Pre-rellenar nombre inteligente (instantáneo offline + enriquecimiento geocoding online sin bloquear)
   useEffect(() => {
     if (!confirmFinish || breadcrumbs.length < 2) return;
@@ -264,6 +288,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
       dateUtcMs: startPt.tsUtcMs,
       lang,
       trackedRouteName: activeGpxTrack?.name ?? null,
+      daylightContext: finishDaylightContext,
     });
     if (!gpxNameEdited) {
       setGpxCustomName(base.name);
@@ -283,6 +308,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         lang,
         startPlace: startPlace.name,
         endOrPeakPlace: farPlace?.name ?? null,
+        daylightContext: finishDaylightContext,
       });
       setGpxCustomName((prev) => (prev === base.name ? enriched.name : prev));
       setGpxNameResolution(enriched.resolution);
@@ -290,7 +316,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [confirmFinish, breadcrumbs.length, activeGpxTrack?.name, lang]);
+  }, [confirmFinish, breadcrumbs.length, activeGpxTrack?.name, lang, finishDaylightContext]);
 
   const builtNightProfile: MwNightProfile | null = (() => {
     if (!confirmFinish || breadcrumbs.length < 2) return null;
@@ -374,6 +400,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         recordedStartUtc: new Date(startPt.tsUtcMs).toISOString(),
         recordedEndUtc: new Date(endPt.tsUtcMs).toISOString(),
         activity: nightActivityId,
+        daylightContext: finishDaylightContext,
+        season: computeSeasonForDate(startPt.tsUtcMs, startPt.lat),
       },
       observed: {
         moonPhase: mapPhaseToMw(illum.phaseName),
@@ -407,7 +435,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           nightActivityId === 'stars_aurora' && auroraSnap?.kpIndex !== null && auroraSnap?.kpIndex !== undefined
             ? auroraSnap.kpIndex
             : undefined,
-        headlampUsage: obsHeadlamp,
+        headlampUsage: isDaytimeWalk ? undefined : obsHeadlamp,
         surface: obsSurface.length > 0 ? obsSurface : undefined,
         rating: obsRating,
       },
@@ -1394,6 +1422,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     headingDeg: isPreview2D ? 0 : headingDeg,
                     zoom: isPreview2D ? 'fit' : radar2DZoom,
                     breadcrumbs,
+                    returningHome,
+                    returnTargetIndex: returnGuidance?.targetIndex ?? null,
                     hazards,
                     activeHazardIds,
                     canopyPoints,
@@ -1515,6 +1545,50 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       strokeLinejoin="round"
                     />
                   )}
+                  {route2D.breadcrumbReturnDonePoints && (
+                    <polyline
+                      points={route2D.breadcrumbReturnDonePoints}
+                      fill="none"
+                      stroke={isRed ? 'rgba(255,107,107,0.34)' : 'rgba(148,163,184,0.45)'}
+                      strokeWidth="1.8"
+                      strokeDasharray="2 4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {route2D.breadcrumbReturnAheadPoints && (
+                    <polyline
+                      points={route2D.breadcrumbReturnAheadPoints}
+                      fill="none"
+                      stroke={isRed ? '#f05a50' : '#34d399'}
+                      strokeWidth="3.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {route2D.returnChevrons.map((ch, idx) => (
+                    <g
+                      key={`ret-ch-${idx}`}
+                      transform={`translate(${ch.x.toFixed(1)},${ch.y.toFixed(1)}) rotate(${ch.angleDeg.toFixed(1)})`}
+                    >
+                      <polyline
+                        points="-4,-3.5 2,0 -4,3.5"
+                        fill="none"
+                        stroke={isRed ? '#000000' : '#052e16'}
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <polyline
+                        points="-4,-3.5 2,0 -4,3.5"
+                        fill="none"
+                        stroke={isRed ? '#fecaca' : '#ecfdf5'}
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  ))}
                   {route2D.breadcrumbPoints && (
                     <polyline
                       points={route2D.breadcrumbPoints}
@@ -1828,8 +1902,101 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             );
           })()}
 
-          {/* Avisos discretos informativos (sombra de bosque, calibración brújula, sin cartografía) */}
+          {/* Avisos discretos informativos (auto-regreso, radar apagado, sombra de bosque, calibración brújula) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'center', width: '100%' }}>
+            {suggestAutoReturn && !returningHome && !activeGpxTrack && (
+              <div
+                role="status"
+                style={{
+                  width: '100%',
+                  maxWidth: '320px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  padding: '8px 11px',
+                  borderRadius: '12px',
+                  background: isRed ? 'rgba(224,72,62,0.18)' : 'rgba(16,185,129,0.16)',
+                  border: isRed ? '1px solid rgba(224,72,62,0.52)' : '1px solid rgba(52,211,153,0.48)',
+                  color: isRed ? '#fca5a5' : '#a7f3d0',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                <span style={{ flex: '1 1 160px', lineHeight: 1.3 }}>{routeFlow.autoReturnSuggest}</span>
+                <div style={{ display: 'inline-flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      toggleReturningHome();
+                    }}
+                    style={{
+                      minHeight: '32px',
+                      padding: '4px 11px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      background: isRed ? '#e0483e' : '#34d399',
+                      color: isRed ? '#0a0102' : '#052e16',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {routeFlow.autoReturnActivateBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      dismissAutoReturn();
+                    }}
+                    style={{
+                      minHeight: '32px',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      border: isRed ? '1px solid rgba(224,72,62,0.45)' : '1px solid rgba(255,255,255,0.22)',
+                      background: 'transparent',
+                      color: isRed ? '#fca5a5' : '#e2e8f0',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {routeFlow.autoReturnDismissBtn}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!settings.activitySupportRadarEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  minimizeRadarToApp();
+                  setActiveTab('settings');
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '4px 10px',
+                  borderRadius: '9999px',
+                  border: isRed ? '1px solid rgba(224,72,62,0.34)' : '1px solid rgba(148,163,184,0.32)',
+                  background: isRed ? 'rgba(224,72,62,0.08)' : 'rgba(15,23,42,0.55)',
+                  color: isRed ? '#e07a73' : '#94a3b8',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{routeFlow.radarDisabledHint}</span>
+                <span style={{ textDecoration: 'underline', color: goldCol }}>{v21.openSettingsShort}</span>
+              </button>
+            )}
+
             {canopyInfo && canopyInfo.inOrNearForest && canopyInfo.estimatedShadowMeters > 0 && (
               <div
                 style={{
@@ -2214,9 +2381,15 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     gap: '11px',
                   }}
                 >
-                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: goldCol }}>
-                    {np.myHikeTitle}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: goldCol }}>
+                      {isDaytimeWalk ? np.myHikeTitleDay : np.myHikeTitle}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: isRed ? '#e07a73' : '#94a3b8', lineHeight: 1.3 }}>
+                      {isDaytimeWalk ? np.myHikeSubDay : np.myHikeSubNight}
+                    </div>
                   </div>
+                  {!isDaytimeWalk && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
                       {np.headlampLabel}
@@ -2261,6 +2434,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       })}
                     </div>
                   </div>
+                  )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span style={{ fontSize: '12.5px', fontWeight: 600, color: isRed ? '#e07a73' : '#cbd5e1' }}>
                       {np.surfaceLabel}
@@ -2366,7 +2540,12 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    <span>{np.advisoryToggle}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left' }}>
+                      <span>{np.advisoryToggle}</span>
+                      <span style={{ fontSize: '11.5px', fontWeight: 500, color: isRed ? '#e07a73' : '#94a3b8' }}>
+                        {np.advisorySub}
+                      </span>
+                    </div>
                     <ChevronDown
                       size={18}
                       style={{

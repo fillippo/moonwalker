@@ -26,6 +26,9 @@ export type MwOptimalPotential = 'poor' | 'decent' | 'great' | 'exceptional';
 export type MwFogLevel = 'none' | 'light' | 'dense';
 export type MwSurfaceTag = 'dry' | 'damp' | 'slippery' | 'mud' | 'ice_snow' | 'loose_rock';
 
+export type MwDaylightContext = 'day' | 'twilight' | 'night';
+export type MwSeason = 'winter' | 'spring' | 'summer' | 'autumn';
+
 export interface MwNightMeta {
   readonly routeShape: MwRouteShape;
   readonly weatherSource: MwWeatherSource;
@@ -34,6 +37,19 @@ export interface MwNightMeta {
   readonly recordedEndUtc: string;
   /** Perfil de actividad (aditivo en v1.1: hiking | mushing_snow | stars_aurora) */
   readonly activity?: string;
+  /** Contexto solar real durante la grabación (aditivo: day | twilight | night) */
+  readonly daylightContext?: MwDaylightContext;
+  /** Estación meteorológica del hemisferio correspondiente en la fecha grabada */
+  readonly season?: MwSeason;
+}
+
+export function computeSeasonForDate(utcMs: number, latitude = 45): MwSeason {
+  const month = new Date(utcMs).getUTCMonth() + 1; // 1..12
+  const south = latitude < 0;
+  if (month === 12 || month <= 2) return south ? 'summer' : 'winter';
+  if (month >= 3 && month <= 5) return south ? 'autumn' : 'spring';
+  if (month >= 6 && month <= 8) return south ? 'winter' : 'summer';
+  return south ? 'spring' : 'autumn';
 }
 
 export interface MwNightObserved {
@@ -111,7 +127,35 @@ export function computeRouteShape(points: readonly ActivityBreadcrumb[]): MwRout
   const first = points[0];
   const last = points[points.length - 1];
   const endDistM = haversineMeters(first.lat, first.lon, last.lat, last.lon);
-  return endDistM < 300 ? 'circular' : 'linear';
+  if (endDistM >= 300) return 'linear';
+
+  // Distinguir ruta circular de ida y vuelta (out_and_back):
+  // Si el >= 60 % de la segunda mitad pasa a <= 80 m de la primera mitad, es ida y vuelta.
+  const midIdx = Math.floor(points.length / 2);
+  if (points.length >= 6) {
+    let farthestM = 0;
+    for (let i = 1; i < points.length; i += 1) {
+      const d = haversineMeters(first.lat, first.lon, points[i].lat, points[i].lon);
+      if (d > farthestM) farthestM = d;
+    }
+    if (farthestM >= 250) {
+      let overlapCount = 0;
+      let checked = 0;
+      for (let i = midIdx; i < points.length; i += 1) {
+        checked += 1;
+        for (let j = 0; j < midIdx; j += 1) {
+          if (haversineMeters(points[i].lat, points[i].lon, points[j].lat, points[j].lon) <= 80) {
+            overlapCount += 1;
+            break;
+          }
+        }
+      }
+      if (checked > 0 && overlapCount / checked >= 0.6) {
+        return 'out_and_back';
+      }
+    }
+  }
+  return 'circular';
 }
 
 export function findFarthestOrHighestPoint(
@@ -140,6 +184,7 @@ export function suggestNightRouteName(options: {
   readonly startPlace?: string | null;
   readonly endOrPeakPlace?: string | null;
   readonly fallbackLocationName?: string | null;
+  readonly daylightContext?: MwDaylightContext;
 }): { name: string; resolution: MwNameResolution } {
   const dateObj = new Date(options.dateUtcMs);
   const locale =
@@ -159,8 +204,24 @@ export function suggestNightRouteName(options: {
                   ? 'en-GB'
                   : 'es-ES';
   const shortDate = dateObj.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  const nightWord =
-    options.lang === 'en'
+  const isDayScout = options.daylightContext === 'day';
+  const nightWord = isDayScout
+    ? options.lang === 'en'
+      ? 'Day scout'
+      : options.lang === 'ca'
+        ? 'Reconeixement'
+        : options.lang === 'fr'
+          ? 'Repérage'
+          : options.lang === 'de'
+            ? 'Tagestest'
+            : options.lang === 'no'
+              ? 'Dagsrekognosering'
+              : options.lang === 'zh'
+                ? '日间踩点'
+                : options.lang === 'ja'
+                  ? '日中下見'
+                  : 'Reconocimiento'
+    : options.lang === 'en'
       ? 'Night'
       : options.lang === 'fr'
         ? 'Nocturne'
@@ -250,6 +311,12 @@ export function serializeNightProfileXml(profile: MwNightProfile): string {
   lines.push(`          <mw:recordedEndUtc>${escapeXml(profile.meta.recordedEndUtc)}</mw:recordedEndUtc>`);
   if (profile.meta.activity) {
     lines.push(`          <mw:activity>${escapeXml(profile.meta.activity)}</mw:activity>`);
+  }
+  if (profile.meta.daylightContext) {
+    lines.push(`          <mw:daylightContext>${escapeXml(profile.meta.daylightContext)}</mw:daylightContext>`);
+  }
+  if (profile.meta.season) {
+    lines.push(`          <mw:season>${escapeXml(profile.meta.season)}</mw:season>`);
   }
   lines.push('        </mw:meta>');
 
@@ -435,6 +502,17 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
       }
     : undefined;
 
+  const daylightRaw = readTag(metaBlock, 'daylightContext');
+  const daylightContext: MwDaylightContext | undefined =
+    daylightRaw === 'day' || daylightRaw === 'twilight' || daylightRaw === 'night'
+      ? daylightRaw
+      : undefined;
+  const seasonRaw = readTag(metaBlock, 'season');
+  const season: MwSeason | undefined =
+    seasonRaw === 'winter' || seasonRaw === 'spring' || seasonRaw === 'summer' || seasonRaw === 'autumn'
+      ? seasonRaw
+      : undefined;
+
   return {
     version,
     meta: {
@@ -444,6 +522,8 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
       recordedStartUtc: readTag(metaBlock, 'recordedStartUtc') ?? '',
       recordedEndUtc: readTag(metaBlock, 'recordedEndUtc') ?? '',
       activity: readTag(metaBlock, 'activity'),
+      ...(daylightContext ? { daylightContext } : {}),
+      ...(season ? { season } : {}),
     },
     observed,
     advisory,
@@ -500,8 +580,14 @@ export function buildNightProfileDescription(
   const m = summary.durationMin % 60;
   const durStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
 
+  const modeLabel =
+    profile.meta.daylightContext === 'day'
+      ? 'Reconocimiento diurno'
+      : profile.meta.daylightContext === 'twilight'
+        ? 'Crepuscular'
+        : 'Nocturna';
   const lines = [
-    `MoonWalker Nocturna · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
+    `MoonWalker ${modeLabel} · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
   ];
   if (realParts.length > 0) lines.push(`[REAL] ${realParts.join(' · ')}`);
   if (advParts.length > 0) lines.push(`[AVISOS] ${advParts.join(' · ')}`);

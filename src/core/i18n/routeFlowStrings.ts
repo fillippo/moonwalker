@@ -67,6 +67,10 @@ export interface RouteFlowStrings {
   readonly radarStarsMoonUp: string;
   readonly radarStarsMoonDown: string;
   readonly radarStarsNextRise: (dur: string) => string;
+  readonly autoReturnSuggest: string;
+  readonly autoReturnActivateBtn: string;
+  readonly autoReturnDismissBtn: string;
+  readonly radarDisabledHint: string;
 }
 
 const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
@@ -137,6 +141,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Luna sobre el horizonte (más luz)',
     radarStarsMoonDown: 'Cielo oscuro sin Luna',
     radarStarsNextRise: (d) => `Sin Luna durante ${d}`,
+    autoReturnSuggest: 'Parece que vuelves sobre tus pasos. ¿Activar Regresar?',
+    autoReturnActivateBtn: 'Activar',
+    autoReturnDismissBtn: 'Ignorar',
+    radarDisabledHint: 'Radar de entorno desactivado en Ajustes',
   },
   ca: {
     scheduleBtn: 'Agendar',
@@ -205,6 +213,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Lluna sobre l’horitzó (més llum)',
     radarStarsMoonDown: 'Cel fosc sense Lluna',
     radarStarsNextRise: (d) => `Sense Lluna durant ${d}`,
+    autoReturnSuggest: 'Sembla que tornes sobre les teves passes. Vols activar Tornar?',
+    autoReturnActivateBtn: 'Activar',
+    autoReturnDismissBtn: 'Ignorar',
+    radarDisabledHint: 'Radar d’entorn desactivat a Ajustos',
   },
   en: {
     scheduleBtn: 'Schedule',
@@ -273,6 +285,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Moon above horizon (brighter sky)',
     radarStarsMoonDown: 'Dark sky — no Moon',
     radarStarsNextRise: (d) => `Moon-free for ${d}`,
+    autoReturnSuggest: 'Looks like you are heading back along your trail. Turn on Return?',
+    autoReturnActivateBtn: 'Turn on',
+    autoReturnDismissBtn: 'Ignore',
+    radarDisabledHint: 'Environment radar is off in Settings',
   },
   fr: {
     scheduleBtn: 'Planifier',
@@ -341,6 +357,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Lune levée (ciel plus clair)',
     radarStarsMoonDown: 'Ciel sombre sans Lune',
     radarStarsNextRise: (d) => `Sans Lune pendant ${d}`,
+    autoReturnSuggest: 'Vous semblez revenir sur vos pas. Activer Retour ?',
+    autoReturnActivateBtn: 'Activer',
+    autoReturnDismissBtn: 'Ignorer',
+    radarDisabledHint: 'Radar d’environnement désactivé dans Réglages',
   },
   de: {
     scheduleBtn: 'Planen',
@@ -409,6 +429,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Mond über Horizont (heller)',
     radarStarsMoonDown: 'Dunkler Himmel ohne Mond',
     radarStarsNextRise: (d) => `Mondfrei für ${d}`,
+    autoReturnSuggest: 'Du scheinst auf deiner Spur zurückzugehen. Rückweg aktivieren?',
+    autoReturnActivateBtn: 'Aktivieren',
+    autoReturnDismissBtn: 'Ignorieren',
+    radarDisabledHint: 'Umgebungsradar in Einstellungen deaktiviert',
   },
   no: {
     scheduleBtn: 'Planlegg',
@@ -477,6 +501,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: 'Månen er oppe (lysere himmel)',
     radarStarsMoonDown: 'Mørk himmel uten måne',
     radarStarsNextRise: (d) => `Månefri i ${d}`,
+    autoReturnSuggest: 'Det ser ut som du går tilbake langs sporet. Slå på Retur?',
+    autoReturnActivateBtn: 'Slå på',
+    autoReturnDismissBtn: 'Ignorer',
+    radarDisabledHint: 'Områderadar er slått av i Innstillinger',
   },
   zh: {
     scheduleBtn: '安排日程',
@@ -545,6 +573,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: '月亮在地平线上（较亮）',
     radarStarsMoonDown: '无月暗夜天空',
     radarStarsNextRise: (d) => `无月时段剩余 ${d}`,
+    autoReturnSuggest: '你似乎正在沿原路返回，是否开启「返回」引导？',
+    autoReturnActivateBtn: '开启',
+    autoReturnDismissBtn: '忽略',
+    radarDisabledHint: '环境雷达已在设置中关闭',
   },
   ja: {
     scheduleBtn: '予定登録',
@@ -613,6 +645,10 @@ const STRINGS: Record<AppLanguage, RouteFlowStrings> = {
     radarStarsMoonUp: '月が出ています（明るい空）',
     radarStarsMoonDown: '月なしの暗い空',
     radarStarsNextRise: (d) => `月なし残り ${d}`,
+    autoReturnSuggest: '来た道を戻っているようです。「戻る」案内をオンにしますか？',
+    autoReturnActivateBtn: 'オンにする',
+    autoReturnDismissBtn: '無視',
+    radarDisabledHint: '周囲レーダーは設定でオフです',
   },
 };
 

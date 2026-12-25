@@ -21,6 +21,12 @@ const HAZARD_BUBBLE_STORAGE_KEY = 'moonwalker_hazard_bubble_v1';
 const MIN_BREADCRUMB_STEP_M = 16;
 const MAX_BREADCRUMBS = 1500;
 const MAX_PERSISTED_HAZARDS = 140;
+/** Filtro anti-teletransporte GPS: ignora saltos imposibles (p. ej. > 15 m/s ≈ 54 km/h en < 60 s) */
+const MAX_PLAUSIBLE_SPEED_MS = 15;
+const SPIKE_MIN_DIST_M = 80;
+const AUTO_RETURN_MIN_FAR_M = 250;
+const AUTO_RETURN_NET_BACK_M = 100;
+const AUTO_RETURN_MIN_FIXES = 3;
 
 interface PersistedHazardBubble {
   hazards: readonly HazardFeature[];
@@ -133,6 +139,13 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   openedFromAlert: boolean;
   /** Índice más bajo alcanzado durante el modo Regresar (evita retroceder hacia el extremo de la ruta) */
   returnFloorIdx: number | null;
+  /** Sugerencia no destructiva cuando el usuario desanda sus propias migas en una ruta ida y vuelta */
+  suggestAutoReturn: boolean;
+  autoReturnDismissed: boolean;
+  autoReturnFarthestM: number;
+  autoReturnEvidenceM: number;
+  autoReturnEvidenceCount: number;
+  autoReturnLastDistM: number | null;
   /** Aviso contextual de inicio de actividad ('day_trial' | 'day_discover' | 'night_caution' | null) */
   startNoticeKind: 'day_trial' | 'day_discover' | 'night_caution' | null;
   latestGps: LiveGpsFix | null;
@@ -157,6 +170,7 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   toggleReturningHome: () => void;
   toggleGpxTrackDirection: (fromSuggestion?: boolean) => void;
   dismissReverseSuggestion: () => void;
+  dismissAutoReturn: () => void;
   setReturnFloorIdx: (idx: number | null) => void;
   dismissStartNotice: () => void;
   openRadar: (fromAlert?: boolean) => void;
@@ -203,6 +217,12 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
     radarOpen: false,
     openedFromAlert: false,
     returnFloorIdx: null,
+    suggestAutoReturn: false,
+    autoReturnDismissed: false,
+    autoReturnFarthestM: 0,
+    autoReturnEvidenceM: 0,
+    autoReturnEvidenceCount: 0,
+    autoReturnLastDistM: null,
     startNoticeKind: null,
     latestGps: null,
     hazards: initialBubble.hazards,
@@ -225,6 +245,12 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         breadcrumbs: [],
         returningHome: false,
         returnFloorIdx: null,
+        suggestAutoReturn: false,
+        autoReturnDismissed: false,
+        autoReturnFarthestM: 0,
+        autoReturnEvidenceM: 0,
+        autoReturnEvidenceCount: 0,
+        autoReturnLastDistM: null,
         startNoticeKind,
         activeGpxTrack: gpxTrack ?? null,
         gpxEvaluation: null,
@@ -250,6 +276,12 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         breadcrumbs: [],
         returningHome: false,
         returnFloorIdx: null,
+        suggestAutoReturn: false,
+        autoReturnDismissed: false,
+        autoReturnFarthestM: 0,
+        autoReturnEvidenceM: 0,
+        autoReturnEvidenceCount: 0,
+        autoReturnLastDistM: null,
         startNoticeKind: null,
         activeGpxTrack: null,
         gpxEvaluation: null,
@@ -327,6 +359,14 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       persist();
     },
 
+    dismissAutoReturn: () =>
+      set({
+        suggestAutoReturn: false,
+        autoReturnDismissed: true,
+        autoReturnEvidenceM: 0,
+        autoReturnEvidenceCount: 0,
+      }),
+
     toggleReturningHome: () => {
       const s = get();
       if (!s.active || s.mode !== 'full') return;
@@ -341,6 +381,7 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       set({
         returningHome: nextReturning,
         returnFloorIdx: null,
+        suggestAutoReturn: false,
         gpxEvaluation: nextGpxEval,
         radarOpen: nextReturning ? true : s.radarOpen,
       });
@@ -386,17 +427,46 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       if (!s.active) return;
 
       let nextBreadcrumbs = s.breadcrumbs;
+      let isSpikeFix = false;
       // Solo grabar migas de pan en modo completo, cuando NO estamos regresando y con GPS razonable (<= 45 m)
       if (s.mode === 'full' && !s.returningHome && fix.accuracyM <= 45) {
         const last = s.breadcrumbs[s.breadcrumbs.length - 1];
-        if (!last || haversineMeters(last.lat, last.lon, fix.lat, fix.lon) >= MIN_BREADCRUMB_STEP_M) {
+        if (last) {
+          const distFromLast = haversineMeters(last.lat, last.lon, fix.lat, fix.lon);
+          const dtSec = (fix.tsUtcMs - last.tsUtcMs) / 1000;
+          // Filtro anti-teletransporte GPS (evita picos de red/Wi-Fi tipo 80–500 km/h)
+          if (dtSec >= 0 && dtSec < 60 && distFromLast >= SPIKE_MIN_DIST_M && distFromLast / Math.max(0.5, dtSec) > MAX_PLAUSIBLE_SPEED_MS) {
+            isSpikeFix = true;
+          } else if (distFromLast >= MIN_BREADCRUMB_STEP_M && dtSec >= 0) {
+            const eleVal =
+              typeof fix.ele === 'number' && Number.isFinite(fix.ele)
+                ? Number(fix.ele.toFixed(1))
+                : undefined;
+            const appended = [
+              ...s.breadcrumbs,
+              {
+                lat: fix.lat,
+                lon: fix.lon,
+                tsUtcMs: fix.tsUtcMs,
+                ...(eleVal !== undefined ? { ele: eleVal } : {}),
+              },
+            ];
+            if (appended.length > MAX_BREADCRUMBS) {
+              const keepRecent = 300;
+              const older = appended.slice(0, appended.length - keepRecent);
+              const recent = appended.slice(appended.length - keepRecent);
+              const decimatedOlder = older.filter((_pt, idx) => idx === 0 || idx % 2 === 0);
+              nextBreadcrumbs = [...decimatedOlder, ...recent];
+            } else {
+              nextBreadcrumbs = appended;
+            }
+          }
+        } else {
           const eleVal =
             typeof fix.ele === 'number' && Number.isFinite(fix.ele)
               ? Number(fix.ele.toFixed(1))
               : undefined;
-          // Decimación progresiva: preserva SIEMPRE el punto 0 (inicio) y la cola reciente en rutas largas (> 24 km)
-          const appended = [
-            ...s.breadcrumbs,
+          nextBreadcrumbs = [
             {
               lat: fix.lat,
               lon: fix.lon,
@@ -404,14 +474,55 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
               ...(eleVal !== undefined ? { ele: eleVal } : {}),
             },
           ];
-          if (appended.length > MAX_BREADCRUMBS) {
-            const keepRecent = 300;
-            const older = appended.slice(0, appended.length - keepRecent);
-            const recent = appended.slice(appended.length - keepRecent);
-            const decimatedOlder = older.filter((_pt, idx) => idx === 0 || idx % 2 === 0);
-            nextBreadcrumbs = [...decimatedOlder, ...recent];
-          } else {
-            nextBreadcrumbs = appended;
+        }
+      }
+
+      if (isSpikeFix) {
+        return;
+      }
+
+      // Detección no destructiva de "auto-regreso" en rutas de ida y vuelta (sin cortar grabación hasta confirmar)
+      let nextSuggestAutoReturn = s.suggestAutoReturn;
+      let nextAutoFarM = s.autoReturnFarthestM;
+      let nextAutoEvM = s.autoReturnEvidenceM;
+      let nextAutoEvC = s.autoReturnEvidenceCount;
+      let nextAutoLastDistM = s.autoReturnLastDistM;
+
+      if (
+        s.mode === 'full' &&
+        !s.returningHome &&
+        !s.activeGpxTrack &&
+        !s.autoReturnDismissed &&
+        fix.accuracyM <= 45 &&
+        nextBreadcrumbs.length >= 6
+      ) {
+        const startPt = nextBreadcrumbs[0];
+        const distFromStart = haversineMeters(startPt.lat, startPt.lon, fix.lat, fix.lon);
+        if (distFromStart > nextAutoFarM) {
+          nextAutoFarM = distFromStart;
+        }
+        if (nextAutoFarM >= AUTO_RETURN_MIN_FAR_M && distFromStart >= 40) {
+          // Comprobar si camina cerca (<= 55 m) de migas anteriores que NO son las 3 más recientes
+          let nearEarlier = false;
+          for (let i = 0; i < nextBreadcrumbs.length - 3; i += 1) {
+            if (haversineMeters(nextBreadcrumbs[i].lat, nextBreadcrumbs[i].lon, fix.lat, fix.lon) <= 55) {
+              nearEarlier = true;
+              break;
+            }
+          }
+          if (nextAutoLastDistM !== null) {
+            const towardStartDelta = nextAutoLastDistM - distFromStart;
+            if (nearEarlier && towardStartDelta >= 6) {
+              nextAutoEvM += towardStartDelta;
+              nextAutoEvC += 1;
+            } else if (towardStartDelta <= -12) {
+              nextAutoEvM = Math.max(0, nextAutoEvM + towardStartDelta);
+              if (nextAutoEvM < 20) nextAutoEvC = 0;
+            }
+          }
+          nextAutoLastDistM = distFromStart;
+          if (nextAutoEvC >= AUTO_RETURN_MIN_FIXES && nextAutoEvM >= AUTO_RETURN_NET_BACK_M) {
+            nextSuggestAutoReturn = true;
           }
         }
       }
@@ -465,6 +576,11 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         breadcrumbs: nextBreadcrumbs,
         activeGpxTrack: nextGpxTrack,
         gpxEvaluation: nextGpxEval,
+        suggestAutoReturn: nextSuggestAutoReturn,
+        autoReturnFarthestM: nextAutoFarM,
+        autoReturnEvidenceM: Math.round(nextAutoEvM),
+        autoReturnEvidenceCount: nextAutoEvC,
+        autoReturnLastDistM: nextAutoLastDistM,
       });
       if (breadcrumbsChanged || gpxTrackChanged) {
         persist();

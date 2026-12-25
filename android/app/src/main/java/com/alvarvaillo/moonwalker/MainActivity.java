@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
@@ -249,33 +250,67 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        activeInstance = new WeakReference<>(this);
+        flushBufferedActivityGps();
+    }
+
+    private void flushBufferedActivityGps() {
+        final List<String> buffered = MoonWalkerActivityService.drainPendingGpsJson();
+        if (buffered.isEmpty()) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (bridge == null || bridge.getWebView() == null) {
+                for (String item : buffered) {
+                    MoonWalkerActivityService.enqueuePendingGpsJson(item);
+                }
+                return;
+            }
+            for (String json : buffered) {
+                String js = "window.dispatchEvent(new CustomEvent('mw-activity-gps',{detail:" + json + "}));";
+                bridge.getWebView().evaluateJavascript(js, null);
+            }
+        }, 700L);
+    }
+
     public static void dispatchActivityGps(
         final double lat,
         final double lon,
         final float accuracy,
+        final boolean hasAltitude,
+        final double altitude,
         final boolean hasBearing,
         final float bearing,
         final boolean hasSpeed,
         final float speed,
         final long tsUtcMs
     ) {
-        final MainActivity act = activeInstance.get();
-        if (act == null) return;
+        final String eleJs = hasAltitude ? String.format(Locale.US, "%.1f", altitude) : "null";
         final String bearingJs = hasBearing ? String.format(Locale.US, "%.1f", bearing) : "null";
         final String speedJs = hasSpeed ? String.format(Locale.US, "%.2f", speed) : "null";
-        final String js = String.format(
+        final String json = String.format(
             Locale.US,
-            "window.dispatchEvent(new CustomEvent('mw-activity-gps',{detail:{lat:%.6f,lon:%.6f,accuracyM:%.1f,bearingDeg:%s,speedMs:%s,tsUtcMs:%d}}));",
+            "{lat:%.6f,lon:%.6f,accuracyM:%.1f,ele:%s,bearingDeg:%s,speedMs:%s,tsUtcMs:%d}",
             lat,
             lon,
             accuracy,
+            eleJs,
             bearingJs,
             speedJs,
             tsUtcMs
         );
+        final MainActivity act = activeInstance.get();
+        if (act == null || act.bridge == null || act.bridge.getWebView() == null) {
+            MoonWalkerActivityService.enqueuePendingGpsJson(json);
+            return;
+        }
+        final String js = "window.dispatchEvent(new CustomEvent('mw-activity-gps',{detail:" + json + "}));";
         act.runOnUiThread(() -> {
             if (act.bridge != null && act.bridge.getWebView() != null) {
                 act.bridge.getWebView().evaluateJavascript(js, null);
+            } else {
+                MoonWalkerActivityService.enqueuePendingGpsJson(json);
             }
         });
     }
