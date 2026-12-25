@@ -276,6 +276,7 @@ export interface TranslationDict {
       alerts: string;
       live_tracking: string;
       arc_72h: string;
+      cloud_sync: string;
       general: string;
     };
     benefits: readonly [string, string, string, string, string, string];
@@ -579,6 +580,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Las alertas y recordatorios (.ics y notificaciones) forman parte de MoonWalker Pro.',
         live_tracking: 'El seguimiento "En Vivo" continuo forma parte de MoonWalker Pro.',
         arc_72h: 'Explorar el arco lunar deslizable de 5 días forma parte de MoonWalker Pro.',
+        cloud_sync: 'La sincronización en la nube entre dispositivos forma parte de MoonWalker Pro.',
         general: 'Accede a todas las herramientas avanzadas de planificación y navegación nocturna.',
       },
       benefits: [
@@ -888,6 +890,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Les alertes i recordatoris (.ics i notificacions) formen part de MoonWalker Pro.',
         live_tracking: 'El seguiment continu «En directe» forma part de MoonWalker Pro.',
         arc_72h: 'Explorar l’arc lunar lliscant de 5 dies forma part de MoonWalker Pro.',
+        cloud_sync: 'La sincronització al núvol entre dispositius forma part de MoonWalker Pro.',
         general: 'Accedeix a totes les eines avançades de planificació i navegació nocturna.',
       },
       benefits: [
@@ -1197,6 +1200,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Optimal window alerts (.ics & notifications) are part of MoonWalker Pro.',
         live_tracking: 'Continuous Live tracking mode is part of MoonWalker Pro.',
         arc_72h: 'Scrolling the 5-day lunar trajectory arc is part of MoonWalker Pro.',
+        cloud_sync: 'Cloud sync across devices is part of MoonWalker Pro.',
         general: 'Unlock all advanced night hiking planning and 3D navigation tools.',
       },
       benefits: [
@@ -1506,6 +1510,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Les alertes et rappels (.ics et notifications) font partie de Pro.',
         live_tracking: 'Le suivi continu En direct fait partie de MoonWalker Pro.',
         arc_72h: 'L’exploration de la trajectoire lunaire sur 5 jours nécessite Pro.',
+        cloud_sync: 'La synchronisation cloud entre appareils fait partie de MoonWalker Pro.',
         general: 'Débloquez tous les outils avancés de planification et de guidage nocturne.',
       },
       benefits: [
@@ -1815,6 +1820,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Alarme und Erinnerungen (.ics & Benachrichtigungen) sind Teil von Pro.',
         live_tracking: 'Kontinuierliches Live-Tracking ist Teil von MoonWalker Pro.',
         arc_72h: 'Die 5-Tage-Mondbahn ist Teil von MoonWalker Pro.',
+        cloud_sync: 'Cloud-Synchronisierung zwischen Geräten ist Teil von MoonWalker Pro.',
         general: 'Schalte alle Profi-Werkzeuge für Nachtwanderungen und 3D-Navigation frei.',
       },
       benefits: [
@@ -2124,6 +2130,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: 'Varsler og .ics-påminnelser er en del av MoonWalker Pro.',
         live_tracking: 'Kontinuerlig Direkte-sporing er en del av MoonWalker Pro.',
         arc_72h: '5-dagers månebue er en del av MoonWalker Pro.',
+        cloud_sync: 'Skysynkronisering mellom enheter er en del av MoonWalker Pro.',
         general: 'Lås opp alle avanserte verktøy for nattvandring og 3D-navigasjon.',
       },
       benefits: [
@@ -2433,6 +2440,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: '最佳时段提醒（.ics 与通知）属于 MoonWalker Pro。',
         live_tracking: '实时连续追踪模式属于 MoonWalker Pro。',
         arc_72h: '5 天可滑动月球轨迹属于 MoonWalker Pro。',
+        cloud_sync: '跨设备云端同步属于 MoonWalker Pro。',
         general: '解锁全部专业夜行规划与 3D 天空导航功能。',
       },
       benefits: [
@@ -2742,6 +2750,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
         alerts: '最適枠アラート（.ics／通知）は Pro 機能です。',
         live_tracking: 'ライブ追従モードは MoonWalker Pro 機能です。',
         arc_72h: '5日間スライド月軌道は MoonWalker Pro 機能です。',
+        cloud_sync: '端末間のクラウド同期は MoonWalker Pro 機能です。',
         general: 'すべての高度な夜間計画・3Dナビゲーション機能を解放します。',
       },
       benefits: [

@@ -32,6 +32,7 @@ import {
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { getGpxBacktrackStrings } from '@/core/i18n/gpxBacktrackStrings';
+import { CloudSyncCard } from './CloudSyncCard';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
@@ -508,6 +509,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         )}
       </GlassCard>
+
+      {/* Sincronización en la nube (Pro · Cloudflare D1 · código privado MW-XXXX) */}
+      <CloudSyncCard />
 
       {/* 2. Selector de Idioma (compacto desplegable para no saturar Ajustes) */}
       <GlassCard padding="md">
@@ -1938,7 +1942,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.9 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.10 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

@@ -11,8 +11,20 @@ interface FetcherBinding {
   fetch(input: Request | string, init?: RequestInit): Promise<Response>;
 }
 
+interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<{ success: boolean }>;
+}
+
+interface D1DatabaseLike {
+  prepare(query: string): D1PreparedStatementLike;
+}
+
 export interface Env {
   ASSETS: FetcherBinding;
+  /** Binding opcional de Cloudflare D1 (`moonwalker-sync`) para sincronización de preferencias Pro */
+  SYNC_DB?: D1DatabaseLike;
 }
 
 interface WorkerExecutionContext {
@@ -31,8 +43,8 @@ const HORIZON_CACHE_SECONDS = 2592000; // 30 días (el relieve no cambia)
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -1612,9 +1624,173 @@ async function handleAuroraLookup(
   return out;
 }
 
+const SYNC_MAX_PAYLOAD_BYTES = 65_536;
+const SYNC_SCHEMA_VERSION = 1;
+const SYNC_CODE_REGEX = /^MW[A-HJ-NP-Z2-9]{12}$/;
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function resolveSyncIdentity(
+  request: Request,
+): Promise<{ hash: string; provider: 'code' } | { errorStatus: number; errorMessage: string }> {
+  const auth = request.headers.get('Authorization') ?? '';
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    return { errorStatus: 401, errorMessage: 'Missing Authorization bearer token' };
+  }
+  const token = match[1].trim();
+  if (token.toLowerCase().startsWith('google:') || token.toLowerCase().startsWith('apple:')) {
+    // Punto de extensión preparado para verificación JWT de Google / Apple OAuth
+    return { errorStatus: 501, errorMessage: 'OAuth provider not yet enabled on this deployment' };
+  }
+  const rawCode = token.toLowerCase().startsWith('code:') ? token.slice(5) : token;
+  const normalized = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!SYNC_CODE_REGEX.test(normalized)) {
+    return { errorStatus: 401, errorMessage: 'Invalid sync code format' };
+  }
+  const hash = await sha256Hex(`code:${normalized}`);
+  return { hash, provider: 'code' };
+}
+
+async function handleCloudSync(request: Request, env: Env): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'DELETE') {
+    return jsonError(405, 'Method not allowed');
+  }
+  if (!env.SYNC_DB) {
+    return jsonError(503, 'sync_not_configured');
+  }
+
+  const identity = await resolveSyncIdentity(request);
+  if ('errorStatus' in identity) {
+    return jsonError(identity.errorStatus, identity.errorMessage);
+  }
+
+  const jsonHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...CORS_HEADERS,
+  };
+
+  try {
+    if (request.method === 'GET') {
+      const row = await env.SYNC_DB.prepare(
+        'SELECT payload_json, schema_version, updated_at_ms FROM user_sync WHERE sync_key_hash = ?',
+      )
+        .bind(identity.hash)
+        .first<{ payload_json: string; schema_version: number; updated_at_ms: number }>();
+      if (!row) {
+        return new Response(JSON.stringify({ exists: false }), { status: 200, headers: jsonHeaders });
+      }
+      let payload: unknown = null;
+      try {
+        payload = JSON.parse(row.payload_json);
+      } catch {
+        return jsonError(500, 'Corrupted stored sync payload');
+      }
+      return new Response(
+        JSON.stringify({
+          exists: true,
+          payload,
+          schemaVersion: row.schema_version,
+          updatedAtMs: row.updated_at_ms,
+        }),
+        { status: 200, headers: jsonHeaders },
+      );
+    }
+
+    if (request.method === 'PUT') {
+      const declaredLen = Number(request.headers.get('Content-Length') ?? '0');
+      if (Number.isFinite(declaredLen) && declaredLen > SYNC_MAX_PAYLOAD_BYTES + 1024) {
+        return jsonError(413, 'Sync payload too large');
+      }
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > SYNC_MAX_PAYLOAD_BYTES + 1024) {
+        return jsonError(413, 'Sync payload too large');
+      }
+      let parsed: { payload?: unknown; updatedAtMs?: unknown };
+      try {
+        parsed = JSON.parse(rawBody) as { payload?: unknown; updatedAtMs?: unknown };
+      } catch {
+        return jsonError(400, 'Invalid JSON body');
+      }
+      if (!parsed || typeof parsed.payload !== 'object' || parsed.payload === null) {
+        return jsonError(400, 'Missing payload object');
+      }
+      const payloadJson = JSON.stringify(parsed.payload);
+      if (new TextEncoder().encode(payloadJson).byteLength > SYNC_MAX_PAYLOAD_BYTES) {
+        return jsonError(413, 'Sync payload exceeds 64 KB limit');
+      }
+      const nowMs = Date.now();
+      const clientTs =
+        typeof parsed.updatedAtMs === 'number' && Number.isFinite(parsed.updatedAtMs)
+          ? Math.min(nowMs + 300_000, Math.max(0, Math.round(parsed.updatedAtMs)))
+          : nowMs;
+
+      await env.SYNC_DB.prepare(
+        `INSERT INTO user_sync (sync_key_hash, auth_provider, payload_json, schema_version, updated_at_ms, created_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(sync_key_hash) DO UPDATE SET
+           payload_json = excluded.payload_json,
+           schema_version = excluded.schema_version,
+           updated_at_ms = excluded.updated_at_ms
+         WHERE excluded.updated_at_ms >= user_sync.updated_at_ms`,
+      )
+        .bind(identity.hash, identity.provider, payloadJson, SYNC_SCHEMA_VERSION, clientTs, nowMs)
+        .run();
+
+      const current = await env.SYNC_DB.prepare(
+        'SELECT updated_at_ms FROM user_sync WHERE sync_key_hash = ?',
+      )
+        .bind(identity.hash)
+        .first<{ updated_at_ms: number }>();
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          updatedAtMs: current?.updated_at_ms ?? clientTs,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+        }),
+        { status: 200, headers: jsonHeaders },
+      );
+    }
+
+    // DELETE: borrado inmediato e irreversible de los datos en la nube (requisito Play/App Store)
+    await env.SYNC_DB.prepare('DELETE FROM user_sync WHERE sync_key_hash = ?')
+      .bind(identity.hash)
+      .run();
+
+    return new Response(JSON.stringify({ ok: true, deleted: true }), {
+      status: 200,
+      headers: jsonHeaders,
+    });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'cloud_sync_error',
+        method: request.method,
+        message: err instanceof Error ? err.message : 'unknown',
+      }),
+    );
+    return jsonError(500, 'Sync storage error');
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/sync') {
+      return handleCloudSync(request, env);
+    }
 
     if (url.pathname === '/api/weather') {
       return handleWeatherProxy(request, url, ctx);

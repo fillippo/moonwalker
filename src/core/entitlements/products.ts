@@ -71,4 +71,5 @@ export type ProFeatureKey =
   | 'alerts'
   | 'live_tracking'
   | 'arc_72h'
+  | 'cloud_sync'
   | 'general';

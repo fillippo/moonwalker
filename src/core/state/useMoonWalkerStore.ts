@@ -151,6 +151,13 @@ export interface ExtendedUserSettings extends UserSettings {
 
 const STORAGE_KEY = 'moonwalker_app_state_v1';
 
+let localChangeListener: (() => void) | null = null;
+
+/** Permite suscribir la sincronización en la nube sin crear dependencias circulares */
+export function registerMoonWalkerPersistListener(fn: (() => void) | null): void {
+  localChangeListener = fn;
+}
+
 /** Duración inicial estándar (2 h) para la Ventana Óptima en plan Básico e instalaciones nuevas */
 export const DEFAULT_ROUTE_DURATION_MINUTES = 120;
 
@@ -307,6 +314,7 @@ function persistState(slice: PersistedSlice): void {
     const json = JSON.stringify(slice);
     window.localStorage.setItem(STORAGE_KEY, json);
     void saveNativeAppConfigBackup(json);
+    localChangeListener?.();
   } catch {
     // Ignorar si localStorage está restringido
   }

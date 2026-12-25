@@ -46,9 +46,11 @@ import {
   hydrateStateFromNativeBackup,
   isTodayIso,
   parseLocalDateIso,
+  registerMoonWalkerPersistListener,
   useMoonWalkerStore,
   type AppTab,
 } from '@/core/state/useMoonWalkerStore';
+import { useCloudSyncStore } from '@/core/state/useCloudSyncStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
@@ -211,6 +213,11 @@ export const App: React.FC = () => {
     void hydrateStateFromNativeBackup();
     syncDayRollover();
     void initializeBilling();
+    registerMoonWalkerPersistListener(() => {
+      useCloudSyncStore.getState().scheduleAutoPush();
+    });
+    // Descarga silenciosa automática en segundo plano si el usuario Pro tiene código vinculado
+    void useCloudSyncStore.getState().pullAndMerge();
     void detectDebugBuild().then((isDebug) => {
       useEntitlementsStore.getState().setDebugBuild(isDebug);
     });
