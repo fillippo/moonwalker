@@ -378,6 +378,7 @@ export const App: React.FC = () => {
       handleIncomingSharedRoute(detail);
     };
     const winWithExtras = window as unknown as {
+      __mwGpxBridgeReady?: boolean;
       __mwPendingGpx?: {
         name?: string;
         xml?: string;
@@ -386,6 +387,7 @@ export const App: React.FC = () => {
       };
       __mwPendingSharedRoute?: { text?: string; subject?: string };
     };
+    winWithExtras.__mwGpxBridgeReady = true;
     if (winWithExtras.__mwPendingGpx) {
       const pending = winWithExtras.__mwPendingGpx;
       delete winWithExtras.__mwPendingGpx;
@@ -401,6 +403,7 @@ export const App: React.FC = () => {
     window.addEventListener('mw-open-gpx', onNativeOpenGpx);
     window.addEventListener('mw-open-shared-route', onNativeSharedRoute);
     return () => {
+      winWithExtras.__mwGpxBridgeReady = false;
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('mw-open-red-mode', onNativeRedTile);
       window.removeEventListener('mw-open-gpx', onNativeOpenGpx);

@@ -316,9 +316,16 @@ public class MainActivity extends BridgeActivity {
         Uri uri = null;
         if (Intent.ACTION_VIEW.equals(action)) {
             uri = intent.getData();
+            if (uri == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
+                ClipData.Item item = intent.getClipData().getItemAt(0);
+                if (item != null) {
+                    uri = item.getUri();
+                }
+            }
             if (uri != null) {
                 // Evitar reprocesar el mismo intent al rotar pantalla
                 intent.setData(null);
+                intent.setClipData(null);
             }
         } else if (Intent.ACTION_SEND.equals(action)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -343,7 +350,7 @@ public class MainActivity extends BridgeActivity {
 
         final Uri gpxUri = uri;
         final String fileName = resolveDisplayName(gpxUri);
-        final String sourceApp = resolveReferrerAppLabel();
+        final String sourceApp = resolveReferrerAppLabel(fileName);
         final long receivedAtUtcMs = System.currentTimeMillis();
         new Thread(() -> {
             try (InputStream is = getContentResolver().openInputStream(gpxUri)) {
@@ -382,21 +389,22 @@ public class MainActivity extends BridgeActivity {
                 String js =
                     "(function(){"
                         + "try{"
+                        + "if(location.href==='about:blank')return 'wait';"
                         + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
                         + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
                         + "return new TextDecoder('utf-8').decode(a);};"
                         + "var p={name:dec('" + nameB64 + "'),xml:dec('" + xmlB64 + "'),"
                         + "sourceApp:dec('" + sourceB64 + "'),receivedAtUtcMs:" + receivedAtUtcMs + "};"
-                        + "window.__mwPendingGpx=p;"
+                        + "if(window.__mwGpxBridgeReady===true){"
                         + "window.dispatchEvent(new CustomEvent('mw-open-gpx',{detail:p}));"
-                        + "}catch(e){}"
+                        + "return 'dispatched';"
+                        + "}"
+                        + "if(!window.__mwPendingGpx){window.__mwPendingGpx=p;}"
+                        + "return 'stored';"
+                        + "}catch(e){return 'wait';}"
                         + "})();";
 
-                new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                    if (bridge != null && bridge.getWebView() != null) {
-                        bridge.getWebView().evaluateJavascript(js, null);
-                    }
-                }, 650L);
+                evaluateWhenWebViewReady(js, 450L, 10);
             } catch (Exception ignored) {
                 showGpxToast(localizedGpxOnlyMessage());
             }
@@ -404,44 +412,67 @@ public class MainActivity extends BridgeActivity {
         return true;
     }
 
-    private String resolveReferrerAppLabel() {
+    private void evaluateWhenWebViewReady(final String js, final long delayMs, final int attemptsLeft) {
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (bridge != null && bridge.getWebView() != null) {
+                try {
+                    bridge.getWebView().evaluateJavascript(js, result -> {
+                        if ("\"dispatched\"".equals(result) || "\"stored\"".equals(result)) {
+                            return;
+                        }
+                        if (attemptsLeft > 0) {
+                            evaluateWhenWebViewReady(js, 350L, attemptsLeft - 1);
+                        }
+                    });
+                    return;
+                } catch (Exception ignored) {
+                    // reintentar abajo
+                }
+            }
+            if (attemptsLeft > 0) {
+                evaluateWhenWebViewReady(js, 350L, attemptsLeft - 1);
+            }
+        }, delayMs);
+    }
+
+    private String resolveReferrerAppLabel(String fileName) {
+        String pkgLower = "";
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
                 Uri ref = getReferrer();
-                if (ref != null && "android-app".equalsIgnoreCase(ref.getScheme())) {
-                    String pkg = ref.getHost();
-                    if (pkg != null) {
-                        String lower = pkg.toLowerCase(Locale.ROOT);
-                        if (lower.contains("wikiloc")) return "Wikiloc";
-                        if (lower.contains("komoot")) return "Komoot";
-                        if (lower.contains("strava")) return "Strava";
-                        if (lower.contains("alltrails")) return "AllTrails";
-                        if (lower.contains("gaia")) return "Gaia GPS";
-                        if (lower.contains("outdooractive")) return "Outdooractive";
-                        if (lower.contains("gurumaps") || lower.contains("guru_maps")) return "Guru Maps";
-                        if (lower.contains("footpath")) return "Footpath";
-                        if (lower.contains("orux")) return "OruxMaps";
-                        if (lower.contains("osmand")) return "OsmAnd";
-                        if (lower.contains("garmin")) return "Garmin";
-                        if (lower.contains("suunto")) return "Suunto";
-                        if (lower.contains("polar")) return "Polar";
-                        if (lower.contains("coros")) return "COROS";
-                        if (lower.contains("twonav")) return "TwoNav";
-                        if (lower.contains("alpinequest")) return "AlpineQuest";
-                        if (lower.contains("whatsapp")) return "WhatsApp";
-                        if (lower.contains("telegram")) return "Telegram";
-                        if (lower.contains("signal")) return "Signal";
-                        if (lower.contains("google.android.gm")) return "Gmail";
-                        if (lower.contains("outlook")) return "Outlook";
-                        if (lower.contains("google.android.apps.docs")) return "Google Drive";
-                        if (lower.contains("xplore")) return "X-plore";
-                        if (lower.contains("files") || lower.contains("documentsui")) return "Archivos";
-                    }
+                if (ref != null && "android-app".equalsIgnoreCase(ref.getScheme()) && ref.getHost() != null) {
+                    pkgLower = ref.getHost().toLowerCase(Locale.ROOT);
                 }
             }
         } catch (Exception ignored) {
             // fallback
         }
+        String fnLower = fileName != null ? fileName.toLowerCase(Locale.ROOT) : "";
+        String hay = pkgLower + " " + fnLower;
+        if (hay.contains("wikiloc")) return "Wikiloc";
+        if (hay.contains("komoot")) return "Komoot";
+        if (hay.contains("strava")) return "Strava";
+        if (hay.contains("alltrails")) return "AllTrails";
+        if (hay.contains("gaia")) return "Gaia GPS";
+        if (hay.contains("outdooractive")) return "Outdooractive";
+        if (hay.contains("gurumaps") || hay.contains("guru_maps")) return "Guru Maps";
+        if (hay.contains("footpath")) return "Footpath";
+        if (hay.contains("orux")) return "OruxMaps";
+        if (hay.contains("osmand")) return "OsmAnd";
+        if (hay.contains("garmin")) return "Garmin";
+        if (hay.contains("suunto")) return "Suunto";
+        if (hay.contains("polar")) return "Polar";
+        if (hay.contains("coros")) return "COROS";
+        if (hay.contains("twonav")) return "TwoNav";
+        if (hay.contains("alpinequest")) return "AlpineQuest";
+        if (pkgLower.contains("whatsapp")) return "WhatsApp";
+        if (pkgLower.contains("telegram")) return "Telegram";
+        if (pkgLower.contains("signal")) return "Signal";
+        if (pkgLower.contains("google.android.gm")) return "Gmail";
+        if (pkgLower.contains("outlook")) return "Outlook";
+        if (pkgLower.contains("google.android.apps.docs")) return "Google Drive";
+        if (pkgLower.contains("xplore")) return "X-plore";
+        if (pkgLower.contains("files") || pkgLower.contains("documentsui")) return "Archivos";
         return "";
     }
 
@@ -483,7 +514,7 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
         String mime = intent.getType();
-        if (mime == null || !mime.startsWith("text/")) return;
+        if (mime != null && !mime.startsWith("text/") && !"*/*".equals(mime)) return;
 
         String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
         String sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
@@ -504,20 +535,21 @@ public class MainActivity extends BridgeActivity {
         String js =
             "(function(){"
                 + "try{"
+                + "if(location.href==='about:blank')return 'wait';"
                 + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
                 + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
                 + "return new TextDecoder('utf-8').decode(a);};"
                 + "var p={text:dec('" + textB64 + "'),subject:dec('" + subjB64 + "')};"
-                + "window.__mwPendingSharedRoute=p;"
+                + "if(window.__mwGpxBridgeReady===true){"
                 + "window.dispatchEvent(new CustomEvent('mw-open-shared-route',{detail:p}));"
-                + "}catch(e){}"
+                + "return 'dispatched';"
+                + "}"
+                + "if(!window.__mwPendingSharedRoute){window.__mwPendingSharedRoute=p;}"
+                + "return 'stored';"
+                + "}catch(e){return 'wait';}"
                 + "})();";
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (bridge != null && bridge.getWebView() != null) {
-                bridge.getWebView().evaluateJavascript(js, null);
-            }
-        }, 650L);
+        evaluateWhenWebViewReady(js, 450L, 10);
     }
 
     private String resolveDisplayName(Uri uri) {

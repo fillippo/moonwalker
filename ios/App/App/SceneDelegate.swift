@@ -84,17 +84,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 let js =
                     "(function(){"
                         + "try{"
+                        + "if(location.href==='about:blank')return 'wait';"
                         + "var dec=function(b){var bin=atob(b);var a=new Uint8Array(bin.length);"
                         + "for(var i=0;i<bin.length;i++){a[i]=bin.charCodeAt(i);}"
                         + "return new TextDecoder('utf-8').decode(a);};"
                         + "var p={name:dec('\(nameB64)'),xml:dec('\(xmlB64)'),"
                         + "sourceApp:dec('\(sourceB64)'),receivedAtUtcMs:\(receivedAtUtcMs)};"
-                        + "window.__mwPendingGpx=p;"
+                        + "if(window.__mwGpxBridgeReady===true){"
                         + "window.dispatchEvent(new CustomEvent('mw-open-gpx',{detail:p}));"
-                        + "}catch(e){}"
+                        + "return 'dispatched';"
+                        + "}"
+                        + "if(!window.__mwPendingGpx){window.__mwPendingGpx=p;}"
+                        + "return 'stored';"
+                        + "}catch(e){return 'wait';}"
                         + "})();"
 
-                self.evaluateWhenWebViewReady(js: js, delay: initialDelay, attemptsLeft: 6)
+                self.evaluateWhenWebViewReady(js: js, delay: initialDelay, attemptsLeft: 10)
             } catch {
                 self.presentGpxAlert(message: self.localizedGpxOnlyMessage())
             }
@@ -106,7 +111,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard let self else { return }
             if let vc = self.window?.rootViewController as? CAPBridgeViewController,
                let webView = vc.bridge?.webView ?? vc.webView {
-                webView.evaluateJavaScript(js, completionHandler: nil)
+                webView.evaluateJavaScript(js) { [weak self] result, _ in
+                    if let status = result as? String, status == "dispatched" || status == "stored" {
+                        return
+                    }
+                    if attemptsLeft > 0 {
+                        self?.evaluateWhenWebViewReady(js: js, delay: 0.35, attemptsLeft: attemptsLeft - 1)
+                    }
+                }
                 return
             }
             if attemptsLeft > 0 {

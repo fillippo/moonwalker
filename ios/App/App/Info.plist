@@ -99,9 +99,39 @@
 				<key>public.mime-type</key>
 				<array>
 					<string>application/gpx+xml</string>
+					<string>application/vnd.topografix.gpx+xml</string>
 					<string>application/gpx</string>
 					<string>application/x-gpx+xml</string>
+					<string>application/x-gpx</string>
 					<string>text/gpx</string>
+					<string>text/x-gpx</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>GPS Exchange Format (GPX)</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.topografix.gpx</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>gpx</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/gpx+xml</string>
+					<string>application/vnd.topografix.gpx+xml</string>
+					<string>application/gpx</string>
+					<string>application/x-gpx+xml</string>
+					<string>application/x-gpx</string>
+					<string>text/gpx</string>
+					<string>text/x-gpx</string>
 				</array>
 			</dict>
 		</dict>
