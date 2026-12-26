@@ -328,7 +328,9 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
               <tr><td><code>mw:weatherSource</code></td><td><code>live | cached | offline</code></td><td>Si es <code>offline</code>, no asumir datos climáticos ausentes.</td></tr>
               <tr><td><code>mw:nameResolution</code></td><td><code>tracked_route | online_geocoded | active_location | custom_user | fallback_date</code></td><td>Cómo se generó el nombre (<code>custom_user</code> si el usuario lo editó).</td></tr>
               <tr><td><code>mw:recordedStartUtc / EndUtc</code></td><td>ISO-8601 UTC</td><td>Inicio y fin reales del primer/último <code>&lt;trkpt&gt;</code>.</td></tr>
-              <tr><td><code>mw:activity</code> <em>(v1.1)</em></td><td><code>hiking | mushing_snow | stars_aurora</code></td><td>Perfil funcional activo durante la grabación.</td></tr>
+              <tr><td><code>mw:activity</code> <em>(v1.1)</em></td><td><code>hiking | trail_running | mushing_snow | stars_aurora</code></td><td>Perfil funcional activo durante la grabación.</td></tr>
+              <tr><td><code>mw:intensity</code> <em>(v1.1)</em></td><td><code>easy | moderate | high</code></td><td>Intensidad o ritmo con que se recorrió la ruta.</td></tr>
+              <tr><td><code>mw:experience</code> <em>(v1.1)</em></td><td><code>beginner | intermediate | expert</code></td><td>Nivel de experiencia nocturna del autor.</td></tr>
               <tr><td><code>mw:daylightContext</code> <em>(v1.1)</em></td><td><code>day | twilight | night</code></td><td>Distingue salida <strong>diurna/preparatoria</strong> (<code>day</code>), crepúsculo (<code>twilight</code>) o <strong>nocturna real</strong> (<code>night</code>).</td></tr>
               <tr><td><code>mw:season</code> <em>(v1.1)</em></td><td><code>winter | spring | summer | autumn</code></td><td>Estación meteorológica del hemisferio en la fecha de grabación.</td></tr>
             </tbody>
@@ -394,6 +396,42 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
           <li><strong>Advertencia de montaña:</strong> todos los metadatos son orientativos y no sustituyen la cartografía, la experiencia propia ni el frontal de respaldo.</li>
           <li><strong>Versionado:</strong> cambios aditivos mantienen <code>mw:night-v1</code> (<code>version="1.x"</code>); cambios incompatibles usarán <code>night-v2</code>.</li>
         </ul>
+      </section>
+
+      <section>
+        <h2>5.5 Modelo de ponderación recomendado (<code>Risk Matrix v1.0</code> — fuera del <code>.gpx</code>)</h2>
+        <p>
+          Los multiplicadores numéricos <strong>no se guardan dentro del archivo <code>.gpx</code></strong>: el XML conserva
+          hechos estables (<code>wetSlipRisk</code>, <code>activity</code>, <code>intensity</code>, <code>experience</code>) y
+          cualquier app aplica esta fórmula pública al cruzar el track con la meteo prevista y el perfil destino del usuario:
+        </p>
+        <pre>R_efectivo = B × F_actividad(actividad_destino, riesgo) × F_intensidad × F_experiencia</pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Riesgo</th><th><code>hiking</code></th><th><code>trail_running</code></th><th><code>mushing_snow</code></th><th><code>stars_aurora</code></th><th>Aplica a</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>wet_slip</code></td><td>1.00</td><td>1.40</td><td>1.25</td><td>0.60</td><td>Todas</td></tr>
+              <tr><td><code>steep_ice</code> (≥12 %)</td><td>1.00</td><td>1.50</td><td>1.60</td><td>0.70</td><td>Rutas con pendiente ≥ 12 %</td></tr>
+              <tr><td><code>low_vis</code></td><td>1.00</td><td>1.20</td><td>1.35</td><td>0.80</td><td>Desplazamiento / acceso</td></tr>
+              <tr><td><code>wind_exposure</code></td><td>1.00</td><td>1.15</td><td>1.40</td><td>1.20</td><td>Todas</td></tr>
+              <tr><td><code>darkness</code></td><td>1.00</td><td>1.30</td><td>1.25</td><td>0.00</td><td>Desplazamiento (invertido en aurora)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong><code>F_intensidad</code>:</strong> <code>easy = 0.85</code> · <code>moderate = 1.00</code> · <code>high = 1.25</code>.</li>
+          <li><strong><code>F_experiencia</code>:</strong> <code>beginner = 1.20</code> · <code>intermediate = 1.00</code> · <code>expert = 0.88</code>.</li>
+          <li><strong>Suelo de seguridad:</strong> <code>expert</code> o <code>easy</code> nunca rebajan un peligro físico <code>critical</code> (o hielo severo en pendiente ≥ 15 %) por debajo de <code>warn</code>.</li>
+          <li><strong>Umbrales UI:</strong> <code>&lt; 1.8</code> sin alerta · <code>1.8–2.79</code> cautela · <code>2.8–3.59</code> aviso importante · <code>≥ 3.6</code> alerta crítica.</li>
+          <li><strong><code>optimalPotential</code>:</strong> siempre significa condiciones óptimas <em>para esa actividad</em> (luna llena despejada en desplazamiento; sin Luna y despejado en <code>stars_aurora</code>).</li>
+        </ul>
+        <p class="note">
+          <strong>Responsabilidad del usuario:</strong> tanto los metadatos <code>mw:night-v1</code> como <code>Risk Matrix v1.0</code>
+          son <strong>estimaciones orientativas de condiciones físicas</strong>. La decisión final sobre cómo y si realizar la actividad
+          corresponde siempre al usuario.
+        </p>
       </section>
 
       <footer>

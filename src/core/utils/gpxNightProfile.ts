@@ -6,6 +6,7 @@
 
 import type { AppLanguage } from '@/core/i18n/translations';
 import { haversineMeters, type ActivityBreadcrumb } from '@/core/utils/activityRadarEngine';
+import type { NightExperience, NightIntensity } from '@/core/utils/activityRiskMatrix';
 
 export const MW_NIGHT_NAMESPACE = 'https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1';
 export const MW_NIGHT_VERSION = '1.1';
@@ -35,8 +36,12 @@ export interface MwNightMeta {
   readonly nameResolution?: MwNameResolution;
   readonly recordedStartUtc: string;
   readonly recordedEndUtc: string;
-  /** Perfil de actividad (aditivo en v1.1: hiking | mushing_snow | stars_aurora) */
+  /** Perfil de actividad (aditivo en v1.1: hiking | trail_running | mushing_snow | stars_aurora) */
   readonly activity?: string;
+  /** Intensidad prevista/grabada (aditivo en v1.1: easy | moderate | high) */
+  readonly intensity?: NightIntensity;
+  /** Experiencia nocturna del autor (aditivo en v1.1: beginner | intermediate | expert) */
+  readonly experience?: NightExperience;
   /** Contexto solar real durante la grabación (aditivo: day | twilight | night) */
   readonly daylightContext?: MwDaylightContext;
   /** Estación meteorológica del hemisferio correspondiente en la fecha grabada */
@@ -312,6 +317,12 @@ export function serializeNightProfileXml(profile: MwNightProfile): string {
   if (profile.meta.activity) {
     lines.push(`          <mw:activity>${escapeXml(profile.meta.activity)}</mw:activity>`);
   }
+  if (profile.meta.intensity) {
+    lines.push(`          <mw:intensity>${escapeXml(profile.meta.intensity)}</mw:intensity>`);
+  }
+  if (profile.meta.experience) {
+    lines.push(`          <mw:experience>${escapeXml(profile.meta.experience)}</mw:experience>`);
+  }
   if (profile.meta.daylightContext) {
     lines.push(`          <mw:daylightContext>${escapeXml(profile.meta.daylightContext)}</mw:daylightContext>`);
   }
@@ -502,6 +513,16 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
       }
     : undefined;
 
+  const intensityRaw = readTag(metaBlock, 'intensity');
+  const intensity: NightIntensity | undefined =
+    intensityRaw === 'easy' || intensityRaw === 'moderate' || intensityRaw === 'high'
+      ? intensityRaw
+      : undefined;
+  const experienceRaw = readTag(metaBlock, 'experience');
+  const experience: NightExperience | undefined =
+    experienceRaw === 'beginner' || experienceRaw === 'intermediate' || experienceRaw === 'expert'
+      ? experienceRaw
+      : undefined;
   const daylightRaw = readTag(metaBlock, 'daylightContext');
   const daylightContext: MwDaylightContext | undefined =
     daylightRaw === 'day' || daylightRaw === 'twilight' || daylightRaw === 'night'
@@ -522,6 +543,8 @@ export function parseNightProfileXml(xmlText: string): MwNightProfile | null {
       recordedStartUtc: readTag(metaBlock, 'recordedStartUtc') ?? '',
       recordedEndUtc: readTag(metaBlock, 'recordedEndUtc') ?? '',
       activity: readTag(metaBlock, 'activity'),
+      ...(intensity ? { intensity } : {}),
+      ...(experience ? { experience } : {}),
       ...(daylightContext ? { daylightContext } : {}),
       ...(season ? { season } : {}),
     },
@@ -589,11 +612,13 @@ export function buildNightProfileDescription(
   const activityLabel =
     profile.meta.activity === 'mushing_snow'
       ? 'Trineos / Nieve'
-      : profile.meta.activity === 'stars_aurora'
-        ? 'Estrellas y Aurora'
-        : profile.meta.activity === 'hiking'
-          ? 'Caminata'
-          : undefined;
+      : profile.meta.activity === 'trail_running'
+        ? 'Running / Trail'
+        : profile.meta.activity === 'stars_aurora'
+          ? 'Estrellas y Aurora'
+          : profile.meta.activity === 'hiking'
+            ? 'Caminata'
+            : undefined;
   const lines = [
     `MoonWalker ${modeLabel}${activityLabel ? ` (${activityLabel})` : ''} · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
   ];

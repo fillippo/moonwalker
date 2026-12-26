@@ -7,6 +7,8 @@ import {
   useEntitlementsStore,
 } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
@@ -57,9 +59,17 @@ import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
+import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
 import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
 import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
-import { NIGHT_ACTIVITY_PROFILES } from '@/core/utils/nightActivityProfiles';
+import {
+  computeSnowAdjustedLightPct,
+  evaluateCanineThermalAdvisory,
+  evaluateTrailRunningAdvisory,
+  findBestDarkSkyWindow,
+  NIGHT_ACTIVITY_PROFILES,
+} from '@/core/utils/nightActivityProfiles';
+import { computeEffectiveRisk } from '@/core/utils/activityRiskMatrix';
 import { getLocalDateKey, resolveLocationTimeZone, setActiveTimeZone } from '@/core/utils/timeUtils';
 import {
   findBestWindowForDuration,
@@ -770,19 +780,51 @@ export const App: React.FC = () => {
   ]);
 
   // Sincronización automática de Widgets Android (4x1 y 2x2) y Barra Fija Gráfica
-  // Siempre refleja HOY de la ubicación habitual guardada y jamás exhibe clima sintético sin datos reales.
+  // Siempre refleja HOY de la ubicación habitual guardada y se adapta a la actividad + intensidad + experiencia.
+  const [widgetAuroraSnap, setWidgetAuroraSnap] = useState<AuroraSnapshot | null>(null);
+  const activeWidgetActivity = settings.nightActivityId ?? 'hiking';
+  const activeWidgetIntensity = settings.nightIntensity ?? 'moderate';
+  const activeWidgetExperience = settings.nightExperience ?? 'intermediate';
+  const activeSnowCover = Boolean(settings.snowCoverEnabled);
+
+  useEffect(() => {
+    if (!onboardingCompleted || activeWidgetActivity !== 'stars_aurora') return;
+    let alive = true;
+    void fetchAuroraSnapshot(primarySavedLocation.latitude, primarySavedLocation.longitude).then((snap) => {
+      if (alive) setWidgetAuroraSnap(snap);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [onboardingCompleted, activeWidgetActivity, primarySavedLocation.latitude, primarySavedLocation.longitude]);
+
   useEffect(() => {
     if (!onboardingCompleted) return;
+    const apWidget = getActivityProfilesStrings(lang);
+    const rmWidget = getRiskMatrixStrings(lang);
     const widgetMinStartUtcMs = getFutureMinStartUtcMs(Date.now());
     const widgetDuration = isPro
       ? (plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES)
       : DEFAULT_ROUTE_DURATION_MINUTES;
-    const opt = findBestWindowForDuration(
+
+    const lunarOpt = findBestWindowForDuration(
       todayWidgetForecast.evaluations,
       widgetDuration,
       true,
       widgetMinStartUtcMs,
     );
+    const opt =
+      activeWidgetActivity === 'stars_aurora'
+        ? (findBestDarkSkyWindow({
+            evaluations: todayWidgetForecast.evaluations,
+            durationMinutes: widgetDuration,
+            minStartUtcMs: widgetMinStartUtcMs,
+            kpIndex: widgetAuroraSnap?.kpIndex,
+            auroraProbPct: widgetAuroraSnap?.auroraProbPct,
+            summaryTextBuilder: apWidget.auroraWindowSummary,
+          }) ?? lunarOpt)
+        : lunarOpt;
+
     const mid =
       (opt
         ? todayWidgetForecast.evaluations.find(
@@ -793,7 +835,40 @@ export const App: React.FC = () => {
       todayWidgetForecast.evaluations[0];
     if (!mid) return;
 
-    const emoji = phaseToMoonEmoji(mid.moon.phase);
+    const moonEmoji = phaseToMoonEmoji(mid.moon.phase);
+    const actEmoji =
+      activeWidgetActivity === 'mushing_snow'
+        ? '🛷'
+        : activeWidgetActivity === 'trail_running'
+          ? '🏃'
+          : activeWidgetActivity === 'stars_aurora'
+            ? '🌌'
+            : moonEmoji;
+    const actLabel =
+      activeWidgetActivity === 'mushing_snow'
+        ? apWidget.mushingTitle
+        : activeWidgetActivity === 'trail_running'
+          ? apWidget.runningTitle
+          : activeWidgetActivity === 'stars_aurora'
+            ? apWidget.auroraTitle
+            : apWidget.hikingTitle;
+    const intLabel =
+      activeWidgetIntensity === 'easy'
+        ? rmWidget.intEasy
+        : activeWidgetIntensity === 'high'
+          ? rmWidget.intHigh
+          : rmWidget.intModerate;
+    const expLabel =
+      activeWidgetExperience === 'beginner'
+        ? rmWidget.expBeginner
+        : activeWidgetExperience === 'expert'
+          ? rmWidget.expExpert
+          : rmWidget.expIntermediate;
+    const isDefaultProfile =
+      activeWidgetActivity === 'hiking' &&
+      activeWidgetIntensity === 'moderate' &&
+      activeWidgetExperience === 'intermediate';
+
     const score = opt?.averageScore ?? 0;
     const winRange = opt
       ? `${formatLocalTime(opt.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(opt.endUtcMs, lang, primarySavedTz)}`
@@ -804,10 +879,66 @@ export const App: React.FC = () => {
     const setStr = todayWidgetForecast.events.moonsetUtcMs
       ? formatLocalTime(todayWidgetForecast.events.moonsetUtcMs, lang, primarySavedTz)
       : '--:--';
-    const riseSet = `↑ ${riseStr} ↓ ${setStr}`;
+
+    let shortRiskTag = '';
+    if (todayWidgetForecast.hasRealWeatherForNight) {
+      if (activeWidgetActivity === 'mushing_snow') {
+        const adv = evaluateCanineThermalAdvisory({
+          tempC: mid.weather.temperatureC,
+          humidityPct: mid.weather.relativeHumidityPercent,
+          ambientWindMs: mid.weather.windSpeedMs,
+          snowCover: activeSnowCover,
+        });
+        if (adv.level === 'danger') shortRiskTag = '⚠🐾';
+        else if (adv.level === 'caution') shortRiskTag = '🐾';
+      } else if (activeWidgetActivity === 'trail_running') {
+        const runAdv = evaluateTrailRunningAdvisory({
+          tempC: mid.weather.temperatureC,
+          humidityPct: mid.weather.relativeHumidityPercent,
+          precipMm: mid.weather.precipitationMm,
+        });
+        const eff = runAdv.kind === 'ice_risk'
+          ? computeEffectiveRisk({
+              baseSeverity: 3,
+              kind: 'steep_ice',
+              targetActivity: 'trail_running',
+              intensity: activeWidgetIntensity,
+              experience: activeWidgetExperience,
+            })
+          : runAdv.kind === 'wet_slip'
+            ? computeEffectiveRisk({
+                baseSeverity: 2,
+                kind: 'wet_slip',
+                targetActivity: 'trail_running',
+                intensity: activeWidgetIntensity,
+                experience: activeWidgetExperience,
+              })
+            : { level: 'none' as const };
+        if (eff.level === 'danger' || eff.level === 'warn') {
+          shortRiskTag = runAdv.kind === 'ice_risk' ? '⚠🧊' : '⚠💧';
+        }
+      }
+    }
+
+    const riseSet =
+      activeWidgetActivity === 'stars_aurora'
+        ? `${intLabel}${widgetAuroraSnap?.kpIndex != null ? ` · Kp ${widgetAuroraSnap.kpIndex.toFixed(1)}` : ` · ${expLabel}`}`
+        : `↑ ${riseStr} ↓ ${setStr}${!isDefaultProfile ? ` · ${intLabel}` : ''}${shortRiskTag ? ` ${shortRiskTag}` : ''}`;
+
+    const widgetLocationTitle = isDefaultProfile
+      ? primarySavedLocation.name
+      : `${primarySavedLocation.name} · ${actLabel}`;
+
     const v17Widget = getV17Strings(lang);
-    const line1 = `${emoji} ${score}/100 · ${winRange} · ${riseSet}`;
-    let line2 = `${primarySavedLocation.name} · ${mid.moon.illuminationPercent}% ${t.common.lightShort}`;
+    const line1 = `${actEmoji} ${score}/100 · ${winRange} · ${riseSet}`;
+    const displayLightPct =
+      activeWidgetActivity === 'mushing_snow' && activeSnowCover
+        ? `${computeSnowAdjustedLightPct(mid.moon.illuminationPercent, true)}%❄`
+        : `${mid.moon.illuminationPercent}%`;
+    let line2 = isDefaultProfile
+      ? `${primarySavedLocation.name} · ${displayLightPct} ${t.common.lightShort}`
+      : `${primarySavedLocation.name} · ${actLabel} (${intLabel}/${expLabel}) · ${displayLightPct}`;
+
     if (todayWidgetForecast.hasRealWeatherForNight) {
       const midFeelsC =
         mid.weather.feelsLikeC ??
@@ -830,8 +961,8 @@ export const App: React.FC = () => {
     void syncNativeWidgetsAndStatusBar({
       line1,
       line2,
-      locationName: primarySavedLocation.name,
-      moonEmoji: emoji,
+      locationName: widgetLocationTitle,
+      moonEmoji: actEmoji,
       windowRange: winRange,
       riseSet,
       score,
@@ -848,9 +979,14 @@ export const App: React.FC = () => {
     isPro,
     settings.persistentStatusBarEnabled,
     settings.temperatureUnit,
+    activeWidgetActivity,
+    activeWidgetIntensity,
+    activeWidgetExperience,
+    activeSnowCover,
+    widgetAuroraSnap,
   ]);
 
-  // Alertas reales de Noche Mágica (Pro) conectadas al umbral configurado en Ajustes (hoy y mañana)
+  // Alertas reales de Noche Mágica (Pro) adaptadas a la actividad y nivel seleccionados (hoy y mañana)
   useEffect(() => {
     if (!onboardingCompleted) return;
     if (!isPro || !settings.notificationsEnabled) {
@@ -863,7 +999,10 @@ export const App: React.FC = () => {
       return;
     }
 
+    const apNotif = getActivityProfilesStrings(lang);
+    const rmNotif = getRiskMatrixStrings(lang);
     const threshold = settings.notificationScoreThreshold;
+    const notifDuration = plannedDurationMinutes ?? DEFAULT_ROUTE_DURATION_MINUTES;
     const tomorrowRef = new Date(todayWidgetForecast.bounds.startUtcMs + 86_400_000 + 3 * 3_600_000);
     const tomorrowForecast = moonNightRepository.buildOperationalNightForecast({
       latitude: primarySavedLocation.latitude,
@@ -875,20 +1014,78 @@ export const App: React.FC = () => {
       weatherResult: primaryWeatherResult,
     });
 
-    const todayScore = todayWidgetForecast.optimalWindow?.averageScore ?? 0;
-    const tomorrowScore = tomorrowForecast.optimalWindow?.averageScore ?? 0;
+    const todayWin =
+      activeWidgetActivity === 'stars_aurora'
+        ? findBestDarkSkyWindow({
+            evaluations: todayWidgetForecast.evaluations,
+            durationMinutes: notifDuration,
+            kpIndex: widgetAuroraSnap?.kpIndex,
+            auroraProbPct: widgetAuroraSnap?.auroraProbPct,
+            summaryTextBuilder: apNotif.auroraWindowSummary,
+          })
+        : todayWidgetForecast.optimalWindow;
+    const tomorrowWin =
+      activeWidgetActivity === 'stars_aurora'
+        ? findBestDarkSkyWindow({
+            evaluations: tomorrowForecast.evaluations,
+            durationMinutes: notifDuration,
+            summaryTextBuilder: apNotif.auroraWindowSummary,
+          })
+        : tomorrowForecast.optimalWindow;
+
+    const todayScore = todayWin?.averageScore ?? 0;
+    const tomorrowScore = tomorrowWin?.averageScore ?? 0;
 
     const matchingLines: string[] = [];
-    if (todayScore >= threshold && todayWidgetForecast.optimalWindow) {
-      const w = todayWidgetForecast.optimalWindow;
+    if (todayScore >= threshold && todayWin) {
       matchingLines.push(
-        `${v12.todayWord}: ${todayScore}/100 · ${formatLocalTime(w.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(w.endUtcMs, lang, primarySavedTz)}`,
+        `${v12.todayWord}: ${todayScore}/100 · ${formatLocalTime(todayWin.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(todayWin.endUtcMs, lang, primarySavedTz)}`,
       );
+      if (todayWidgetForecast.hasRealWeatherForNight) {
+        const midEv =
+          todayWidgetForecast.evaluations.find(
+            (e) => e.timestampUtcMs >= (todayWin.startUtcMs + todayWin.endUtcMs) / 2,
+          ) ?? todayWidgetForecast.evaluations[0];
+        if (midEv && activeWidgetActivity === 'mushing_snow') {
+          const adv = evaluateCanineThermalAdvisory({
+            tempC: midEv.weather.temperatureC,
+            humidityPct: midEv.weather.relativeHumidityPercent,
+            ambientWindMs: midEv.weather.windSpeedMs,
+            snowCover: activeSnowCover,
+          });
+          if (adv.level === 'danger' || adv.level === 'caution') {
+            const cStr = formatTemperature(adv.apparentChillC, settings.temperatureUnit);
+            matchingLines.push(
+              `🐾 ${
+                adv.kind === 'heat_ifss' || adv.kind === 'heat_f_hum'
+                  ? adv.level === 'danger'
+                    ? apNotif.canineHeatDanger(adv.heatIndexFPlusH)
+                    : apNotif.canineHeatCaution(adv.heatIndexFPlusH)
+                  : adv.kind === 'cold_extreme'
+                    ? apNotif.canineColdDanger(cStr)
+                    : adv.kind === 'cold_ifss'
+                      ? apNotif.canineColdCaution(cStr)
+                      : apNotif.canineOverflowCaution
+              }`,
+            );
+          }
+        } else if (midEv && activeWidgetActivity === 'trail_running') {
+          const runAdv = evaluateTrailRunningAdvisory({
+            tempC: midEv.weather.temperatureC,
+            humidityPct: midEv.weather.relativeHumidityPercent,
+            precipMm: midEv.weather.precipitationMm,
+          });
+          if (runAdv.kind !== 'ok') {
+            matchingLines.push(
+              runAdv.kind === 'ice_risk' ? `🧊 ${apNotif.runningIceWarn}` : `💧 ${apNotif.runningSlipWarn}`,
+            );
+          }
+        }
+      }
     }
-    if (tomorrowScore >= threshold && tomorrowForecast.optimalWindow) {
-      const w = tomorrowForecast.optimalWindow;
+    if (tomorrowScore >= threshold && tomorrowWin) {
       matchingLines.push(
-        `${v12.tomorrowWord}: ${tomorrowScore}/100 · ${formatLocalTime(w.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(w.endUtcMs, lang, primarySavedTz)}`,
+        `${v12.tomorrowWord}: ${tomorrowScore}/100 · ${formatLocalTime(tomorrowWin.startUtcMs, lang, primarySavedTz)}–${formatLocalTime(tomorrowWin.endUtcMs, lang, primarySavedTz)}`,
       );
     }
 
@@ -902,10 +1099,47 @@ export const App: React.FC = () => {
       return;
     }
 
-    const signature = `${todayWidgetForecast.bounds.nightDateKey}|${primarySavedLocation.id}|${threshold}|${matchingLines.join('|')}`;
+    const notifEmoji =
+      activeWidgetActivity === 'mushing_snow'
+        ? '🛷'
+        : activeWidgetActivity === 'trail_running'
+          ? '🏃'
+          : activeWidgetActivity === 'stars_aurora'
+            ? '🌌'
+            : '🌙';
+    const notifActLabel =
+      activeWidgetActivity === 'mushing_snow'
+        ? apNotif.mushingTitle
+        : activeWidgetActivity === 'trail_running'
+          ? apNotif.runningTitle
+          : activeWidgetActivity === 'stars_aurora'
+            ? apNotif.auroraTitle
+            : t.settings.alertsTitle;
+    const notifIntLabel =
+      activeWidgetIntensity === 'easy'
+        ? rmNotif.intEasy
+        : activeWidgetIntensity === 'high'
+          ? rmNotif.intHigh
+          : rmNotif.intModerate;
+    const notifExpLabel =
+      activeWidgetExperience === 'beginner'
+        ? rmNotif.expBeginner
+        : activeWidgetExperience === 'expert'
+          ? rmNotif.expExpert
+          : rmNotif.expIntermediate;
+    const isDefaultProfile =
+      activeWidgetActivity === 'hiking' &&
+      activeWidgetIntensity === 'moderate' &&
+      activeWidgetExperience === 'intermediate';
+
+    const titleText = isDefaultProfile
+      ? `${notifEmoji} ${notifActLabel} · ${primarySavedLocation.name}`
+      : `${notifEmoji} ${notifActLabel} (${notifIntLabel} · ${notifExpLabel}) · ${primarySavedLocation.name}`;
+
+    const signature = `${todayWidgetForecast.bounds.nightDateKey}|${primarySavedLocation.id}|${threshold}|${activeWidgetActivity}|${activeWidgetIntensity}|${activeWidgetExperience}|${activeSnowCover ? 1 : 0}|${matchingLines.join('|')}`;
     void syncNativeScoreAlertNotification({
       enabled: true,
-      title: `🌙 ${t.settings.alertsTitle} · ${primarySavedLocation.name}`,
+      title: titleText,
       body: matchingLines.join('\n'),
       signature,
     });
@@ -915,6 +1149,8 @@ export const App: React.FC = () => {
     settings.notificationsEnabled,
     settings.notificationScoreThreshold,
     settings.twilightThresholdDeg,
+    settings.temperatureUnit,
+    plannedDurationMinutes,
     todayWidgetForecast,
     primarySavedLocation.id,
     primarySavedLocation.name,
@@ -926,6 +1162,11 @@ export const App: React.FC = () => {
     t.settings.alertsTitle,
     v12.todayWord,
     v12.tomorrowWord,
+    activeWidgetActivity,
+    activeWidgetIntensity,
+    activeWidgetExperience,
+    activeSnowCover,
+    widgetAuroraSnap,
   ]);
 
   // Notificación diaria silenciosa de efemérides astronómicas de HOY y MAÑANA (si existen)
@@ -1234,6 +1475,8 @@ export const App: React.FC = () => {
       mutedUntilByKind: activityMutedUntilByKind,
       hazardReactionSeconds:
         NIGHT_ACTIVITY_PROFILES[settings.nightActivityId ?? 'hiking'].hazardReactionSeconds,
+      fallbackSpeedMs:
+        NIGHT_ACTIVITY_PROFILES[settings.nightActivityId ?? 'hiking'].fallbackSpeedMs,
     });
     st.setEvaluation(ev);
     if (ev.returnGuidance) {

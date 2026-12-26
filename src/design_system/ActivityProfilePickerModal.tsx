@@ -2,10 +2,12 @@ import React, { useEffect } from 'react';
 import { Check, Snowflake, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { triggerSubtleHaptic } from '@/core/utils/formatters';
 import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import type { NightExperience, NightIntensity } from '@/core/utils/activityRiskMatrix';
 import { NightActivityIcon } from './NightActivityIcon';
 
 export interface ActivityProfilePickerModalProps {
@@ -26,8 +28,11 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
 }) => {
   const { lang } = useI18n();
   const ap = getActivityProfilesStrings(lang);
+  const rm = getRiskMatrixStrings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
+  const nightIntensity = useMoonWalkerStore((s) => s.settings.nightIntensity ?? 'moderate');
+  const nightExperience = useMoonWalkerStore((s) => s.settings.nightExperience ?? 'intermediate');
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
 
@@ -56,6 +61,7 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
     desc: string;
   }[] = [
     { id: 'hiking', title: ap.hikingTitle, desc: ap.hikingDesc },
+    { id: 'trail_running', title: ap.runningTitle, desc: ap.runningDesc },
     { id: 'mushing_snow', title: ap.mushingTitle, desc: ap.mushingDesc },
     { id: 'stars_aurora', title: ap.auroraTitle, desc: ap.auroraDesc },
   ];
@@ -64,9 +70,6 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
     triggerSubtleHaptic();
     updateSettings({ nightActivityId: id });
     onSelected?.(id);
-    if (id !== 'mushing_snow') {
-      onClose();
-    }
   };
 
   return (
@@ -230,26 +233,119 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
           })}
         </div>
 
-        {nightActivityId === 'mushing_snow' && (
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              marginTop: '2px',
-              width: '100%',
-              padding: '9px 14px',
-              borderRadius: '12px',
-              border: '1px solid var(--mw-border-hero)',
-              background: 'var(--mw-gold-soft)',
-              color: 'var(--mw-gold)',
-              fontSize: '12.5px',
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            {ap.pickerDoneBtn}
-          </button>
-        )}
+        <div
+          style={{
+            marginTop: '2px',
+            paddingTop: '10px',
+            borderTop: '1px solid var(--mw-border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-text-secondary)', marginBottom: '5px' }}>
+              {rm.intensityLabel}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              {(
+                [
+                  { id: 'easy', label: rm.intEasy },
+                  { id: 'moderate', label: rm.intModerate },
+                  { id: 'high', label: rm.intHigh },
+                ] as readonly { id: NightIntensity; label: string }[]
+              ).map((opt) => {
+                const on = nightIntensity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      updateSettings({ nightIntensity: opt.id });
+                    }}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: '10px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      border: on ? '1.5px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                      background: on ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      color: on ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--mw-text-secondary)', marginBottom: '5px' }}>
+              {rm.experienceLabel}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              {(
+                [
+                  { id: 'beginner', label: rm.expBeginner },
+                  { id: 'intermediate', label: rm.expIntermediate },
+                  { id: 'expert', label: rm.expExpert },
+                ] as readonly { id: NightExperience; label: string }[]
+              ).map((opt) => {
+                const on = nightExperience === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      triggerSubtleHaptic();
+                      updateSettings({ nightExperience: opt.id });
+                    }}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: '10px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      border: on ? '1.5px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                      background: on ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      color: on ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ fontSize: '10px', lineHeight: 1.32, color: 'var(--mw-text-muted)' }}>
+            {rm.riskDisclaimerLine}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            marginTop: '2px',
+            width: '100%',
+            padding: '9px 14px',
+            borderRadius: '12px',
+            border: '1px solid var(--mw-border-hero)',
+            background: 'var(--mw-gold-soft)',
+            color: 'var(--mw-gold)',
+            fontSize: '12.5px',
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          {ap.pickerDoneBtn}
+        </button>
       </div>
     </div>
   );

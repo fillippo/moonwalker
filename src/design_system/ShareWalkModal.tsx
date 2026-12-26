@@ -244,10 +244,9 @@ export const ShareWalkModal: React.FC<ShareWalkModalProps> = ({
       effectiveMode === 'optimal'
         ? v12.shareDefaultOptimalMsg(location.name, dateStr, rangeStr, durStr, w.averageScore)
         : v12.shareDefaultCustomMsg(location.name, dateStr, rangeStr, durStr, w.averageScore);
-    const terrainLine =
-      isPro && linkedRoute?.terrainAnalysis
-        ? buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang).cardBriefLine
-        : '';
+    const terrainLine = linkedRoute?.terrainAnalysis
+      ? buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang).cardBriefLine
+      : '';
     const extraLines = [
       proRouteReport ? `📋 ${proRouteReport.cardBriefLine}` : '',
       terrainLine ? `🌲 ${terrainLine}` : '',

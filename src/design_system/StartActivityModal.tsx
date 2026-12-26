@@ -3,11 +3,13 @@ import { Compass, Footprints, Radio, Snowflake, X } from 'lucide-react';
 import { NightActivityIcon } from './NightActivityIcon';
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import type { ActivityRunMode } from '@/core/state/useActivitySessionStore';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import type { NightExperience, NightIntensity } from '@/core/utils/activityRiskMatrix';
 
 export interface StartActivityModalProps {
   readonly open: boolean;
@@ -28,8 +30,11 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
   const { lang } = useI18n();
   const v21 = getV21Strings(lang);
   const ap = getActivityProfilesStrings(lang);
+  const rm = getRiskMatrixStrings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
+  const nightIntensity = useMoonWalkerStore((s) => s.settings.nightIntensity ?? 'moderate');
+  const nightExperience = useMoonWalkerStore((s) => s.settings.nightExperience ?? 'intermediate');
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
   const [remember, setRemember] = useState(false);
@@ -47,6 +52,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
       title: ap.hikingTitle,
       desc: ap.hikingDesc,
       icon: <NightActivityIcon activity="hiking" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+    {
+      id: 'trail_running',
+      title: ap.runningTitle,
+      desc: ap.runningDesc,
+      icon: <NightActivityIcon activity="trail_running" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
     {
       id: 'mushing_snow',
@@ -194,6 +205,78 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
               <span>{ap.snowCoverToggle}</span>
             </label>
           )}
+
+          {/* Intensidad y experiencia (Risk Matrix v1.0) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--mw-text-secondary)' }}>
+              {rm.intensityLabel}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+              {(
+                [
+                  { id: 'easy', label: rm.intEasy },
+                  { id: 'moderate', label: rm.intModerate },
+                  { id: 'high', label: rm.intHigh },
+                ] as readonly { id: NightIntensity; label: string }[]
+              ).map((opt) => {
+                const on = nightIntensity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => updateSettings({ nightIntensity: opt.id })}
+                    style={{
+                      padding: '5px 6px',
+                      borderRadius: '9px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      border: on ? '1.5px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                      background: on ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      color: on ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+              {rm.experienceLabel}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+              {(
+                [
+                  { id: 'beginner', label: rm.expBeginner },
+                  { id: 'intermediate', label: rm.expIntermediate },
+                  { id: 'expert', label: rm.expExpert },
+                ] as readonly { id: NightExperience; label: string }[]
+              ).map((opt) => {
+                const on = nightExperience === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => updateSettings({ nightExperience: opt.id })}
+                    style={{
+                      padding: '5px 6px',
+                      borderRadius: '9px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      border: on ? '1.5px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
+                      background: on ? 'var(--mw-gold-soft)' : 'var(--mw-surface-subtle)',
+                      color: on ? 'var(--mw-gold)' : 'var(--mw-text-primary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: 'var(--mw-text-secondary)', lineHeight: 1.35 }}>

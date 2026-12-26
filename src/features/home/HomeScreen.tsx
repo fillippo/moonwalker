@@ -122,9 +122,15 @@ import {
 } from '@/core/utils/weatherInterpolator';
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
-  computeDarkSkyAuroraScore,
+  buildWorstCaseWindowForecast,
+  type NightExperience,
+  type NightIntensity,
+} from '@/core/utils/activityRiskMatrix';
+import {
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
+  evaluateTrailRunningAdvisory,
+  findBestDarkSkyWindow,
 } from '@/core/utils/nightActivityProfiles';
 import {
   ActivityProfilePickerModal,
@@ -206,6 +212,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
   const nightActivityId = settings.nightActivityId ?? 'hiking';
+  const nightIntensity: NightIntensity = settings.nightIntensity ?? 'moderate';
+  const nightExperience: NightExperience = settings.nightExperience ?? 'intermediate';
   const snowCoverEnabled = Boolean(settings.snowCoverEnabled);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
@@ -222,9 +230,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const activeActivityName =
     nightActivityId === 'mushing_snow'
       ? ap.mushingTitle
-      : nightActivityId === 'stars_aurora'
-        ? ap.auroraTitle
-        : ap.hikingTitle;
+      : nightActivityId === 'trail_running'
+        ? ap.runningTitle
+        : nightActivityId === 'stars_aurora'
+          ? ap.auroraTitle
+          : ap.hikingTitle;
   const collapsedOptimal = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.optimal);
   const collapsedCompass = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.compassWeather);
   const collapsedMetrics = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.metricsGrid);
@@ -402,64 +412,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ],
   );
 
-  // Ventana adaptada para Estrellas y Aurora (prioriza oscuridad real + cielos despejados + Kp opcional)
+  // Ventana adaptada para Estrellas y Aurora (prioriza oscuridad real + cielos despejados + Kp solo en hoy)
   const starsAuroraWindow = useMemo(() => {
-    if (nightActivityId !== 'stars_aurora' || forecast.evaluations.length === 0) return null;
-    const steps = Math.max(1, Math.round(effectivePlannedDuration / AstronomyConstants.TIME_STEP_MINUTES));
-    const evals = forecast.evaluations;
-    let bestStart = -1;
-    let bestAvg = -1;
-    let bestClouds = 0;
-    for (let i = 0; i <= evals.length - steps; i += 1) {
-      if (futureSlotCutoffUtcMs !== undefined && evals[i].timestampUtcMs < futureSlotCutoffUtcMs) {
-        continue;
-      }
-      let scoreSum = 0;
-      let cloudsSum = 0;
-      for (let j = i; j < i + steps; j += 1) {
-        const ev = evals[j];
-        scoreSum += computeDarkSkyAuroraScore({
-          moonIlluminationPct: ev.moon.illuminationPercent,
-          moonAltitudeDeg: ev.moon.position.altitudeDeg,
-          sunAltitudeDeg: ev.moon.sunAltitudeDeg,
-          cloudsPct: ev.weather.cloudsPercent,
-          kpIndex: auroraSnap?.kpIndex,
-          auroraProbPct: auroraSnap?.auroraProbPct,
-        });
-        cloudsSum += ev.weather.cloudsPercent;
-      }
-      const avg = scoreSum / steps;
-      if (avg > bestAvg) {
-        bestAvg = avg;
-        bestStart = i;
-        bestClouds = cloudsSum / steps;
-      }
-    }
-    if (bestStart < 0) return null;
-    const endIdx = Math.min(evals.length - 1, bestStart + steps - 1);
-    const roundedScore = Math.max(0, Math.min(100, Math.round(bestAvg)));
-    const roundedClouds = Math.max(0, Math.min(100, Math.round(bestClouds)));
-    return {
-      startUtcMs: evals[bestStart].timestampUtcMs,
-      endUtcMs: evals[endIdx].timestampUtcMs + AstronomyConstants.TIME_STEP_MINUTES * 60_000,
+    if (nightActivityId !== 'stars_aurora') return null;
+    return findBestDarkSkyWindow({
+      evaluations: forecast.evaluations,
       durationMinutes: effectivePlannedDuration,
-      averageScore: roundedScore,
-      summaryText: ap.auroraWindowSummary(roundedScore, roundedClouds, auroraSnap?.kpIndex),
-    };
-  }, [nightActivityId, forecast.evaluations, effectivePlannedDuration, futureSlotCutoffUtcMs, auroraSnap, ap]);
+      stepMinutes: AstronomyConstants.TIME_STEP_MINUTES,
+      minStartUtcMs: futureSlotCutoffUtcMs,
+      kpIndex: viewingToday ? auroraSnap?.kpIndex : null,
+      auroraProbPct: viewingToday ? auroraSnap?.auroraProbPct : null,
+      summaryTextBuilder: ap.auroraWindowSummary,
+    });
+  }, [
+    nightActivityId,
+    forecast.evaluations,
+    effectivePlannedDuration,
+    futureSlotCutoffUtcMs,
+    viewingToday,
+    auroraSnap,
+    ap,
+  ]);
 
-  const cardWindow = nightActivityId === 'stars_aurora' && starsAuroraWindow ? starsAuroraWindow : activeWindow;
+  const cardWindow =
+    nightActivityId === 'stars_aurora' && starsAuroraWindow ? starsAuroraWindow : activeWindow;
 
   const simulatorOptimalWindows = useMemo(
     () =>
-      computeFutureOptimalWindows(extendedEvaluations, activeWindow, {
+      computeFutureOptimalWindows(extendedEvaluations, cardWindow, {
         baseStartUtcMs: forecast.bounds.startUtcMs,
         plannedDurationMinutes: effectivePlannedDuration,
         nowUtcMs: liveNowUtcMs,
       }),
     [
       extendedEvaluations,
-      activeWindow,
+      cardWindow,
       forecast.bounds.startUtcMs,
       effectivePlannedDuration,
       liveNowUtcMs,
@@ -467,12 +454,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
 
   const optimalStartIndex = useMemo(() => {
-    if (!activeWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
+    if (!cardWindow) return defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
     const idx = extendedEvaluations.findIndex(
-      (e) => e.timestampUtcMs >= activeWindow.startUtcMs,
+      (e) => e.timestampUtcMs >= cardWindow.startUtcMs,
     );
     return idx >= 0 ? idx : defaultViewStart + Math.floor(VISIBLE_STEPS * 0.42);
-  }, [extendedEvaluations, activeWindow, defaultViewStart]);
+  }, [extendedEvaluations, cardWindow, defaultViewStart]);
 
   const nowIndex = useMemo(() => {
     if (extendedEvaluations.length === 0) return null;
@@ -1338,26 +1325,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const openOptimalWindowZoom = () => {
-    if (!activeWindow) return;
+    if (!cardWindow) return;
     openZoom({
       title:
-        effectivePlannedDuration !== null
-          ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
-          : t.optimalWindow.title,
-      badge: `${t.optimalWindow.avgScore(activeWindow.averageScore)} · ${formatDurationMinutes(activeWindow.durationMinutes)}`,
-      primaryValue: `${formatLocalTime(activeWindow.startUtcMs, lang)} – ${formatLocalTime(activeWindow.endUtcMs, lang)}`,
+        nightActivityId === 'stars_aurora' && starsAuroraWindow
+          ? ap.auroraWindowTitle(formatDurationMinutes(effectivePlannedDuration))
+          : effectivePlannedDuration !== null
+            ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
+            : t.optimalWindow.title,
+      badge: `${t.optimalWindow.avgScore(cardWindow.averageScore)} · ${formatDurationMinutes(cardWindow.durationMinutes)}`,
+      primaryValue: `${formatLocalTime(cardWindow.startUtcMs, lang)} – ${formatLocalTime(cardWindow.endUtcMs, lang)}`,
       rows: [
         {
           label: capitalizeWord(t.common.lightShort),
-          value: `${Math.round(activeWindow.averageIlluminationPercent)}%`,
+          value: `${Math.round(cardWindow.averageIlluminationPercent)}%`,
           highlight: true,
         },
         {
           label: capitalizeWord(t.common.cloudsShort),
-          value: `${Math.round(activeWindow.averageCloudsPercent)}%`,
+          value: `${Math.round(cardWindow.averageCloudsPercent)}%`,
         },
       ],
-      bodyText: activeWindow.summaryText,
+      bodyText: cardWindow.summaryText,
     });
   };
 
@@ -2447,18 +2436,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ambientWindMs: winEv.weather.windSpeedMs,
               snowCover: snowCoverEnabled,
             });
+            const chillStr = formatTemperature(adv.apparentChillC, settings.temperatureUnit);
             const msg =
               adv.kind === 'heat_ifss' || adv.kind === 'heat_f_hum'
                 ? adv.level === 'danger'
                   ? ap.canineHeatDanger(adv.heatIndexFPlusH)
                   : ap.canineHeatCaution(adv.heatIndexFPlusH)
                 : adv.kind === 'cold_extreme'
-                  ? ap.canineColdDanger(adv.apparentChillC)
+                  ? ap.canineColdDanger(chillStr)
                   : adv.kind === 'cold_ifss'
-                    ? ap.canineColdCaution(adv.apparentChillC)
+                    ? ap.canineColdCaution(chillStr)
                     : adv.kind === 'overflow_risk'
                       ? ap.canineOverflowCaution
-                      : ap.canineOkLabel(adv.apparentChillC);
+                      : ap.canineOkLabel(chillStr);
             const snowPct = snowCoverEnabled
               ? computeSnowAdjustedLightPct(
                   Math.round(calculateNaturalNightLight(winEv.moon, winEv.weather).totalOptimalRefPercent),
@@ -2513,6 +2503,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ❄ {ap.snowLightBoostBadge(snowPct)}
                   </span>
                 )}
+                <div style={{ width: '100%', fontSize: '9.5px', fontWeight: 500, color: 'var(--mw-text-muted)' }}>
+                  {ap.canineVetDisclaimer}
+                </div>
+              </div>
+            );
+          })()}
+          {nightActivityId === 'trail_running' && (() => {
+            const targetMs = ((cardWindow ?? activeWindow).startUtcMs + (cardWindow ?? activeWindow).endUtcMs) / 2;
+            const winEv =
+              forecast.evaluations.find((e) => e.timestampUtcMs >= targetMs) ??
+              forecast.evaluations[Math.floor(forecast.evaluations.length / 2)];
+            if (!winEv) return null;
+            const runAdv = evaluateTrailRunningAdvisory({
+              tempC: winEv.weather.temperatureC,
+              humidityPct: winEv.weather.relativeHumidityPercent,
+              precipMm: winEv.weather.precipitationMm,
+            });
+            if (runAdv.kind === 'ok') return null;
+            return (
+              <div style={{ marginTop: '6px', fontSize: '10.5px', fontWeight: 700 }}>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '3px 8px',
+                    borderRadius: '9999px',
+                    border:
+                      runAdv.level === 'danger'
+                        ? '1px solid rgba(248, 113, 113, 0.55)'
+                        : '1px solid rgba(251, 191, 36, 0.45)',
+                    background:
+                      runAdv.level === 'danger'
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : 'rgba(245, 158, 11, 0.12)',
+                    color: nightVision
+                      ? 'var(--mw-gold)'
+                      : runAdv.level === 'danger'
+                        ? '#fecaca'
+                        : '#fde68a',
+                  }}
+                >
+                  {runAdv.kind === 'ice_risk' ? `🧊 ${ap.runningIceWarn}` : `💧 ${ap.runningSlipWarn}`}
+                </span>
               </div>
             );
           })()}
@@ -2643,7 +2675,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       if (onOpenCalendarModal) {
                         onOpenCalendarModal();
                       } else {
-                        downloadOptimalWindowIcs(location, activeWindow, lang);
+                        downloadOptimalWindowIcs(location, cardWindow ?? activeWindow, lang);
                       }
                     }}
                     title={routeFlow.scheduleBtn}
@@ -2713,19 +2745,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
 
-          {!simpleOptimal && !activityActive && linkedRoute?.nightProfile && (
+          {!activityActive && linkedRoute && (linkedRoute.nightProfile || linkedRoute.slopeSummary) && (
             <NightAdvisoryStrip
               profile={linkedRoute.nightProfile}
-              forecast={{
-                groundLightPct: Math.round(currentNaturalLight.totalOptimalRefPercent),
-                cloudsPct: current.weather.cloudsPercent,
-                tempC: current.weather.temperatureC,
-                windKmh: current.weather.windSpeedMs * 3.6,
-                humidityPct: current.weather.relativeHumidityPercent,
-                visibilityM: current.weather.visibilityMeters,
-                precipMm: current.weather.precipitationMm,
-                hasFog: current.weather.visibilityMeters < 4000,
-              }}
+              slopeSummary={linkedRoute.slopeSummary}
+              targetActivity={nightActivityId}
+              intensity={nightIntensity}
+              experience={nightExperience}
+              criticalOnly={simpleOptimal}
+              forecast={buildWorstCaseWindowForecast(
+                extendedEvaluations,
+                (cardWindow ?? activeWindow).startUtcMs,
+                (cardWindow ?? activeWindow).endUtcMs,
+                Math.round(currentNaturalLight.totalOptimalRefPercent),
+              )}
             />
           )}
 
@@ -3783,7 +3816,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <MoonArcVisualizer
           evaluations={extendedEvaluations}
           selectedIndex={safeIdx}
-          optimalWindow={activeWindow}
+          optimalWindow={cardWindow}
           optimalWindows={simulatorOptimalWindows}
           viewStartIndex={safeViewStart}
           viewCount={VISIBLE_COUNT}
@@ -3791,7 +3824,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onSelectIndex={handleManualScrub}
           height={200}
           temperatureUnit={settings.temperatureUnit}
-          showFeelsLike={!simpleSimulator}
+          showFeelsLike={true}
           latitudeDeg={location.latitude}
           longitudeDeg={location.longitude}
           selectedSolarEclipseState={currentSolarEclipseState}
@@ -5222,7 +5255,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <ShareWalkModal
         open={shareModalOpen}
         location={location}
-        optimalWindow={activeWindow}
+        optimalWindow={cardWindow}
         evaluations={extendedEvaluations}
         selectedIndex={safeIdx}
         temperatureUnit={settings.temperatureUnit}
@@ -5249,9 +5282,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           const label =
             nextAct === 'mushing_snow'
               ? ap.mushingTitle
-              : nextAct === 'stars_aurora'
-                ? ap.auroraTitle
-                : ap.hikingTitle;
+              : nextAct === 'trail_running'
+                ? ap.runningTitle
+                : nextAct === 'stars_aurora'
+                  ? ap.auroraTitle
+                  : ap.hikingTitle;
           showHeaderToast(label);
         }}
       />

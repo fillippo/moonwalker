@@ -42,7 +42,7 @@ export interface MoonArcVisualizerProps {
   height?: number;
   /** Unidad de temperatura opcional (por defecto toma la configurada por el usuario) */
   temperatureUnit?: UserSettings['temperatureUnit'];
-  /** Muestra sensación térmica (ST nº) junto a la temperatura en la burbuja HUD (desactivado en Modo Sencillo) */
+  /** Muestra sensación térmica (ST nº) junto a la temperatura en la burbuja HUD (también en Modo Sencillo) */
   showFeelsLike?: boolean;
   /** Coordenadas del observador para evaluar proximidad solar sobre la curva diurna */
   latitudeDeg?: number;

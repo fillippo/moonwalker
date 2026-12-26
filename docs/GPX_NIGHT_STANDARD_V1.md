@@ -173,7 +173,9 @@ Consejo: En el km 3 hay un tramo de losa lisa que con rocío o lluvia patina bas
 | `mw:nameResolution` | `tracked_route` \| `online_geocoded` \| `active_location` \| `custom_user` \| `fallback_date` | enum | No | Indica si el nombre viene del track seguido, geocodificación online, ubicación activa, edición manual o fecha offline. | Permite ofrecer *«Mejorar nombre»* más tarde si fue `fallback_date`. |
 | `mw:recordedStartUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del primer `<trkpt>`. | Referencia exacta para auditar o recalcular astronomía. |
 | `mw:recordedEndUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del último `<trkpt>`. | Permite comprobar duración total real. |
-| `mw:activity` *(v1.1)* | `hiking` \| `mushing_snow` \| `stars_aurora` | enum | No | Perfil funcional activo en la sesión (senderismo, nieve/trineos o cielo oscuro/aurora). | Adapta la lectura del terreno, alertas de frío/viento o luz lunar deseada. |
+| `mw:activity` *(v1.1)* | `hiking` \| `trail_running` \| `mushing_snow` \| `stars_aurora` | enum | No | Perfil funcional activo en la sesión (senderismo, running/trail, nieve/trineos o cielo oscuro/aurora). | Adapta la lectura del terreno, margen por velocidad, alertas de frío/viento o luz lunar deseada. |
+| `mw:intensity` *(v1.1)* | `easy` \| `moderate` \| `high` | enum | No | Ritmo previsto o registrado al recorrer la ruta (`easy` = suave, `moderate` = media, `high` = exigente/carrera). | Permite contextualizar la exigencia real con que se evaluaron los avisos. |
+| `mw:experience` *(v1.1)* | `beginner` \| `intermediate` \| `expert` | enum | No | Nivel de experiencia nocturna en montaña del autor (`beginner` = iniciación, `intermediate` = habitual, `expert` = guía/experto). | Ayuda a interpretar si la valoración refleja la percepción de un debutante o de alguien experimentado. |
 | `mw:daylightContext` *(v1.1)* | `day` \| `twilight` \| `night` | enum | No | Contexto solar real durante el grueso de la grabación (`day` = reconocimiento diurno/preparatorio, `twilight` = crepúsculo, `night` = nocturna). | **Clave de interpretación:** si es `day`, **no** interpretar los datos observados como experiencia nocturna ni exigir `headlampUsage`. |
 | `mw:season` *(v1.1)* | `winter` \| `spring` \| `summer` \| `autumn` | enum | No | Estación meteorológica del hemisferio correspondiente en la fecha de grabación. | Aclara por qué el terreno, horas de luz o vegetación pueden variar en otra época del año. |
 
@@ -266,6 +268,35 @@ Cuando una aplicación (como MoonWalker) cargue un `.gpx` con `mw:night-v1`:
 
 ---
 
+## 5.5 Modelo de ponderación recomendado (`Risk Matrix v1.0` — NO guardado en el `.gpx`)
+
+Los ratios numéricos **no se incrustan dentro de cada archivo `.gpx`** para que los archivos conserven únicamente hechos estables y no queden obsoletos si la matriz se recalibra en el futuro. En su lugar, la especificación pública define esta fórmula determinista para cualquier aplicación que cruce un `.gpx` (incluso grabado en otra actividad o sin `<mw:nightProfile>`) con la previsión meteorológica y el perfil del usuario que pretende realizarla:
+
+```text
+R_efectivo = B × F_actividad(actividad_destino, riesgo) × F_intensidad(intensidad) × F_experiencia(experiencia)
+```
+
+- **Severidad física base (`B`):** `low = 1`, `moderate = 2`, `high = 3`, `critical = 4`. Para pendientes pronunciadas (`≥ 12 %` en `slopeSummary`) combinadas con lluvia acumulada 24 h (`≥ 1 mm`), humedad (`≥ 85 %`) o temperatura (`≤ 1 °C`), se calcula `steep_ice` (`2.3–3.5`) incluso si el `.gpx` viene de una app externa sin `mw:night-v1`.
+- **Factor por actividad destino (`F_actividad`):**
+
+| Riesgo | `hiking` | `trail_running` | `mushing_snow` | `stars_aurora` | Aplica a |
+|---|---:|---:|---:|---:|---|
+| `wet_slip` | `1.00` | `1.40` | `1.25` | `0.60` | Todas (menor peso estático) |
+| `steep_ice` | `1.00` | `1.50` | `1.60` | `0.70` | Todas con pendiente ≥ 12 % |
+| `low_vis` | `1.00` | `1.20` | `1.35` | `0.80` | Desplazamiento y acceso |
+| `wind_exposure` | `1.00` | `1.15` | `1.40` | `1.20` | Todas |
+| `darkness` | `1.00` | `1.30` | `1.25` | `0.00` | Desplazamiento *(invertido en `stars_aurora`)* |
+
+- **Factor por intensidad prevista (`F_intensidad`):** `easy = 0.85` · `moderate = 1.00` · `high = 1.25`.
+- **Factor por experiencia nocturna (`F_experiencia`):** `beginner = 1.20` · `intermediate = 1.00` · `expert = 0.88`.
+- **Suelo de seguridad obligatorio:** un nivel `expert` o intensidad `easy` **nunca** puede bajar una amenaza física `critical` (`B ≥ 4`) ni `steep_ice` severo (`≤ 0 °C` con humedad y pendiente `≥ 15 %`) por debajo de **`warn` (aviso importante)**.
+- **Umbrales UI:** `< 1.8` sin alerta · `1.8–2.79` cautela (`info`) · `2.8–3.59` aviso importante (`warn`) · `≥ 3.6` **alerta crítica (`danger`)**.
+- **Nota semántica para `optimalPotential`:** representa siempre el potencial *en condiciones óptimas para la actividad indicada* (luna llena despejada en `hiking` / `trail_running` / `mushing_snow`; cielo oscuro sin Luna y despejado en `stars_aurora`).
+
+> **Advertencia fundamental:** Tanto los metadatos `<mw:nightProfile>` como `Risk Matrix v1.0` son **estimaciones orientativas de condiciones físicas**. La decisión final de si salir, qué ruta o ritmo elegir y qué equipo llevar corresponde siempre al usuario.
+
+---
+
 ## 6. Reglas para `<metadata><desc>` y `<metadata><keywords>` (apps externas)
 
 1. **`<metadata><desc>`** debe contener **siempre** un resumen legible en texto plano (máx. ~450 caracteres), separado en dos etiquetas claras y traducidas al idioma del usuario:
@@ -293,7 +324,7 @@ El nombre generado es **siempre editable** por el usuario antes de guardar o pos
 
 ## 8. Versionado y evolución
 
-- **Cambios compatibles (aditivos en `1.1`):** añade los campos opcionales `mw:activity`, `mw:daylightContext` (`day | twilight | night`) y `mw:season` (`winter | spring | summer | autumn`) en `<mw:meta>`, `out_and_back` en `mw:routeShape`, y `mw:snowCover` (`true`), `mw:apparentWindChillC` (°C) y `mw:kpIndex` (`0.0..9.0`) en `<mw:observed>`. Los lectores `1.0` deben **ignorar** etiquetas desconocidas sin fallar.
+- **Cambios compatibles (aditivos en `1.1`):** añade los campos opcionales `mw:activity` (`hiking | trail_running | mushing_snow | stars_aurora`), `mw:intensity` (`easy | moderate | high`), `mw:experience` (`beginner | intermediate | expert`), `mw:daylightContext` (`day | twilight | night`) y `mw:season` (`winter | spring | summer | autumn`) en `<mw:meta>`, `out_and_back` en `mw:routeShape`, y `mw:snowCover` (`true`), `mw:apparentWindChillC` (°C) y `mw:kpIndex` (`0.0..9.0`) en `<mw:observed>`. Los lectores `1.0` deben **ignorar** etiquetas desconocidas sin fallar.
 - **Cambios incompatibles:** solo se incrementará el namespace a `https://moonwalker.alvarvaillo.workers.dev/gpx/night-v2` si cambia el significado o tipo de un campo existente.
 - **Referencia de atribución recomendada para terceros:**
   > *«Compatible con MoonWalker Night Trail Profile (`mw:night-v1`, CC BY 4.0) — https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1»*

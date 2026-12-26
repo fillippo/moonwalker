@@ -3,16 +3,73 @@ import {
   computeDarkSkyAuroraScore,
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
+  evaluateTrailRunningAdvisory,
+  findBestDarkSkyWindow,
+  isNightActivityId,
+  NIGHT_ACTIVITY_PROFILES,
 } from '@/core/utils/nightActivityProfiles';
+import type { HourlyMoonEvaluation } from '@/domain/models';
 import { computeDynamicHazardRadiusM } from '@/core/utils/activityRadarEngine';
 import { buildGpxFromBreadcrumbs } from '@/core/utils/breadcrumbGpxExporter';
 import { parseGpxXml } from '@/core/utils/gpxParser';
 
 describe('NightActivityProfile & mw:night-v1 v1.1', () => {
-  it('scales hazard radius dynamically for fast activities (mushing/snow)', () => {
+  it('scales hazard radius dynamically for fast activities (mushing/snow/running)', () => {
     expect(computeDynamicHazardRadiusM(20, 1.2, 0)).toBe(20);
     expect(computeDynamicHazardRadiusM(20, 5.5, 9)).toBe(50);
     expect(computeDynamicHazardRadiusM(60, 2.0, 9)).toBe(60);
+    // Fallback conservador cuando el GPS omite speedMs temporalmente
+    expect(computeDynamicHazardRadiusM(20, null, 9, NIGHT_ACTIVITY_PROFILES.mushing_snow.fallbackSpeedMs)).toBe(36);
+    expect(computeDynamicHazardRadiusM(20, 0, 6, NIGHT_ACTIVITY_PROFILES.trail_running.fallbackSpeedMs)).toBe(20);
+    expect(computeDynamicHazardRadiusM(20, 4.5, 6, NIGHT_ACTIVITY_PROFILES.trail_running.fallbackSpeedMs)).toBe(27);
+  });
+
+  it('computes dark-sky windows and rejects pure daylight ranges', () => {
+    const baseMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const makeEval = (offsetH: number, sunAlt: number, moonAlt: number, clouds: number): HourlyMoonEvaluation =>
+      ({
+        timestampUtcMs: baseMs + offsetH * 3_600_000,
+        moon: {
+          illuminationPercent: 80,
+          position: { altitudeDeg: moonAlt },
+          sunAltitudeDeg: sunAlt,
+        },
+        weather: { cloudsPercent: clouds },
+      }) as unknown as HourlyMoonEvaluation;
+
+    const daytimeOnly = [makeEval(0, 20, -10, 0), makeEval(1, 15, -15, 0)];
+    expect(
+      findBestDarkSkyWindow({
+        evaluations: daytimeOnly,
+        durationMinutes: 30,
+        stepMinutes: 60,
+        summaryTextBuilder: (s, c) => `${s}/${c}`,
+      }),
+    ).toBeNull();
+
+    const mixedNight = [
+      makeEval(0, 10, -20, 0),
+      makeEval(1, -22, 45, 10),
+      makeEval(2, -24, -15, 5),
+      makeEval(3, -24, -20, 5),
+    ];
+    const best = findBestDarkSkyWindow({
+      evaluations: mixedNight,
+      durationMinutes: 120,
+      stepMinutes: 60,
+      summaryTextBuilder: (s, c) => `${s}/${c}`,
+    });
+    expect(best).not.toBeNull();
+    expect(best!.startUtcMs).toBe(mixedNight[2].timestampUtcMs);
+    expect(best!.averageScore).toBeGreaterThan(85);
+  });
+
+  it('validates trail_running profile and wet/ice advisories', () => {
+    expect(isNightActivityId('trail_running')).toBe(true);
+    expect(isNightActivityId('unknown')).toBe(false);
+    expect(evaluateTrailRunningAdvisory({ tempC: 10, humidityPct: 50, precipMm: 0 }).kind).toBe('ok');
+    expect(evaluateTrailRunningAdvisory({ tempC: 8, humidityPct: 92, precipMm: 0 }).kind).toBe('wet_slip');
+    expect(evaluateTrailRunningAdvisory({ tempC: 0.5, humidityPct: 85, precipMm: 0 }).kind).toBe('ice_risk');
   });
 
   it('rewards moon below horizon for Stars & Aurora scoring (no moon veto)', () => {

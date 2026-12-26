@@ -4,6 +4,10 @@ export interface ActivityProfilesStrings {
   readonly profileSectionLabel: string;
   readonly hikingTitle: string;
   readonly hikingDesc: string;
+  readonly runningTitle: string;
+  readonly runningDesc: string;
+  readonly runningSlipWarn: string;
+  readonly runningIceWarn: string;
   readonly mushingTitle: string;
   readonly mushingDesc: string;
   readonly auroraTitle: string;
@@ -12,10 +16,10 @@ export interface ActivityProfilesStrings {
   readonly canineVetDisclaimer: string;
   readonly canineHeatDanger: (fPlusH?: number) => string;
   readonly canineHeatCaution: (fPlusH?: number) => string;
-  readonly canineColdDanger: (chillC: number) => string;
-  readonly canineColdCaution: (chillC: number) => string;
+  readonly canineColdDanger: (tempFormatted: string) => string;
+  readonly canineColdCaution: (tempFormatted: string) => string;
   readonly canineOverflowCaution: string;
-  readonly canineOkLabel: (chillC: number) => string;
+  readonly canineOkLabel: (tempFormatted: string) => string;
   readonly auroraPillLabel: (score: number, kp?: number | null, prob?: number | null) => string;
   readonly auroraOfflineLabel: (score: number) => string;
   readonly pickerTitle: string;
@@ -31,7 +35,11 @@ export interface ActivityProfilesStrings {
 const ES: ActivityProfilesStrings = {
   profileSectionLabel: 'Perfil de actividad nocturna',
   hikingTitle: 'Caminata',
-  hikingDesc: 'Senderismo y trail a pie bajo la luz lunar.',
+  hikingDesc: 'Senderismo a pie bajo la luz lunar.',
+  runningTitle: 'Running / Trail',
+  runningDesc: 'Carrera nocturna: mayor margen en bajada, ETA en segundos y alerta de firme resbaladizo.',
+  runningSlipWarn: 'Firme húmedo o resbaladizo previsto: precaución en bajadas rápidas.',
+  runningIceWarn: 'Riesgo de hielo en sendero (~≤1 °C con humedad): extrema cautela al correr.',
   mushingTitle: 'Trineos / Nieve',
   mushingDesc: 'Mushing, raquetas y esquí. Mayor margen de aviso, viento aparente y nieve.',
   auroraTitle: 'Estrellas y Aurora',
@@ -46,10 +54,10 @@ const ES: ActivityProfilesStrings = {
     v !== undefined
       ? `Precaución calor canino (°F+%H: ${v}). Hidratar y acortar.`
       : 'Precaución calor canino (≥15 °C). Hidratar y acortar.',
-  canineColdDanger: (c) => `Frío extremo (ST aparente ${c} °C). Riesgo en almohadillas/orejas.`,
-  canineColdCaution: (c) => `Frío exigente (ST aparente ${c} °C · ref. IFSS −18 °C).`,
+  canineColdDanger: (t) => `Frío extremo (ST aparente ${t}). Riesgo en almohadillas/orejas.`,
+  canineColdCaution: (t) => `Frío exigente (ST aparente ${t} · ref. IFSS −18 °C).`,
   canineOverflowCaution: 'Riesgo de nieve húmeda / overflow (~0 °C). Revisar patas.',
-  canineOkLabel: (c) => `Rango térmico óptimo · ST aparente ${c} °C`,
+  canineOkLabel: (t) => `Rango térmico óptimo · ST aparente ${t}`,
   auroraPillLabel: (score, kp, prob) =>
     `Cielo/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Cielo oscuro ${score}/100 (sin Kp offline)`,
@@ -65,16 +73,31 @@ const ES: ActivityProfilesStrings = {
 };
 
 const CA: ActivityProfilesStrings = {
-  ...ES,
   profileSectionLabel: 'Perfil d’activitat nocturna',
   hikingTitle: 'Caminada',
-  hikingDesc: 'Senderisme i trail a peu sota la llum lunar.',
+  hikingDesc: 'Senderisme a peu sota la llum lunar.',
+  runningTitle: 'Running / Trail',
+  runningDesc: 'Cursa nocturna: més marge en baixada, ETA en segons i alerta de terra relliscós.',
+  runningSlipWarn: 'Terreny humit o relliscós previst: precaució en baixades ràpides.',
+  runningIceWarn: 'Risc de gel al sender (~≤1 °C amb humitat): extrema cautela en córrer.',
   mushingTitle: 'Trineus / Neu',
   mushingDesc: 'Mushing, raquetes i esquí. Més marge d’avís, vent aparent i neu.',
   auroraTitle: 'Estrelles i Aurora',
   auroraDesc: 'Observació nocturna, astrofotografia i aurores. Prioritza foscor real.',
   snowCoverToggle: 'Terreny nevat (ajusta llum estimada)',
   canineVetDisclaimer: 'Orientatiu (IFSS / °F+%H). No substitueix criteri veterinari.',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `Calor crítica per a gossos (°F+%H: ${v}). Evitar esforç.`
+      : 'Calor crítica per a gossos (≥18 °C). Evitar esforç.',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `Precaució calor canina (°F+%H: ${v}). Hidratar i escurçar.`
+      : 'Precaució calor canina (≥15 °C). Hidratar i escurçar.',
+  canineColdDanger: (t) => `Fred extrem (ST aparent ${t}). Risc a coixinets/orelles.`,
+  canineColdCaution: (t) => `Fred exigent (ST aparent ${t} · ref. IFSS −18 °C).`,
+  canineOverflowCaution: 'Risc de neu humida / overflow (~0 °C). Revisar potes.',
+  canineOkLabel: (t) => `Rang tèrmic òptim · ST aparent ${t}`,
   auroraPillLabel: (score, kp, prob) =>
     `Cel/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Cel fosc ${score}/100 (sense Kp offline)`,
@@ -92,7 +115,11 @@ const CA: ActivityProfilesStrings = {
 const EN: ActivityProfilesStrings = {
   profileSectionLabel: 'Night activity profile',
   hikingTitle: 'Hike',
-  hikingDesc: 'Night hiking and trail walking under moonlight.',
+  hikingDesc: 'Night hiking and walking under moonlight.',
+  runningTitle: 'Trail Running',
+  runningDesc: 'Night running: extra reaction margin, seconds ETA & wet/slip alerts.',
+  runningSlipWarn: 'Wet or slippery trail expected: take care on fast descents.',
+  runningIceWarn: 'Ice risk on trail (~≤1 °C with moisture): extra caution running.',
   mushingTitle: 'Sled / Snow',
   mushingDesc: 'Mushing, snowshoes & ski tour. Faster radar margin, wind chill & snow light.',
   auroraTitle: 'Stars & Aurora',
@@ -107,10 +134,10 @@ const EN: ActivityProfilesStrings = {
     v !== undefined
       ? `Heat caution for dogs (°F+%H: ${v}). Shorten & hydrate.`
       : 'Heat caution for dogs (≥15 °C). Shorten & hydrate.',
-  canineColdDanger: (c) => `Extreme cold (apparent ${c} °C). Protect paws & ears.`,
-  canineColdCaution: (c) => `Cold caution (apparent ${c} °C · IFSS −18 °C ref.).`,
+  canineColdDanger: (t) => `Extreme cold (apparent ${t}). Protect paws & ears.`,
+  canineColdCaution: (t) => `Cold caution (apparent ${t} · IFSS −18 °C ref.).`,
   canineOverflowCaution: 'Slush / overflow risk (~0 °C). Check paws.',
-  canineOkLabel: (c) => `Good thermal range · apparent ${c} °C`,
+  canineOkLabel: (t) => `Good thermal range · apparent ${t}`,
   auroraPillLabel: (score, kp, prob) =>
     `Dark/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Dark sky ${score}/100 (Kp offline)`,
@@ -126,16 +153,31 @@ const EN: ActivityProfilesStrings = {
 };
 
 const NO: ActivityProfilesStrings = {
-  ...EN,
   profileSectionLabel: 'Nattaktivitetsprofil',
   hikingTitle: 'Fottur',
   hikingDesc: 'Fottur i måneskinn.',
+  runningTitle: 'Terrengløp',
+  runningDesc: 'Nattløping: større varslingsmargin, ETA i sekunder og glattføre-varsel.',
+  runningSlipWarn: 'Vått eller glatt føre ventet: vær forsiktig i raske utforkjøringer.',
+  runningIceWarn: 'Isfare på stien (~≤1 °C med fuktighet): ekstra forsiktig ved løping.',
   mushingTitle: 'Hundekjøring / Snø',
   mushingDesc: 'Slede, truger og ski. Større varslingsmargin, vindkjøling og snølys.',
   auroraTitle: 'Stjerner og Nordlys',
   auroraDesc: 'Stjernekikking, astrofoto og nordlys. Prioriterer ekte mørke.',
   snowCoverToggle: 'Snødekke (justerer anslått lys)',
   canineVetDisclaimer: 'Veiledende (IFSS / °F+%H). Erstatter ikke veterinær.',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `Kritisk varme for hunder (°F+%H: ${v}). Unngå trekk.`
+      : 'Kritisk varme for hunder (≥18 °C). Unngå trekk.',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `Varmevarsel for hunder (°F+%H: ${v}). Kort ned og gi vann.`
+      : 'Varmevarsel for hunder (≥15 °C). Kort ned og gi vann.',
+  canineColdDanger: (t) => `Ekstrem kulde (følt ${t}). Beskytt poter og ører.`,
+  canineColdCaution: (t) => `Kuldevarsel (følt ${t} · IFSS −18 °C ref.).`,
+  canineOverflowCaution: 'Fare for sørpe / overvann (~0 °C). Sjekk poter.',
+  canineOkLabel: (t) => `Godt temperaturområde · følt ${t}`,
   auroraPillLabel: (score, kp, prob) =>
     `Mørke/Nordlys ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Stjernehimmel ${score}/100 (Kp offline)`,
@@ -151,15 +193,34 @@ const NO: ActivityProfilesStrings = {
 };
 
 const FR: ActivityProfilesStrings = {
-  ...EN,
   profileSectionLabel: 'Profil d’activité nocturne',
   hikingTitle: 'Randonnée',
   hikingDesc: 'Marche nocturne sous la lumière de la lune.',
+  runningTitle: 'Trail / Course',
+  runningDesc: 'Course nocturne : marge accrue, ETA en secondes et alerte sol glissant.',
+  runningSlipWarn: 'Sol humide ou glissant prévu : prudence en descente rapide.',
+  runningIceWarn: 'Risque de verglas (~≤1 °C avec humidité) : prudence en courant.',
   mushingTitle: 'Traîneau / Neige',
   mushingDesc: 'Mushing, raquettes et ski. Marge radar accrue, vent apparent et neige.',
   auroraTitle: 'Étoiles et Aurores',
   auroraDesc: 'Observation du ciel, astrophotographie et aurores. Priorité à l’obscurité.',
   snowCoverToggle: 'Terrain enneigé (ajuste la lumière estimée)',
+  canineVetDisclaimer: 'Indicatif (IFSS / °F+%H). Ne remplace pas un avis vétérinaire.',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `Chaleur critique pour chiens (°F+%H : ${v}). Éviter l’effort.`
+      : 'Chaleur critique pour chiens (≥18 °C). Éviter l’effort.',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `Prudence chaleur canine (°F+%H : ${v}). Raccourcir et hydrater.`
+      : 'Prudence chaleur canine (≥15 °C). Raccourcir et hydrater.',
+  canineColdDanger: (t) => `Froid extrême (ressenti ${t}). Protéger coussinets/oreilles.`,
+  canineColdCaution: (t) => `Froid exigeant (ressenti ${t} · réf. IFSS −18 °C).`,
+  canineOverflowCaution: 'Risque de neige humide / overflow (~0 °C). Vérifier les pattes.',
+  canineOkLabel: (t) => `Plage thermique adaptée · ressenti ${t}`,
+  auroraPillLabel: (score, kp, prob) =>
+    `Ciel/Aurores ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
+  auroraOfflineLabel: (score) => `Ciel sombre ${score}/100 (Kp hors ligne)`,
   pickerTitle: 'Activité par défaut',
   pickerSubtitle: 'Adapte la fenêtre optimale, les alertes et le radar.',
   pickerDoneBtn: 'Valider',
@@ -172,15 +233,34 @@ const FR: ActivityProfilesStrings = {
 };
 
 const DE: ActivityProfilesStrings = {
-  ...EN,
   profileSectionLabel: 'Nachtaktivitätsprofil',
   hikingTitle: 'Wanderung',
   hikingDesc: 'Nachtwandern im Mondlicht.',
+  runningTitle: 'Trailrunning',
+  runningDesc: 'Nachtlauf: mehr Warnabstand, Sekunden-ETA & Rutschwarnung.',
+  runningSlipWarn: 'Feuchter oder rutschiger Weg erwartet: Vorsicht bei schnellen Abstiegen.',
+  runningIceWarn: 'Eisgefahr auf dem Trail (~≤1 °C mit Nässe): Vorsicht beim Laufen.',
   mushingTitle: 'Schlitten / Schnee',
   mushingDesc: 'Mushing, Schneeschuh & Ski. Mehr Warnabstand, Windchill & Schnee.',
   auroraTitle: 'Sterne & Polarlicht',
   auroraDesc: 'Himmelsbeobachtung, Astrofoto & Polarlicht. Fokus auf Dunkelheit.',
   snowCoverToggle: 'Schneedecke (passt geschätztes Licht an)',
+  canineVetDisclaimer: 'Richtwert (IFSS / °F+%H). Ersetzt keinen Tierarzt.',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `Kritische Hitze für Hunde (°F+%H: ${v}). Ziehen vermeiden.`
+      : 'Kritische Hitze für Hunde (≥18 °C). Ziehen vermeiden.',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `Hitzewarnung für Hunde (°F+%H: ${v}). Kürzen & tränken.`
+      : 'Hitzewarnung für Hunde (≥15 °C). Kürzen & tränken.',
+  canineColdDanger: (t) => `Extreme Kälte (gefühlt ${t}). Pfoten/Ohren schützen.`,
+  canineColdCaution: (t) => `Kältehinweis (gefühlt ${t} · IFSS −18 °C Ref.).`,
+  canineOverflowCaution: 'Matschnässe- / Overflow-Risiko (~0 °C). Pfoten prüfen.',
+  canineOkLabel: (t) => `Guter Temperaturbereich · gefühlt ${t}`,
+  auroraPillLabel: (score, kp, prob) =>
+    `Himmel/Polarlicht ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
+  auroraOfflineLabel: (score) => `Dunkler Himmel ${score}/100 (Kp offline)`,
   pickerTitle: 'Standardaktivität',
   pickerSubtitle: 'Passt Zeitfenster, Warnungen und Radar an.',
   pickerDoneBtn: 'Fertig',
@@ -193,15 +273,34 @@ const DE: ActivityProfilesStrings = {
 };
 
 const ZH: ActivityProfilesStrings = {
-  ...EN,
   profileSectionLabel: '夜间活动模式',
   hikingTitle: '徒步',
-  hikingDesc: '月光下的夜间徒步与越野。',
+  hikingDesc: '月光下的夜间徒步。',
+  runningTitle: '越野跑',
+  runningDesc: '夜跑：提前预警、秒级ETA与湿滑提醒。',
+  runningSlipWarn: '预计路面潮湿或湿滑：下坡请减速小心。',
+  runningIceWarn: '路面结冰风险（约 ≤1 °C 且潮湿）：跑步务必谨慎。',
   mushingTitle: '雪橇 / 雪地',
   mushingDesc: '犬拉雪橇、雪鞋与滑雪。提前预警、体感风寒与雪地反光。',
   auroraTitle: '星空与极光',
   auroraDesc: '观星、星空摄影与极光。优先真黑夜评分。',
   snowCoverToggle: '积雪地面（调整估算月光）',
+  canineVetDisclaimer: '仅供参考（IFSS / °F+%H），不能替代兽医判断。',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `犬只高温危险（°F+%H: ${v}），请避免拉行。`
+      : '犬只高温危险（≥18 °C），请避免拉行。',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `犬只防热提示（°F+%H: ${v}），请缩短行程并补水。`
+      : '犬只防热提示（≥15 °C），请缩短行程并补水。',
+  canineColdDanger: (t) => `极寒风险（体感 ${t}），请保护爪垫与耳朵。`,
+  canineColdCaution: (t) => `低温提示（体感 ${t} · IFSS −18 °C 参考）。`,
+  canineOverflowCaution: '冰面暗水 / 湿雪风险（约 0 °C），请检查爪部。',
+  canineOkLabel: (t) => `适宜温度范围 · 体感 ${t}`,
+  auroraPillLabel: (score, kp, prob) =>
+    `星空/极光 ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
+  auroraOfflineLabel: (score) => `暗夜评分 ${score}/100（离线无 Kp）`,
   pickerTitle: '默认活动',
   pickerSubtitle: '自动调整最佳窗口、警报与雷达。',
   pickerDoneBtn: '完成',
@@ -214,15 +313,34 @@ const ZH: ActivityProfilesStrings = {
 };
 
 const JA: ActivityProfilesStrings = {
-  ...EN,
   profileSectionLabel: 'ナイトアクティビティ',
   hikingTitle: 'ハイキング',
   hikingDesc: '月明かりの下のナイトハイク。',
+  runningTitle: 'トレイルラン',
+  runningDesc: 'ナイトラン：余裕ある警報・秒単位ETA・滑り注意。',
+  runningSlipWarn: '濡れ・滑りやすい路面が予想されます：下りは要注意。',
+  runningIceWarn: '路面凍結の恐れ（約≤1 °C＋湿気）：走行時は要注意。',
   mushingTitle: '犬ぞり / 雪山',
   mushingDesc: 'マッシング・スノーシュー・スキー。警報余裕・体感風冷・雪面反射。',
   auroraTitle: '星空とオーロラ',
   auroraDesc: '天体観測・星景撮影・オーロラ。暗闇を最優先評価。',
   snowCoverToggle: '積雪あり（推定月光を補正）',
+  canineVetDisclaimer: '目安値（IFSS / °F+%H）。獣医の判断を代替しません。',
+  canineHeatDanger: (v) =>
+    v !== undefined
+      ? `犬に危険な高温（°F+%H: ${v}）。牽引を避けてください。`
+      : '犬に危険な高温（≥18 °C）。牽引を避けてください。',
+  canineHeatCaution: (v) =>
+    v !== undefined
+      ? `犬の暑さ注意（°F+%H: ${v}）。短縮と給水を。`
+      : '犬の暑さ注意（≥15 °C）。短縮と給水を。',
+  canineColdDanger: (t) => `極寒リスク（体感 ${t}）。肉球と耳を保護。`,
+  canineColdCaution: (t) => `低温注意（体感 ${t} · IFSS −18 °C 基準）。`,
+  canineOverflowCaution: '濡れ雪 / オーバーフロー注意（約0 °C）。足元を確認。',
+  canineOkLabel: (t) => `適温レンジ · 体感 ${t}`,
+  auroraPillLabel: (score, kp, prob) =>
+    `星空/オーロラ ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
+  auroraOfflineLabel: (score) => `暗夜スコア ${score}/100（Kp オフライン）`,
   pickerTitle: 'デフォルトの活動',
   pickerSubtitle: '最適ウィンドウ・警報・レーダーを最適化します。',
   pickerDoneBtn: '完了',

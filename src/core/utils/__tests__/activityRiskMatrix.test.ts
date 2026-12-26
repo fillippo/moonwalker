@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildWorstCaseWindowForecast,
+  computeEffectiveRisk,
+  computePrecipAccum24h,
+  evaluateWeightedGpxRisks,
+} from '@/core/utils/activityRiskMatrix';
+import { buildGpxFromBreadcrumbs } from '@/core/utils/breadcrumbGpxExporter';
+import { parseGpxXml } from '@/core/utils/gpxParser';
+import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
+import type { GpxSlopeSummary } from '@/core/utils/gpxParser';
+
+describe('mw:night-v1 Risk Matrix v1.0', () => {
+  it('scales risk across activity, intensity, and experience with safety floor for critical', () => {
+    // hiking moderate intermediate wet_slip moderate (B=2) => 2.0 (info)
+    expect(
+      computeEffectiveRisk({
+        baseSeverity: 2,
+        kind: 'wet_slip',
+        targetActivity: 'hiking',
+        intensity: 'moderate',
+        experience: 'intermediate',
+      }).level,
+    ).toBe('info');
+
+    // hiking easy expert wet_slip moderate (B=2) => 2*1*0.85*0.88 = 1.50 (none)
+    expect(
+      computeEffectiveRisk({
+        baseSeverity: 2,
+        kind: 'wet_slip',
+        targetActivity: 'hiking',
+        intensity: 'easy',
+        experience: 'expert',
+      }).level,
+    ).toBe('none');
+
+    // trail_running high beginner wet_slip moderate (B=2) => 2*1.4*1.25*1.2 = 4.20 (danger)
+    const runBeg = computeEffectiveRisk({
+      baseSeverity: 2,
+      kind: 'wet_slip',
+      targetActivity: 'trail_running',
+      intensity: 'high',
+      experience: 'beginner',
+    });
+    expect(runBeg.score).toBe(4.2);
+    expect(runBeg.level).toBe('danger');
+
+    // Safety floor: critical (B=4) even for expert + easy never drops below 'warn'
+    const expertCrit = computeEffectiveRisk({
+      baseSeverity: 4,
+      kind: 'wet_slip',
+      targetActivity: 'hiking',
+      intensity: 'easy',
+      experience: 'expert',
+    });
+    expect(expertCrit.level).toBe('warn');
+
+    // stars_aurora inverts darkness risk
+    expect(
+      computeEffectiveRisk({
+        baseSeverity: 3,
+        kind: 'darkness',
+        targetActivity: 'stars_aurora',
+      }),
+    ).toEqual({ score: 0, level: 'none' });
+  });
+
+  it('detects steep_ice on external GPX without mw:nightProfile and flags cross-activity rescaling', () => {
+    const steepSlope: GpxSlopeSummary = {
+      thirds: [
+        { maxClimbPercent: 6, maxDescentPercent: 5, gainM: 40, lossM: 20 },
+        { maxClimbPercent: 10, maxDescentPercent: 16, gainM: 50, lossM: 120 },
+        { maxClimbPercent: 4, maxDescentPercent: 7, gainM: 20, lossM: 40 },
+      ],
+      maxClimbPercent: 10,
+      maxDescentPercent: 16,
+      steepClimbThirdIndex: null,
+      steepDescentThirdIndex: 1,
+    };
+
+    // External Wikiloc GPX (profile = null) with steep descent + freezing wet night
+    const report = evaluateWeightedGpxRisks({
+      profile: null,
+      slopeSummary: steepSlope,
+      forecast: { tempC: 0, humidityPct: 92, precipMm24h: 3.2 },
+      targetActivity: 'mushing_snow',
+      intensity: 'moderate',
+      experience: 'intermediate',
+    });
+    const steepHit = report.items.find((i) => i.kind === 'steep_ice');
+    expect(steepHit).toBeDefined();
+    expect(steepHit?.severity).toBe('danger');
+    expect(steepHit?.thirdIndex).toBe(1);
+    expect(report.hasCriticalOrWarn).toBe(true);
+
+    // Recorded as hiking, opened as trail_running => flags rescaledFromActivity
+    const hikingProfile: MwNightProfile = {
+      version: '1.1',
+      meta: {
+        routeShape: 'linear',
+        weatherSource: 'live',
+        activity: 'hiking',
+        intensity: 'easy',
+        experience: 'expert',
+        recordedStartUtc: '2026-12-22T20:00:00.000Z',
+        recordedEndUtc: '2026-12-22T21:00:00.000Z',
+      },
+      observed: { surface: ['ice_snow'] },
+      advisory: { wetSlipRisk: 'moderate', recommendedMinGroundLightPct: 50 },
+    };
+    const rescaled = evaluateWeightedGpxRisks({
+      profile: hikingProfile,
+      forecast: { humidityPct: 90, groundLightPct: 20 },
+      targetActivity: 'trail_running',
+      intensity: 'high',
+      experience: 'beginner',
+    });
+    expect(rescaled.rescaledFromActivity).toBe('hiking');
+    expect(rescaled.items.find((i) => i.kind === 'wet_slip')?.severity).toBe('danger');
+    expect(rescaled.items.find((i) => i.kind === 'historical_surface')).toBeDefined();
+
+    // stars_aurora skips below_min_light
+    const stars = evaluateWeightedGpxRisks({
+      profile: hikingProfile,
+      forecast: { humidityPct: 50, groundLightPct: 10 },
+      targetActivity: 'stars_aurora',
+    });
+    expect(stars.items.find((i) => i.kind === 'below_min_light')).toBeUndefined();
+  });
+
+  it('accumulates 24h precipitation properly on 15-min interpolated series without 4x inflation', () => {
+    const baseMs = Date.UTC(2026, 11, 25, 0, 0, 0);
+    // 4 hours (16 slices of 15 min) at 2 mm/h => 8 mm total
+    const series = Array.from({ length: 16 }, (_, idx) => ({
+      timestampUtcMs: baseMs + idx * 15 * 60_000,
+      moon: { position: { altitudeDeg: 30 }, illuminationPercent: 50 },
+      weather: {
+        cloudsPercent: 40,
+        temperatureC: idx >= 12 ? 0.5 : 8,
+        windSpeedMs: 3,
+        relativeHumidityPercent: idx >= 12 ? 91 : 60,
+        visibilityMeters: 10000,
+        precipitationMm: 2,
+        hasRealWeather: true,
+      },
+    }));
+    const targetMs = series[series.length - 1].timestampUtcMs;
+    expect(computePrecipAccum24h(series, targetMs)).toBe(8);
+
+    const worst = buildWorstCaseWindowForecast(series, series[12].timestampUtcMs, targetMs, 45);
+    expect(worst.tempC).toBe(0.5);
+    expect(worst.humidityPct).toBe(91);
+    expect(worst.precipMm24h).toBe(8);
+  });
+
+  it('round-trips mw:intensity and mw:experience in GPX meta', () => {
+    const startMs = Date.UTC(2026, 11, 26, 21, 0, 0);
+    const built = buildGpxFromBreadcrumbs(
+      [
+        { lat: 41.8, lon: 2.2, ele: 600, tsUtcMs: startMs },
+        { lat: 41.81, lon: 2.21, ele: 700, tsUtcMs: startMs + 600_000 },
+      ],
+      {
+        name: 'Trail test',
+        nightProfile: {
+          version: '1.1',
+          meta: {
+            routeShape: 'linear',
+            weatherSource: 'live',
+            activity: 'trail_running',
+            intensity: 'high',
+            experience: 'expert',
+            recordedStartUtc: new Date(startMs).toISOString(),
+            recordedEndUtc: new Date(startMs + 600_000).toISOString(),
+          },
+          observed: {},
+        },
+      },
+    );
+    expect(built).not.toBeNull();
+    const parsed = parseGpxXml(built!.xml, built!.fileName);
+    expect(parsed?.nightProfile?.meta.activity).toBe('trail_running');
+    expect(parsed?.nightProfile?.meta.intensity).toBe('high');
+    expect(parsed?.nightProfile?.meta.experience).toBe('expert');
+  });
+});

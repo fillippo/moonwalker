@@ -3,8 +3,15 @@ import { Star, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
-import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import {
+  isNightExperience,
+  isNightIntensity,
+  type NightExperience,
+  type NightIntensity,
+} from '@/core/utils/activityRiskMatrix';
+import { isNightActivityId, type NightActivityId } from '@/core/utils/nightActivityProfiles';
 import { NightActivityIcon } from './NightActivityIcon';
 import {
   computeSeasonForDate,
@@ -50,10 +57,13 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
   const { lang } = useI18n();
   const np = getNightProfileStrings(lang);
   const ap = getActivityProfilesStrings(lang);
+  const rm = getRiskMatrixStrings(lang);
   const isRed = useVisionModeStore((s) => s.nightVision);
 
   const [name, setName] = useState(routeName);
   const [activity, setActivity] = useState<NightActivityId | undefined>(undefined);
+  const [intensity, setIntensity] = useState<NightIntensity | undefined>(undefined);
+  const [experience, setExperience] = useState<NightExperience | undefined>(undefined);
   const [snowCover, setSnowCover] = useState(false);
   const [obsHeadlamp, setObsHeadlamp] = useState<MwHeadlampUsage | undefined>(undefined);
   const [obsSurface, setObsSurface] = useState<MwSurfaceTag[]>([]);
@@ -69,11 +79,9 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
     if (!open) return;
     setName(routeName);
     const rawAct = initialProfile?.meta.activity;
-    setActivity(
-      rawAct === 'hiking' || rawAct === 'mushing_snow' || rawAct === 'stars_aurora'
-        ? rawAct
-        : undefined,
-    );
+    setActivity(isNightActivityId(rawAct) ? rawAct : undefined);
+    setIntensity(isNightIntensity(initialProfile?.meta.intensity) ? initialProfile?.meta.intensity : undefined);
+    setExperience(isNightExperience(initialProfile?.meta.experience) ? initialProfile?.meta.experience : undefined);
     setSnowCover(Boolean(initialProfile?.observed.snowCover));
     setObsHeadlamp(initialProfile?.observed.headlampUsage);
     setObsSurface([...(initialProfile?.observed.surface ?? [])]);
@@ -141,12 +149,11 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
         recordedEndUtc: meta?.recordedEndUtc || startIso,
         ...(activity
           ? { activity }
-          : meta?.activity &&
-              meta.activity !== 'hiking' &&
-              meta.activity !== 'mushing_snow' &&
-              meta.activity !== 'stars_aurora'
+          : meta?.activity && !isNightActivityId(meta.activity)
             ? { activity: meta.activity }
             : {}),
+        ...(intensity ? { intensity } : {}),
+        ...(experience ? { experience } : {}),
         ...(meta?.daylightContext ? { daylightContext: meta.daylightContext } : {}),
         season: meta?.season ?? computeSeasonForDate(Number.isFinite(startMs) ? startMs : Date.now(), latitude),
       },
@@ -312,6 +319,7 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
               {(
                 [
                   { id: 'hiking', label: ap.hikingTitle },
+                  { id: 'trail_running', label: ap.runningTitle },
                   { id: 'mushing_snow', label: ap.mushingTitle },
                   { id: 'stars_aurora', label: ap.auroraTitle },
                 ] as const
@@ -357,6 +365,58 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                 <span>{ap.snowCoverToggle}</span>
               </label>
             )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: isRed ? '#e07a73' : '#94a3b8' }}>
+                {rm.intensityLabel}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {(
+                  [
+                    { id: 'easy', label: rm.intEasy },
+                    { id: 'moderate', label: rm.intModerate },
+                    { id: 'high', label: rm.intHigh },
+                  ] as readonly { id: NightIntensity; label: string }[]
+                ).map((opt) => {
+                  const on = intensity === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setIntensity(on ? undefined : opt.id)}
+                      style={chipStyle(on)}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: isRed ? '#e07a73' : '#94a3b8', marginTop: '2px' }}>
+                {rm.experienceLabel}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {(
+                  [
+                    { id: 'beginner', label: rm.expBeginner },
+                    { id: 'intermediate', label: rm.expIntermediate },
+                    { id: 'expert', label: rm.expExpert },
+                  ] as readonly { id: NightExperience; label: string }[]
+                ).map((opt) => {
+                  const on = experience === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setExperience(on ? undefined : opt.id)}
+                      style={chipStyle(on)}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Resumen de datos automáticos registrados */}

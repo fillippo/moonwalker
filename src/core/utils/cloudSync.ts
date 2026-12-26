@@ -19,6 +19,8 @@ export type SyncableSettings = Pick<
   | 'twilightThresholdDeg'
   | 'terrainMode'
   | 'nightActivityId'
+  | 'nightIntensity'
+  | 'nightExperience'
   | 'snowCoverEnabled'
   | 'celestialEvents'
   | 'notificationsEnabled'
@@ -96,6 +98,8 @@ export function extractSyncPayload(source: {
       twilightThresholdDeg: s.twilightThresholdDeg,
       terrainMode: s.terrainMode,
       nightActivityId: s.nightActivityId,
+      nightIntensity: s.nightIntensity,
+      nightExperience: s.nightExperience,
       snowCoverEnabled: s.snowCoverEnabled,
       celestialEvents: { ...s.celestialEvents },
       notificationsEnabled: s.notificationsEnabled,

@@ -31,6 +31,7 @@ import {
   computeDarkSkyAuroraScore,
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
+  evaluateTrailRunningAdvisory,
 } from '@/core/utils/nightActivityProfiles';
 import { getMoonIlluminationInfo, getMoonPosition, getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
 import { shareSafetyGpsPosition } from '@/core/utils/deepLink';
@@ -66,6 +67,8 @@ import {
 import type { MoonPhaseName } from '@/domain/models';
 import { useSavedGpxStore } from '@/core/state/useSavedGpxStore';
 import { CompassCalibrationModal } from './CompassCalibrationModal';
+import { NightAdvisoryStrip } from './NightAdvisoryStrip';
+import { buildWorstCaseWindowForecast } from '@/core/utils/activityRiskMatrix';
 import { NightVisionToggle } from './NightVisionToggle';
 import {
   dismissNativeActivityHazardAlert,
@@ -88,7 +91,7 @@ import {
   shouldTriggerLowBatteryAutosave,
   useBatteryStatus,
 } from '@/core/utils/batteryMonitor';
-import { triggerSubtleHaptic } from '@/core/utils/formatters';
+import { formatTemperature, triggerSubtleHaptic } from '@/core/utils/formatters';
 import { formatDurationMinutes } from '@/core/utils/timeUtils';
 import { useDeviceCompass } from '@/core/utils/useDeviceCompass';
 
@@ -198,7 +201,10 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const ap = getActivityProfilesStrings(lang);
   const p2 = getPhase2Strings(lang);
   const nightActivityId = useMoonWalkerStore((s) => s.settings.nightActivityId ?? 'hiking');
+  const nightIntensity = useMoonWalkerStore((s) => s.settings.nightIntensity ?? 'moderate');
+  const nightExperience = useMoonWalkerStore((s) => s.settings.nightExperience ?? 'intermediate');
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
+  const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -431,6 +437,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         recordedStartUtc: new Date(startPt.tsUtcMs).toISOString(),
         recordedEndUtc: new Date(endPt.tsUtcMs).toISOString(),
         activity: nightActivityId,
+        intensity: nightIntensity,
+        experience: nightExperience,
         daylightContext: finishDaylightContext,
         season: computeSeasonForDate(startPt.tsUtcMs, startPt.lat),
       },
@@ -869,18 +877,19 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             gpsSpeedMs: latestGps?.speedMs,
             snowCover: snowCoverEnabled,
           });
+          const chillStr = formatTemperature(adv.apparentChillC, settings.temperatureUnit);
           const msg =
             adv.kind === 'heat_ifss' || adv.kind === 'heat_f_hum'
               ? adv.level === 'danger'
                 ? ap.canineHeatDanger(adv.heatIndexFPlusH)
                 : ap.canineHeatCaution(adv.heatIndexFPlusH)
               : adv.kind === 'cold_extreme'
-                ? ap.canineColdDanger(adv.apparentChillC)
+                ? ap.canineColdDanger(chillStr)
                 : adv.kind === 'cold_ifss'
-                  ? ap.canineColdCaution(adv.apparentChillC)
+                  ? ap.canineColdCaution(chillStr)
                   : adv.kind === 'overflow_risk'
                     ? ap.canineOverflowCaution
-                    : ap.canineOkLabel(adv.apparentChillC);
+                    : ap.canineOkLabel(chillStr);
           return (
             <div
               style={{
@@ -906,6 +915,59 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             </div>
           );
         })()}
+
+        {nightActivityId === 'trail_running' && (() => {
+          const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
+          if (!evNow) return null;
+          const runAdv = evaluateTrailRunningAdvisory({
+            tempC: evNow.weather.temperatureC,
+            humidityPct: evNow.weather.relativeHumidityPercent,
+            precipMm: evNow.weather.precipitationMm,
+          });
+          if (runAdv.kind === 'ok') return null;
+          return (
+            <div
+              role="alert"
+              style={{
+                padding: '6px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                border: isRed
+                  ? '1px solid rgba(224,72,62,0.5)'
+                  : runAdv.level === 'danger'
+                    ? '1px solid rgba(248,113,113,0.5)'
+                    : '1px solid rgba(251,191,36,0.45)',
+                background: isRed
+                  ? '#120204'
+                  : runAdv.level === 'danger'
+                    ? 'rgba(239,68,68,0.14)'
+                    : 'rgba(245,158,11,0.12)',
+                color: isRed ? '#fca5a5' : runAdv.level === 'danger' ? '#fecaca' : '#fde68a',
+              }}
+            >
+              {runAdv.kind === 'ice_risk' ? `🧊 ${ap.runningIceWarn}` : `💧 ${ap.runningSlipWarn}`}
+            </div>
+          );
+        })()}
+
+        {/* Alertas críticas / nota de autor de la ruta .gpx cargada durante la actividad en vivo */}
+        {linkedRoute && (linkedRoute.nightProfile || linkedRoute.slopeSummary) && activeForecast && (
+          <NightAdvisoryStrip
+            profile={linkedRoute.nightProfile}
+            slopeSummary={linkedRoute.slopeSummary}
+            targetActivity={nightActivityId}
+            intensity={nightIntensity}
+            experience={nightExperience}
+            criticalOnly
+            forecast={buildWorstCaseWindowForecast(
+              activeForecast.evaluations,
+              clockNowMs,
+              clockNowMs + 3 * 3_600_000,
+              currentIlluminationPercent,
+            )}
+          />
+        )}
 
         {nightActivityId === 'stars_aurora' && (() => {
           const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
@@ -1835,7 +1897,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     {(() => {
                       const spd = latestGps?.speedMs ?? 0;
                       const showEta =
-                        (nightActivityId === 'mushing_snow' || spd >= 2.2) &&
+                        (nightActivityId === 'mushing_snow' ||
+                          nightActivityId === 'trail_running' ||
+                          spd >= 2.2) &&
                         spd >= 1.2 &&
                         primaryAlert.distanceM <= 250;
                       if (!showEta) return null;

@@ -71,6 +71,7 @@ import {
   SolarSafetyGuideModal,
 } from '@/design_system';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import type { SavedLocation } from '@/domain/models';
 
 export interface SettingsScreenProps {
@@ -168,13 +169,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const v22 = getV22Strings(lang);
   const np = getNightProfileStrings(lang);
   const ap = getActivityProfilesStrings(lang);
+  const rm = getRiskMatrixStrings(lang);
   const nightActivityId = settings.nightActivityId ?? 'hiking';
+  const nightIntensity = settings.nightIntensity ?? 'moderate';
+  const nightExperience = settings.nightExperience ?? 'intermediate';
   const activeActivityLabel =
     nightActivityId === 'mushing_snow'
       ? ap.mushingTitle
-      : nightActivityId === 'stars_aurora'
-        ? ap.auroraTitle
-        : ap.hikingTitle;
+      : nightActivityId === 'trail_running'
+        ? ap.runningTitle
+        : nightActivityId === 'stars_aurora'
+          ? ap.auroraTitle
+          : ap.hikingTitle;
+  const activeIntensityLabel =
+    nightIntensity === 'easy' ? rm.intEasy : nightIntensity === 'high' ? rm.intHigh : rm.intModerate;
+  const activeExperienceLabel =
+    nightExperience === 'beginner'
+      ? rm.expBeginner
+      : nightExperience === 'expert'
+        ? rm.expExpert
+        : rm.expIntermediate;
   const activityActive = useActivitySessionStore((s) => s.active);
 
   const handleToggleEphemerisNotifications = async () => {
@@ -1220,7 +1234,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {ap.defaultActivityRowLabel}
               </span>
               <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--mw-gold)' }}>
-                {activeActivityLabel}
+                {activeActivityLabel} · {activeIntensityLabel} · {activeExperienceLabel}
               </span>
             </span>
           </span>
@@ -1966,7 +1980,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.10 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.11 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

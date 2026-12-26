@@ -531,7 +531,7 @@ export const LinkedRouteBanner: React.FC<LinkedRouteBannerProps> = () => {
               </button>
             )}
 
-          {isPro && linkedRoute.terrainAnalysis && (() => {
+          {linkedRoute.terrainAnalysis && (() => {
             const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
             if (!tn.cardBriefLine) return null;
             return (

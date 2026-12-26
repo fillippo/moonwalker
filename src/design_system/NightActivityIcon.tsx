@@ -13,7 +13,7 @@ export interface NightActivityIconProps {
 /**
  * Iconografía monocroma unificada (`currentColor`) para las actividades nocturnas de MoonWalker.
  * Mantiene el mismo trazo que `lucide-react` para verse nítida tanto en modo nocturno azul como
- * en Rojo OLED. Preparada para añadir futuras actividades (BTT, trail, esquí, astrofoto, vivac…).
+ * en Rojo OLED. Preparada para añadir futuras actividades (BTT, esquí, astrofoto, vivac…).
  */
 export const NightActivityIcon: React.FC<NightActivityIconProps> = ({
   activity,
@@ -22,6 +22,30 @@ export const NightActivityIcon: React.FC<NightActivityIconProps> = ({
   strokeWidth = 1.9,
   style,
 }) => {
+  if (activity === 'trail_running') {
+    // Corredor en zancada dinámica (trail running nocturno)
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        style={style}
+      >
+        <circle cx="15.5" cy="4.5" r="2" />
+        <path d="M9.5 10.5l3.2-2.2 3.3 2.5 2.5-.8" />
+        <path d="M12.7 8.3l-1.5 5.4 3.6 2.1-.6 4.7" />
+        <path d="M11.2 13.7l-3.4 2.8-2.6-1" />
+        <path d="M3.5 20.5h3.5" strokeOpacity="0.55" />
+      </svg>
+    );
+  }
+
   if (activity === 'mushing_snow') {
     // Trineo de perros: patín curvado + cesta + manillar trasero + tirante frontal
     return (

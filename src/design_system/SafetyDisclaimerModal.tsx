@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ShieldAlert, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getRiskMatrixStrings } from '@/core/i18n/riskMatrixStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 
-export const SAFETY_DISCLAIMER_VERSION = '2026-12-v1';
+export const SAFETY_DISCLAIMER_VERSION = '2026-12-v2';
 
 export interface SafetyDisclaimerModalProps {
   readonly open: boolean;
@@ -29,6 +30,7 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
 }) => {
   const { lang } = useI18n();
   const solarSafety = getSolarSafetyStrings(lang);
+  const riskStrings = getRiskMatrixStrings(lang);
   const v18 = getV18Strings(lang);
   const v21 = getV21Strings(lang);
   const nightVision = useVisionModeStore((s) => s.nightVision);
@@ -187,6 +189,19 @@ export const SafetyDisclaimerModal: React.FC<SafetyDisclaimerModalProps> = ({
             }}
           >
             {v21.safetyExtraActivityNote}
+          </div>
+          <div
+            style={{
+              padding: '9px 11px',
+              borderRadius: '12px',
+              background: nightVision ? 'rgba(224, 72, 62, 0.14)' : 'rgba(247, 210, 106, 0.10)',
+              border: '1px solid var(--mw-border-hero)',
+              fontSize: '12px',
+              lineHeight: 1.45,
+              color: 'var(--mw-text-primary)',
+            }}
+          >
+            {riskStrings.safetyGateRiskBullet}
           </div>
           <div
             style={{

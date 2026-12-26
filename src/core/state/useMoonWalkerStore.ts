@@ -17,6 +17,7 @@ import {
 import type { GpxSlopeSummary, GpxTrackPoint } from '@/core/utils/gpxParser';
 import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
 import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import type { NightExperience, NightIntensity } from '@/core/utils/activityRiskMatrix';
 import type { RouteTerrainAnalysis } from '@/core/utils/routeTerrainAnalyzer';
 import type { TerrainMode } from '@/core/utils/horizonProfile';
 import {
@@ -143,8 +144,12 @@ export interface ExtendedUserSettings extends UserSettings {
   readonly activityRadarDisclaimerAcceptedAtUtcMs?: number | null;
   /** Distancia máx. (m, solo ida) para limpiar idas y vueltas erróneas en .gpx (Pro). 0 = desactivado */
   readonly gpxBacktrackCleanupMeters?: number;
-  /** Perfil de actividad nocturna activo ('hiking' | 'mushing_snow' | 'stars_aurora') */
+  /** Perfil de actividad nocturna activo ('hiking' | 'trail_running' | 'mushing_snow' | 'stars_aurora') */
   readonly nightActivityId?: NightActivityId;
+  /** Intensidad prevista para ponderar riesgos ('easy' | 'moderate' | 'high') */
+  readonly nightIntensity?: NightIntensity;
+  /** Experiencia nocturna del usuario ('beginner' | 'intermediate' | 'expert') */
+  readonly nightExperience?: NightExperience;
   /** Toggle manual de terreno nevado (multiplicador conservador de albedo, 0 €/mes) */
   readonly snowCoverEnabled?: boolean;
 }
@@ -202,6 +207,8 @@ const DEFAULT_SETTINGS: ExtendedUserSettings = {
   activityRadarDisclaimerAcceptedAtUtcMs: null,
   gpxBacktrackCleanupMeters: 0,
   nightActivityId: 'hiking',
+  nightIntensity: 'moderate',
+  nightExperience: 'intermediate',
   snowCoverEnabled: false,
 };
 

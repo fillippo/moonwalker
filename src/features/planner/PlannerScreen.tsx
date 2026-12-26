@@ -36,6 +36,7 @@ import {
 } from '@/core/utils/timeUtils';
 import { EditGpxMetadataModal, GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import { NightAdvisoryStrip, NightProfileBadges } from '@/design_system/NightAdvisoryStrip';
+import { buildWorstCaseWindowForecast } from '@/core/utils/activityRiskMatrix';
 import { MW_NIGHT_NAMESPACE, upsertNightProfileInGpxXml } from '@/core/utils/gpxNightProfile';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
@@ -480,22 +481,22 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                   </div>
                 )}
                 <NightProfileBadges profile={importedGpx.nightProfile} />
-                {importedGpx.nightProfile && (() => {
+                {(importedGpx.nightProfile || importedGpx.slopeSummary) && (() => {
                   const midEv = forecast.evaluations[Math.floor(forecast.evaluations.length / 2)];
                   const nl = midEv ? calculateNaturalNightLight(midEv.moon, midEv.weather) : null;
                   return (
                     <NightAdvisoryStrip
                       profile={importedGpx.nightProfile}
-                      forecast={{
-                        groundLightPct: nl ? Math.round(nl.totalOptimalRefPercent) : undefined,
-                        cloudsPct: midEv?.weather.cloudsPercent,
-                        tempC: midEv?.weather.temperatureC,
-                        windKmh: midEv ? midEv.weather.windSpeedMs * 3.6 : undefined,
-                        humidityPct: midEv?.weather.relativeHumidityPercent,
-                        visibilityM: midEv?.weather.visibilityMeters,
-                        precipMm: midEv?.weather.precipitationMm,
-                        hasFog: midEv ? midEv.weather.visibilityMeters < 4000 : false,
-                      }}
+                      slopeSummary={importedGpx.slopeSummary}
+                      targetActivity={settings.nightActivityId ?? 'hiking'}
+                      intensity={settings.nightIntensity ?? 'moderate'}
+                      experience={settings.nightExperience ?? 'intermediate'}
+                      forecast={buildWorstCaseWindowForecast(
+                        forecast.evaluations,
+                        forecast.bounds.startUtcMs,
+                        forecast.bounds.endUtcMs,
+                        nl ? Math.round(nl.totalOptimalRefPercent) : undefined,
+                      )}
                     />
                   );
                 })()}

@@ -250,8 +250,10 @@ export function evaluateActivityRadar(params: {
   readonly forestAlertsEnabled: boolean;
   readonly mutedUntilByKind?: Readonly<Partial<Record<HazardCategory, number>>>;
   readonly nowUtcMs?: number;
-  /** Margen de reacción en segundos para escalar avisos según velocidad (mushing / esquí) */
+  /** Margen de reacción en segundos para escalar avisos según velocidad (running / mushing / esquí) */
   readonly hazardReactionSeconds?: number;
+  /** Velocidad conservadora mínima si el GPS omite `speedMs` temporalmente */
+  readonly fallbackSpeedMs?: number;
 }): ActivityRadarEvaluation {
   const {
     gps,
@@ -261,6 +263,7 @@ export function evaluateActivityRadar(params: {
     breadcrumbs,
     returningHome,
     hazardReactionSeconds = 0,
+    fallbackSpeedMs = 0,
     returnFloorIdx = null,
     radarEnabled,
     forestAlertsEnabled,
@@ -375,6 +378,7 @@ export function evaluateActivityRadar(params: {
     PHYSICAL_HAZARD_BASE_M,
     gps.speedMs,
     hazardReactionSeconds,
+    fallbackSpeedMs,
   );
   const physicalTriggerM = computeDynamicTriggerDistance(scaledPhysBase, accuracyM);
   const bestByKind = new Map<HazardFeature['kind'], ActiveHazardHit>();
@@ -436,6 +440,7 @@ export function evaluateActivityRadar(params: {
       FOREST_ALERT_BASE_M,
       gps.speedMs,
       hazardReactionSeconds,
+      fallbackSpeedMs,
     );
     const forestTriggerM = computeDynamicTriggerDistance(scaledForestBase, accuracyM);
     if (nearestForestDist <= forestTriggerM) {
@@ -538,11 +543,17 @@ export function computeDynamicHazardRadiusM(
   baseM: number,
   speedMs: number | null | undefined,
   reactionSeconds = 0,
+  fallbackSpeedMs = 0,
 ): number {
-  if (reactionSeconds <= 0 || typeof speedMs !== 'number' || !Number.isFinite(speedMs) || speedMs <= 0) {
+  if (reactionSeconds <= 0) {
     return baseM;
   }
-  return Math.max(baseM, Math.round(speedMs * reactionSeconds));
+  const hasGpsSpeed = typeof speedMs === 'number' && Number.isFinite(speedMs) && speedMs > 0;
+  const effectiveSpeed = hasGpsSpeed ? speedMs : Math.max(0, fallbackSpeedMs);
+  if (effectiveSpeed <= 0) {
+    return baseM;
+  }
+  return Math.max(baseM, Math.round(effectiveSpeed * reactionSeconds));
 }
 
 export async function fetchActivityHazardBubble(
