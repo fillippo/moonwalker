@@ -1,0 +1,91 @@
+import React from 'react';
+import { Footprints } from 'lucide-react';
+import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+
+export interface NightActivityIconProps {
+  readonly activity: NightActivityId;
+  readonly size?: number;
+  readonly color?: string;
+  readonly strokeWidth?: number;
+  readonly style?: React.CSSProperties;
+}
+
+/**
+ * Iconografía monocroma unificada (`currentColor`) para las actividades nocturnas de MoonWalker.
+ * Mantiene el mismo trazo que `lucide-react` para verse nítida tanto en modo nocturno azul como
+ * en Rojo OLED. Preparada para añadir futuras actividades (BTT, trail, esquí, astrofoto, vivac…).
+ */
+export const NightActivityIcon: React.FC<NightActivityIconProps> = ({
+  activity,
+  size = 20,
+  color = 'currentColor',
+  strokeWidth = 1.9,
+  style,
+}) => {
+  if (activity === 'mushing_snow') {
+    // Trineo de perros: patín curvado + cesta + manillar trasero + tirante frontal
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        style={style}
+      >
+        {/* Patín inferior con punta delantera curva hacia arriba */}
+        <path d="M3 18.5h15.2c1.9 0 3.3-1.1 3.3-2.9 0-1-.6-1.9-1.6-2.1" />
+        {/* Soportes verticales del patín a la cesta */}
+        <path d="M6.5 18.5v-4.2M13.5 18.5v-4.2M17.2 18.5l.8-4.2" />
+        {/* Cesta y manillar trasero */}
+        <path d="M4.2 8.2h2.2l1 6.1h10.8" />
+        <path d="M6.6 10.6h9.6l1.8 3.7" />
+        {/* Línea de tiro delantera */}
+        <path d="M18.2 12.6L22 10.8" />
+      </svg>
+    );
+  }
+
+  if (activity === 'stars_aurora') {
+    // Arco de aurora boreal con 2 ondas suaves y 2 estrellas de 4 puntas (distinto de Sparkles)
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        style={style}
+      >
+        {/* Horizonte sutil */}
+        <path d="M3 19.5c3.5-1.6 6.8-1.6 9.8 0 2.6-1.3 5.4-1.3 8.2 0" />
+        {/* Cortina principal de aurora */}
+        <path d="M3.5 14.5c2.2-5 5.4-6.2 8.4-3.8 2.8 2.2 5.9 1.6 8.6-3.2" />
+        {/* Segunda banda ligera de aurora */}
+        <path d="M6.5 11.2c1.6-2.6 3.7-3.2 5.9-1.6 1.9 1.4 3.9 1 5.8-1.5" strokeOpacity="0.65" />
+        {/* Estrellas superiores */}
+        <circle cx="6" cy="5.5" r="0.9" fill={color} stroke="none" />
+        <path d="M14.5 3.2v2.6M13.2 4.5h2.6" />
+      </svg>
+    );
+  }
+
+  // 'hiking' (actividad por defecto al instalar)
+  return (
+    <Footprints
+      size={size}
+      color={color}
+      strokeWidth={strokeWidth}
+      aria-hidden="true"
+      style={style}
+    />
+  );
+};

@@ -61,13 +61,16 @@ import {
 } from '@/core/utils/optimalWindowCalculator';
 import { formatLocalTime } from '@/core/utils/timeUtils';
 import {
+  ActivityProfilePickerModal,
   ConnectivityHelpModal,
   GlassCard,
+  NightActivityIcon,
   NightGuideModal,
   ProBadge,
   SafetyDisclaimerModal,
   SolarSafetyGuideModal,
 } from '@/design_system';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import type { SavedLocation } from '@/domain/models';
 
 export interface SettingsScreenProps {
@@ -109,6 +112,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [nightGuideOpen, setNightGuideOpen] = useState(false);
   const [solarSafetyGuideOpen, setSolarSafetyGuideOpen] = useState(false);
   const [activityOptInOpen, setActivityOptInOpen] = useState(false);
+  const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [gpxHelpOpen, setGpxHelpOpen] = useState(false);
   const [gpxCustomInput, setGpxCustomInput] = useState<string>('');
 
@@ -163,6 +167,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const v21 = getV21Strings(lang);
   const v22 = getV22Strings(lang);
   const np = getNightProfileStrings(lang);
+  const ap = getActivityProfilesStrings(lang);
+  const nightActivityId = settings.nightActivityId ?? 'hiking';
+  const activeActivityLabel =
+    nightActivityId === 'mushing_snow'
+      ? ap.mushingTitle
+      : nightActivityId === 'stars_aurora'
+        ? ap.auroraTitle
+        : ap.hikingTitle;
   const activityActive = useActivitySessionStore((s) => s.active);
 
   const handleToggleEphemerisNotifications = async () => {
@@ -1167,6 +1179,56 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {v21.settingsCardDesc}
         </p>
 
+        {/* Selector directo de actividad por defecto (siempre accesible incluso si se recordó el modo de inicio) */}
+        <button
+          type="button"
+          onClick={() => setActivityPickerOpen(true)}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '8px 10px',
+            marginBottom: '10px',
+            borderRadius: '12px',
+            border: '1px solid var(--mw-border)',
+            background: 'var(--mw-surface-subtle)',
+            color: 'var(--mw-text-primary)',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+            <span
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: '9px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <NightActivityIcon activity={nightActivityId} size={17} />
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: '11px', color: 'var(--mw-text-secondary)' }}>
+                {ap.defaultActivityRowLabel}
+              </span>
+              <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--mw-gold)' }}>
+                {activeActivityLabel}
+              </span>
+            </span>
+          </span>
+          <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--mw-text-secondary)', flexShrink: 0 }}>
+            ›
+          </span>
+        </button>
+
         {/* Opt-in general: Radar de avisos de entorno */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div>
@@ -1988,6 +2050,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <SolarSafetyGuideModal
         open={solarSafetyGuideOpen}
         onClose={() => setSolarSafetyGuideOpen(false)}
+      />
+
+      <ActivityProfilePickerModal
+        open={activityPickerOpen}
+        onClose={() => setActivityPickerOpen(false)}
       />
     </div>
   );

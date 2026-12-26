@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Compass, Footprints, Radio, Snowflake, Sparkles, X } from 'lucide-react';
+import { Compass, Footprints, Radio, Snowflake, X } from 'lucide-react';
+import { NightActivityIcon } from './NightActivityIcon';
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
@@ -45,19 +46,19 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
       id: 'hiking',
       title: ap.hikingTitle,
       desc: ap.hikingDesc,
-      icon: <Footprints size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+      icon: <NightActivityIcon activity="hiking" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
     {
       id: 'mushing_snow',
       title: ap.mushingTitle,
       desc: ap.mushingDesc,
-      icon: <Snowflake size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+      icon: <NightActivityIcon activity="mushing_snow" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
     {
       id: 'stars_aurora',
       title: ap.auroraTitle,
       desc: ap.auroraDesc,
-      icon: <Sparkles size={15} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+      icon: <NightActivityIcon activity="stars_aurora" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
   ];
 
@@ -189,6 +190,7 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
                 onChange={(e) => updateSettings({ snowCoverEnabled: e.target.checked })}
                 style={{ width: 14, height: 14, accentColor: 'var(--mw-gold)' }}
               />
+              <Snowflake size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
               <span>{ap.snowCoverToggle}</span>
             </label>
           )}

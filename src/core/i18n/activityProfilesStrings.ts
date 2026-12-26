@@ -18,6 +18,14 @@ export interface ActivityProfilesStrings {
   readonly canineOkLabel: (chillC: number) => string;
   readonly auroraPillLabel: (score: number, kp?: number | null, prob?: number | null) => string;
   readonly auroraOfflineLabel: (score: number) => string;
+  readonly pickerTitle: string;
+  readonly pickerSubtitle: string;
+  readonly pickerDoneBtn: string;
+  readonly changeActivityAria: (activityName: string) => string;
+  readonly defaultActivityRowLabel: string;
+  readonly auroraWindowTitle: (dur: string) => string;
+  readonly auroraWindowSummary: (score: number, cloudsPct: number, kp?: number | null) => string;
+  readonly snowLightBoostBadge: (boostPct: number) => string;
 }
 
 const ES: ActivityProfilesStrings = {
@@ -45,6 +53,15 @@ const ES: ActivityProfilesStrings = {
   auroraPillLabel: (score, kp, prob) =>
     `Cielo/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Cielo oscuro ${score}/100 (sin Kp offline)`,
+  pickerTitle: 'Actividad por defecto',
+  pickerSubtitle: 'Adapta la ventana óptima, las alertas y el radar.',
+  pickerDoneBtn: 'Listo',
+  changeActivityAria: (name) => `Actividad: ${name}. Toca para cambiar`,
+  defaultActivityRowLabel: 'Actividad por defecto',
+  auroraWindowTitle: (dur) => `Cielo / Aurora (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Mejor tramo oscuro (${score}/100): ${clouds}% de nubes${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioriza ausencia de Luna y sol bajo.`,
+  snowLightBoostBadge: (pct) => `Nieve: ~${pct}% luz`,
 };
 
 const CA: ActivityProfilesStrings = {
@@ -61,6 +78,15 @@ const CA: ActivityProfilesStrings = {
   auroraPillLabel: (score, kp, prob) =>
     `Cel/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Cel fosc ${score}/100 (sense Kp offline)`,
+  pickerTitle: 'Activitat per defecte',
+  pickerSubtitle: 'Adapta la finestra òptima, les alertes i el radar.',
+  pickerDoneBtn: 'Fet',
+  changeActivityAria: (name) => `Activitat: ${name}. Toca per canviar`,
+  defaultActivityRowLabel: 'Activitat per defecte',
+  auroraWindowTitle: (dur) => `Cel / Aurora (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Millor tram fosc (${score}/100): ${clouds}% de núvols${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioritza absència de Lluna i sol baix.`,
+  snowLightBoostBadge: (pct) => `Neu: ~${pct}% llum`,
 };
 
 const EN: ActivityProfilesStrings = {
@@ -88,6 +114,15 @@ const EN: ActivityProfilesStrings = {
   auroraPillLabel: (score, kp, prob) =>
     `Dark/Aurora ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Dark sky ${score}/100 (Kp offline)`,
+  pickerTitle: 'Default activity',
+  pickerSubtitle: 'Adapts the optimal window, alerts and radar.',
+  pickerDoneBtn: 'Done',
+  changeActivityAria: (name) => `Activity: ${name}. Tap to change`,
+  defaultActivityRowLabel: 'Default activity',
+  auroraWindowTitle: (dur) => `Stars / Aurora (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Darkest clear slot (${score}/100): ${clouds}% clouds${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioritizes dark skies & Moon down.`,
+  snowLightBoostBadge: (pct) => `Snow: ~${pct}% light`,
 };
 
 const NO: ActivityProfilesStrings = {
@@ -104,6 +139,15 @@ const NO: ActivityProfilesStrings = {
   auroraPillLabel: (score, kp, prob) =>
     `Mørke/Nordlys ${score}/100${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}${prob !== null && prob !== undefined ? ` · ${Math.round(prob)}%` : ''}`,
   auroraOfflineLabel: (score) => `Stjernehimmel ${score}/100 (Kp offline)`,
+  pickerTitle: 'Standardaktivitet',
+  pickerSubtitle: 'Tilpasser optimalt vindu, varsler og radar.',
+  pickerDoneBtn: 'Ferdig',
+  changeActivityAria: (name) => `Aktivitet: ${name}. Trykk for å bytte`,
+  defaultActivityRowLabel: 'Standardaktivitet',
+  auroraWindowTitle: (dur) => `Stjerner / Nordlys (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Mørkeste klare periode (${score}/100): ${clouds}% skyer${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioriterer ekte mørke.`,
+  snowLightBoostBadge: (pct) => `Snø: ~${pct}% lys`,
 };
 
 const FR: ActivityProfilesStrings = {
@@ -116,6 +160,15 @@ const FR: ActivityProfilesStrings = {
   auroraTitle: 'Étoiles et Aurores',
   auroraDesc: 'Observation du ciel, astrophotographie et aurores. Priorité à l’obscurité.',
   snowCoverToggle: 'Terrain enneigé (ajuste la lumière estimée)',
+  pickerTitle: 'Activité par défaut',
+  pickerSubtitle: 'Adapte la fenêtre optimale, les alertes et le radar.',
+  pickerDoneBtn: 'Valider',
+  changeActivityAria: (name) => `Activité : ${name}. Toucher pour changer`,
+  defaultActivityRowLabel: 'Activité par défaut',
+  auroraWindowTitle: (dur) => `Ciel / Aurores (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Meilleur créneau sombre (${score}/100) : ${clouds}% nuages${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Priorité à l’obscurité.`,
+  snowLightBoostBadge: (pct) => `Neige : ~${pct}% lumière`,
 };
 
 const DE: ActivityProfilesStrings = {
@@ -128,6 +181,15 @@ const DE: ActivityProfilesStrings = {
   auroraTitle: 'Sterne & Polarlicht',
   auroraDesc: 'Himmelsbeobachtung, Astrofoto & Polarlicht. Fokus auf Dunkelheit.',
   snowCoverToggle: 'Schneedecke (passt geschätztes Licht an)',
+  pickerTitle: 'Standardaktivität',
+  pickerSubtitle: 'Passt Zeitfenster, Warnungen und Radar an.',
+  pickerDoneBtn: 'Fertig',
+  changeActivityAria: (name) => `Aktivität: ${name}. Tippen zum Ändern`,
+  defaultActivityRowLabel: 'Standardaktivität',
+  auroraWindowTitle: (dur) => `Sterne / Polarlicht (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `Dunkelstes klares Fenster (${score}/100): ${clouds}% Wolken${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Fokus auf Dunkelheit.`,
+  snowLightBoostBadge: (pct) => `Schnee: ~${pct}% Licht`,
 };
 
 const ZH: ActivityProfilesStrings = {
@@ -140,6 +202,15 @@ const ZH: ActivityProfilesStrings = {
   auroraTitle: '星空与极光',
   auroraDesc: '观星、星空摄影与极光。优先真黑夜评分。',
   snowCoverToggle: '积雪地面（调整估算月光）',
+  pickerTitle: '默认活动',
+  pickerSubtitle: '自动调整最佳窗口、警报与雷达。',
+  pickerDoneBtn: '完成',
+  changeActivityAria: (name) => `活动：${name}。点击切换`,
+  defaultActivityRowLabel: '默认活动',
+  auroraWindowTitle: (dur) => `星空 / 极光 (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `最暗晴朗时段 (${score}/100)：云量 ${clouds}%${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}。优先真黑夜。`,
+  snowLightBoostBadge: (pct) => `积雪：~${pct}% 光照`,
 };
 
 const JA: ActivityProfilesStrings = {
@@ -152,6 +223,15 @@ const JA: ActivityProfilesStrings = {
   auroraTitle: '星空とオーロラ',
   auroraDesc: '天体観測・星景撮影・オーロラ。暗闇を最優先評価。',
   snowCoverToggle: '積雪あり（推定月光を補正）',
+  pickerTitle: 'デフォルトの活動',
+  pickerSubtitle: '最適ウィンドウ・警報・レーダーを最適化します。',
+  pickerDoneBtn: '完了',
+  changeActivityAria: (name) => `活動: ${name}。タップして変更`,
+  defaultActivityRowLabel: 'デフォルトの活動',
+  auroraWindowTitle: (dur) => `星空 / オーロラ (${dur})`,
+  auroraWindowSummary: (score, clouds, kp) =>
+    `最も暗い晴天枠 (${score}/100)：雲量 ${clouds}%${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}。暗闇を優先評価。`,
+  snowLightBoostBadge: (pct) => `積雪：約${pct}% 光`,
 };
 
 const MAP: Record<AppLanguage, ActivityProfilesStrings> = {

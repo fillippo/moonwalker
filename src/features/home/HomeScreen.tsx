@@ -38,6 +38,7 @@ import { getV18Strings } from '@/core/i18n/v18Strings';
 import { getV19Strings } from '@/core/i18n/v19Strings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import { getV22Strings } from '@/core/i18n/v22Strings';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
@@ -47,6 +48,7 @@ import {
   type OperationalNightForecast,
   type WeatherSeriesResult,
 } from '@/core/network';
+import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
 import {
   DEFAULT_ROUTE_DURATION_MINUTES,
   isTodayIso,
@@ -120,6 +122,12 @@ import {
 } from '@/core/utils/weatherInterpolator';
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
+  computeDarkSkyAuroraScore,
+  computeSnowAdjustedLightPct,
+  evaluateCanineThermalAdvisory,
+} from '@/core/utils/nightActivityProfiles';
+import {
+  ActivityProfilePickerModal,
   AzimuthCompass,
   CompassCalibrationModal,
   ELEVATION_TOLERANCE_DEG,
@@ -128,6 +136,7 @@ import {
   MoonArcVisualizer,
   MoonHeroZoomModal,
   NaturalNightLightPanel,
+  NightActivityIcon,
   NightVisionToggle,
   PrecipIcon,
   RealisticMoonWidget,
@@ -177,6 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const v21 = getV21Strings(lang);
   const v22 = getV22Strings(lang);
   const solarSafety = getSolarSafetyStrings(lang);
+  const ap = getActivityProfilesStrings(lang);
   const ephemerisDetailStrings = getEphemerisDetailStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
@@ -195,6 +205,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
+  const nightActivityId = settings.nightActivityId ?? 'hiking';
+  const snowCoverEnabled = Boolean(settings.snowCoverEnabled);
+  const [activityPickerOpen, setActivityPickerOpen] = useState(false);
+  const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
+  useEffect(() => {
+    if (nightActivityId !== 'stars_aurora') return;
+    let alive = true;
+    void fetchAuroraSnapshot(location.latitude, location.longitude).then((snap) => {
+      if (alive) setAuroraSnap(snap);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [nightActivityId, location.latitude, location.longitude]);
+  const activeActivityName =
+    nightActivityId === 'mushing_snow'
+      ? ap.mushingTitle
+      : nightActivityId === 'stars_aurora'
+        ? ap.auroraTitle
+        : ap.hikingTitle;
   const collapsedOptimal = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.optimal);
   const collapsedCompass = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.compassWeather);
   const collapsedMetrics = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.metricsGrid);
@@ -371,6 +401,54 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       lang,
     ],
   );
+
+  // Ventana adaptada para Estrellas y Aurora (prioriza oscuridad real + cielos despejados + Kp opcional)
+  const starsAuroraWindow = useMemo(() => {
+    if (nightActivityId !== 'stars_aurora' || forecast.evaluations.length === 0) return null;
+    const steps = Math.max(1, Math.round(effectivePlannedDuration / AstronomyConstants.TIME_STEP_MINUTES));
+    const evals = forecast.evaluations;
+    let bestStart = -1;
+    let bestAvg = -1;
+    let bestClouds = 0;
+    for (let i = 0; i <= evals.length - steps; i += 1) {
+      if (futureSlotCutoffUtcMs !== undefined && evals[i].timestampUtcMs < futureSlotCutoffUtcMs) {
+        continue;
+      }
+      let scoreSum = 0;
+      let cloudsSum = 0;
+      for (let j = i; j < i + steps; j += 1) {
+        const ev = evals[j];
+        scoreSum += computeDarkSkyAuroraScore({
+          moonIlluminationPct: ev.moon.illuminationPercent,
+          moonAltitudeDeg: ev.moon.position.altitudeDeg,
+          sunAltitudeDeg: ev.moon.sunAltitudeDeg,
+          cloudsPct: ev.weather.cloudsPercent,
+          kpIndex: auroraSnap?.kpIndex,
+          auroraProbPct: auroraSnap?.auroraProbPct,
+        });
+        cloudsSum += ev.weather.cloudsPercent;
+      }
+      const avg = scoreSum / steps;
+      if (avg > bestAvg) {
+        bestAvg = avg;
+        bestStart = i;
+        bestClouds = cloudsSum / steps;
+      }
+    }
+    if (bestStart < 0) return null;
+    const endIdx = Math.min(evals.length - 1, bestStart + steps - 1);
+    const roundedScore = Math.max(0, Math.min(100, Math.round(bestAvg)));
+    const roundedClouds = Math.max(0, Math.min(100, Math.round(bestClouds)));
+    return {
+      startUtcMs: evals[bestStart].timestampUtcMs,
+      endUtcMs: evals[endIdx].timestampUtcMs + AstronomyConstants.TIME_STEP_MINUTES * 60_000,
+      durationMinutes: effectivePlannedDuration,
+      averageScore: roundedScore,
+      summaryText: ap.auroraWindowSummary(roundedScore, roundedClouds, auroraSnap?.kpIndex),
+    };
+  }, [nightActivityId, forecast.evaluations, effectivePlannedDuration, futureSlotCutoffUtcMs, auroraSnap, ap]);
+
+  const cardWindow = nightActivityId === 'stars_aurora' && starsAuroraWindow ? starsAuroraWindow : activeWindow;
 
   const simulatorOptimalWindows = useMemo(
     () =>
@@ -2101,7 +2179,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   overflow: 'hidden',
                 }}
               >
-                <Sparkles size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <NightActivityIcon activity={nightActivityId} size={14} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
                 <span
                   style={{
                     fontSize: '12px',
@@ -2114,9 +2192,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {effectivePlannedDuration !== null
-                    ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
-                    : v12.collapsedOptimalTitle}
+                  {nightActivityId === 'stars_aurora' && starsAuroraWindow
+                    ? ap.auroraWindowTitle(formatDurationMinutes(effectivePlannedDuration))
+                    : effectivePlannedDuration !== null
+                      ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
+                      : v12.collapsedOptimalTitle}
                 </span>
               </div>
               <span
@@ -2169,9 +2249,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {effectivePlannedDuration !== null
-                  ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
-                  : t.optimalWindow.title}
+                {nightActivityId === 'stars_aurora' && starsAuroraWindow
+                  ? ap.auroraWindowTitle(formatDurationMinutes(effectivePlannedDuration))
+                  : effectivePlannedDuration !== null
+                    ? t.optimalWindow.routeTitle(formatDurationMinutes(effectivePlannedDuration))
+                    : t.optimalWindow.title}
               </span>
               <ZoomIn size={11} style={{ opacity: 0.6, flexShrink: 0 }} />
             </span>
@@ -2220,42 +2302,93 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div
             style={{
               display: 'flex',
-              alignItems: 'flex-start',
+              alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '10px',
+              gap: '8px',
               marginTop: '6px',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '2px',
-                minWidth: 0,
-              }}
-            >
-              <div
-                className="mw-display mw-tabular"
-                style={{
-                  fontSize: simpleOptimal ? 'clamp(24px, 7vw, 29px)' : 'clamp(22px, 6.4vw, 26px)',
-                  fontWeight: 700,
-                  color: 'var(--mw-text-primary)',
-                  lineHeight: 1.15,
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerSubtleHaptic();
+                  setActivityPickerOpen(true);
                 }}
-              >
-                {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
-                {formatLocalTime(activeWindow.endUtcMs, lang)}
-              </div>
-              <span
-                className="mw-tabular"
+                aria-label={ap.changeActivityAria(activeActivityName)}
+                title={ap.changeActivityAria(activeActivityName)}
                 style={{
-                  fontSize: simpleOptimal ? '13.5px' : '12px',
-                  fontWeight: 700,
+                  position: 'relative',
+                  width: 48,
+                  height: 48,
+                  borderRadius: '14px',
+                  border: '1.5px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
                   color: 'var(--mw-gold)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  padding: 0,
                 }}
               >
-                {t.optimalWindow.avgScore(activeWindow.averageScore)}
-              </span>
+                <NightActivityIcon activity={nightActivityId} size={26} />
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    right: -3,
+                    bottom: -3,
+                    width: 16,
+                    height: 16,
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: nightVision ? '#160204' : '#0f1b38',
+                    color: 'var(--mw-gold)',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <ChevronDown size={10} />
+                </span>
+              </button>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  className="mw-display mw-tabular"
+                  style={{
+                    fontSize: simpleOptimal ? 'clamp(20px, 5.6vw, 26px)' : 'clamp(19px, 5.3vw, 24px)',
+                    fontWeight: 700,
+                    color: 'var(--mw-text-primary)',
+                    lineHeight: 1.15,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {formatLocalTime((cardWindow ?? activeWindow).startUtcMs, lang)} –{' '}
+                  {formatLocalTime((cardWindow ?? activeWindow).endUtcMs, lang)}
+                </div>
+                <span
+                  className="mw-tabular"
+                  style={{
+                    fontSize: simpleOptimal ? '13px' : '11.5px',
+                    fontWeight: 700,
+                    color: 'var(--mw-gold)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {t.optimalWindow.avgScore((cardWindow ?? activeWindow).averageScore)}
+                </span>
+              </div>
             </div>
 
             {!activityActive && (
@@ -2268,29 +2401,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 }}
                 title={`${t.nav.planner} · .gpx`}
                 style={{
-                  marginTop: '4px',
+                  marginTop: '2px',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '5px',
-                  padding: '7px 12px',
+                  gap: '4px',
+                  padding: '6px 10px',
                   borderRadius: '9999px',
                   border: '1px solid var(--mw-border-hero)',
                   background: 'var(--mw-gold-soft)',
                   color: 'var(--mw-gold)',
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
                   cursor: 'pointer',
                 }}
               >
-                <Footprints size={13} color="var(--mw-gold)" />
+                <Footprints size={12} color="var(--mw-gold)" />
                 <span>{t.nav.planner} .gpx</span>
               </button>
             )}
           </div>
 
           {!simpleOptimal && (
+          <>
           <p
             style={{
               margin: '6px 0 0',
@@ -2299,8 +2433,90 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               color: 'var(--mw-text-secondary)',
             }}
           >
-            {activeWindow.summaryText}
+            {(cardWindow ?? activeWindow).summaryText}
           </p>
+          {nightActivityId === 'mushing_snow' && (() => {
+            const targetMs = ((cardWindow ?? activeWindow).startUtcMs + (cardWindow ?? activeWindow).endUtcMs) / 2;
+            const winEv =
+              forecast.evaluations.find((e) => e.timestampUtcMs >= targetMs) ??
+              forecast.evaluations[Math.floor(forecast.evaluations.length / 2)];
+            if (!winEv) return null;
+            const adv = evaluateCanineThermalAdvisory({
+              tempC: winEv.weather.temperatureC,
+              humidityPct: winEv.weather.relativeHumidityPercent,
+              ambientWindMs: winEv.weather.windSpeedMs,
+              snowCover: snowCoverEnabled,
+            });
+            const msg =
+              adv.kind === 'heat_ifss' || adv.kind === 'heat_f_hum'
+                ? adv.level === 'danger'
+                  ? ap.canineHeatDanger(adv.heatIndexFPlusH)
+                  : ap.canineHeatCaution(adv.heatIndexFPlusH)
+                : adv.kind === 'cold_extreme'
+                  ? ap.canineColdDanger(adv.apparentChillC)
+                  : adv.kind === 'cold_ifss'
+                    ? ap.canineColdCaution(adv.apparentChillC)
+                    : adv.kind === 'overflow_risk'
+                      ? ap.canineOverflowCaution
+                      : ap.canineOkLabel(adv.apparentChillC);
+            const snowPct = snowCoverEnabled
+              ? computeSnowAdjustedLightPct(
+                  Math.round(calculateNaturalNightLight(winEv.moon, winEv.weather).totalOptimalRefPercent),
+                  true,
+                )
+              : null;
+            return (
+              <div
+                style={{
+                  marginTop: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '6px',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                }}
+              >
+                <span
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '9999px',
+                    border:
+                      adv.level === 'danger'
+                        ? '1px solid rgba(248, 113, 113, 0.55)'
+                        : '1px solid rgba(125, 211, 252, 0.35)',
+                    background:
+                      adv.level === 'danger'
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : 'rgba(56, 189, 248, 0.08)',
+                    color:
+                      nightVision
+                        ? 'var(--mw-gold)'
+                        : adv.level === 'danger'
+                          ? '#fecaca'
+                          : '#bae6fd',
+                  }}
+                >
+                  🐾 {msg}
+                </span>
+                {snowPct !== null && (
+                  <span
+                    className="mw-tabular"
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: 'var(--mw-gold-soft)',
+                      color: 'var(--mw-gold)',
+                    }}
+                  >
+                    ❄ {ap.snowLightBoostBadge(snowPct)}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+          </>
           )}
 
           {/* Acciones rápidas: durante actividad en curso solo se muestra acceso directo al Radar */}
@@ -5023,6 +5239,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         needsCalibration={compass.needsCalibration}
         isCalibrated={compass.status === 'active' && compass.calibrationState === 'calibrated'}
         onClose={() => setCompassCalOpen(false)}
+      />
+
+      {/* Selector de actividad nocturna por defecto (icono grande en «Ventana Ruta») */}
+      <ActivityProfilePickerModal
+        open={activityPickerOpen}
+        onClose={() => setActivityPickerOpen(false)}
+        onSelected={(nextAct) => {
+          const label =
+            nextAct === 'mushing_snow'
+              ? ap.mushingTitle
+              : nextAct === 'stars_aurora'
+                ? ap.auroraTitle
+                : ap.hikingTitle;
+          showHeaderToast(label);
+        }}
       />
     </div>
   );
