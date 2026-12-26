@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Star, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
+import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import { NightActivityIcon } from './NightActivityIcon';
 import {
   computeSeasonForDate,
   MW_NIGHT_NAMESPACE,
@@ -46,9 +49,12 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
 }) => {
   const { lang } = useI18n();
   const np = getNightProfileStrings(lang);
+  const ap = getActivityProfilesStrings(lang);
   const isRed = useVisionModeStore((s) => s.nightVision);
 
   const [name, setName] = useState(routeName);
+  const [activity, setActivity] = useState<NightActivityId | undefined>(undefined);
+  const [snowCover, setSnowCover] = useState(false);
   const [obsHeadlamp, setObsHeadlamp] = useState<MwHeadlampUsage | undefined>(undefined);
   const [obsSurface, setObsSurface] = useState<MwSurfaceTag[]>([]);
   const [obsRating, setObsRating] = useState<number | undefined>(undefined);
@@ -62,6 +68,13 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
   useEffect(() => {
     if (!open) return;
     setName(routeName);
+    const rawAct = initialProfile?.meta.activity;
+    setActivity(
+      rawAct === 'hiking' || rawAct === 'mushing_snow' || rawAct === 'stars_aurora'
+        ? rawAct
+        : undefined,
+    );
+    setSnowCover(Boolean(initialProfile?.observed.snowCover));
     setObsHeadlamp(initialProfile?.observed.headlampUsage);
     setObsSurface([...(initialProfile?.observed.surface ?? [])]);
     setObsRating(initialProfile?.observed.rating);
@@ -102,6 +115,8 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
   if (meta?.daylightContext) autoChips.push(meta.daylightContext);
   if (meta?.season) autoChips.push(meta.season);
   if (meta?.routeShape) autoChips.push(meta.routeShape);
+  if (typeof obs?.kpIndex === 'number') autoChips.push(`Kp ${obs.kpIndex.toFixed(1)}`);
+  if (typeof obs?.apparentWindChillC === 'number') autoChips.push(`ST ap. ${obs.apparentWindChillC.toFixed(1)} °C`);
   if (typeof obs?.moonIlluminationPct === 'number') autoChips.push(`Luna ${obs.moonIlluminationPct}%`);
   if (typeof obs?.groundLightPct === 'number') autoChips.push(`Suelo ${obs.groundLightPct}%`);
   if (typeof obs?.moonScore === 'number') autoChips.push(`Score ${obs.moonScore}/100`);
@@ -124,12 +139,20 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
         nameResolution: name.trim() !== routeName.trim() ? 'custom_user' : meta?.nameResolution ?? 'custom_user',
         recordedStartUtc: startIso,
         recordedEndUtc: meta?.recordedEndUtc || startIso,
-        ...(meta?.activity ? { activity: meta.activity } : {}),
+        ...(activity
+          ? { activity }
+          : meta?.activity &&
+              meta.activity !== 'hiking' &&
+              meta.activity !== 'mushing_snow' &&
+              meta.activity !== 'stars_aurora'
+            ? { activity: meta.activity }
+            : {}),
         ...(meta?.daylightContext ? { daylightContext: meta.daylightContext } : {}),
         season: meta?.season ?? computeSeasonForDate(Number.isFinite(startMs) ? startMs : Date.now(), latitude),
       },
       observed: {
         ...(obs ?? {}),
+        snowCover: snowCover ? true : undefined,
         headlampUsage: isDaytime && !initialProfile?.observed.headlampUsage ? undefined : obsHeadlamp,
         surface: obsSurface.length > 0 ? obsSurface : undefined,
         rating: obsRating,
@@ -278,6 +301,62 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                 fontFamily: 'inherit',
               }}
             />
+          </div>
+
+          {/* Actividad registrada (<mw:activity>) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <label style={{ fontSize: '12.5px', fontWeight: 700, color: isRed ? '#fca5a5' : '#e2e8f0' }}>
+              {ap.profileSectionLabel}
+            </label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {(
+                [
+                  { id: 'hiking', label: ap.hikingTitle },
+                  { id: 'mushing_snow', label: ap.mushingTitle },
+                  { id: 'stars_aurora', label: ap.auroraTitle },
+                ] as const
+              ).map((opt) => {
+                const on = activity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setActivity(on ? undefined : opt.id)}
+                    style={{
+                      ...chipStyle(on),
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <NightActivityIcon activity={opt.id} size={14} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {(activity === 'mushing_snow' || snowCover) && (
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  fontSize: '11.5px',
+                  color: isRed ? '#fca5a5' : '#cbd5e1',
+                  cursor: 'pointer',
+                  marginTop: '2px',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={snowCover}
+                  onChange={(e) => setSnowCover(e.target.checked)}
+                  style={{ width: 14, height: 14, accentColor: goldCol }}
+                />
+                <span>{ap.snowCoverToggle}</span>
+              </label>
+            )}
           </div>
 
           {/* Resumen de datos automáticos registrados */}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import {
@@ -7,13 +8,30 @@ import {
   type MwNightProfile,
   type NightForecastSnapshot,
 } from '@/core/utils/gpxNightProfile';
+import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import { NightActivityIcon } from './NightActivityIcon';
 
 export const NightProfileBadges: React.FC<{
   readonly profile: MwNightProfile | null | undefined;
 }> = ({ profile }) => {
   const { lang } = useI18n();
   const np = getNightProfileStrings(lang);
+  const ap = getActivityProfilesStrings(lang);
   if (!profile) return null;
+
+  const actRaw = profile.meta.activity;
+  const actId: NightActivityId | null =
+    actRaw === 'hiking' || actRaw === 'mushing_snow' || actRaw === 'stars_aurora'
+      ? actRaw
+      : null;
+  const actLabel =
+    actId === 'mushing_snow'
+      ? ap.mushingTitle
+      : actId === 'stars_aurora'
+        ? ap.auroraTitle
+        : actId === 'hiking'
+          ? ap.hikingTitle
+          : null;
 
   const obs = profile.observed;
   const parts: string[] = [];
@@ -34,7 +52,7 @@ export const NightProfileBadges: React.FC<{
   if (typeof obs.rating === 'number') {
     parts.push(`★${Math.round(obs.rating)}`);
   }
-  if (parts.length === 0) return null;
+  if (!actId && parts.length === 0) return null;
 
   return (
     <div
@@ -46,6 +64,26 @@ export const NightProfileBadges: React.FC<{
         marginTop: '3px',
       }}
     >
+      {actId && actLabel && (
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            fontSize: '10px',
+            fontWeight: 700,
+            color: 'var(--mw-gold)',
+            background: 'var(--mw-gold-soft)',
+            border: '1px solid var(--mw-border-hero)',
+            padding: '1px 6px',
+            borderRadius: '9999px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <NightActivityIcon activity={actId} size={11} />
+          <span>{actLabel}</span>
+        </span>
+      )}
       {parts.map((text) => (
         <span
           key={text}

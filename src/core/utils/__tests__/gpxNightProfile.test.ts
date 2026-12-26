@@ -130,10 +130,11 @@ describe('mw:night-v1 GPX standard', () => {
   it('builds safe external description and keywords even with missing weather', () => {
     const desc = buildNightProfileDescription(
       {
-        version: '1.0',
+        version: '1.1',
         meta: {
           routeShape: 'linear',
           weatherSource: 'offline',
+          activity: 'mushing_snow',
           recordedStartUtc: '2026-12-22T20:00:00.000Z',
           recordedEndUtc: '2026-12-22T21:00:00.000Z',
         },
@@ -142,7 +143,9 @@ describe('mw:night-v1 GPX standard', () => {
       { distanceKm: 4.5, elevationGainM: 120, durationMin: 60 },
     );
     expect(desc.desc).toContain('Luna 40%');
+    expect(desc.desc).toContain('Trineos / Nieve');
     expect(desc.keywords).toContain('linear');
+    expect(desc.keywords).toContain('mushing_snow');
     expect(parseNightProfileXml('<gpx></gpx>')).toBeNull();
   });
 

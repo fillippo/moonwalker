@@ -586,8 +586,16 @@ export function buildNightProfileDescription(
       : profile.meta.daylightContext === 'twilight'
         ? 'Crepuscular'
         : 'Nocturna';
+  const activityLabel =
+    profile.meta.activity === 'mushing_snow'
+      ? 'Trineos / Nieve'
+      : profile.meta.activity === 'stars_aurora'
+        ? 'Estrellas y Aurora'
+        : profile.meta.activity === 'hiking'
+          ? 'Caminata'
+          : undefined;
   const lines = [
-    `MoonWalker ${modeLabel} · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
+    `MoonWalker ${modeLabel}${activityLabel ? ` (${activityLabel})` : ''} · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
   ];
   if (realParts.length > 0) lines.push(`[REAL] ${realParts.join(' · ')}`);
   if (advParts.length > 0) lines.push(`[AVISOS] ${advParts.join(' · ')}`);
@@ -595,6 +603,7 @@ export function buildNightProfileDescription(
   else if (obs.note?.trim()) lines.push(`Nota: ${cleanSingleLine(obs.note)}`);
 
   const kw = ['nocturna', profile.meta.routeShape, 'moonwalker'];
+  if (profile.meta.activity) kw.push(profile.meta.activity);
   if (adv?.wetSlipRisk === 'high' || adv?.wetSlipRisk === 'critical') kw.push('wet-slip-high');
   if (adv?.lowVisRisk === 'high' || adv?.lowVisRisk === 'critical') kw.push('low-vis-risk');
   if (adv?.optimalPotential === 'exceptional') kw.push('optimal-exceptional');
