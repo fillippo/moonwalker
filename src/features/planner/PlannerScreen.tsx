@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   Crown,
-  Lock,
   MapPin,
+  Pencil,
   Share2,
   Trash2,
   Upload,
@@ -34,9 +34,9 @@ import {
   formatLocalShortDate,
   formatLocalTime,
 } from '@/core/utils/timeUtils';
-import { GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
+import { EditGpxMetadataModal, GlassCard, NightVisionToggle, ProBadge } from '@/design_system';
 import { NightAdvisoryStrip, NightProfileBadges } from '@/design_system/NightAdvisoryStrip';
-import { MW_NIGHT_NAMESPACE } from '@/core/utils/gpxNightProfile';
+import { MW_NIGHT_NAMESPACE, upsertNightProfileInGpxXml } from '@/core/utils/gpxNightProfile';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
 import type { SavedLocation } from '@/domain/models';
@@ -67,6 +67,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const savedGpxRoutes = useSavedGpxStore((s) => s.routes);
   const saveGpxRoute = useSavedGpxStore((s) => s.saveRoute);
+  const updateGpxRouteMetadata = useSavedGpxStore((s) => s.updateRouteMetadata);
   const removeGpxRoute = useSavedGpxStore((s) => s.removeRoute);
   const clearAllGpxRoutes = useSavedGpxStore((s) => s.clearAllRoutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
@@ -83,6 +84,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
   const gpxInputRef = useRef<HTMLInputElement | null>(null);
   const [importedGpx, setImportedGpx] = useState<ParsedGpxRoute | null>(null);
   const [activeGpxXml, setActiveGpxXml] = useState<{ xml: string; fileName: string } | null>(null);
+  const [activeSavedGpxId, setActiveSavedGpxId] = useState<string | null>(null);
+  const [editGpxOpen, setEditGpxOpen] = useState(false);
+  const [gpxEditedToast, setGpxEditedToast] = useState(false);
   const [durationPromptPending, setDurationPromptPending] = useState<number | null>(null);
   const [durationAppliedToast, setDurationAppliedToast] = useState(false);
   const [gpxError, setGpxError] = useState(false);
@@ -93,7 +97,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
     (
       text: string,
       fallbackName?: string,
-      meta?: { sourceApp?: string; receivedAtUtcMs?: number; skipSave?: boolean },
+      meta?: { sourceApp?: string; receivedAtUtcMs?: number; skipSave?: boolean; savedRouteId?: string },
     ) => {
       const parsed = parseGpxXml(text, fallbackName, {
         maxBacktrackCleanupMeters: isPro ? (settings.gpxBacktrackCleanupMeters ?? 0) : 0,
@@ -131,10 +135,13 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           sourceUrl: parsed.sourceUrl ?? undefined,
           nightProfile: parsed.nightProfile ?? null,
         });
+        setActiveSavedGpxId(stored?.id ?? null);
         if (stored) {
           setGpxSavedToast(true);
           setTimeout(() => setGpxSavedToast(false), 2400);
         }
+      } else {
+        setActiveSavedGpxId(meta?.savedRouteId ?? null);
       }
 
       const nearbySaved = savedLocations.find(
@@ -388,6 +395,11 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
             ✓ {gpxLib.savedToast}
           </div>
         )}
+        {gpxEditedToast && !gpxError && (
+          <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', textAlign: 'center', fontWeight: 600 }}>
+            ✓ {np.editGpxSavedOk}
+          </div>
+        )}
 
         {/* Resumen + confirmación de duración estimada (solo cuando hay ruta seleccionada) */}
         {importedGpx && (
@@ -493,6 +505,8 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                 onClick={() => {
                   setImportedGpx(null);
                   setActiveGpxXml(null);
+                  setActiveSavedGpxId(null);
+                  setEditGpxOpen(false);
                   setDurationPromptPending(null);
                 }}
                 aria-label="Cerrar resumen GPX"
@@ -604,8 +618,33 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
+                  gap: '8px',
+                  flexWrap: 'wrap',
                 }}
               >
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerSubtleHaptic();
+                    setEditGpxOpen(true);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'var(--mw-surface)',
+                    color: 'var(--mw-text-primary)',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Pencil size={12} color="var(--mw-gold)" />
+                  <span>{np.editGpxBtn}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -641,78 +680,66 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
 
         {/* Análisis de bosque / cubierta arbórea + pendientes (solo cuando hay ruta cargada · gratis por seguridad) */}
         {importedGpx && linkedRoute && (
-          true ? (
-            linkedRoute.terrainAnalysis ? (
-              (() => {
-                const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
-                if (!tn.headline && tn.details.length === 0) return null;
-                return (
-                  <GlassCard padding="md">
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        marginBottom: '6px',
-                      }}
+          linkedRoute.terrainAnalysis ? (
+            (() => {
+              const tn = buildRouteTerrainNarrative(linkedRoute.terrainAnalysis, lang);
+              if (!tn.headline && tn.details.length === 0) return null;
+              return (
+                <GlassCard padding="md">
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span
+                      className="mw-display"
+                      style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--mw-gold)' }}
                     >
+                      🌲 {v20.terrainCardTitle}
+                    </span>
+                    {linkedRoute.terrainAnalysis.overallCanopyPercent !== null && (
                       <span
-                        className="mw-display"
-                        style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--mw-gold)' }}
+                        className="mw-tabular"
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border)',
+                          background: 'var(--mw-surface-subtle)',
+                          color: 'var(--mw-text-secondary)',
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                        }}
                       >
-                        🌲 {v20.terrainCardTitle}
+                        ~{linkedRoute.terrainAnalysis.overallCanopyPercent}% 🌲
                       </span>
-                      {linkedRoute.terrainAnalysis.overallCanopyPercent !== null && (
-                        <span
-                          className="mw-tabular"
-                          style={{
-                            padding: '2px 8px',
-                            borderRadius: '9999px',
-                            border: '1px solid var(--mw-border)',
-                            background: 'var(--mw-surface-subtle)',
-                            color: 'var(--mw-text-secondary)',
-                            fontSize: '10.5px',
-                            fontWeight: 700,
-                          }}
-                        >
-                          ~{linkedRoute.terrainAnalysis.overallCanopyPercent}% 🌲
-                        </span>
-                      )}
+                    )}
+                  </div>
+                  {tn.headline && (
+                    <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.44, color: 'var(--mw-text-primary)', fontWeight: 600 }}>
+                      {tn.headline}
+                    </p>
+                  )}
+                  {tn.details.map((line) => (
+                    <p key={line} style={{ margin: '5px 0 0', fontSize: '12px', lineHeight: 1.4, color: 'var(--mw-text-secondary)' }}>
+                      • {line}
+                    </p>
+                  ))}
+                  {tn.hasCanopyData && (
+                    <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
+                      {v20.terrainCanopyNote}
                     </div>
-                    {tn.headline && (
-                      <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.44, color: 'var(--mw-text-primary)', fontWeight: 600 }}>
-                        {tn.headline}
-                      </p>
-                    )}
-                    {tn.details.map((line) => (
-                      <p key={line} style={{ margin: '5px 0 0', fontSize: '12px', lineHeight: 1.4, color: 'var(--mw-text-secondary)' }}>
-                        • {line}
-                      </p>
-                    ))}
-                    {tn.hasCanopyData && (
-                      <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
-                        {v20.terrainCanopyNote}
-                      </div>
-                    )}
-                  </GlassCard>
-                );
-              })()
-            ) : (
-              <GlassCard padding="sm">
-                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
-                  🌲 {v20.terrainLoading}
-                </div>
-              </GlassCard>
-            )
+                  )}
+                </GlassCard>
+              );
+            })()
           ) : (
-            <GlassCard padding="sm" onClick={() => openPaywall('planner')}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--mw-text-secondary)', lineHeight: 1.35 }}>
-                  <Lock size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-                  <span>{v20.plannerTerrainProLock}</span>
-                </div>
-                <ProBadge />
+            <GlassCard padding="sm">
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
+                🌲 {v20.terrainLoading}
               </div>
             </GlassCard>
           )
@@ -768,6 +795,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                 onClick={() => {
                   triggerSubtleHaptic();
                   clearAllGpxRoutes();
+                  setActiveSavedGpxId(null);
                 }}
                 style={{
                   border: 'none',
@@ -801,8 +829,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
             >
               {savedGpxRoutes.map((route) => {
                 const isActive =
-                  importedGpx?.name === route.name &&
-                  Math.abs((importedGpx?.distanceKm ?? -1) - route.distanceKm) <= 0.05;
+                  (activeSavedGpxId !== null && route.id === activeSavedGpxId) ||
+                  (importedGpx?.name === route.name &&
+                    Math.abs((importedGpx?.distanceKm ?? -1) - route.distanceKm) <= 0.05);
                 const dateLabel = gpxLib.savedAtLabel(
                   formatLocalShortDate(route.receivedAtUtcMs, lang),
                   formatLocalTime(route.receivedAtUtcMs, lang),
@@ -829,6 +858,7 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                           sourceApp: route.sourceApp,
                           receivedAtUtcMs: route.receivedAtUtcMs,
                           skipSave: true,
+                          savedRouteId: route.id,
                         })
                       }
                       style={{
@@ -903,6 +933,9 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
                       onClick={() => {
                         triggerSubtleHaptic();
                         removeGpxRoute(route.id);
+                        if (activeSavedGpxId === route.id) {
+                          setActiveSavedGpxId(null);
+                        }
                       }}
                       style={{
                         width: 28,
@@ -982,6 +1015,73 @@ export const PlannerScreen: React.FC<PlannerScreenProps> = ({
           {v18.reportMicroFooter}
         </div>
       </div>
+
+      {importedGpx && activeGpxXml && (
+        <EditGpxMetadataModal
+          open={editGpxOpen}
+          routeName={importedGpx.name}
+          distanceKm={importedGpx.distanceKm}
+          elevationGainM={importedGpx.elevationGainM}
+          durationMinutes={importedGpx.estimatedDurationMinutes}
+          latitude={importedGpx.centerLat}
+          initialProfile={importedGpx.nightProfile}
+          onClose={() => setEditGpxOpen(false)}
+          onSave={({ name, profile }) => {
+            const nextXml = upsertNightProfileInGpxXml(activeGpxXml.xml, {
+              name,
+              profile,
+              distanceKm: importedGpx.distanceKm,
+              elevationGainM: importedGpx.elevationGainM,
+              durationMinutes: importedGpx.estimatedDurationMinutes,
+            });
+            setActiveGpxXml({ ...activeGpxXml, xml: nextXml });
+            setImportedGpx({ ...importedGpx, name, nightProfile: profile });
+
+            const updated = updateGpxRouteMetadata({
+              id: activeSavedGpxId ?? undefined,
+              matchName: importedGpx.name,
+              matchDistanceKm: importedGpx.distanceKm,
+              name,
+              xml: nextXml,
+              nightProfile: profile,
+            });
+            if (updated) {
+              setActiveSavedGpxId(updated.id);
+            } else {
+              const saved = saveGpxRoute({
+                name,
+                fileName: activeGpxXml.fileName,
+                distanceKm: importedGpx.distanceKm,
+                elevationGainM: importedGpx.elevationGainM,
+                estimatedDurationMinutes: importedGpx.estimatedDurationMinutes,
+                startLat: importedGpx.startLat,
+                startLon: importedGpx.startLon,
+                centerLat: importedGpx.centerLat,
+                centerLon: importedGpx.centerLon,
+                xml: nextXml,
+                detectedSpurCount: importedGpx.backtrackInfo?.detectedSpurCount,
+                detectedSpurMeters: importedGpx.backtrackInfo?.detectedSpurMeters,
+                sourceUrl: importedGpx.sourceUrl ?? undefined,
+                nightProfile: profile,
+              });
+              if (saved) setActiveSavedGpxId(saved.id);
+            }
+
+            if (linkedRoute) {
+              setLinkedRoute({
+                ...linkedRoute,
+                name,
+                nightProfile: profile,
+              });
+            }
+
+            triggerSubtleHaptic();
+            setEditGpxOpen(false);
+            setGpxEditedToast(true);
+            setTimeout(() => setGpxEditedToast(false), 2600);
+          }}
+        />
+      )}
     </div>
   );
 };

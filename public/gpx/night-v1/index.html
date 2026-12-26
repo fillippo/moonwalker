@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#081229" />
     <meta
       name="description"
-      content="Especificación abierta MoonWalker Night Trail Profile (mw:night-v1): extensión estándar GPX 1.1 para rutas nocturnas, condiciones reales observadas y avisos preventivos."
+      content="Especificación abierta MoonWalker Night Trail Profile (mw:night-v1): estándar GPX 1.1 que distingue ruta real realizada, reconocimiento diurno/preparatorio y sensaciones proyectadas para la noche u otras circunstancias."
     />
     <title>MoonWalker Night Trail Profile (mw:night-v1) — Estándar GPX 1.1</title>
     <style>
@@ -55,7 +55,7 @@
         color: var(--gold);
       }
       h3 {
-        margin: 14px 0 8px;
+        margin: 16px 0 8px;
         font-size: 0.98rem;
         color: #dde5f2;
       }
@@ -86,6 +86,28 @@
         font-size: 0.88rem;
         color: #cbd5e1;
         margin-top: 10px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .layer-card {
+        background: var(--card-soft);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .layer-card h4 {
+        margin: 0 0 4px;
+        font-size: 0.9rem;
+        color: var(--gold);
+      }
+      .layer-card p {
+        margin: 0;
+        font-size: 0.84rem;
+        color: #cbd5e1;
       }
       .table-wrap { overflow-x: auto; margin-top: 8px; }
       table {
@@ -136,8 +158,9 @@
       <header>
         <h1>MoonWalker Night Trail Profile (<code>mw:night-v1</code>)</h1>
         <p style="margin: 0; color: #a4b0c0;">
-          Estándar abierto sobre GPX 1.1 para documentar rutas nocturnas separando las
-          <strong>condiciones reales observadas</strong> de los <strong>avisos preventivos para otros escenarios</strong>.
+          Estándar abierto sobre GPX 1.1 que diferencia claramente el
+          <strong>contexto solar real (noche / crepúsculo / reconocimiento diurno)</strong>, la
+          <strong>ruta real realizada</strong> y las <strong>sensaciones proyectadas para la noche y otras circunstancias</strong>.
         </p>
         <div class="meta-bar">
           <span class="pill">Versión 1.1 (retrocompatible 1.0)</span>
@@ -176,23 +199,45 @@ All rights reserved.</pre>
       </section>
 
       <section>
-        <h2>2. Arquitectura de 2 capas + contexto</h2>
-        <ul>
-          <li><strong><code>&lt;mw:meta&gt;</code>:</strong> forma del recorrido (<code>circular</code>, <code>linear</code>, <code>out_and_back</code>), fuente climática (<code>live</code>, <code>cached</code>, <code>offline</code>), resolución del nombre y marcas UTC.</li>
-          <li><strong><code>&lt;mw:observed&gt;</code> (Capa 1 · Real):</strong> cómo estaba la luna, el clima y el sendero durante la salida real (incluye uso real de frontal, suelo y valoración 1–5).</li>
-          <li><strong><code>&lt;mw:advisory&gt;</code> (Capa 2 · Otras condiciones):</strong> riesgos si empeoran humedad/lluvia, niebla o viento, dependencia de luz lunar y <em>potencial óptimo</em> si se grabó en una mala noche.</li>
-        </ul>
+        <h2>2. Arquitectura: 3 bloques claramente separados</h2>
+        <div class="grid-3">
+          <div class="layer-card">
+            <h4>0. <code>&lt;mw:meta&gt;</code> · Contexto</h4>
+            <p>
+              Responde a <em>¿cuándo y cómo se grabó?</em> Incluye forma (<code>circular</code>, <code>linear</code>, <code>out_and_back</code>),
+              actividad, estación (<code>season</code>) y si fue <strong>noche</strong>, <strong>crepúsculo</strong> o
+              <strong>día / preparatoria</strong> (<code>mw:daylightContext</code>).
+            </p>
+          </div>
+          <div class="layer-card">
+            <h4>1. <code>&lt;mw:observed&gt;</code> · Ruta real</h4>
+            <p>
+              Responde a <em>¿qué viví realmente ese día/noche?</em> Datos astronómicos, clima real, suelo real,
+              nota real, valoración 1–5 y uso real de frontal (solo si fue de noche/crepúsculo).
+            </p>
+          </div>
+          <div class="layer-card">
+            <h4>2. <code>&lt;mw:advisory&gt;</code> · Proyección</h4>
+            <p>
+              Responde a <em>¿cómo sería de noche o en otras condiciones?</em> Riesgo proyectado con lluvia/rocío,
+              niebla/orientación, viento, dependencia de frontal de noche y potencial con luna llena.
+            </p>
+          </div>
+        </div>
         <p class="note">
-          Cualquier app GPX 1.1 que no reconozca <code>mw:</code> ignora <code>&lt;extensions&gt;</code>
-          sin errores y sigue mostrando el resumen humano en <code>&lt;metadata&gt;&lt;desc&gt;</code> y las
-          etiquetas en <code>&lt;metadata&gt;&lt;keywords&gt;</code>.
+          <strong>Si la salida fue de día / preparatoria (<code>mw:daylightContext="day"</code>):</strong>
+          <code>&lt;mw:observed&gt;</code> refleja únicamente el reconocimiento diurno (y <code>mw:headlampUsage</code> se omite);
+          <code>&lt;mw:advisory&gt;</code> recoge lo proyectado para hacerla después <strong>de noche</strong> o con peor tiempo.<br />
+          Cualquier app GPX 1.1 que no reconozca <code>mw:</code> ignora <code>&lt;extensions&gt;</code> y sigue mostrando
+          <code>&lt;metadata&gt;&lt;desc&gt;</code> (<code>[REAL]</code> / <code>[AVISOS]</code>) y <code>&lt;keywords&gt;</code>.
         </p>
       </section>
 
       <section>
-        <h2>3. Ejemplo GPX 1.1 válido</h2>
+        <h2>3. Ejemplos GPX 1.1 válidos</h2>
+        <h3>3.1 Salida nocturna real (<code>daylightContext="night"</code>)</h3>
         <pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
-&lt;gpx version="1.1" creator="MoonWalker 1.2.7"
+&lt;gpx version="1.1" creator="MoonWalker 1.2.10"
   xmlns="http://www.topografix.com/GPX/1/1"
   xmlns:mw="https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1"&gt;
   &lt;metadata&gt;
@@ -204,13 +249,16 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
     &lt;keywords&gt;nocturna, circular, moonwalker, wet-slip-high&lt;/keywords&gt;
     &lt;time&gt;2026-12-22T20:15:00.000Z&lt;/time&gt;
     &lt;extensions&gt;
-      &lt;mw:nightProfile version="1.0"&gt;
+      &lt;mw:nightProfile version="1.1"&gt;
         &lt;mw:meta&gt;
           &lt;mw:routeShape&gt;circular&lt;/mw:routeShape&gt;
           &lt;mw:weatherSource&gt;live&lt;/mw:weatherSource&gt;
           &lt;mw:nameResolution&gt;online_geocoded&lt;/mw:nameResolution&gt;
           &lt;mw:recordedStartUtc&gt;2026-12-22T20:15:00.000Z&lt;/mw:recordedStartUtc&gt;
           &lt;mw:recordedEndUtc&gt;2026-12-22T21:57:00.000Z&lt;/mw:recordedEndUtc&gt;
+          &lt;mw:activity&gt;hiking&lt;/mw:activity&gt;
+          &lt;mw:daylightContext&gt;night&lt;/mw:daylightContext&gt;
+          &lt;mw:season&gt;winter&lt;/mw:season&gt;
         &lt;/mw:meta&gt;
         &lt;mw:observed&gt;
           &lt;mw:moonPhase&gt;waxing_gibbous&lt;/mw:moonPhase&gt;
@@ -220,6 +268,7 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
           &lt;mw:headlampUsage&gt;minimal&lt;/mw:headlampUsage&gt;
           &lt;mw:surface&gt;dry&lt;/mw:surface&gt;
           &lt;mw:rating&gt;5&lt;/mw:rating&gt;
+          &lt;mw:note&gt;Buena visibilidad fuera del pino denso.&lt;/mw:note&gt;
         &lt;/mw:observed&gt;
         &lt;mw:advisory&gt;
           &lt;mw:wetSlipRisk&gt;high&lt;/mw:wetSlipRisk&gt;
@@ -235,11 +284,58 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
   &lt;/metadata&gt;
   &lt;trk&gt;&lt;name&gt;Nocturna circular · Taradell&lt;/name&gt;&lt;trkseg&gt;...&lt;/trkseg&gt;&lt;/trk&gt;
 &lt;/gpx&gt;</pre>
+
+        <h3>3.2 Salida diurna / preparatoria (<code>daylightContext="day"</code>)</h3>
+        <pre>&lt;mw:nightProfile version="1.1"&gt;
+  &lt;mw:meta&gt;
+    &lt;mw:routeShape&gt;out_and_back&lt;/mw:routeShape&gt;
+    &lt;mw:weatherSource&gt;live&lt;/mw:weatherSource&gt;
+    &lt;mw:recordedStartUtc&gt;2026-12-25T10:20:00.000Z&lt;/mw:recordedStartUtc&gt;
+    &lt;mw:recordedEndUtc&gt;2026-12-25T11:46:00.000Z&lt;/mw:recordedEndUtc&gt;
+    &lt;mw:activity&gt;hiking&lt;/mw:activity&gt;
+    &lt;mw:daylightContext&gt;day&lt;/mw:daylightContext&gt;
+    &lt;mw:season&gt;winter&lt;/mw:season&gt;
+  &lt;/mw:meta&gt;
+  &lt;mw:observed&gt;
+    &lt;!-- Ruta real de día: omitir mw:headlampUsage --&gt;
+    &lt;mw:tempC&gt;11.5&lt;/mw:tempC&gt;
+    &lt;mw:humidityPct&gt;68&lt;/mw:humidityPct&gt;
+    &lt;mw:surface&gt;damp&lt;/mw:surface&gt;
+    &lt;mw:rating&gt;4&lt;/mw:rating&gt;
+    &lt;mw:note&gt;Reconocimiento con sol. Puente sobre arroyo en buen estado.&lt;/mw:note&gt;
+  &lt;/mw:observed&gt;
+  &lt;mw:advisory&gt;
+    &lt;!-- Proyección para hacerla DE NOCHE o con peor tiempo --&gt;
+    &lt;mw:wetSlipRisk&gt;high&lt;/mw:wetSlipRisk&gt;
+    &lt;mw:lowVisRisk&gt;moderate&lt;/mw:lowVisRisk&gt;
+    &lt;mw:darknessSensitivity&gt;mixed&lt;/mw:darknessSensitivity&gt;
+    &lt;mw:optimalPotential&gt;great&lt;/mw:optimalPotential&gt;
+    &lt;mw:note&gt;De noche el puente no tiene barandilla; vigilar hielo/rocío y llevar frontal.&lt;/mw:note&gt;
+  &lt;/mw:advisory&gt;
+&lt;/mw:nightProfile&gt;</pre>
       </section>
 
       <section>
         <h2>4. Diccionario de campos</h2>
-        <h3>4.1 <code>&lt;mw:observed&gt;</code> — Condiciones reales</h3>
+        <h3>4.1 <code>&lt;mw:meta&gt;</code> — Contexto de grabación</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Etiqueta</th><th>Tipo / Valores</th><th>Cómo rellenar / interpretar</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>mw:routeShape</code></td><td><code>circular | linear | out_and_back</code></td><td>Forma del recorrido (circular, lineal o ida y vuelta).</td></tr>
+              <tr><td><code>mw:weatherSource</code></td><td><code>live | cached | offline</code></td><td>Si es <code>offline</code>, no asumir datos climáticos ausentes.</td></tr>
+              <tr><td><code>mw:nameResolution</code></td><td><code>tracked_route | online_geocoded | active_location | custom_user | fallback_date</code></td><td>Cómo se generó el nombre (<code>custom_user</code> si el usuario lo editó).</td></tr>
+              <tr><td><code>mw:recordedStartUtc / EndUtc</code></td><td>ISO-8601 UTC</td><td>Inicio y fin reales del primer/último <code>&lt;trkpt&gt;</code>.</td></tr>
+              <tr><td><code>mw:activity</code> <em>(v1.1)</em></td><td><code>hiking | mushing_snow | stars_aurora</code></td><td>Perfil funcional activo durante la grabación.</td></tr>
+              <tr><td><code>mw:daylightContext</code> <em>(v1.1)</em></td><td><code>day | twilight | night</code></td><td>Distingue salida <strong>diurna/preparatoria</strong> (<code>day</code>), crepúsculo (<code>twilight</code>) o <strong>nocturna real</strong> (<code>night</code>).</td></tr>
+              <tr><td><code>mw:season</code> <em>(v1.1)</em></td><td><code>winter | spring | summer | autumn</code></td><td>Estación meteorológica del hemisferio en la fecha de grabación.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>4.2 <code>&lt;mw:observed&gt;</code> — Ruta real realizada</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -254,48 +350,49 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
               <tr><td><code>mw:moonScore</code></td><td><code>0..100</code></td><td>Puntuación media MoonWalker durante la salida.</td></tr>
               <tr><td><code>mw:cloudsPct / humidityPct</code></td><td><code>0..100</code></td><td>Porcentaje medio (omitir si <code>weatherSource="offline"</code>).</td></tr>
               <tr><td><code>mw:tempC / feelsLikeC</code></td><td>decimal</td><td>Siempre en <strong>°C</strong> dentro del XML.</td></tr>
+              <tr><td><code>mw:apparentWindChillC</code> <em>(v1.1)</em></td><td>decimal</td><td>Sensación térmica con viento aparente (°C, ej. nieve/trineos).</td></tr>
               <tr><td><code>mw:windKmh</code></td><td>decimal</td><td>Siempre en <strong>km/h</strong> dentro del XML.</td></tr>
               <tr><td><code>mw:visibilityM</code></td><td>entero</td><td>Visibilidad estimada en metros.</td></tr>
               <tr><td><code>mw:precipMm24h</code></td><td>decimal</td><td>Precipitación acumulada en las 24 h previas (mm).</td></tr>
               <tr><td><code>mw:fogLevel</code></td><td><code>none | light | dense</code></td><td>Nivel de niebla observado o estimado.</td></tr>
-              <tr><td><code>mw:headlampUsage</code></td><td><code>none | minimal | partial | full</code></td><td><code>none</code>: 0 % · <code>minimal</code>: &lt;15 % · <code>partial</code>: 15–65 % · <code>full</code>: &gt;65 %.</td></tr>
+              <tr><td><code>mw:snowCover</code> <em>(v1.1)</em></td><td><code>true</code></td><td>Terreno nevado confirmado manualmente.</td></tr>
+              <tr><td><code>mw:kpIndex</code> <em>(v1.1)</em></td><td><code>0.0..9.0</code></td><td>Índice geomagnético Kp (NOAA SWPC) registrado.</td></tr>
+              <tr><td><code>mw:headlampUsage</code></td><td><code>none | minimal | partial | full</code></td><td><code>none</code>: 0 % · <code>minimal</code>: &lt;15 % · <code>partial</code>: 15–65 % · <code>full</code>: &gt;65 %. <strong>Omitir si <code>daylightContext="day"</code>.</strong></td></tr>
               <tr><td><code>mw:surface</code></td><td>CSV</td><td><code>dry, damp, slippery, mud, ice_snow, loose_rock</code></td></tr>
-              <tr><td><code>mw:rating</code></td><td><code>1..5</code></td><td>Satisfacción global con la experiencia real esa noche.</td></tr>
-              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Observación breve escapada en XML.</td></tr>
+              <tr><td><code>mw:rating</code></td><td><code>1..5</code></td><td>Satisfacción global con la <strong>ruta real realizada</strong> ese día/noche.</td></tr>
+              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Observación breve de lo ocurrido realmente (escapada en XML).</td></tr>
             </tbody>
           </table>
         </div>
 
-        <h3>4.2 <code>&lt;mw:advisory&gt;</code> — Avisos para otras condiciones</h3>
+        <h3>4.3 <code>&lt;mw:advisory&gt;</code> — Sensaciones proyectadas (noche y otras circunstancias)</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th>Etiqueta</th><th>Valores</th><th>Cómo interpretar</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>mw:wetSlipRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Riesgo de resbalar si llueve, hay rocío o humedad alta (≥ 85 %).</td></tr>
-              <tr><td><code>mw:lowVisRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Facilidad para perder el trazo con niebla o baja visibilidad.</td></tr>
-              <tr><td><code>mw:darknessSensitivity</code></td><td><code>open_friendly | mixed | headlamp_required</code></td><td><code>headlamp_required</code>: llevar frontal incluso en luna llena.</td></tr>
-              <tr><td><code>mw:windExposureRisk</code></td><td><code>low | moderate | high</code></td><td>Exposición a rachas fuertes y desplome térmico en crestas/pasos.</td></tr>
-              <tr><td><code>mw:optimalPotential</code></td><td><code>poor | decent | great | exceptional</code></td><td>Cuánto mejoraría la ruta en una noche despejada con luna llena.</td></tr>
-              <tr><td><code>mw:recommendedMinGroundLightPct</code></td><td><code>0..100</code></td><td>Luz lunar en suelo mínima sugerida para disfrutarla con comodidad.</td></tr>
-              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Consejo práctico para futuros caminantes.</td></tr>
-              <tr><td><code>mw:activity</code> *(v1.1)*</td><td><code>hiking | mushing_snow | stars_aurora</code></td><td>En <code>&lt;mw:meta&gt;</code>: perfil funcional activo durante la salida.</td></tr>
-              <tr><td><code>mw:snowCover</code> *(v1.1)*</td><td><code>true</code></td><td>En <code>&lt;mw:observed&gt;</code>: indica terreno nevado confirmado manualmente.</td></tr>
-              <tr><td><code>mw:apparentWindChillC</code> *(v1.1)*</td><td>decimal (°C)</td><td>En <code>&lt;mw:observed&gt;</code>: sensación térmica con viento aparente por velocidad.</td></tr>
-              <tr><td><code>mw:kpIndex</code> *(v1.1)*</td><td><code>0.0..9.0</code></td><td>En <code>&lt;mw:observed&gt;</code>: índice geomagnético Kp (NOAA SWPC) registrado.</td></tr>
+              <tr><td><code>mw:wetSlipRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Riesgo proyectado de resbalar si llueve, hay rocío o humedad alta (≥ 85 %).</td></tr>
+              <tr><td><code>mw:lowVisRisk</code></td><td><code>low | moderate | high | critical</code></td><td>Dificultad proyectada para seguir el trazo con niebla o baja visibilidad.</td></tr>
+              <tr><td><code>mw:darknessSensitivity</code></td><td><code>open_friendly | mixed | headlamp_required</code></td><td>Dependencia proyectada de luz de noche (<code>headlamp_required</code>: frontal incluso en luna llena).</td></tr>
+              <tr><td><code>mw:windExposureRisk</code></td><td><code>low | moderate | high</code></td><td>Exposición proyectada a rachas fuertes y desplome térmico en crestas/pasos.</td></tr>
+              <tr><td><code>mw:optimalPotential</code></td><td><code>poor | decent | great | exceptional</code></td><td>Cómo sería la ruta en una noche despejada con luna llena (clave en salidas de día o malas noches).</td></tr>
+              <tr><td><code>mw:recommendedMinGroundLightPct</code></td><td><code>0..100</code></td><td>Luz lunar en suelo mínima sugerida para disfrutarla con comodidad de noche.</td></tr>
+              <tr><td><code>mw:note</code></td><td>texto (≤ 280)</td><td>Consejo proyectado para futuros caminantes nocturnos o en peor tiempo.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <section>
-        <h2>5. Reglas de interpretación y seguridad</h2>
+        <h2>5. Reglas de interpretación, edición y seguridad</h2>
         <ul>
+          <li><strong>Reconocimiento diurno:</strong> si <code>daylightContext="day"</code>, mostrar que fue una salida <em>diurna / preparatoria</em>, no valorar ausencia de frontal como nocturna y priorizar <code>&lt;mw:advisory&gt;</code> al planificar la futura nocturna.</li>
           <li><strong>Cruce con pronóstico futuro:</strong> si <code>wetSlipRisk</code> es <code>high/critical</code> y la previsión supera 1 mm de lluvia previa, 85 % de humedad o ≤ 1 °C, mostrar aviso preventivo. Igual para <code>lowVisRisk</code> con niebla/visibilidad &lt; 4 km y <code>windExposureRisk</code> con viento ≥ 30 km/h.</li>
+          <li><strong>Edición posterior sin pérdida:</strong> al completar metadatos más tarde (<em>Editar .gpx</em>), actualizar <code>&lt;metadata&gt;</code> y <code>&lt;trk&gt;&lt;name&gt;</code> manteniendo intactos todos los <code>&lt;trkpt&gt;</code>.</li>
           <li><strong>Ausencia de datos ≠ seguridad:</strong> un campo omitido significa <em>desconocido</em>, nunca <code>low</code>.</li>
           <li><strong>Advertencia de montaña:</strong> todos los metadatos son orientativos y no sustituyen la cartografía, la experiencia propia ni el frontal de respaldo.</li>
-          <li><strong>Versionado:</strong> cambios aditivos mantienen <code>mw:night-v1</code> (<code>version="1.x"</code>); cambios incompatibles usarán un namespace <code>night-v2</code>.</li>
+          <li><strong>Versionado:</strong> cambios aditivos mantienen <code>mw:night-v1</code> (<code>version="1.x"</code>); cambios incompatibles usarán <code>night-v2</code>.</li>
         </ul>
       </section>
 

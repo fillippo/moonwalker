@@ -1,10 +1,10 @@
 # MoonWalker Night Trail Profile — Estándar GPX (`mw:night-v1`)
 
-**Versión de especificación:** `1.0`  
+**Versión de especificación:** `1.1` *(retrocompatible con `1.0`)*  
 **Identificador / Namespace XML:** `https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1`  
 **Prefijo recomendado:** `mw`  
 **Contenedor compatible:** GPX 1.1 (`http://www.topografix.com/GPX/1/1`)  
-**Estado:** Especificación oficial v1.0 (borrador operativo para implementación en MoonWalker y adopción externa)
+**Estado:** Especificación oficial v1.1 (operativa en MoonWalker y abierta a adopción externa)
 
 ---
 
@@ -24,29 +24,37 @@ All rights reserved.
 
 ---
 
-## 2. Principio de diseño: 2 capas independientes
+## 2. Principio de diseño: 3 bloques claramente separados
 
-Ningún estándar GPX previo diferencia entre **qué ocurrió realmente** la noche en que se grabó el track y **cómo se comportaría la misma ruta en condiciones distintas**.
+Ningún estándar GPX previo diferencia entre **si la ruta se grabó de noche o de día como reconocimiento**, **qué ocurrió realmente** durante la salida y **qué sensaciones o riesgos se proyectan para cuando se haga de noche o en otras circunstancias**.
 
-`mw:night-v1` separa explícitamente ambos conceptos dentro de `<metadata><extensions>`:
+`mw:night-v1` separa explícitamente estos tres conceptos dentro de `<metadata><extensions><mw:nightProfile>`:
 
-1. **Capa 0 — Contexto base (`<mw:meta>`):** origen del archivo, forma del recorrido, precisión de los datos meteorológicos y cómo se resolvió el nombre.
-2. **Capa 1 — Condiciones reales observadas (`<mw:observed>`):** *«Así estaba la montaña y el cielo cuando hice esta ruta»*. Incluye datos astronómicos (100 % offline), meteorológicos (online o caché) y valoración real de quien caminó.
-3. **Capa 2 — Sensibilidad y consejo para otras condiciones (`<mw:advisory>`):** *«Qué debes tener en cuenta si vienes otro día con peor o mejor tiempo/luna»*. Permite:
-   - Advertir peligros futuros aunque la ruta se grabara en una noche perfecta (ej. roca resbaladiza con rocío).
-   - Destacar potencial escondido aunque se grabara en una mala noche (ej. niebla espesa hoy, pero espectacular con luna llena despejada).
+| Bloque XML | Pregunta que responde | Naturaleza de los datos | Qué incluye |
+|---|---|---|---|
+| **0. `<mw:meta>`**<br>*Contexto de la grabación* | *¿Cuándo, cómo y en qué franja solar se grabó este archivo?* | Objetivo / automático | Forma (`circular`, `linear`, `out_and_back`), actividad, **contexto solar real (`day` / `twilight` / `night`)**, estación (`season`), origen meteo (`live` / `cached` / `offline`), fechas UTC y origen del nombre. |
+| **1. `<mw:observed>`**<br>*Ruta real realizada* | *¿Qué condiciones reales había cuando hice esta salida?* | Hechos reales vividos (astronómicos, meteo y valoración real) | Fase/luz lunar, nubes, temp., viento, humedad, visibilidad, nieve, Kp, **estado real del suelo**, **uso real de frontal** *(solo si fue de noche/crepúsculo)*, **valoración 1–5** y **nota de la salida real**. |
+| **2. `<mw:advisory>`**<br>*Sensaciones proyectadas (noche y otras circunstancias)* | *¿Qué debe saber quien haga esta ruta de noche o con peor/mejor tiempo?* | Proyección / consejo preventivo del autor | Riesgo proyectado con **lluvia/rocío** (`wetSlipRisk`), **niebla/orientación** (`lowVisRisk`), **viento** (`windExposureRisk`), **dependencia de luz/frontal de noche** (`darknessSensitivity`), **potencial en luna llena despejada** (`optimalPotential`), luz mínima recomendada y consejo práctico. |
+
+### Distinción clave: ruta nocturna vs. salida diurna / preparatoria
+
+Una ruta **preparatoria o de reconocimiento diurno** (`<mw:daylightContext>day</mw:daylightContext>`) es muy habitual antes de hacer una salida nocturna por seguridad. En ese caso:
+- **`<mw:observed>`** describe exclusivamente el **reconocimiento real de día** (estado del suelo ese día, temperatura/viento/humedad de ese día, nota de lo visto y valoración de la ruta realizada). El campo `mw:headlampUsage` **no aplica de día** y debe omitirse (salvo si el autor lo rellenó manualmente porque hizo un tramo oscuro como cueva/túnel o lo editó después).
+- **`<mw:advisory>`** recoge las **sensaciones proyectadas para cuando se haga de noche** y bajo distintas circunstancias (ej.: *«De día era fácil, pero de noche con niebla hay varios cruces confusos»* o *«Con rocío la losa del km 3 patinará»*).
 
 **Compatibilidad universal:** cualquier lector GPX 1.1 que no conozca `mw:` ignora silenciosamente `<metadata><extensions>` y sigue mostrando el track, la elevación, `<name>`, `<desc>` y `<keywords>` con total normalidad.
 
 ---
 
-## 3. Estructura XML de ejemplo (GPX 1.1 válido)
+## 3. Ejemplos XML válidos (GPX 1.1)
+
+### 3.1 Ejemplo A — Salida nocturna real (`daylightContext="night"`)
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx
   version="1.1"
-  creator="MoonWalker 1.2.7"
+  creator="MoonWalker 1.2.10"
   xmlns="http://www.topografix.com/GPX/1/1"
   xmlns:mw="https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -61,13 +69,16 @@ Consejo: En el km 3 hay un tramo de losa lisa que con rocío o lluvia patina bas
     <keywords>nocturna, circular, moonwalker, superluna, losa-resbaladiza</keywords>
     <time>2026-12-22T20:15:00Z</time>
     <extensions>
-      <mw:nightProfile version="1.0">
+      <mw:nightProfile version="1.1">
         <mw:meta>
           <mw:routeShape>circular</mw:routeShape>
           <mw:weatherSource>live</mw:weatherSource>
           <mw:nameResolution>online_geocoded</mw:nameResolution>
           <mw:recordedStartUtc>2026-12-22T20:15:00Z</mw:recordedStartUtc>
           <mw:recordedEndUtc>2026-12-22T21:57:00Z</mw:recordedEndUtc>
+          <mw:activity>hiking</mw:activity>
+          <mw:daylightContext>night</mw:daylightContext>
+          <mw:season>winter</mw:season>
         </mw:meta>
 
         <mw:observed>
@@ -112,66 +123,111 @@ Consejo: En el km 3 hay un tramo de losa lisa que con rocío o lluvia patina bas
 </gpx>
 ```
 
+### 3.2 Ejemplo B — Salida diurna / preparatoria (`daylightContext="day"`)
+
+```xml
+<mw:nightProfile version="1.1">
+  <mw:meta>
+    <mw:routeShape>out_and_back</mw:routeShape>
+    <mw:weatherSource>live</mw:weatherSource>
+    <mw:nameResolution>online_geocoded</mw:nameResolution>
+    <mw:recordedStartUtc>2026-12-25T10:20:00Z</mw:recordedStartUtc>
+    <mw:recordedEndUtc>2026-12-25T11:46:00Z</mw:recordedEndUtc>
+    <mw:activity>hiking</mw:activity>
+    <mw:daylightContext>day</mw:daylightContext>
+    <mw:season>winter</mw:season>
+  </mw:meta>
+
+  <!-- Condiciones reales del reconocimiento de día (sin headlampUsage) -->
+  <mw:observed>
+    <mw:cloudsPct>15</mw:cloudsPct>
+    <mw:tempC>11.5</mw:tempC>
+    <mw:windKmh>6.0</mw:windKmh>
+    <mw:humidityPct>68</mw:humidityPct>
+    <mw:surface>damp</mw:surface>
+    <mw:rating>4</mw:rating>
+    <mw:note>Reconocimiento con sol. Pequeño puente sobre arroyo en buen estado.</mw:note>
+  </mw:observed>
+
+  <!-- Sensaciones proyectadas para hacerla DE NOCHE o con peor tiempo -->
+  <mw:advisory>
+    <mw:wetSlipRisk>high</mw:wetSlipRisk>
+    <mw:lowVisRisk>moderate</mw:lowVisRisk>
+    <mw:darknessSensitivity>mixed</mw:darknessSensitivity>
+    <mw:optimalPotential>great</mw:optimalPotential>
+    <mw:note>De noche el puente no tiene barandilla; vigilar hielo o rocío y llevar frontal en el tramo sombrío.</mw:note>
+  </mw:advisory>
+</mw:nightProfile>
+```
+
 ---
 
 ## 4. Diccionario de campos: cómo rellenarlos e interpretarlos
 
-### 4.1 `<mw:meta>` — Contexto del registro
+### 4.1 `<mw:meta>` — Contexto de la grabación (¿cuándo y cómo se grabó?)
 
 | Etiqueta | Tipo / Valores | Unidad | Oblig. | Cómo rellenar | Cómo interpretar |
 |---|---|---|---|---|---|
-| `mw:routeShape` | `circular` \| `linear` \| `out_and_back` | enum | Sí | `circular` si inicio y fin están a `< 300 m`; `linear` si terminan lejos; `out_and_back` si vuelve por el mismo trazo. | Ayuda a planificar logística (transporte de vuelta / aparcamiento). |
+| `mw:routeShape` | `circular` \| `linear` \| `out_and_back` | enum | Sí | `circular` si inicio y fin están a `< 300 m`; `linear` si terminan lejos; `out_and_back` si vuelve por el mismo trazo. | Ayuda a planificar logística (aparcamiento / transporte) y dibujo de retorno. |
 | `mw:weatherSource` | `live` \| `cached` \| `offline` | enum | Sí | `live` si la meteo se consultó durante la salida o al finalizar; `cached` si proviene de caché previa; `offline` si no hubo meteo. | **Regla de confianza:** si es `offline`, ignorar campos meteo ausentes y mostrar aviso *«Datos climáticos no registrados»*. |
 | `mw:nameResolution` | `tracked_route` \| `online_geocoded` \| `active_location` \| `custom_user` \| `fallback_date` | enum | No | Indica si el nombre viene del track seguido, geocodificación online, ubicación activa, edición manual o fecha offline. | Permite ofrecer *«Mejorar nombre»* más tarde si fue `fallback_date`. |
 | `mw:recordedStartUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del primer `<trkpt>`. | Referencia exacta para auditar o recalcular astronomía. |
 | `mw:recordedEndUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del último `<trkpt>`. | Permite comprobar duración total real. |
+| `mw:activity` *(v1.1)* | `hiking` \| `mushing_snow` \| `stars_aurora` | enum | No | Perfil funcional activo en la sesión (senderismo, nieve/trineos o cielo oscuro/aurora). | Adapta la lectura del terreno, alertas de frío/viento o luz lunar deseada. |
+| `mw:daylightContext` *(v1.1)* | `day` \| `twilight` \| `night` | enum | No | Contexto solar real durante el grueso de la grabación (`day` = reconocimiento diurno/preparatorio, `twilight` = crepúsculo, `night` = nocturna). | **Clave de interpretación:** si es `day`, **no** interpretar los datos observados como experiencia nocturna ni exigir `headlampUsage`. |
+| `mw:season` *(v1.1)* | `winter` \| `spring` \| `summer` \| `autumn` | enum | No | Estación meteorológica del hemisferio correspondiente en la fecha de grabación. | Aclara por qué el terreno, horas de luz o vegetación pueden variar en otra época del año. |
 
 ---
 
-### 4.2 `<mw:observed>` — Condiciones reales observadas
+### 4.2 `<mw:observed>` — Condiciones REALES de la ruta realizada
+
+Describe exclusivamente lo que ocurrió en **esa** salida concreta (sea nocturna, crepuscular o un reconocimiento diurno/preparatorio).
 
 | Etiqueta | Tipo / Valores | Unidad / Rango | Origen | Cómo rellenar | Cómo interpretar |
 |---|---|---|---|---|---|
-| `mw:moonPhase` | `new` \| `waxing_crescent` \| `first_quarter` \| `waxing_gibbous` \| `full` \| `waning_gibbous` \| `last_quarter` \| `waning_crescent` | enum | Auto (offline) | Fase dominante en el punto medio temporal de la salida. | Contexto inmediato de la fase lunar vivida. |
+| `mw:moonPhase` | `new` \| `waxing_crescent` \| `first_quarter` \| `waxing_gibbous` \| `full` \| `waning_gibbous` \| `last_quarter` \| `waning_crescent` | enum | Auto (offline) | Fase dominante en el punto medio temporal de la salida. | Contexto inmediato de la fase lunar vivida (en `day` solo informativa). |
 | `mw:moonIlluminationPct` | entero | `0..100` (%) | Auto (offline) | Fracción iluminada del disco lunar (0 = nueva, 100 = llena). | **No confundir** con luz real en el suelo (que depende también de altura, nubes y bosque). |
-| `mw:groundLightPct` | entero | `0..100` (%) | Auto (offline/meteo) | Luz efectiva en suelo respecto a referencia lunar óptima (250 mlx). | Indicador real de si fue posible caminar sin frontal. |
+| `mw:groundLightPct` | entero | `0..100` (%) | Auto (offline/meteo) | Luz efectiva en suelo respecto a referencia lunar óptima (250 mlx). | Indicador real de si fue posible caminar sin frontal en salidas nocturnas. |
 | `mw:avgMoonAltDeg` | decimal (1 dec.) | `-90.0..90.0` (°) | Auto (offline) | Altura media de la Luna sobre el horizonte durante el tramo. | Valores `< 15°` implican sombras largas y menor luz en valles. |
-| `mw:events` | lista separada por comas | `supermoon`, `micromoon`, `lunar_eclipse`, `solar_eclipse`, `meteor_shower`, `solstice`, `equinox` | Auto (offline) | Solo eventos astronómicos activos durante esa noche; omitir si no hay. | Permite destacar rutas hechas en noches singulares. |
+| `mw:events` | lista separada por comas | `supermoon`, `micromoon`, `lunar_eclipse`, `solar_eclipse`, `meteor_shower`, `solstice`, `equinox` | Auto (offline) | Solo eventos astronómicos activos durante esa salida; omitir si no hay. | Permite destacar rutas hechas en noches singulares. |
 | `mw:moonScore` | entero | `0..100` | Auto | Puntuación media MoonWalker durante la salida (solo si hubo datos válidos). | Referencia global de la calidad lunar de esa experiencia. |
 | `mw:cloudsPct` | entero | `0..100` (%) | Auto (meteo) | Nubosidad media del tramo. | Omitir si `weatherSource="offline"`. |
 | `mw:tempC` | decimal (1 dec.) | °C | Auto (meteo) | Temperatura ambiente media (siempre en °C dentro del XML; la UI convierte a °F). | **Estándar fijo en SI** para interoperabilidad internacional. |
 | `mw:feelsLikeC` | decimal (1 dec.) | °C | Auto (meteo) | Sensación térmica media con viento/humedad. | Relevante en crestas o noches frías. |
+| `mw:apparentWindChillC` *(v1.1)* | decimal (1 dec.) | °C | Auto (meteo/vel.) | Sensación térmica con viento aparente por velocidad (ej. trineos/nieve). | Clave en actividades rápidas a baja temperatura. |
 | `mw:windKmh` | decimal (1 dec.) | km/h | Auto (meteo) | Velocidad media del viento (siempre en km/h en el XML). | La UI convierte a `m/s` o `mph` según preferencia. |
 | `mw:humidityPct` | entero | `0..100` (%) | Auto (meteo) | Humedad relativa media. | `≥ 85 %` indica alta probabilidad de rocío y superficie húmeda. |
 | `mw:visibilityM` | entero | metros | Auto (meteo) | Visibilidad horizontal mínima/media estimada. | `< 4000 m` sugiere neblina; `< 1000 m` niebla densa. |
 | `mw:precipMm24h` | decimal (1 dec.) | mm | Auto (meteo) | Precipitación acumulada en las **24 h previas** al inicio. | `≥ 2 mm` advierte terreno potencialmente mojado o con barro. |
-| `mw:fogLevel` | `none` \| `light` \| `dense` | enum | Auto / Usuario | Derivado de visibilidad/humedad o confirmado por el senderista. | Clave para explicar por qué bajó la luz real pese a haber luna llena. |
-| `mw:headlampUsage` | `none` \| `minimal` \| `partial` \| `full` | enum | Usuario | Ver criterios exactos en la sección 4.4. | **El indicador humano más valioso** sobre visibilidad real en sendero. |
-| `mw:surface` | lista separada por comas | `dry`, `damp`, `slippery`, `mud`, `ice_snow`, `loose_rock` | Usuario | Permite marcar uno o varios estados reales encontrados. | No extrapolar como fijo: describe *esa* noche. |
-| `mw:rating` | entero | `1..5` | Usuario | Satisfacción global de la experiencia nocturna **en las condiciones reales de esa noche**. | Debe leerse siempre junto con `mw:groundLightPct` / `mw:moonScore`. |
-| `mw:note` | texto plano | máx. 280 car. | Usuario | Observación puntual de esa noche (sin saltos de línea ni HTML). | Contexto breve para quien lea el track. |
+| `mw:fogLevel` | `none` \| `light` \| `dense` | enum | Auto / Usuario | Derivado de visibilidad/humedad o confirmado por el senderista. | Explica por qué bajó la visibilidad pese a haber luna llena. |
+| `mw:snowCover` *(v1.1)* | `true` | booleano | Usuario | Confirmación manual de terreno nevado durante la salida. | Aporta contexto real de agarre y reflexión de luz lunar. |
+| `mw:kpIndex` *(v1.1)* | decimal (1 dec.) | `0.0..9.0` | Auto (NOAA) | Índice geomagnético Kp registrado (útil en `stars_aurora`). | Contexto de actividad auroral vivida esa noche. |
+| `mw:headlampUsage` | `none` \| `minimal` \| `partial` \| `full` | enum | Usuario | Ver criterios en la sección 4.4. **Omitir si `daylightContext="day"`.** | **El indicador humano más valioso** sobre visibilidad real en sendero de noche. |
+| `mw:surface` | lista separada por comas | `dry`, `damp`, `slippery`, `mud`, `ice_snow`, `loose_rock` | Usuario | Uno o varios estados reales encontrados en el firme. | Describe *esa* salida concreta (no asumir que estará igual en otra fecha). |
+| `mw:rating` | entero | `1..5` | Usuario | Valoración de la **ruta real realizada** en esas condiciones. | Leer siempre junto con `mw:daylightContext` y `mw:groundLightPct` / `mw:moonScore`. |
+| `mw:note` | texto plano | máx. 280 car. | Usuario | Observación puntual de **lo ocurrido realmente** (sin saltos de línea ni HTML). | Contexto real de esa jornada (ej. estado de un puente, barro puntual, fauna). |
 
 ---
 
-### 4.3 `<mw:advisory>` — Sensibilidad y recomendación para otras condiciones
+### 4.3 `<mw:advisory>` — Sensaciones PROYECTADAS para la noche y otras circunstancias
 
-Todos los campos son **opcionales** para no obligar al usuario a responder si solo quiere guardar rápido. Cuando están presentes, **tienen prioridad como señal de seguridad preventiva**.
+Todos los campos son **opcionales** para permitir un guardado rápido (y **completarse o editarse más tarde** desde *«Editar .gpx»* en la biblioteca). Aquí es donde el autor proyecta cómo cree que será la ruta **de noche** o **si empeoran o mejoran las condiciones**.
 
 | Etiqueta | Valores permitidos | Qué significa cada nivel (guía para autores y lectores) |
 |---|---|---|
-| `mw:wetSlipRisk` | `low` \| `moderate` \| `high` \| `critical` | **`low`**: buen drenaje y firme estable.<br>**`moderate`**: algo de tierra/raíces que resbalan ligeramente.<br>**`high`**: tramos de losa, arcilla, raíces lisas o piedra pulida peligrosos con lluvia/rocío.<br>**`critical`**: pasos técnicos/expuestos muy peligrosos si está mojado. |
-| `mw:lowVisRisk` | `low` \| `moderate` \| `high` \| `critical` | **`low`**: pista ancha/evidente imposible de perder.<br>**`moderate`**: algún cruce que requiere atención con niebla.<br>**`high`**: sendero poco marcado, zonas de roca sin hitos o múltiples desvíos.<br>**`critical`**: orientación muy compleja en niebla (cresta, tartera, lapiaz o bosque cerrado sin senda clara). |
-| `mw:darknessSensitivity` | `open_friendly` \| `mixed` \| `headlamp_required` | **`open_friendly`**: terreno despejado que aprovecha al máximo la luz lunar.<br>**`mixed`**: tramos abiertos combinados con zonas cubiertas/bosque donde conviene llevar frontal en mano.<br>**`headlamp_required`**: cubierta arbórea densa, barranco u obstáculos constantes donde hará falta frontal **incluso con luna llena**. |
-| `mw:windExposureRisk` | `low` \| `moderate` \| `high` | **`low`**: protegido en valle o bosque.<br>**`moderate`**: tramos ventosos en collados/lomas.<br>**`high`**: cresta o paso aéreo expuesto a rachas fuertes y desplome térmico. |
-| `mw:optimalPotential` | `poor` \| `decent` \| `great` \| `exceptional` | Responde a: **«Con cielo despejado y buena luna, ¿cómo sería esta ruta?»**.<br>Vital cuando el autor la grabó en **mala noche** (`rating=2` con niebla) pero quiere avisar de que es `exceptional` bajo luna llena. |
-| `mw:recommendedMinGroundLightPct` | `0..100` (%) | Umbral orientativo de luz en suelo sugerido por el autor para disfrutar la ruta con comodidad sin depender continuamente del frontal. |
-| `mw:note` | texto plano (máx. 280 car.) | Consejo concreto para futuros usuarios (ej. *«Llevar bastones si ha llovido: bajada del km 3 muy lisa»*). |
+| `mw:wetSlipRisk` | `low` \| `moderate` \| `high` \| `critical` | **Riesgo proyectado si llueve, hay rocío o helada:**<br>**`low`**: buen drenaje y firme estable.<br>**`moderate`**: tierra/raíces que resbalan ligeramente.<br>**`high`**: losa, arcilla, raíces lisas o piedra pulida peligrosas con humedad.<br>**`critical`**: pasos técnicos/expuestos muy peligrosos si está mojado. |
+| `mw:lowVisRisk` | `low` \| `moderate` \| `high` \| `critical` | **Riesgo proyectado de desorientación con niebla o baja visibilidad:**<br>**`low`**: pista ancha/evidente imposible de perder.<br>**`moderate`**: algún cruce que requiere atención con niebla.<br>**`high`**: sendero poco marcado, roca sin hitos o múltiples desvíos.<br>**`critical`**: orientación muy compleja en niebla o de noche sin luna (cresta, tartera, bosque cerrado). |
+| `mw:darknessSensitivity` | `open_friendly` \| `mixed` \| `headlamp_required` | **Sensación proyectada de dependencia de luz de noche:**<br>**`open_friendly`**: terreno despejado que aprovecha al máximo la luz lunar.<br>**`mixed`**: tramos abiertos combinados con zonas cubiertas/bosque donde conviene llevar frontal en mano.<br>**`headlamp_required`**: cubierta arbórea densa, barranco u obstáculos constantes donde hará falta frontal **incluso con luna llena**. |
+| `mw:windExposureRisk` | `low` \| `moderate` \| `high` | **Exposición proyectada al viento/frío:**<br>**`low`**: protegido en valle o bosque.<br>**`moderate`**: tramos ventosos en collados/lomas.<br>**`high`**: cresta o paso aéreo expuesto a rachas fuertes y desplome térmico. |
+| `mw:optimalPotential` | `poor` \| `decent` \| `great` \| `exceptional` | Responde a: **«¿Cómo sería esta ruta en una noche despejada con luna llena?»**.<br>Útil tanto si se grabó de **día** (proyectando el potencial nocturno) como si se grabó en **mala noche** (`rating=2` con niebla pero `exceptional` bajo luna llena). |
+| `mw:recommendedMinGroundLightPct` | `0..100` (%) | Umbral orientativo de luz lunar en suelo sugerido por el autor para hacerla cómodamente de noche sin depender continuamente del frontal. |
+| `mw:note` | texto plano (máx. 280 car.) | Consejo concreto para quien la haga de noche o en otras condiciones (ej. *«Llevar bastones si ha llovido: bajada del km 3 muy lisa»*, *«Puente sin barandilla en km 2»*). |
 
 ---
 
 ### 4.4 Criterios unificados para `mw:headlampUsage`
 
-Para que las rutas de distintos usuarios sean comparables:
+Aplicable en salidas nocturnas (`night`) o crepusculares (`twilight`). Para `day` debe omitirse:
 
 - **`none`** (*Sin frontal*): toda la ruta realizada únicamente con luz natural lunar/crepuscular (frontal apagado en el bolsillo/mochila).
 - **`minimal`** (*Casi nada*): menos del **15 %** del recorrido o encendidos puntuales (ej. leer un cartel, mirar un cruce o un tramo corto de sombra).
@@ -182,7 +238,10 @@ Para que las rutas de distintos usuarios sean comparables:
 
 ## 5. Reglas de interpretación para aplicaciones (cruce con pronóstico futuro)
 
-Cuando una aplicación (como MoonWalker) cargue un `.gpx` con `mw:night-v1`, debe cruzar `<mw:advisory>` con la **previsión de la noche elegida por el nuevo usuario**:
+Cuando una aplicación (como MoonWalker) cargue un `.gpx` con `mw:night-v1`:
+
+1. **Si `mw:daylightContext="day"`:** mostrar claramente que el track proviene de un **reconocimiento diurno / preparatorio**, no tratar `mw:moonScore` ni la ausencia de `mw:headlampUsage` como resultado de una nocturna, y destacar igualmente el bloque `<mw:advisory>` al planificar la salida nocturna.
+2. **Cruce de `<mw:advisory>` con la previsión de la noche elegida por el nuevo usuario:**
 
 | Condición del `.gpx` | Condición de la noche prevista | Acción recomendada en la UI |
 |---|---|---|
@@ -190,24 +249,28 @@ Cuando una aplicación (como MoonWalker) cargue un `.gpx` con `mw:night-v1`, deb
 | `lowVisRisk` = `high` o `critical` | `visibilityM < 4000` **o** `fogLevel` ≠ `none` **o** `cloudsPct ≥ 85` | **Aviso de orientación:** *«Ruta fácil de perder con niebla o baja visibilidad. Lleva GPS offline y extrema atención en cruces.»* |
 | `darknessSensitivity` = `headlamp_required` | Cualquiera (incluso luna llena 100 %) | **Nota fija de equipo:** *«Incluso con luna llena el autor indica que esta ruta requiere frontal (bosque cerrado u obstáculos).»* |
 | `windExposureRisk` = `high` | `windKmh ≥ 30` **o** racha fuerte prevista | **Aviso de exposición:** *«Tramos expuestos al viento: lleva abrigo cortavientos y valora posponer si empeora.»* |
-| `optimalPotential` = `great` o `exceptional` | La grabación original tuvo `groundLightPct < 30` o `cloudsPct > 70` | **Nota positiva:** *«Se grabó en condiciones pobres, pero el autor la recomienda especialmente con cielo despejado y buena luna.»* |
+| `optimalPotential` = `great` o `exceptional` | La grabación original tuvo `groundLightPct < 30`, `cloudsPct > 70` o `rating ≤ 2` | **Nota positiva:** *«Se grabó en condiciones pobres, pero el autor la recomienda especialmente con cielo despejado y buena luna.»* |
 | `recommendedMinGroundLightPct` > `forecast.groundLightPct` | `forecast.groundLightPct` por debajo del umbral | **Sugerencia informativa:** *«El autor recomienda ≥ X % de luz en suelo; esta noche tendrás Y %. Lleva frontal listo.»* |
 
 ### Regla de seguridad cuando faltan datos
 - La ausencia de un aviso en `<mw:advisory>` **nunca** significa «ruta segura»: una ruta sin datos se trata como riesgo **desconocido**, no como `low`.
 - Todos los avisos deben mostrarse como **apoyo orientativo** y recordar llevar frontal de respaldo, cartografía y valorar las condiciones reales en el terreno.
 
+### Edición posterior de metadatos
+- Es habitual guardar la ruta rápido al finalizar y completar la valoración real o los avisos proyectados más tarde.
+- Al editar (`nameResolution="custom_user"` si cambia el nombre), las aplicaciones deben actualizar o insertar `<metadata>` (`name`, `desc`, `keywords`, `<extensions><mw:nightProfile>`) y sincronizar `<trk><name>` **preservando intactos todos los `<trkpt>`** (`lat`, `lon`, `ele`, `time`).
+
 ### Regla de agregación (si en el futuro se combinan varias salidas de la misma ruta)
 - Para riesgos de seguridad (`wetSlipRisk`, `lowVisRisk`, `windExposureRisk`): priorizar el **percentil conservador / peor caso razonable** entre registros recientes con `weatherSource="live"`.
-- Para `optimalPotential` y `recommendedMinGroundLightPct`: usar la **mediana** dando más peso a registros con `headlampUsage` consistente y buena calidad meteorológica.
+- Para `optimalPotential` y `recommendedMinGroundLightPct`: usar la **mediana** dando más peso a registros nocturnos con `headlampUsage` consistente y buena calidad meteorológica.
 
 ---
 
 ## 6. Reglas para `<metadata><desc>` y `<metadata><keywords>` (apps externas)
 
 1. **`<metadata><desc>`** debe contener **siempre** un resumen legible en texto plano (máx. ~450 caracteres), separado en dos etiquetas claras y traducidas al idioma del usuario:
-   - `[REAL]` — resumen de distancia, desnivel, luna, clima, frontal, suelo y valoración.
-   - `[AVISOS]` — solo los riesgos `moderate`/`high`/`critical`, el potencial óptimo (si aplica) y el consejo breve.
+   - `[REAL]` — resumen de distancia, desnivel, contexto (nocturna / reconocimiento diurno), luna, clima, frontal *(si aplica)*, suelo y valoración.
+   - `[AVISOS]` — solo los riesgos proyectados `moderate`/`high`/`critical`, el potencial óptimo (si aplica) y el consejo breve para salidas nocturnas u otras condiciones.
 2. **`<metadata><keywords>`** usa etiquetas minúsculas separadas por comas (sin espacios sobrantes), p. ej.: `nocturna, circular, moonwalker, wet-slip-high`.
 3. **Unidades en XML:** los tags numéricos `mw:*` usan **siempre unidades fijas** (°C, km/h, m, %, 0..100) independientemente del idioma o preferencias de visualización.
 4. **Sanitización:** todo texto libre (`<name>`, `<desc>`, `<mw:note>`) debe escapar caracteres XML (`&`, `<`, `>`, `"`, `'`) y eliminar saltos de control inválidos en XML 1.0.
@@ -219,16 +282,18 @@ Cuando una aplicación (como MoonWalker) cargue un `.gpx` con `mw:night-v1`, deb
 | Caso | Con conexión (`online_geocoded`) | Sin conexión (`active_location` / `fallback_date`) |
 |---|---|---|
 | Seguía un track cargado | `<Nombre track> · <dd mmm>` | `<Nombre track> · <dd mmm>` |
-| Circular (`inicio ↔ fin < 300 m`) | `Nocturna circular · <Inicio>` *(o `… por <Punto alto>` si hay cima/paraje claro)* | `Nocturna circular · <Ubicación activa o dd mmm>` |
-| Lineal (`inicio ↔ fin ≥ 300 m`) | `<Inicio> → <Destino> (nocturna)` | `Nocturna · <Ubicación activa o dd mmm>` |
+| Nocturna circular (`inicio ↔ fin < 300 m`) | `Nocturna circular · <Inicio>` *(o `… (<Punto lejano>)`)* | `Nocturna circular · <Ubicación activa o dd mmm>` |
+| Nocturna ida y vuelta (`out_and_back`) | `Nocturna · <Inicio>` *(o `<Inicio> → <Retorno>`)* | `Nocturna · <Ubicación activa o dd mmm>` |
+| Nocturna lineal (`inicio ↔ fin ≥ 300 m`) | `<Inicio> → <Destino> (nocturna)` | `Nocturna · <Ubicación activa o dd mmm>` |
+| **Diurna / preparatoria (`daylightContext="day"`)** | `Reconocimiento · <Inicio>` / `Reconocimiento circular · <Inicio>` *(equivalente localizado: `Day scout`, `Reconeixement`, etc.)* | `MoonWalker Reconocimiento · <dd mmm>` |
 
-El nombre generado es **siempre editable** por el usuario antes de guardar o compartir (`nameResolution="custom_user"`).
+El nombre generado es **siempre editable** por el usuario antes de guardar o posteriormente mediante *«Editar .gpx»* (`nameResolution="custom_user"`).
 
 ---
 
 ## 8. Versionado y evolución
 
-- **Cambios compatibles (aditivos en `1.1`):** se añaden los campos opcionales `mw:activity` (en `<mw:meta>`: `hiking | mushing_snow | stars_aurora`), `mw:snowCover` (`true`), `mw:apparentWindChillC` (°C) y `mw:kpIndex` (`0.0..9.0`) en `<mw:observed>`. Los lectores `1.0` deben **ignorar** etiquetas desconocidas sin fallar.
-- **Cambios incompatibles:** solo se incrementará el namespace a `https://moonwalker.app/gpx/night-v2` si cambia el significado o tipo de un campo existente.
+- **Cambios compatibles (aditivos en `1.1`):** añade los campos opcionales `mw:activity`, `mw:daylightContext` (`day | twilight | night`) y `mw:season` (`winter | spring | summer | autumn`) en `<mw:meta>`, `out_and_back` en `mw:routeShape`, y `mw:snowCover` (`true`), `mw:apparentWindChillC` (°C) y `mw:kpIndex` (`0.0..9.0`) en `<mw:observed>`. Los lectores `1.0` deben **ignorar** etiquetas desconocidas sin fallar.
+- **Cambios incompatibles:** solo se incrementará el namespace a `https://moonwalker.alvarvaillo.workers.dev/gpx/night-v2` si cambia el significado o tipo de un campo existente.
 - **Referencia de atribución recomendada para terceros:**
   > *«Compatible con MoonWalker Night Trail Profile (`mw:night-v1`, CC BY 4.0) — https://moonwalker.alvarvaillo.workers.dev/gpx/night-v1»*

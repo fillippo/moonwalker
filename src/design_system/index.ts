@@ -19,6 +19,9 @@ export type { AzimuthCompassProps } from './AzimuthCompass';
 export { CompassCalibrationModal } from './CompassCalibrationModal';
 export type { CompassCalibrationModalProps } from './CompassCalibrationModal';
 
+export { EditGpxMetadataModal } from './EditGpxMetadataModal';
+export type { EditGpxMetadataModalProps } from './EditGpxMetadataModal';
+
 export { ElevationInclinometer, ELEVATION_TOLERANCE_DEG } from './ElevationInclinometer';
 export type { ElevationInclinometerProps } from './ElevationInclinometer';
 

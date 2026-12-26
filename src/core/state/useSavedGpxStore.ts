@@ -161,6 +161,14 @@ export interface SaveGpxRouteInput {
 interface SavedGpxState {
   routes: SavedGpxRoute[];
   saveRoute: (input: SaveGpxRouteInput) => SavedGpxRoute | null;
+  updateRouteMetadata: (params: {
+    readonly id?: string;
+    readonly matchName?: string;
+    readonly matchDistanceKm?: number;
+    readonly name: string;
+    readonly xml: string;
+    readonly nightProfile: MwNightProfile | null;
+  }) => SavedGpxRoute | null;
   removeRoute: (id: string) => void;
   clearAllRoutes: () => void;
 }
@@ -215,6 +223,33 @@ export const useSavedGpxStore = create<SavedGpxState>((set, get) => ({
     const persisted = persistEntries([entry, ...withoutMatch]);
     set({ routes: persisted });
     return entry;
+  },
+
+  updateRouteMetadata: ({ id, matchName, matchDistanceKm, name, xml, nightProfile }) => {
+    const compactedXml = compactGpxXmlForStorage(xml);
+    if (!compactedXml) return null;
+    const existing = get().routes;
+    const normName = (matchName ?? name).trim().toLowerCase();
+    const matchIndex = existing.findIndex((r) => {
+      if (id && r.id === id) return true;
+      return (
+        r.name.trim().toLowerCase() === normName &&
+        typeof matchDistanceKm === 'number' &&
+        Math.abs(r.distanceKm - matchDistanceKm) <= 0.05
+      );
+    });
+    if (matchIndex < 0) return null;
+    const prev = existing[matchIndex];
+    const updated: SavedGpxRoute = {
+      ...prev,
+      name: name.trim() || prev.name,
+      xml: compactedXml,
+      nightProfile,
+    };
+    const next = existing.map((r, idx) => (idx === matchIndex ? updated : r));
+    const persisted = persistEntries(next);
+    set({ routes: persisted });
+    return updated;
   },
 
   removeRoute: (id) => {

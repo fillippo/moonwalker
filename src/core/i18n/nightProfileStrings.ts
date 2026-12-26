@@ -46,6 +46,14 @@ export interface NightProfileStrings {
   readonly completedCardTitle: string;
   readonly completedCardFooter: string;
   readonly specLinkLabel: string;
+  readonly editGpxBtn: string;
+  readonly editGpxTitle: string;
+  readonly editGpxSaveBtn: string;
+  readonly editGpxCancelBtn: string;
+  readonly editGpxSavedOk: string;
+  readonly editGpxAutoStatsTitle: string;
+  readonly editGpxObsNoteLabel: string;
+  readonly editGpxObsNotePlaceholder: string;
 }
 
 const ES: NightProfileStrings = {
@@ -100,6 +108,14 @@ const ES: NightProfileStrings = {
   completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
   completedCardFooter: 'Estándar abierto mw:night-v1 · MoonWalker',
   specLinkLabel: 'Ver especificación mw:night-v1 ↗',
+  editGpxBtn: 'Editar .gpx',
+  editGpxTitle: 'Editar metadatos (.gpx)',
+  editGpxSaveBtn: 'Guardar cambios',
+  editGpxCancelBtn: 'Cancelar',
+  editGpxSavedOk: 'Metadatos actualizados',
+  editGpxAutoStatsTitle: 'Datos registrados',
+  editGpxObsNoteLabel: 'Nota de la salida',
+  editGpxObsNotePlaceholder: 'Ej.: Buen firme, poco viento en la cresta…',
 };
 
 const CA: NightProfileStrings = {
@@ -147,6 +163,14 @@ const CA: NightProfileStrings = {
   shareCompletedCardBtn: 'Compartir targeta resum',
   completedCardTitle: 'RUTA NOCTURNA COMPLETADA',
   specLinkLabel: 'Veure especificació mw:night-v1 ↗',
+  editGpxBtn: 'Editar .gpx',
+  editGpxTitle: 'Editar metadades (.gpx)',
+  editGpxSaveBtn: 'Desar canvis',
+  editGpxCancelBtn: 'Cancel·lar',
+  editGpxSavedOk: 'Metadades actualitzades',
+  editGpxAutoStatsTitle: 'Dades enregistrades',
+  editGpxObsNoteLabel: 'Nota de la sortida',
+  editGpxObsNotePlaceholder: 'Ex.: Bon terreny, poc vent a la carena…',
 };
 
 const EN: NightProfileStrings = {
@@ -202,6 +226,14 @@ const EN: NightProfileStrings = {
   completedCardTitle: 'NIGHT HIKE COMPLETED',
   completedCardFooter: 'Open standard mw:night-v1 · MoonWalker',
   specLinkLabel: 'View mw:night-v1 spec ↗',
+  editGpxBtn: 'Edit .gpx',
+  editGpxTitle: 'Edit .gpx metadata',
+  editGpxSaveBtn: 'Save changes',
+  editGpxCancelBtn: 'Cancel',
+  editGpxSavedOk: 'Metadata updated',
+  editGpxAutoStatsTitle: 'Recorded data',
+  editGpxObsNoteLabel: 'Hike note',
+  editGpxObsNotePlaceholder: 'E.g., Firm trail, calm ridge…',
 };
 
 const FR: NightProfileStrings = {
@@ -238,6 +270,13 @@ const FR: NightProfileStrings = {
   potGreat: 'Très belle',
   potExceptional: 'Exceptionnelle',
   advicePlaceholder: 'Ex. : Dalle glissante au km 3 avec la rosée…',
+  editGpxBtn: 'Éditer .gpx',
+  editGpxTitle: 'Modifier métadonnées (.gpx)',
+  editGpxSaveBtn: 'Enregistrer',
+  editGpxCancelBtn: 'Annuler',
+  editGpxSavedOk: 'Métadonnées mises à jour',
+  editGpxAutoStatsTitle: 'Données enregistrées',
+  editGpxObsNoteLabel: 'Note de sortie',
 };
 
 const DE: NightProfileStrings = {
@@ -275,6 +314,13 @@ const DE: NightProfileStrings = {
   potGreat: 'Sehr gut',
   potExceptional: 'Außergew.',
   advicePlaceholder: 'Z. B.: Glatte Felsplatte bei km 3 bei Tau…',
+  editGpxBtn: '.gpx bearbeiten',
+  editGpxTitle: '.gpx-Metadaten bearbeiten',
+  editGpxSaveBtn: 'Speichern',
+  editGpxCancelBtn: 'Abbrechen',
+  editGpxSavedOk: 'Metadaten gespeichert',
+  editGpxAutoStatsTitle: 'Aufgezeichnete Daten',
+  editGpxObsNoteLabel: 'Tournotiz',
 };
 
 const NO: NightProfileStrings = {
@@ -302,6 +348,13 @@ const NO: NightProfileStrings = {
   lowVisLabel: 'Tåke (orientering)',
   darknessLabel: 'Lysavhengighet',
   potentialLabel: 'Ved klar fullmåne',
+  editGpxBtn: 'Rediger .gpx',
+  editGpxTitle: 'Rediger .gpx-metadata',
+  editGpxSaveBtn: 'Lagre endringer',
+  editGpxCancelBtn: 'Avbryt',
+  editGpxSavedOk: 'Metadata oppdatert',
+  editGpxAutoStatsTitle: 'Registrerte data',
+  editGpxObsNoteLabel: 'Turnotat',
 };
 
 const ZH: NightProfileStrings = {
@@ -329,6 +382,13 @@ const ZH: NightProfileStrings = {
   lowVisLabel: '雾天迷路风险',
   darknessLabel: '对月光依赖',
   potentialLabel: '晴朗满月潜力',
+  editGpxBtn: '编辑 .gpx',
+  editGpxTitle: '编辑 .gpx 元数据',
+  editGpxSaveBtn: '保存更改',
+  editGpxCancelBtn: '取消',
+  editGpxSavedOk: '元数据已更新',
+  editGpxAutoStatsTitle: '已记录数据',
+  editGpxObsNoteLabel: '行程备注',
 };
 
 const JA: NightProfileStrings = {
@@ -356,6 +416,13 @@ const JA: NightProfileStrings = {
   lowVisLabel: '霧での道迷い',
   darknessLabel: '月光依存度',
   potentialLabel: '晴れた満月時',
+  editGpxBtn: '.gpx 編集',
+  editGpxTitle: '.gpx メタデータ編集',
+  editGpxSaveBtn: '変更を保存',
+  editGpxCancelBtn: 'キャンセル',
+  editGpxSavedOk: 'メタデータを更新しました',
+  editGpxAutoStatsTitle: '記録データ',
+  editGpxObsNoteLabel: '山行メモ',
 };
 
 const MAP: Record<AppLanguage, NightProfileStrings> = {

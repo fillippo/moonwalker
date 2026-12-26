@@ -6,6 +6,7 @@ import {
   MW_NIGHT_NAMESPACE,
   parseNightProfileXml,
   suggestNightRouteName,
+  upsertNightProfileInGpxXml,
   type MwNightProfile,
 } from '@/core/utils/gpxNightProfile';
 import { buildGpxFromBreadcrumbs } from '@/core/utils/breadcrumbGpxExporter';
@@ -182,5 +183,82 @@ describe('mw:night-v1 GPX standard', () => {
     expect(upside.map((w) => w.kind)).toEqual(
       expect.arrayContaining(['headlamp_required', 'optimal_upside']),
     );
+  });
+
+  it('upserts mw:night-v1 metadata into GPX with and without existing metadata while keeping trkpt', () => {
+    const bareGpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Wikiloc" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Ruta original</name>
+    <trkseg>
+      <trkpt lat="41.8721" lon="2.2869"><ele>617</ele><time>2026-12-22T20:15:00Z</time></trkpt>
+      <trkpt lat="41.8780" lon="2.2950"><ele>702</ele><time>2026-12-22T20:45:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>`;
+
+    const editedProfile: MwNightProfile = {
+      ...sampleProfile,
+      meta: {
+        ...sampleProfile.meta,
+        daylightContext: 'day',
+        season: 'winter',
+      },
+      observed: {
+        ...sampleProfile.observed,
+        note: 'Reconocimiento hecho con sol.',
+      },
+    };
+
+    const withMeta = upsertNightProfileInGpxXml(bareGpx, {
+      name: 'Ruta editada',
+      profile: editedProfile,
+      distanceKm: 5.2,
+      elevationGainM: 85,
+      durationMinutes: 90,
+    });
+    expect(withMeta).toContain(`xmlns:mw="${MW_NIGHT_NAMESPACE}"`);
+    expect(withMeta).toContain('<name>Ruta editada</name>');
+    expect(withMeta).toContain('<trkpt lat="41.8721" lon="2.2869"><ele>617</ele><time>2026-12-22T20:15:00Z</time></trkpt>');
+    expect(withMeta).toContain('<trkpt lat="41.8780" lon="2.2950"><ele>702</ele><time>2026-12-22T20:45:00Z</time></trkpt>');
+
+    const parsed1 = parseGpxXml(withMeta, 'ruta.gpx');
+    expect(parsed1?.name).toBe('Ruta editada');
+    expect(parsed1?.nightProfile?.meta.daylightContext).toBe('day');
+    expect(parsed1?.nightProfile?.meta.season).toBe('winter');
+    expect(parsed1?.nightProfile?.observed.note).toBe('Reconocimiento hecho con sol.');
+    expect(parsed1?.nightProfile?.advisory?.wetSlipRisk).toBe('high');
+
+    // Second upsert should replace existing <metadata> & <mw:nightProfile> without duplicating tags
+    const updatedProfile: MwNightProfile = {
+      ...editedProfile,
+      observed: {
+        ...editedProfile.observed,
+        rating: 4,
+        note: 'Nota corregida.',
+      },
+      advisory: {
+        ...editedProfile.advisory,
+        wetSlipRisk: 'critical',
+        note: 'Precaución con hielo.',
+      },
+    };
+    const reEdited = upsertNightProfileInGpxXml(withMeta, {
+      name: 'Ruta final',
+      profile: updatedProfile,
+      distanceKm: 5.2,
+      elevationGainM: 85,
+      durationMinutes: 90,
+    });
+    expect((reEdited.match(/<mw:nightProfile\b/g) ?? []).length).toBe(1);
+    expect((reEdited.match(/<metadata\b/g) ?? []).length).toBe(1);
+    expect((reEdited.match(/xmlns:mw=/g) ?? []).length).toBe(1);
+
+    const parsed2 = parseGpxXml(reEdited, 'ruta.gpx');
+    expect(parsed2?.name).toBe('Ruta final');
+    expect(parsed2?.nightProfile?.observed.rating).toBe(4);
+    expect(parsed2?.nightProfile?.observed.note).toBe('Nota corregida.');
+    expect(parsed2?.nightProfile?.advisory?.wetSlipRisk).toBe('critical');
+    expect(parsed2?.nightProfile?.advisory?.note).toBe('Precaución con hielo.');
   });
 });

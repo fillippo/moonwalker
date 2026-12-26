@@ -2220,33 +2220,74 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div
             style={{
               display: 'flex',
-              alignItems: 'baseline',
+              alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: '10px',
-              flexWrap: 'wrap',
+              marginTop: '6px',
             }}
           >
             <div
-              className="mw-display mw-tabular"
               style={{
-                fontSize: simpleOptimal ? '29px' : '26px',
-                fontWeight: 700,
-                color: 'var(--mw-text-primary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+                minWidth: 0,
               }}
             >
-              {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
-              {formatLocalTime(activeWindow.endUtcMs, lang)}
+              <div
+                className="mw-display mw-tabular"
+                style={{
+                  fontSize: simpleOptimal ? 'clamp(24px, 7vw, 29px)' : 'clamp(22px, 6.4vw, 26px)',
+                  fontWeight: 700,
+                  color: 'var(--mw-text-primary)',
+                  lineHeight: 1.15,
+                }}
+              >
+                {formatLocalTime(activeWindow.startUtcMs, lang)} –{' '}
+                {formatLocalTime(activeWindow.endUtcMs, lang)}
+              </div>
+              <span
+                className="mw-tabular"
+                style={{
+                  fontSize: simpleOptimal ? '13.5px' : '12px',
+                  fontWeight: 700,
+                  color: 'var(--mw-gold)',
+                }}
+              >
+                {t.optimalWindow.avgScore(activeWindow.averageScore)}
+              </span>
             </div>
-            <span
-              className="mw-tabular"
-              style={{
-                fontSize: simpleOptimal ? '14px' : '12px',
-                fontWeight: 700,
-                color: 'var(--mw-gold)',
-              }}
-            >
-              {t.optimalWindow.avgScore(activeWindow.averageScore)}
-            </span>
+
+            {!activityActive && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerSubtleHaptic();
+                  openPlannerModal();
+                }}
+                title={`${t.nav.planner} · .gpx`}
+                style={{
+                  marginTop: '4px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '7px 12px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
+              >
+                <Footprints size={13} color="var(--mw-gold)" />
+                <span>{t.nav.planner} .gpx</span>
+              </button>
+            )}
           </div>
 
           {!simpleOptimal && (
@@ -2374,32 +2415,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerSubtleHaptic();
-                    openPlannerModal();
-                  }}
-                  title={`${t.nav.planner} · .gpx`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 12px',
-                    borderRadius: '9999px',
-                    border: '1px solid var(--mw-border-hero)',
-                    background: 'var(--mw-gold-soft)',
-                    color: 'var(--mw-gold)',
-                    fontSize: '11.5px',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Footprints size={12} color="var(--mw-gold)" />
-                  <span>{t.nav.planner} .gpx</span>
-                </button>
-
                 {!simpleOptimal && (
                   <button
                     type="button"

@@ -712,3 +712,85 @@ export function evaluateNightProfileAdvisories(
   return out;
 }
 
+/**
+ * Actualiza o inserta `<metadata>` (`name`, `desc`, `keywords`, `<extensions><mw:nightProfile>`)
+ * y el `<trk><name>` de un XML GPX preservando intactos todos los `<trkpt>` (lat, lon, ele, time).
+ */
+export function upsertNightProfileInGpxXml(
+  xml: string,
+  params: {
+    readonly name: string;
+    readonly profile: MwNightProfile;
+    readonly distanceKm: number;
+    readonly elevationGainM: number;
+    readonly durationMinutes: number;
+  },
+): string {
+  const safeName = escapeXml(cleanSingleLine(params.name, 100) || 'Ruta GPX');
+  const { desc, keywords } = buildNightProfileDescription(params.profile, {
+    distanceKm: params.distanceKm,
+    elevationGainM: params.elevationGainM,
+    durationMin: params.durationMinutes,
+  });
+  const profileXml = serializeNightProfileXml(params.profile);
+  let out = xml.replace(/^\uFEFF/, '');
+
+  // Asegurar namespace xmlns:mw en la etiqueta raíz <gpx ...>
+  out = out.replace(/<gpx\b([^>]*)>/i, (full, attrs: string) => {
+    if (/xmlns:mw\s*=/.test(attrs)) return full;
+    return `<gpx${attrs} xmlns:mw="${MW_NIGHT_NAMESPACE}">`;
+  });
+
+  const newExtensions = `<extensions>\n${profileXml}\n    </extensions>`;
+
+  if (/<metadata\b[^>]*>[\s\S]*?<\/metadata>/i.test(out)) {
+    out = out.replace(/<metadata\b[^>]*>([\s\S]*?)<\/metadata>/i, (_full, inner: string) => {
+      let body = inner;
+      if (/<name>[\s\S]*?<\/name>/i.test(body)) {
+        body = body.replace(/<name>[\s\S]*?<\/name>/i, `<name>${safeName}</name>`);
+      } else {
+        body = `\n    <name>${safeName}</name>${body}`;
+      }
+      if (/<desc>[\s\S]*?<\/desc>/i.test(body)) {
+        body = body.replace(/<desc>[\s\S]*?<\/desc>/i, `<desc>${escapeXml(desc)}</desc>`);
+      } else {
+        body += `\n    <desc>${escapeXml(desc)}</desc>`;
+      }
+      if (/<keywords>[\s\S]*?<\/keywords>/i.test(body)) {
+        body = body.replace(/<keywords>[\s\S]*?<\/keywords>/i, `<keywords>${escapeXml(keywords)}</keywords>`);
+      } else {
+        body += `\n    <keywords>${escapeXml(keywords)}</keywords>`;
+      }
+      if (/<extensions\b[^>]*>[\s\S]*?<\/extensions>/i.test(body)) {
+        body = body.replace(/<extensions\b[^>]*>([\s\S]*?)<\/extensions>/i, (_ef, extInner: string) => {
+          if (/<(?:mw:)?nightProfile\b[\s\S]*?<\/(?:mw:)?nightProfile>/i.test(extInner)) {
+            return `<extensions>${extInner.replace(
+              /<(?:mw:)?nightProfile\b[\s\S]*?<\/(?:mw:)?nightProfile>/i,
+              profileXml,
+            )}</extensions>`;
+          }
+          return `<extensions>${extInner}\n${profileXml}\n    </extensions>`;
+        });
+      } else {
+        body += `\n    ${newExtensions}`;
+      }
+      return `<metadata>${body}\n  </metadata>`;
+    });
+  } else {
+    const metadataBlock =
+      `  <metadata>\n` +
+      `    <name>${safeName}</name>\n` +
+      `    <desc>${escapeXml(desc)}</desc>\n` +
+      `    <keywords>${escapeXml(keywords)}</keywords>\n` +
+      `    ${newExtensions}\n` +
+      `  </metadata>\n`;
+    if (/<gpx\b[^>]*>/i.test(out)) {
+      out = out.replace(/<gpx\b[^>]*>/i, (openTag) => `${openTag}\n${metadataBlock}`);
+    }
+  }
+
+  // Sincronizar también el primer <trk><name> si existe
+  out = out.replace(/(<trk\b[^>]*>\s*)<name>[\s\S]*?<\/name>/i, `$1<name>${safeName}</name>`);
+  return out;
+}
+

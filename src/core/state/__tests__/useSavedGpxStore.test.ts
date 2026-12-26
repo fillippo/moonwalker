@@ -120,4 +120,52 @@ describe('useSavedGpxStore', () => {
     useSavedGpxStore.getState().removeRoute(saved!.id);
     expect(useSavedGpxStore.getState().routes).toHaveLength(0);
   });
+
+  it('actualiza nombre, XML y metadatos nightProfile por id sin duplicar la ruta', () => {
+    const saved = useSavedGpxStore.getState().saveRoute({
+      name: 'Balenyà inicial',
+      fileName: 'balenya.gpx',
+      sourceApp: 'MoonWalker',
+      distanceKm: 5.2,
+      elevationGainM: 110,
+      estimatedDurationMinutes: 85,
+      startLat: 41.81,
+      startLon: 2.23,
+      centerLat: 41.82,
+      centerLon: 2.24,
+      xml: SAMPLE_XML,
+    });
+    expect(saved).not.toBeNull();
+
+    const updated = useSavedGpxStore.getState().updateRouteMetadata({
+      id: saved!.id,
+      matchName: 'Balenyà inicial',
+      matchDistanceKm: 5.2,
+      name: 'Balenyà editada',
+      xml: SAMPLE_XML.replace("Castell d'en Boix", 'Balenyà editada'),
+      nightProfile: {
+        version: '1.0',
+        meta: {
+          routeShape: 'out_and_back',
+          weatherSource: 'live',
+          daylightContext: 'day',
+          season: 'winter',
+          recordedStartUtc: '2026-12-25T10:20:00.000Z',
+          recordedEndUtc: '2026-12-25T11:46:00.000Z',
+        },
+        observed: {
+          rating: 4,
+          note: 'Puente sobre arroyo.',
+        },
+      },
+    });
+
+    expect(updated?.id).toBe(saved!.id);
+    const routes = useSavedGpxStore.getState().routes;
+    expect(routes).toHaveLength(1);
+    expect(routes[0].name).toBe('Balenyà editada');
+    expect(routes[0].xml).toContain('Balenyà editada');
+    expect(routes[0].nightProfile?.observed.rating).toBe(4);
+    expect(routes[0].nightProfile?.observed.note).toBe('Puente sobre arroyo.');
+  });
 });
