@@ -66,6 +66,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
       icon: <NightActivityIcon activity="mushing_snow" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
     {
+      id: 'ski_touring',
+      title: ap.skiTitle,
+      desc: ap.skiDesc,
+      icon: <NightActivityIcon activity="ski_touring" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+    {
       id: 'stars_aurora',
       title: ap.auroraTitle,
       desc: ap.auroraDesc,
@@ -150,7 +156,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
                 key={opt.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => updateSettings({ nightActivityId: opt.id })}
+                onClick={() =>
+                  updateSettings({
+                    nightActivityId: opt.id,
+                    ...(opt.id === 'ski_touring' ? { snowCoverEnabled: true } : {}),
+                  })
+                }
                 style={{
                   textAlign: 'left',
                   padding: '9px 11px',
@@ -183,27 +194,34 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
               </button>
             );
           })}
-          {nightActivityId === 'mushing_snow' && (
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: '11.5px',
-                color: 'var(--mw-text-secondary)',
-                padding: '3px 6px',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={snowCoverEnabled}
-                onChange={(e) => updateSettings({ snowCoverEnabled: e.target.checked })}
-                style={{ width: 14, height: 14, accentColor: 'var(--mw-gold)' }}
-              />
-              <Snowflake size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-              <span>{ap.snowCoverToggle}</span>
-            </label>
+          {(nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '11.5px',
+                  color: 'var(--mw-text-secondary)',
+                  padding: '3px 6px',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={snowCoverEnabled}
+                  onChange={(e) => updateSettings({ snowCoverEnabled: e.target.checked })}
+                  style={{ width: 14, height: 14, accentColor: 'var(--mw-gold)' }}
+                />
+                <Snowflake size={12} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <span>{ap.snowCoverToggle}</span>
+              </label>
+              {nightActivityId === 'ski_touring' && (
+                <div style={{ fontSize: '10px', lineHeight: 1.3, color: 'var(--mw-text-secondary)', padding: '0 6px' }}>
+                  ⚠ {ap.skiArvaNotice}
+                </div>
+              )}
+            </div>
           )}
 
           {/* Intensidad y experiencia (Risk Matrix v1.0) */}

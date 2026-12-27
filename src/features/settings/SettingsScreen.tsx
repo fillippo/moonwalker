@@ -176,11 +176,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const activeActivityLabel =
     nightActivityId === 'mushing_snow'
       ? ap.mushingTitle
-      : nightActivityId === 'trail_running'
-        ? ap.runningTitle
-        : nightActivityId === 'stars_aurora'
-          ? ap.auroraTitle
-          : ap.hikingTitle;
+      : nightActivityId === 'ski_touring'
+        ? ap.skiTitle
+        : nightActivityId === 'trail_running'
+          ? ap.runningTitle
+          : nightActivityId === 'stars_aurora'
+            ? ap.auroraTitle
+            : ap.hikingTitle;
   const activeIntensityLabel =
     nightIntensity === 'easy' ? rm.intEasy : nightIntensity === 'high' ? rm.intHigh : rm.intModerate;
   const activeExperienceLabel =
@@ -1980,7 +1982,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.11 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.12 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

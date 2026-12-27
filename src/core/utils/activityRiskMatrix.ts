@@ -2,8 +2,8 @@
  * MoonWalker Night Trail Profile — Risk Matrix v1.0
  *
  * Modelo abierto y determinista para ponderar el riesgo efectivo de una ruta `.gpx`
- * en función de:
- *   1) Amenaza física base (`<mw:advisory>`, `slopeSummary` o `observed.surface`)
+ * o de un instante del simulador en función de:
+ *   1) Amenaza física base (`<mw:advisory>`, `slopeSummary`, `observed.surface`, sobrehelada, niebla, clima)
  *   2) Actividad que pretende realizar el usuario (`targetActivity` — puede diferir de la grabada)
  *   3) Intensidad prevista (`easy` | `moderate` | `high`)
  *   4) Experiencia en montaña nocturna (`beginner` | `intermediate` | `expert`)
@@ -17,7 +17,14 @@
 
 import type { MwNightProfile, NightForecastSnapshot } from '@/core/utils/gpxNightProfile';
 import type { GpxSlopeSummary } from '@/core/utils/gpxParser';
-import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
+import {
+  computeAvalancheSlopeWarning,
+  computeFlatLightSnowRisk,
+  computeRefreezeAssessment,
+  evaluateCanineThermalAdvisory,
+  isNightActivityId,
+  type NightActivityId,
+} from '@/core/utils/nightActivityProfiles';
 
 export const RISK_MATRIX_VERSION = '1.0';
 
@@ -74,6 +81,13 @@ export const ACTIVITY_RISK_FACTORS: Readonly<
     low_vis: 1.35,
     wind_exposure: 1.4,
     darkness: 1.25,
+  },
+  ski_touring: {
+    wet_slip: 1.2,
+    steep_ice: 1.65,
+    low_vis: 1.5,
+    wind_exposure: 1.35,
+    darkness: 1.3,
   },
   stars_aurora: {
     wet_slip: 0.6,
@@ -303,13 +317,9 @@ export function evaluateWeightedGpxRisks(params: {
   const items: WeightedAdvisoryItem[] = [];
 
   const recordedActRaw = profile?.meta.activity;
-  const recordedActivity: NightActivityId | null =
-    recordedActRaw === 'hiking' ||
-    recordedActRaw === 'trail_running' ||
-    recordedActRaw === 'mushing_snow' ||
-    recordedActRaw === 'stars_aurora'
-      ? recordedActRaw
-      : null;
+  const recordedActivity: NightActivityId | null = isNightActivityId(recordedActRaw)
+    ? recordedActRaw
+    : null;
   const rescaledFromActivity =
     recordedActivity && recordedActivity !== targetActivity ? recordedActivity : null;
 
@@ -471,5 +481,336 @@ export function evaluateWeightedGpxRisks(params: {
     items,
     rescaledFromActivity,
     hasCriticalOrWarn: items.some((i) => i.severity === 'danger' || i.severity === 'warn'),
+  };
+}
+
+export type InstantRiskLevel = 'low' | 'caution' | 'high' | 'critical' | 'partial';
+
+export type InstantRiskFactorId =
+  | 'avalanche_bulletin'
+  | 'avalanche_slope'
+  | 'refreeze'
+  | 'summit_freeze'
+  | 'iso_cross'
+  | 'flat_light'
+  | 'canine_thermal'
+  | 'wet_slip'
+  | 'low_vis'
+  | 'wind_cold'
+  | 'darkness'
+  | 'severe_weather'
+  | 'no_weather';
+
+export interface InstantRiskFactor {
+  readonly id: InstantRiskFactorId;
+  readonly points: number;
+  readonly severity: 'info' | 'warn' | 'danger';
+  readonly value?: number;
+}
+
+export interface InstantActivityRiskAssessment {
+  /** 0..100 (en `partial` representa nivel mínimo prudencial orientativo, nunca verde seguro) */
+  readonly percent: number;
+  readonly level: InstantRiskLevel;
+  readonly noWeatherData: boolean;
+  readonly centerForecastCaveat: boolean;
+  readonly summitTempC?: number;
+  readonly freezingLevelHeightM?: number;
+  readonly snowDepthM?: number;
+  readonly soilTemp0cmC?: number;
+  readonly avalancheSlopeDeg?: number;
+  readonly primaryFactor: InstantRiskFactor | null;
+  readonly factors: readonly InstantRiskFactor[];
+}
+
+/**
+ * Evaluador continuo de riesgo (0–100 %) para la barra vertical junto al `ScoreRing`.
+ * Se actualiza en directo en cada paso del simulador (`current`).
+ * - NUNCA devuelve `'low'` (verde) cuando faltan datos meteorológicos reales (`noWeatherData`).
+ * - Es completamente independiente de la sobreiluminación por nieve.
+ */
+export function evaluateInstantActivityRisk(params: {
+  readonly targetActivity: NightActivityId;
+  readonly intensity?: NightIntensity;
+  readonly experience?: NightExperience;
+  readonly snowActive: boolean;
+  readonly hasRealWeather: boolean;
+  readonly isSevereWeather: boolean;
+  readonly tempC: number;
+  readonly feelsLikeC: number;
+  readonly windMs: number;
+  readonly humidityPct?: number;
+  readonly visibilityM: number;
+  readonly cloudsPct: number;
+  readonly fogPercent?: number;
+  readonly precipMm: number;
+  readonly past24hMaxTempC?: number | null;
+  readonly past24hPrecipMm?: number | null;
+  readonly groundLightPct: number;
+  readonly freezingLevelHeightM?: number | null;
+  readonly snowDepthM?: number | null;
+  readonly soilTemp0cmC?: number | null;
+  readonly modelElevationM?: number | null;
+  readonly routeDistanceKm?: number | null;
+  readonly routeMinElevationM?: number | null;
+  readonly routeMaxElevationM?: number | null;
+  readonly slopeSummary?: GpxSlopeSummary | null;
+  /** Grado oficial de aludes (1..5) si el servicio regional público está disponible */
+  readonly avalancheDangerLevel?: 1 | 2 | 3 | 4 | 5 | null;
+}): InstantActivityRiskAssessment {
+  const {
+    targetActivity,
+    intensity = 'moderate',
+    experience = 'intermediate',
+    snowActive,
+    hasRealWeather,
+    isSevereWeather,
+    tempC,
+    feelsLikeC,
+    windMs,
+    humidityPct,
+    visibilityM,
+    cloudsPct,
+    fogPercent,
+    precipMm,
+    past24hMaxTempC = null,
+    past24hPrecipMm = 0,
+    groundLightPct,
+    freezingLevelHeightM = null,
+    snowDepthM = null,
+    soilTemp0cmC = null,
+    modelElevationM = null,
+    routeDistanceKm = null,
+    routeMinElevationM = null,
+    routeMaxElevationM = null,
+    slopeSummary = null,
+    avalancheDangerLevel = null,
+  } = params;
+
+  const factors: InstantRiskFactor[] = [];
+  const mult = INTENSITY_FACTORS[intensity] * EXPERIENCE_FACTORS[experience];
+  const fAct = ACTIVITY_RISK_FACTORS[targetActivity];
+
+  const elevSpan =
+    typeof routeMinElevationM === 'number' && typeof routeMaxElevationM === 'number'
+      ? Math.max(0, routeMaxElevationM - routeMinElevationM)
+      : 0;
+  const centerForecastCaveat = (routeDistanceKm ?? 0) >= 15 || elevSpan >= 400;
+
+  // 0) Boletín oficial regional de aludes (grado 1..5 cuando hay cobertura pública exacta)
+  if (
+    (targetActivity === 'ski_touring' || snowActive) &&
+    typeof avalancheDangerLevel === 'number' &&
+    avalancheDangerLevel >= 2
+  ) {
+    const pts =
+      avalancheDangerLevel >= 5
+        ? 68
+        : avalancheDangerLevel === 4
+          ? 52
+          : avalancheDangerLevel === 3
+            ? 28
+            : 12;
+    factors.push({
+      id: 'avalanche_bulletin',
+      points: pts,
+      severity: avalancheDangerLevel >= 4 ? 'danger' : avalancheDangerLevel === 3 ? 'warn' : 'info',
+      value: avalancheDangerLevel,
+    });
+  }
+
+  // 1) Pendiente compatible con aludes (no depende de meteo; vital en esquí/nieve)
+  const aval = computeAvalancheSlopeWarning(slopeSummary);
+  if ((targetActivity === 'ski_touring' || snowActive) && aval.level !== 'none') {
+    const base = aval.level === 'danger' ? 42 : 24;
+    factors.push({
+      id: 'avalanche_slope',
+      points: Math.round(base * mult),
+      severity: aval.level === 'danger' ? 'danger' : 'warn',
+      value: aval.maxDeg,
+    });
+  }
+
+  // 2) Oscuridad (solo actividades de desplazamiento; invertido en stars_aurora)
+  if (fAct.darkness > 0 && groundLightPct < 35) {
+    const darkBase = groundLightPct < 8 ? 26 : groundLightPct < 20 ? 18 : 10;
+    const pts = Math.round(darkBase * fAct.darkness * mult);
+    if (pts >= 8) {
+      factors.push({
+        id: 'darkness',
+        points: pts,
+        severity: pts >= 28 ? 'warn' : 'info',
+        value: Math.round(groundLightPct),
+      });
+    }
+  }
+
+  // Sin meteo real -> devolver nivel 'partial' por precaución (jamás verde seguro)
+  if (!hasRealWeather) {
+    factors.push({ id: 'no_weather', points: 42, severity: 'warn' });
+    factors.sort((a, b) => b.points - a.points);
+    const total = Math.min(100, Math.max(42, factors.reduce((s, f) => s + f.points, 0)));
+    return {
+      percent: total,
+      level: total >= 75 ? 'critical' : total >= 55 ? 'high' : 'partial',
+      noWeatherData: true,
+      centerForecastCaveat,
+      avalancheSlopeDeg: aval.level !== 'none' ? aval.maxDeg : undefined,
+      primaryFactor: factors[0] ?? null,
+      factors,
+    };
+  }
+
+  // 3) Clima severo (tormenta, nieve intensa, lluvia helada)
+  if (isSevereWeather) {
+    factors.push({ id: 'severe_weather', points: 55, severity: 'danger' });
+  }
+
+  // 4) Sobrehelada / cruce isoterma 0 °C / helada en cima
+  const refreeze = computeRefreezeAssessment({
+    currentTempC: tempC,
+    currentHumidityPct: humidityPct,
+    past24hMaxTempC,
+    past24hPrecipMm,
+    soilTemp0cmC,
+    freezingLevelHeightM,
+    modelElevationM,
+    routeMinElevationM,
+    routeMaxElevationM,
+  });
+  if (refreeze.kind !== 'none') {
+    const rfBase =
+      refreeze.kind === 'refreeze'
+        ? refreeze.level === 'danger'
+          ? 34
+          : 22
+        : refreeze.kind === 'iso_cross'
+          ? refreeze.level === 'danger'
+            ? 30
+            : 20
+          : 22;
+    const pts = Math.round(rfBase * fAct.steep_ice * mult);
+    factors.push({
+      id: refreeze.kind,
+      points: pts,
+      severity: refreeze.level === 'danger' || pts >= 36 ? 'danger' : 'warn',
+      value:
+        refreeze.kind === 'summit_freeze'
+          ? refreeze.summitTempC
+          : refreeze.freezingLevelHeightM,
+    });
+  }
+
+  // 5) Luz plana / whiteout sobre nieve
+  const flatLight = computeFlatLightSnowRisk({
+    snowActive: snowActive || (snowDepthM ?? 0) >= 0.05,
+    visibilityM,
+    cloudsPct,
+    fogPercent,
+  });
+  if (flatLight !== 'none') {
+    const flBase = flatLight === 'danger' ? 36 : 20;
+    const pts = Math.round(flBase * fAct.low_vis * mult);
+    factors.push({
+      id: 'flat_light',
+      points: pts,
+      severity: flatLight === 'danger' ? 'danger' : 'warn',
+    });
+  } else if (visibilityM < 4000 || (fogPercent ?? 0) >= 50) {
+    const visBase = visibilityM < 1000 ? 32 : 18;
+    const pts = Math.round(visBase * fAct.low_vis * mult);
+    factors.push({
+      id: 'low_vis',
+      points: pts,
+      severity: pts >= 30 ? 'warn' : 'info',
+      value: Math.round(visibilityM),
+    });
+  }
+
+  // 6) Humedad / precipitación en firme no congelado
+  const wet = precipMm >= 0.5 || (past24hPrecipMm ?? 0) >= 1.5 || (humidityPct ?? 0) >= 88;
+  if (wet && refreeze.kind === 'none') {
+    const wetBase = precipMm >= 1.5 ? 24 : 14;
+    const pts = Math.round(wetBase * fAct.wet_slip * mult);
+    if (pts >= 10) {
+      factors.push({
+        id: 'wet_slip',
+        points: pts,
+        severity: pts >= 28 ? 'warn' : 'info',
+        value: humidityPct,
+      });
+    }
+  }
+
+  // 7) Térmica canina (solo mushing_snow)
+  if (targetActivity === 'mushing_snow') {
+    const canine = evaluateCanineThermalAdvisory({
+      tempC,
+      humidityPct,
+      ambientWindMs: windMs,
+      snowCover: snowActive,
+    });
+    if (canine.level === 'danger') {
+      factors.push({
+        id: 'canine_thermal',
+        points: 52,
+        severity: 'danger',
+        value: canine.heatIndexFPlusH ?? canine.apparentChillC,
+      });
+    } else if (canine.level === 'caution') {
+      factors.push({
+        id: 'canine_thermal',
+        points: 28,
+        severity: 'warn',
+        value: canine.heatIndexFPlusH ?? canine.apparentChillC,
+      });
+    }
+  }
+
+  // 8) Viento / frío humano
+  const windKmh = windMs * 3.6;
+  if (windKmh >= 28 || feelsLikeC <= -5) {
+    const wBase = windKmh >= 45 || feelsLikeC <= -15 ? 32 : 18;
+    const pts = Math.round(wBase * fAct.wind_exposure * mult);
+    factors.push({
+      id: 'wind_cold',
+      points: pts,
+      severity: pts >= 32 ? 'danger' : 'warn',
+      value: Math.round(windKmh),
+    });
+  }
+
+  factors.sort((a, b) => b.points - a.points);
+  // Suma sub-lineal amortiguada para evitar saturar 100 % ante dos factores leves
+  const rawSum = factors.reduce((sum, f, idx) => sum + f.points * (idx === 0 ? 1 : idx === 1 ? 0.55 : 0.3), 0);
+  let percent = Math.max(0, Math.min(100, Math.round(rawSum)));
+
+  // Suelo de seguridad si existe peligro físico severo, pendiente >= 30° o boletín de aludes >= 4
+  const hasDanger = factors.some((f) => f.severity === 'danger');
+  if (hasDanger && percent < 55) percent = 55;
+  if ((avalancheDangerLevel ?? 0) >= 5 && percent < 80) percent = 80;
+  if ((avalancheDangerLevel ?? 0) === 4 && percent < 65) percent = 65;
+
+  const level: InstantRiskLevel =
+    percent >= 75
+      ? 'critical'
+      : percent >= 50
+        ? 'high'
+        : percent >= 25
+          ? 'caution'
+          : 'low';
+
+  return {
+    percent,
+    level,
+    noWeatherData: false,
+    centerForecastCaveat,
+    summitTempC: refreeze.summitTempC,
+    freezingLevelHeightM: freezingLevelHeightM ?? undefined,
+    snowDepthM: snowDepthM ?? undefined,
+    soilTemp0cmC: soilTemp0cmC ?? undefined,
+    avalancheSlopeDeg: aval.level !== 'none' ? aval.maxDeg : undefined,
+    primaryFactor: factors[0] ?? null,
+    factors,
   };
 }

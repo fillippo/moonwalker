@@ -5,15 +5,22 @@
  */
 
 import { calculateFeelsLikeC } from '@/core/utils/formatters';
+import type { GpxSlopeSummary } from '@/core/utils/gpxParser';
 import type { HourlyMoonEvaluation, OptimalWindow } from '@/domain/models';
 
-export type NightActivityId = 'hiking' | 'trail_running' | 'mushing_snow' | 'stars_aurora';
+export type NightActivityId =
+  | 'hiking'
+  | 'trail_running'
+  | 'mushing_snow'
+  | 'ski_touring'
+  | 'stars_aurora';
 
 export function isNightActivityId(value: string | null | undefined): value is NightActivityId {
   return (
     value === 'hiking' ||
     value === 'trail_running' ||
     value === 'mushing_snow' ||
+    value === 'ski_touring' ||
     value === 'stars_aurora'
   );
 }
@@ -26,6 +33,8 @@ export interface NightActivityProfileSpec {
   readonly fallbackSpeedMs: number;
   readonly scoreMode: 'moonlight' | 'dark_sky_aurora';
   readonly thermalProfile: 'human' | 'sled_dog';
+  /** true si este perfil asume habitualmente terreno nevado salvo que el usuario lo desactive */
+  readonly defaultSnowCover?: boolean;
 }
 
 export const NIGHT_ACTIVITY_PROFILES: Record<NightActivityId, NightActivityProfileSpec> = {
@@ -47,11 +56,20 @@ export const NIGHT_ACTIVITY_PROFILES: Record<NightActivityId, NightActivityProfi
   },
   mushing_snow: {
     id: 'mushing_snow',
-    typicalSpeedMs: 5.0, // ~18 km/h (trineos / esquí descenso)
+    typicalSpeedMs: 5.0, // ~18 km/h (trineos de perros)
     hazardReactionSeconds: 9, // ~45 m de margen a 18 km/h
     fallbackSpeedMs: 4.0, // Mantiene >= 36m de margen si el GPS pierde velocidad momentáneamente
     scoreMode: 'moonlight',
     thermalProfile: 'sled_dog',
+  },
+  ski_touring: {
+    id: 'ski_touring',
+    typicalSpeedMs: 4.5, // Mixto subida lenta / bajada rápida en esquís o raquetas
+    hazardReactionSeconds: 8, // Amplio margen en bajada nocturna
+    fallbackSpeedMs: 4.5, // Mantiene >= 36m si el GPS omite velocidad un instante
+    scoreMode: 'moonlight',
+    thermalProfile: 'human',
+    defaultSnowCover: true,
   },
   stars_aurora: {
     id: 'stars_aurora',
@@ -91,6 +109,147 @@ export function evaluateTrailRunningAdvisory(params: {
 }
 
 /**
+ * Convierte la pendiente máxima (%) de un GPX en grados y clasifica exposición orientativa a aludes.
+ * Nota: NO sustituye el boletín oficial de aludes (BPA/EAWS).
+ */
+export function computeAvalancheSlopeWarning(
+  slopeSummary: GpxSlopeSummary | null | undefined,
+): { readonly maxDeg: number; readonly level: 'none' | 'caution' | 'danger'; readonly thirdIndex: 0 | 1 | 2 | null } {
+  if (!slopeSummary) return { maxDeg: 0, level: 'none', thirdIndex: null };
+  const isDescent = slopeSummary.maxDescentPercent >= slopeSummary.maxClimbPercent;
+  const maxPct = Math.max(slopeSummary.maxClimbPercent, slopeSummary.maxDescentPercent);
+  const deg = Math.round((Math.atan(maxPct / 100) * 180) / Math.PI);
+  const thirdIndex = isDescent
+    ? (slopeSummary.steepDescentThirdIndex ?? slopeSummary.steepClimbThirdIndex ?? null)
+    : (slopeSummary.steepClimbThirdIndex ?? slopeSummary.steepDescentThirdIndex ?? null);
+  if (deg >= 30) return { maxDeg: deg, level: 'danger', thirdIndex };
+  if (deg >= 25) return { maxDeg: deg, level: 'caution', thirdIndex };
+  return { maxDeg: deg, level: 'none', thirdIndex: null };
+}
+
+export interface RefreezeAssessment {
+  readonly kind: 'none' | 'refreeze' | 'summit_freeze' | 'iso_cross';
+  readonly level: 'none' | 'caution' | 'danger';
+  readonly summitTempC?: number;
+  readonly freezingLevelHeightM?: number;
+}
+
+/**
+ * Estima riesgo de sobrehelada / costra / hielo azul combinando:
+ * - deshielo o lluvia en las últimas 24 h seguido de bajada <= 0 °C,
+ * - cruce de la isoterma 0 °C (`freezingLevelHeightM`) con la cota del GPX,
+ * - y gradiente adiabático (-0,65 °C / 100 m) hacia la cota máxima del GPX.
+ */
+export function computeRefreezeAssessment(params: {
+  readonly currentTempC: number;
+  readonly currentHumidityPct?: number | null;
+  readonly past24hMaxTempC?: number | null;
+  readonly past24hPrecipMm?: number | null;
+  readonly soilTemp0cmC?: number | null;
+  readonly freezingLevelHeightM?: number | null;
+  readonly modelElevationM?: number | null;
+  readonly routeMinElevationM?: number | null;
+  readonly routeMaxElevationM?: number | null;
+}): RefreezeAssessment {
+  const {
+    currentTempC,
+    currentHumidityPct = null,
+    past24hMaxTempC = null,
+    past24hPrecipMm = 0,
+    soilTemp0cmC = null,
+    freezingLevelHeightM = null,
+    modelElevationM = null,
+    routeMinElevationM = null,
+    routeMaxElevationM = null,
+  } = params;
+
+  const hasSpan =
+    typeof routeMinElevationM === 'number' &&
+    typeof routeMaxElevationM === 'number' &&
+    routeMaxElevationM - routeMinElevationM >= 400;
+
+  // Estimación de temperatura en cima mediante gradiente térmico estándar (-0,65 °C / 100 m)
+  let summitTempC: number | undefined;
+  if (typeof routeMaxElevationM === 'number' && Number.isFinite(routeMaxElevationM)) {
+    const refElev =
+      typeof modelElevationM === 'number' && Number.isFinite(modelElevationM)
+        ? modelElevationM
+        : typeof routeMinElevationM === 'number' && Number.isFinite(routeMinElevationM)
+          ? (routeMinElevationM + routeMaxElevationM) / 2
+          : null;
+    if (refElev !== null && routeMaxElevationM - refElev >= 150) {
+      summitTempC = Number((currentTempC - ((routeMaxElevationM - refElev) / 100) * 0.65).toFixed(1));
+    }
+  }
+
+  // 1) Re-helado clásico: deshielo / humedad / lluvia previa + caída bajo 0 °C ahora
+  const hadThawOrWet =
+    (typeof past24hMaxTempC === 'number' && past24hMaxTempC >= 1.5) ||
+    (typeof soilTemp0cmC === 'number' && soilTemp0cmC > 0.2) ||
+    (typeof past24hPrecipMm === 'number' && past24hPrecipMm >= 0.8) ||
+    (typeof currentHumidityPct === 'number' && currentHumidityPct >= 85);
+
+  if (currentTempC <= 0 && hadThawOrWet) {
+    return {
+      kind: 'refreeze',
+      level: currentTempC <= -2 || (past24hPrecipMm ?? 0) >= 1.5 ? 'danger' : 'caution',
+      summitTempC,
+      freezingLevelHeightM: freezingLevelHeightM ?? undefined,
+    };
+  }
+
+  // 2) Isoterma 0 °C cruzando el rango de altitud del track .gpx
+  if (
+    typeof freezingLevelHeightM === 'number' &&
+    typeof routeMinElevationM === 'number' &&
+    typeof routeMaxElevationM === 'number' &&
+    freezingLevelHeightM >= routeMinElevationM - 100 &&
+    freezingLevelHeightM <= routeMaxElevationM + 100
+  ) {
+    return {
+      kind: 'iso_cross',
+      level: hadThawOrWet ? 'danger' : 'caution',
+      summitTempC,
+      freezingLevelHeightM: Math.round(freezingLevelHeightM),
+    };
+  }
+
+  // 3) Helada en la parte alta aunque abajo parezca templado (solo rutas con >= 400 m desnivel)
+  if (hasSpan && summitTempC !== undefined && summitTempC <= 0 && currentTempC > 0.5) {
+    return {
+      kind: 'summit_freeze',
+      level: hadThawOrWet ? 'caution' : 'caution',
+      summitTempC,
+      freezingLevelHeightM: freezingLevelHeightM ?? undefined,
+    };
+  }
+
+  return {
+    kind: 'none',
+    level: 'none',
+    summitTempC,
+    freezingLevelHeightM: freezingLevelHeightM ?? undefined,
+  };
+}
+
+/** Detecta luz plana / whiteout nocturno sobre nieve (nubes bajas o niebla borran el relieve). */
+export function computeFlatLightSnowRisk(params: {
+  readonly snowActive: boolean;
+  readonly visibilityM?: number | null;
+  readonly cloudsPct?: number | null;
+  readonly fogPercent?: number | null;
+}): 'none' | 'caution' | 'danger' {
+  if (!params.snowActive) return 'none';
+  if ((params.visibilityM ?? 20_000) < 1500 || (params.fogPercent ?? 0) >= 60) {
+    return 'danger';
+  }
+  if ((params.visibilityM ?? 20_000) < 4000 || (params.cloudsPct ?? 0) >= 85) {
+    return 'caution';
+  }
+  return 'none';
+}
+
+/**
  * Calcula sensación térmica con viento aparente combinando viento meteorológico
  * y velocidad propia de desplazamiento (`speedMs`).
  */
@@ -108,12 +267,18 @@ export function computeApparentWindChillC(
 }
 
 /**
- * Multiplicador conservador de albedo de nieve (manual, 0 €/mes, global).
- * Nunca sustituye frontal de respaldo.
+ * Multiplicador conservador de albedo de nieve (manual o implícito en `ski_touring`, 0 €/mes).
+ * `capAt100 = false` permite devolver la claridad relativa real (> 100 %, p. ej. 125–132 %)
+ * para el sobre-anillo continuo de sobreiluminación y el panel físico de Luz Natural.
  */
-export function computeSnowAdjustedLightPct(baseLightPct: number, snowCover: boolean): number {
-  if (!snowCover) return Math.max(0, Math.min(100, Math.round(baseLightPct)));
-  return Math.max(0, Math.min(100, Math.round(baseLightPct * 1.32)));
+export function computeSnowAdjustedLightPct(
+  baseLightPct: number,
+  snowCover: boolean,
+  capAt100 = true,
+): number {
+  const raw = snowCover ? Math.round(baseLightPct * 1.32) : Math.round(baseLightPct);
+  const clampedLow = Math.max(0, raw);
+  return capAt100 ? Math.min(100, clampedLow) : Math.min(140, clampedLow);
 }
 
 export type CanineThermalLevel = 'ok' | 'caution' | 'danger';

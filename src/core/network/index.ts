@@ -28,6 +28,15 @@ export type {
   StorageLike,
 } from './geospatialCache';
 
+export {
+  fetchSnowConditionsSeries,
+  lookupSnowConditionsAt,
+} from './snowConditionsClient';
+export type { SnowConditionsSeries, SnowHourlyPoint } from './snowConditionsClient';
+
+export { fetchAvalancheBulletin } from './avalancheClient';
+export type { AvalancheBulletinSnapshot, AvalancheDangerLevel } from './avalancheClient';
+
 export { MoonNightRepository, moonNightRepository } from './moonNightRepository';
 export type {
   DailyNightSummary,

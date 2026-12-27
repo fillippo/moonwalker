@@ -839,19 +839,23 @@ export const App: React.FC = () => {
     const actEmoji =
       activeWidgetActivity === 'mushing_snow'
         ? '🛷'
-        : activeWidgetActivity === 'trail_running'
-          ? '🏃'
-          : activeWidgetActivity === 'stars_aurora'
-            ? '🌌'
-            : moonEmoji;
+        : activeWidgetActivity === 'ski_touring'
+          ? '⛷'
+          : activeWidgetActivity === 'trail_running'
+            ? '🏃'
+            : activeWidgetActivity === 'stars_aurora'
+              ? '🌌'
+              : moonEmoji;
     const actLabel =
       activeWidgetActivity === 'mushing_snow'
         ? apWidget.mushingTitle
-        : activeWidgetActivity === 'trail_running'
-          ? apWidget.runningTitle
-          : activeWidgetActivity === 'stars_aurora'
-            ? apWidget.auroraTitle
-            : apWidget.hikingTitle;
+        : activeWidgetActivity === 'ski_touring'
+          ? apWidget.skiTitle
+          : activeWidgetActivity === 'trail_running'
+            ? apWidget.runningTitle
+            : activeWidgetActivity === 'stars_aurora'
+              ? apWidget.auroraTitle
+              : apWidget.hikingTitle;
     const intLabel =
       activeWidgetIntensity === 'easy'
         ? rmWidget.intEasy
@@ -932,8 +936,8 @@ export const App: React.FC = () => {
     const v17Widget = getV17Strings(lang);
     const line1 = `${actEmoji} ${score}/100 · ${winRange} · ${riseSet}`;
     const displayLightPct =
-      activeWidgetActivity === 'mushing_snow' && activeSnowCover
-        ? `${computeSnowAdjustedLightPct(mid.moon.illuminationPercent, true)}%❄`
+      (activeWidgetActivity === 'mushing_snow' || activeWidgetActivity === 'ski_touring') && activeSnowCover
+        ? `${computeSnowAdjustedLightPct(mid.moon.illuminationPercent, true, false)}%❄`
         : `${mid.moon.illuminationPercent}%`;
     let line2 = isDefaultProfile
       ? `${primarySavedLocation.name} · ${displayLightPct} ${t.common.lightShort}`
@@ -1102,19 +1106,23 @@ export const App: React.FC = () => {
     const notifEmoji =
       activeWidgetActivity === 'mushing_snow'
         ? '🛷'
-        : activeWidgetActivity === 'trail_running'
-          ? '🏃'
-          : activeWidgetActivity === 'stars_aurora'
-            ? '🌌'
-            : '🌙';
+        : activeWidgetActivity === 'ski_touring'
+          ? '⛷'
+          : activeWidgetActivity === 'trail_running'
+            ? '🏃'
+            : activeWidgetActivity === 'stars_aurora'
+              ? '🌌'
+              : '🌙';
     const notifActLabel =
       activeWidgetActivity === 'mushing_snow'
         ? apNotif.mushingTitle
-        : activeWidgetActivity === 'trail_running'
-          ? apNotif.runningTitle
-          : activeWidgetActivity === 'stars_aurora'
-            ? apNotif.auroraTitle
-            : t.settings.alertsTitle;
+        : activeWidgetActivity === 'ski_touring'
+          ? apNotif.skiTitle
+          : activeWidgetActivity === 'trail_running'
+            ? apNotif.runningTitle
+            : activeWidgetActivity === 'stars_aurora'
+              ? apNotif.auroraTitle
+              : t.settings.alertsTitle;
     const notifIntLabel =
       activeWidgetIntensity === 'easy'
         ? rmNotif.intEasy

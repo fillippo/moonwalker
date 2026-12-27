@@ -23,12 +23,15 @@ import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getNightProfileStrings } from '@/core/i18n/nightProfileStrings';
 import { getPhase2Strings } from '@/core/i18n/phase2Strings';
+import { getRiskGaugeStrings } from '@/core/i18n/riskGaugeStrings';
 import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
-import { reverseGeocodeLocation } from '@/core/network';
+import { fetchAvalancheBulletin, reverseGeocodeLocation, type AvalancheBulletinSnapshot } from '@/core/network';
 import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
 import {
+  computeAvalancheSlopeWarning,
   computeDarkSkyAuroraScore,
+  computeFlatLightSnowRisk,
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
   evaluateTrailRunningAdvisory,
@@ -206,6 +209,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
+  const [avalancheSnap, setAvalancheSnap] = useState<AvalancheBulletinSnapshot | null>(null);
   const isIosPlatform = Capacitor.getPlatform() === 'ios';
   const nightVision = useVisionModeStore((s) => s.nightVision);
   const setNightVision = useVisionModeStore((s) => s.setNightVision);
@@ -447,7 +451,10 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         moonIlluminationPct: Math.round(illum.illuminationPercent),
         groundLightPct:
           avgGroundPct !== undefined
-            ? computeSnowAdjustedLightPct(avgGroundPct, nightActivityId === 'mushing_snow' && snowCoverEnabled)
+            ? computeSnowAdjustedLightPct(
+                avgGroundPct,
+                (nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') && snowCoverEnabled,
+              )
             : undefined,
         avgMoonAltDeg: Number(pos.altitudeDeg.toFixed(1)),
         moonScore: avgScore,
@@ -469,7 +476,10 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
         visibilityM: avgVisM,
         precipMm24h: avgClouds !== undefined ? precip24h : undefined,
         fogLevel,
-        snowCover: nightActivityId === 'mushing_snow' && snowCoverEnabled ? true : undefined,
+        snowCover:
+          (nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') && snowCoverEnabled
+            ? true
+            : undefined,
         kpIndex:
           nightActivityId === 'stars_aurora' && auroraSnap?.kpIndex !== null && auroraSnap?.kpIndex !== undefined
             ? auroraSnap.kpIndex
@@ -537,6 +547,18 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const secondaryAlerts = evaluation?.secondaryAlerts ?? [];
   const canopyInfo = evaluation?.canopyInfo ?? null;
   const returnGuidance = evaluation?.returnGuidance ?? null;
+
+  // Consultar boletín regional oficial de aludes (Fase 2, 0 €/mes) solo en esquí/raquetas
+  useEffect(() => {
+    if (!radarOpen || nightActivityId !== 'ski_touring' || !latestGps) return;
+    let alive = true;
+    void fetchAvalancheBulletin(latestGps.lat, latestGps.lon, lang).then((snap) => {
+      if (alive) setAvalancheSnap(snap);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [radarOpen, nightActivityId, latestGps?.lat, latestGps?.lon, lang]);
 
   // Consultar índice Kp / OVATION (NOAA SWPC vía Worker) solo cuando se usa Estrellas y Aurora
   useEffect(() => {
@@ -836,8 +858,8 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     : v21.radarNoMoonNow}
               </span>
               <span style={{ color: goldCol, fontWeight: 700 }}>
-                {nightActivityId === 'mushing_snow' && snowCoverEnabled
-                  ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true)}% ❄`
+                {(nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') && snowCoverEnabled
+                  ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true, false)}% ❄`
                   : `${currentIlluminationPercent}%`}
               </span>
             </div>
@@ -912,6 +934,62 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
             >
               <div style={{ fontWeight: 700 }}>🐾 {msg}</div>
               <div style={{ opacity: 0.78, fontSize: '9.5px', marginTop: '2px' }}>{ap.canineVetDisclaimer}</div>
+            </div>
+          );
+        })()}
+
+        {nightActivityId === 'ski_touring' && (() => {
+          const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
+          const rgRadar = getRiskGaugeStrings(lang);
+          const aval = computeAvalancheSlopeWarning(linkedRoute?.slopeSummary);
+          const flatLight = evNow
+            ? computeFlatLightSnowRisk({
+                snowActive: snowCoverEnabled,
+                visibilityM: evNow.weather.visibilityMeters,
+                cloudsPct: evNow.weather.cloudsPercent,
+                fogPercent: evNow.weather.fogPercent,
+              })
+            : 'none';
+          const isDanger = aval.level === 'danger' || flatLight === 'danger';
+          return (
+            <div
+              role="alert"
+              style={{
+                padding: '6px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                lineHeight: 1.32,
+                border: isRed
+                  ? '1px solid rgba(224,72,62,0.5)'
+                  : isDanger
+                    ? '1px solid rgba(248,113,113,0.55)'
+                    : '1px solid rgba(125,211,252,0.34)',
+                background: isRed
+                  ? '#120204'
+                  : isDanger
+                    ? 'rgba(239,68,68,0.14)'
+                    : 'rgba(56,189,248,0.08)',
+                color: isRed ? '#fca5a5' : isDanger ? '#fecaca' : '#bae6fd',
+              }}
+            >
+              {aval.level !== 'none' && (
+                <div style={{ fontWeight: 800 }}>
+                  ⚠ {rgRadar.factorDetail('avalanche_slope', aval.maxDeg)}
+                </div>
+              )}
+              {flatLight !== 'none' && (
+                <div style={{ fontWeight: 700, marginTop: aval.level !== 'none' ? '2px' : 0 }}>
+                  🌫 {rgRadar.factorDetail('flat_light')}
+                </div>
+              )}
+              {avalancheSnap?.status === 'active' && avalancheSnap.dangerLevel && (
+                <div style={{ fontWeight: 800, marginTop: aval.level !== 'none' || flatLight !== 'none' ? '2px' : 0 }}>
+                  🏔 {rgRadar.avalancheBulletinLabel}: {avalancheSnap.dangerLevel}/5 ({rgRadar.avalancheDangerNames[avalancheSnap.dangerLevel]})
+                </div>
+              )}
+              <div style={{ opacity: 0.9, fontSize: '10px', marginTop: aval.level !== 'none' || flatLight !== 'none' || (avalancheSnap?.status === 'active' && avalancheSnap.dangerLevel) ? '2px' : 0 }}>
+                ⛷ {ap.skiArvaNotice}
+              </div>
             </div>
           );
         })()}
@@ -1898,6 +1976,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                       const spd = latestGps?.speedMs ?? 0;
                       const showEta =
                         (nightActivityId === 'mushing_snow' ||
+                          nightActivityId === 'ski_touring' ||
                           nightActivityId === 'trail_running' ||
                           spd >= 2.2) &&
                         spd >= 1.2 &&

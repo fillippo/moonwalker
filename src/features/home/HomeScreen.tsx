@@ -40,12 +40,18 @@ import { getV21Strings } from '@/core/i18n/v21Strings';
 import { getV22Strings } from '@/core/i18n/v22Strings';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getEphemerisDetailStrings } from '@/core/i18n/ephemerisDetailStrings';
+import { getRiskGaugeStrings } from '@/core/i18n/riskGaugeStrings';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import {
+  fetchAvalancheBulletin,
+  fetchSnowConditionsSeries,
   formatCacheAgeBadge,
+  lookupSnowConditionsAt,
   moonNightRepository,
+  type AvalancheBulletinSnapshot,
   type OperationalNightForecast,
+  type SnowConditionsSeries,
   type WeatherSeriesResult,
 } from '@/core/network';
 import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
@@ -123,6 +129,8 @@ import {
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
 import {
   buildWorstCaseWindowForecast,
+  computePrecipAccum24h,
+  evaluateInstantActivityRisk,
   type NightExperience,
   type NightIntensity,
 } from '@/core/utils/activityRiskMatrix';
@@ -134,6 +142,7 @@ import {
 } from '@/core/utils/nightActivityProfiles';
 import {
   ActivityProfilePickerModal,
+  ActivityRiskBar,
   AzimuthCompass,
   CompassCalibrationModal,
   ELEVATION_TOLERANCE_DEG,
@@ -193,6 +202,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const v22 = getV22Strings(lang);
   const solarSafety = getSolarSafetyStrings(lang);
   const ap = getActivityProfilesStrings(lang);
+  const rg = getRiskGaugeStrings(lang);
   const ephemerisDetailStrings = getEphemerisDetailStrings(lang);
   const activityActive = useActivitySessionStore((s) => s.active);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
@@ -215,8 +225,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const nightIntensity: NightIntensity = settings.nightIntensity ?? 'moderate';
   const nightExperience: NightExperience = settings.nightExperience ?? 'intermediate';
   const snowCoverEnabled = Boolean(settings.snowCoverEnabled);
+  const snowCoverEffective = Boolean(
+    settings.snowCoverEnabled &&
+      (nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring'),
+  );
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
+  const [snowSeries, setSnowSeries] = useState<SnowConditionsSeries | null>(null);
+  const [avalancheSnap, setAvalancheSnap] = useState<AvalancheBulletinSnapshot | null>(null);
   useEffect(() => {
     if (nightActivityId !== 'stars_aurora') return;
     let alive = true;
@@ -227,14 +243,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       alive = false;
     };
   }, [nightActivityId, location.latitude, location.longitude]);
+  useEffect(() => {
+    let alive = true;
+    void fetchSnowConditionsSeries(location.latitude, location.longitude).then((series) => {
+      if (alive) setSnowSeries(series);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [location.latitude, location.longitude]);
+  useEffect(() => {
+    if (nightActivityId !== 'ski_touring' && !snowCoverEffective) {
+      setAvalancheSnap(null);
+      return;
+    }
+    let alive = true;
+    void fetchAvalancheBulletin(location.latitude, location.longitude, lang).then((snap) => {
+      if (alive) setAvalancheSnap(snap);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [nightActivityId, snowCoverEffective, location.latitude, location.longitude, lang]);
   const activeActivityName =
     nightActivityId === 'mushing_snow'
       ? ap.mushingTitle
-      : nightActivityId === 'trail_running'
-        ? ap.runningTitle
-        : nightActivityId === 'stars_aurora'
-          ? ap.auroraTitle
-          : ap.hikingTitle;
+      : nightActivityId === 'ski_touring'
+        ? ap.skiTitle
+        : nightActivityId === 'trail_running'
+          ? ap.runningTitle
+          : nightActivityId === 'stars_aurora'
+            ? ap.auroraTitle
+            : ap.hikingTitle;
   const collapsedOptimal = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.optimal);
   const collapsedCompass = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.compassWeather);
   const collapsedMetrics = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.metricsGrid);
@@ -1285,6 +1325,215 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const isDaytimeNoMoonNow =
     current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isDaytime;
 
+  // Sobreiluminación refleja por nieve (arranca donde acaba el arco base; desactivada en eclipse/día/estrellas)
+  const overIllumPct =
+    snowCoverEffective &&
+    current.moon.position.altitudeDeg > 0 &&
+    !isSolarEclipseVisibleNow &&
+    !current.daytimeVisibility &&
+    nightActivityId !== 'stars_aurora'
+      ? Math.min(40, Math.max(0, computeSnowAdjustedLightPct(current.score, true, false) - current.score))
+      : 0;
+
+  // Condiciones de nieve e isoterma 0 °C (Open-Meteo opcional, 0 €/mes, cache 3h) + riesgo físico en directo
+  const snowAtCurrent = useMemo(
+    () => lookupSnowConditionsAt(snowSeries, current.timestampUtcMs),
+    [snowSeries, current.timestampUtcMs],
+  );
+  const past24hStats = useMemo(() => {
+    const startMs = current.timestampUtcMs - 24 * 3_600_000;
+    let maxTemp: number | null = null;
+    for (const ev of extendedEvaluations) {
+      if (ev.timestampUtcMs < startMs || ev.timestampUtcMs > current.timestampUtcMs) continue;
+      if (ev.weather.hasRealWeather === false) continue;
+      if (maxTemp === null || ev.weather.temperatureC > maxTemp) {
+        maxTemp = ev.weather.temperatureC;
+      }
+    }
+    return {
+      past24hMaxTempC: maxTemp,
+      past24hPrecipMm: computePrecipAccum24h(extendedEvaluations, current.timestampUtcMs),
+    };
+  }, [extendedEvaluations, current.timestampUtcMs]);
+
+  const instantRisk = useMemo(
+    () =>
+      evaluateInstantActivityRisk({
+        targetActivity: nightActivityId,
+        intensity: nightIntensity,
+        experience: nightExperience,
+        snowActive: snowCoverEffective,
+        hasRealWeather: current.weather.hasRealWeather !== false,
+        isSevereWeather: Boolean(current.weather.isSevereWeather),
+        tempC: current.weather.temperatureC,
+        feelsLikeC:
+          current.weather.feelsLikeC ??
+          calculateFeelsLikeC(
+            current.weather.temperatureC,
+            current.weather.windSpeedMs,
+            current.weather.relativeHumidityPercent,
+          ),
+        windMs: current.weather.windSpeedMs,
+        humidityPct: current.weather.relativeHumidityPercent,
+        visibilityM: current.weather.visibilityMeters,
+        cloudsPct: current.weather.cloudsPercent,
+        fogPercent: current.weather.fogPercent,
+        precipMm: current.weather.precipitationMm,
+        past24hMaxTempC: past24hStats.past24hMaxTempC,
+        past24hPrecipMm: past24hStats.past24hPrecipMm,
+        groundLightPct: currentNaturalLight.totalOptimalRefPercent,
+        freezingLevelHeightM: snowAtCurrent.freezingLevelHeightM ?? null,
+        snowDepthM: snowAtCurrent.snowDepthM ?? null,
+        soilTemp0cmC: snowAtCurrent.soilTemperature0cmC ?? null,
+        modelElevationM: snowAtCurrent.modelElevationM ?? null,
+        routeDistanceKm: linkedRoute?.distanceKm ?? null,
+        routeMinElevationM: linkedRoute?.minElevationM ?? null,
+        routeMaxElevationM: linkedRoute?.maxElevationM ?? null,
+        slopeSummary: linkedRoute?.slopeSummary ?? null,
+        avalancheDangerLevel:
+          avalancheSnap?.status === 'active' ? avalancheSnap.dangerLevel : null,
+      }),
+    [
+      nightActivityId,
+      nightIntensity,
+      nightExperience,
+      snowCoverEffective,
+      current,
+      past24hStats,
+      currentNaturalLight.totalOptimalRefPercent,
+      snowAtCurrent,
+      linkedRoute,
+      avalancheSnap,
+    ],
+  );
+
+  const openRiskZoom = () => {
+    const accent =
+      instantRisk.level === 'critical'
+        ? '#EF4444'
+        : instantRisk.level === 'high'
+          ? '#F97316'
+          : instantRisk.level === 'partial'
+            ? '#94A3B8'
+            : instantRisk.level === 'caution'
+              ? '#F59E0B'
+              : '#22C55E';
+    const summitTempFmt =
+      instantRisk.summitTempC !== undefined
+        ? formatTemperature(instantRisk.summitTempC, settings.temperatureUnit)
+        : undefined;
+    const rows: { label?: string; value: string; highlight?: boolean }[] = [];
+    if (instantRisk.freezingLevelHeightM !== undefined) {
+      rows.push({
+        label: rg.freezingLevelLabel,
+        value: `${instantRisk.freezingLevelHeightM} m`,
+      });
+    }
+    if (instantRisk.snowDepthM !== undefined && instantRisk.snowDepthM > 0) {
+      rows.push({
+        label: rg.snowDepthLabel,
+        value: `${Math.round(instantRisk.snowDepthM * 100)} cm`,
+      });
+    }
+    if (instantRisk.soilTemp0cmC !== undefined) {
+      rows.push({
+        label: rg.soilTempLabel,
+        value: formatTemperature(instantRisk.soilTemp0cmC, settings.temperatureUnit),
+      });
+    }
+    if (instantRisk.summitTempC !== undefined) {
+      rows.push({
+        label: rg.summitTempLabel,
+        value: summitTempFmt ?? '—',
+        highlight: instantRisk.summitTempC <= 0,
+      });
+    }
+    if (avalancheSnap?.status === 'active' && avalancheSnap.dangerLevel) {
+      const dl = avalancheSnap.dangerLevel;
+      rows.push({
+        label: rg.avalancheBulletinLabel,
+        value: `${dl}/5 ${rg.avalancheDangerNames[dl]}${avalancheSnap.regionName ? ` · ${avalancheSnap.regionName}` : ''}`,
+        highlight: dl >= 3,
+      });
+    }
+    for (const f of instantRisk.factors) {
+      const fTemp = f.id === 'summit_freeze' ? summitTempFmt : undefined;
+      rows.push({
+        value: rg.factorDetail(f.id, f.value, fTemp),
+        highlight: f.severity === 'danger',
+      });
+    }
+    const notes: string[] = [];
+    if (instantRisk.noWeatherData) notes.push(rg.noWeatherBody);
+    if (instantRisk.centerForecastCaveat) notes.push(rg.centerCaveatLine);
+    if (nightActivityId === 'ski_touring' || instantRisk.avalancheSlopeDeg !== undefined) {
+      notes.push(
+        avalancheSnap?.status === 'active'
+          ? rg.avalancheNoticeWithBulletin
+          : rg.avalancheNotice,
+      );
+    }
+    if (overIllumPct > 0) {
+      notes.push(rg.snowZoomNote(current.score, current.score + overIllumPct));
+    }
+    notes.push(rg.zoomDisclaimer);
+
+    const bulletinSection =
+      avalancheSnap && (avalancheSnap.status === 'active' || avalancheSnap.status === 'link_only') ? (
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: '12px',
+            border: '1px solid var(--mw-border-hero)',
+            background: 'var(--mw-surface-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+            fontSize: '12px',
+          }}
+        >
+          <div style={{ fontWeight: 800, color: 'var(--mw-gold)' }}>
+            🏔 {rg.avalancheBulletinLabel}
+            {avalancheSnap.attribution ? ` · ${avalancheSnap.attribution}` : ''}
+          </div>
+          {avalancheSnap.regionName && (
+            <div style={{ color: 'var(--mw-text-secondary)', fontSize: '11.5px' }}>
+              {avalancheSnap.regionName}
+              {avalancheSnap.status === 'active' && avalancheSnap.dangerLevel
+                ? ` — ${avalancheSnap.dangerLevel}/5 (${rg.avalancheDangerNames[avalancheSnap.dangerLevel]})`
+                : avalancheSnap.regionalMaxLevel
+                  ? ` — max ${avalancheSnap.regionalMaxLevel}/5`
+                  : ''}
+            </div>
+          )}
+          {avalancheSnap.summary && (
+            <div style={{ color: 'var(--mw-text-secondary)', fontSize: '11px', lineHeight: 1.32 }}>
+              {avalancheSnap.summary}
+            </div>
+          )}
+          <a
+            href={avalancheSnap.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--mw-gold)', fontWeight: 700, fontSize: '11.5px', textDecoration: 'underline', marginTop: '2px' }}
+          >
+            {rg.avalancheOpenOfficial} ↗
+          </a>
+        </div>
+      ) : undefined;
+
+    openZoom({
+      title: rg.zoomTitle,
+      badge: `${activeActivityName} · ${rg.levelLongLabels[instantRisk.level]}`,
+      accentColor: accent,
+      primaryValue: `${instantRisk.percent}%`,
+      rows,
+      customSection: bulletinSection,
+      customSectionPosition: 'bottom',
+      bodyText: notes.join(' '),
+    });
+  };
+
   // Línea única fija (sin salto de altura) para el pie de la tarjeta Luna + Score
   const fixedStatusLine =
     isSolarEclipseVisibleNow
@@ -1811,7 +2060,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ? v19.ringDashExplainer
         : `${vetoMessage ? `${vetoMessage}. ` : ''}${
             hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
-          }`,
+          }${overIllumPct > 0 ? ` ${rg.snowZoomNote(current.score, current.score + overIllumPct)}` : ''}`,
     });
   };
 
@@ -2509,6 +2758,51 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             );
           })()}
+          {nightActivityId === 'ski_touring' && (() => {
+            const targetMs = ((cardWindow ?? activeWindow).startUtcMs + (cardWindow ?? activeWindow).endUtcMs) / 2;
+            const winEv =
+              forecast.evaluations.find((e) => e.timestampUtcMs >= targetMs) ??
+              forecast.evaluations[Math.floor(forecast.evaluations.length / 2)];
+            const snowPct =
+              snowCoverEffective && winEv
+                ? computeSnowAdjustedLightPct(
+                    Math.round(calculateNaturalNightLight(winEv.moon, winEv.weather).totalOptimalRefPercent),
+                    true,
+                    false,
+                  )
+                : null;
+            return (
+              <div
+                style={{
+                  marginTop: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '6px',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                }}
+              >
+                {snowPct !== null && (
+                  <span
+                    className="mw-tabular"
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: 'var(--mw-gold-soft)',
+                      color: 'var(--mw-gold)',
+                    }}
+                  >
+                    ❄ {ap.snowLightBoostBadge(snowPct)}
+                  </span>
+                )}
+                <div style={{ width: '100%', fontSize: '9.5px', fontWeight: 500, color: 'var(--mw-text-muted)' }}>
+                  ⛷ {ap.skiArvaNotice}
+                </div>
+              </div>
+            );
+          })()}
           {nightActivityId === 'trail_running' && (() => {
             const targetMs = ((cardWindow ?? activeWindow).startUtcMs + (cardWindow ?? activeWindow).endUtcMs) / 2;
             const winEv =
@@ -3140,9 +3434,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+            gridTemplateColumns: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
             alignItems: 'center',
-            gap: '8px',
+            gap: '6px',
           }}
         >
           <button
@@ -3476,6 +3770,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             })()}
           </button>
 
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              minWidth: 0,
+            }}
+          >
           <button
             type="button"
             onClick={openScoreExplanationZoom}
@@ -3508,8 +3811,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 mode="solar_eclipse"
                 unitLabel={v12.solarEclipseObscUnit}
                 customLabel={v12.solarEclipsePill}
-                size={102}
-                strokeWidth={8.5}
+                size={94}
+                strokeWidth={8}
               />
             ) : current.daytimeVisibility && current.moon.position.altitudeDeg > 0 ? (
               <ScoreRing
@@ -3520,8 +3823,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ? t.daytime.twilightPill
                     : t.daytime.daytimePill
                 }
-                size={102}
-                strokeWidth={8.5}
+                size={94}
+                strokeWidth={8}
               />
             ) : current.moon.position.altitudeDeg <= 0 ? (
               currentNaturalLight.isDaytime ? (
@@ -3529,8 +3832,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   score={0}
                   mode="below_horizon"
                   customLabel={t.daytime.daytimePill}
-                  size={102}
-                  strokeWidth={8.5}
+                  size={94}
+                  strokeWidth={8}
                 />
               ) : currentNaturalLight.isTwilight ? (
                 <ScoreRing
@@ -3539,8 +3842,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   customValue={formatTwilightLightPercent(currentNaturalLight.totalOptimalRefPercent)}
                   unitLabel={v19.ringTwilightUnit}
                   customLabel={isSunRisingNow ? v19.ringDawnPill : v19.ringDuskPill}
-                  size={102}
-                  strokeWidth={8.5}
+                  size={94}
+                  strokeWidth={8}
                 />
               ) : (
                 <ScoreRing
@@ -3549,12 +3852,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   customValue={formatOptimalLightPercent(currentNaturalLight.totalOptimalRefPercent)}
                   unitLabel={v19.ringStarlightUnit}
                   customLabel={v19.ringStarlightPill}
-                  size={102}
-                  strokeWidth={8.5}
+                  size={94}
+                  strokeWidth={8}
                 />
               )
             ) : (
-              <ScoreRing score={current.score} size={102} strokeWidth={8.5} />
+              <ScoreRing
+                score={current.score}
+                size={94}
+                strokeWidth={8}
+                overIlluminationPercent={overIllumPct}
+                overIlluminationTone="snow"
+                overIlluminationLabel={overIllumPct > 0 ? rg.snowBonusShort(overIllumPct) : undefined}
+              />
             )}
             <ZoomIn
               size={11}
@@ -3567,7 +3877,83 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               }}
             />
           </button>
+
+          <ActivityRiskBar
+            percent={instantRisk.percent}
+            level={instantRisk.level}
+            height={74}
+            onClick={openRiskZoom}
+          />
+          </div>
         </div>
+
+        {/* Chip compacto de precaución (1 línea visible SIN abrir el zoom) */}
+        {(instantRisk.noWeatherData ||
+          instantRisk.level === 'high' ||
+          instantRisk.level === 'critical' ||
+          instantRisk.centerForecastCaveat) && (
+          <button
+            type="button"
+            onClick={openRiskZoom}
+            style={{
+              marginTop: '4px',
+              width: '100%',
+              padding: '3px 8px',
+              borderRadius: '8px',
+              border:
+                instantRisk.level === 'critical' || instantRisk.level === 'high'
+                  ? nightVision
+                    ? '1px solid rgba(224,72,62,0.55)'
+                    : '1px solid rgba(249,115,22,0.48)'
+                  : '1px dashed var(--mw-border)',
+              background:
+                instantRisk.level === 'critical'
+                  ? nightVision
+                    ? 'rgba(224,72,62,0.18)'
+                    : 'rgba(239,68,68,0.14)'
+                  : instantRisk.level === 'high'
+                    ? nightVision
+                      ? 'rgba(224,72,62,0.12)'
+                      : 'rgba(249,115,22,0.12)'
+                    : 'var(--mw-surface-subtle)',
+              color:
+                nightVision
+                  ? 'var(--mw-text-primary)'
+                  : instantRisk.level === 'critical'
+                    ? '#fecaca'
+                    : instantRisk.level === 'high'
+                      ? '#fed7aa'
+                      : 'var(--mw-text-secondary)',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+              cursor: 'pointer',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <AlertTriangle size={11} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {instantRisk.noWeatherData
+                ? rg.noWeatherChip
+                : (instantRisk.level === 'high' || instantRisk.level === 'critical') &&
+                    instantRisk.primaryFactor
+                  ? rg.chipLabel(
+                      instantRisk.primaryFactor.id,
+                      instantRisk.primaryFactor.value,
+                      instantRisk.primaryFactor.id === 'summit_freeze' &&
+                        instantRisk.summitTempC !== undefined
+                        ? formatTemperature(instantRisk.summitTempC, settings.temperatureUnit)
+                        : undefined,
+                    )
+                  : rg.centerCaveatLine}
+            </span>
+          </button>
+        )}
 
         {/* Franja de estado fija de 1 sola línea + botón conmutador rápido Óptima ↔ Ahora (0px de salto) */}
         <div
@@ -5282,11 +5668,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           const label =
             nextAct === 'mushing_snow'
               ? ap.mushingTitle
-              : nextAct === 'trail_running'
-                ? ap.runningTitle
-                : nextAct === 'stars_aurora'
-                  ? ap.auroraTitle
-                  : ap.hikingTitle;
+              : nextAct === 'ski_touring'
+                ? ap.skiTitle
+                : nextAct === 'trail_running'
+                  ? ap.runningTitle
+                  : nextAct === 'stars_aurora'
+                    ? ap.auroraTitle
+                    : ap.hikingTitle;
           showHeaderToast(label);
         }}
       />

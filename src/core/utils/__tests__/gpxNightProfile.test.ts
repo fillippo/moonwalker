@@ -143,9 +143,25 @@ describe('mw:night-v1 GPX standard', () => {
       { distanceKm: 4.5, elevationGainM: 120, durationMin: 60 },
     );
     expect(desc.desc).toContain('Luna 40%');
-    expect(desc.desc).toContain('Trineos / Nieve');
+    expect(desc.desc).toContain('Trineos de perros');
     expect(desc.keywords).toContain('linear');
     expect(desc.keywords).toContain('mushing_snow');
+    const skiDesc = buildNightProfileDescription(
+      {
+        version: '1.1',
+        meta: {
+          routeShape: 'linear',
+          weatherSource: 'offline',
+          activity: 'ski_touring',
+          recordedStartUtc: '2026-12-22T20:00:00.000Z',
+          recordedEndUtc: '2026-12-22T21:00:00.000Z',
+        },
+        observed: { moonIlluminationPct: 80 },
+      },
+      { distanceKm: 6, elevationGainM: 450, durationMin: 120 },
+    );
+    expect(skiDesc.desc).toContain('Esquí / Raquetas');
+    expect(skiDesc.keywords).toContain('ski_touring');
     expect(parseNightProfileXml('<gpx></gpx>')).toBeNull();
   });
 

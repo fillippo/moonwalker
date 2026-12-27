@@ -173,7 +173,7 @@ Consejo: En el km 3 hay un tramo de losa lisa que con rocío o lluvia patina bas
 | `mw:nameResolution` | `tracked_route` \| `online_geocoded` \| `active_location` \| `custom_user` \| `fallback_date` | enum | No | Indica si el nombre viene del track seguido, geocodificación online, ubicación activa, edición manual o fecha offline. | Permite ofrecer *«Mejorar nombre»* más tarde si fue `fallback_date`. |
 | `mw:recordedStartUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del primer `<trkpt>`. | Referencia exacta para auditar o recalcular astronomía. |
 | `mw:recordedEndUtc` | ISO-8601 UTC | timestamp | Sí | Marca temporal del último `<trkpt>`. | Permite comprobar duración total real. |
-| `mw:activity` *(v1.1)* | `hiking` \| `trail_running` \| `mushing_snow` \| `stars_aurora` | enum | No | Perfil funcional activo en la sesión (senderismo, running/trail, nieve/trineos o cielo oscuro/aurora). | Adapta la lectura del terreno, margen por velocidad, alertas de frío/viento o luz lunar deseada. |
+| `mw:activity` *(v1.1)* | `hiking` \| `trail_running` \| `mushing_snow` \| `ski_touring` \| `stars_aurora` | enum | No | Perfil funcional activo en la sesión (senderismo, running/trail, trineos de perros, esquí/raquetas o cielo oscuro/aurora). | Adapta la lectura del terreno, margen por velocidad, alertas de frío/viento/aludes o luz lunar deseada. |
 | `mw:intensity` *(v1.1)* | `easy` \| `moderate` \| `high` | enum | No | Ritmo previsto o registrado al recorrer la ruta (`easy` = suave, `moderate` = media, `high` = exigente/carrera). | Permite contextualizar la exigencia real con que se evaluaron los avisos. |
 | `mw:experience` *(v1.1)* | `beginner` \| `intermediate` \| `expert` | enum | No | Nivel de experiencia nocturna en montaña del autor (`beginner` = iniciación, `intermediate` = habitual, `expert` = guía/experto). | Ayuda a interpretar si la valoración refleja la percepción de un debutante o de alguien experimentado. |
 | `mw:daylightContext` *(v1.1)* | `day` \| `twilight` \| `night` | enum | No | Contexto solar real durante el grueso de la grabación (`day` = reconocimiento diurno/preparatorio, `twilight` = crepúsculo, `night` = nocturna). | **Clave de interpretación:** si es `day`, **no** interpretar los datos observados como experiencia nocturna ni exigir `headlampUsage`. |
@@ -196,7 +196,7 @@ Describe exclusivamente lo que ocurrió en **esa** salida concreta (sea nocturna
 | `mw:cloudsPct` | entero | `0..100` (%) | Auto (meteo) | Nubosidad media del tramo. | Omitir si `weatherSource="offline"`. |
 | `mw:tempC` | decimal (1 dec.) | °C | Auto (meteo) | Temperatura ambiente media (siempre en °C dentro del XML; la UI convierte a °F). | **Estándar fijo en SI** para interoperabilidad internacional. |
 | `mw:feelsLikeC` | decimal (1 dec.) | °C | Auto (meteo) | Sensación térmica media con viento/humedad. | Relevante en crestas o noches frías. |
-| `mw:apparentWindChillC` *(v1.1)* | decimal (1 dec.) | °C | Auto (meteo/vel.) | Sensación térmica con viento aparente por velocidad (ej. trineos/nieve). | Clave en actividades rápidas a baja temperatura. |
+| `mw:apparentWindChillC` *(v1.1)* | decimal (1 dec.) | °C | Auto (meteo/vel.) | Sensación térmica con viento aparente por velocidad (ej. trineos/esquí/running). | Clave en actividades rápidas a baja temperatura. |
 | `mw:windKmh` | decimal (1 dec.) | km/h | Auto (meteo) | Velocidad media del viento (siempre en km/h en el XML). | La UI convierte a `m/s` o `mph` según preferencia. |
 | `mw:humidityPct` | entero | `0..100` (%) | Auto (meteo) | Humedad relativa media. | `≥ 85 %` indica alta probabilidad de rocío y superficie húmeda. |
 | `mw:visibilityM` | entero | metros | Auto (meteo) | Visibilidad horizontal mínima/media estimada. | `< 4000 m` sugiere neblina; `< 1000 m` niebla densa. |
@@ -279,13 +279,16 @@ R_efectivo = B × F_actividad(actividad_destino, riesgo) × F_intensidad(intensi
 - **Severidad física base (`B`):** `low = 1`, `moderate = 2`, `high = 3`, `critical = 4`. Para pendientes pronunciadas (`≥ 12 %` en `slopeSummary`) combinadas con lluvia acumulada 24 h (`≥ 1 mm`), humedad (`≥ 85 %`) o temperatura (`≤ 1 °C`), se calcula `steep_ice` (`2.3–3.5`) incluso si el `.gpx` viene de una app externa sin `mw:night-v1`.
 - **Factor por actividad destino (`F_actividad`):**
 
-| Riesgo | `hiking` | `trail_running` | `mushing_snow` | `stars_aurora` | Aplica a |
-|---|---:|---:|---:|---:|---|
-| `wet_slip` | `1.00` | `1.40` | `1.25` | `0.60` | Todas (menor peso estático) |
-| `steep_ice` | `1.00` | `1.50` | `1.60` | `0.70` | Todas con pendiente ≥ 12 % |
-| `low_vis` | `1.00` | `1.20` | `1.35` | `0.80` | Desplazamiento y acceso |
-| `wind_exposure` | `1.00` | `1.15` | `1.40` | `1.20` | Todas |
-| `darkness` | `1.00` | `1.30` | `1.25` | `0.00` | Desplazamiento *(invertido en `stars_aurora`)* |
+| Riesgo | `hiking` | `trail_running` | `mushing_snow` | `ski_touring` | `stars_aurora` | Aplica a |
+|---|---:|---:|---:|---:|---:|---|
+| `wet_slip` | `1.00` | `1.40` | `1.25` | `1.20` | `0.60` | Todas (menor peso estático) |
+| `steep_ice` | `1.00` | `1.50` | `1.60` | `1.65` | `0.70` | Todas con pendiente ≥ 12 % |
+| `low_vis` | `1.00` | `1.20` | `1.35` | `1.50` | `0.80` | Desplazamiento y acceso |
+| `wind_exposure` | `1.00` | `1.15` | `1.40` | `1.35` | `1.20` | Todas |
+| `darkness` | `1.00` | `1.30` | `1.25` | `1.30` | `0.00` | Desplazamiento *(invertido en `stars_aurora`)* |
+
+- **Indicador de riesgo en vivo (`Risk Gauge`):** las aplicaciones pueden evaluar en tiempo real (0–100 %, independiente de la sobreiluminación por nieve) combinando pendiente compatible con aludes (`≥ 25°` / `≥ 30°`), boletines regionales oficiales de aludes cuando existan (`Varsom` NVE, `EAWS / Albina`, `SLF`, `AEMET`), sobrehelada/costra (`refreeze`), isoterma 0 °C (`freezing_level_height`), espesor de nieve (`snow_depth`), temperatura del suelo (`soil_temperature_0cm`), gradiente térmico a cima (`−0.65 °C / 100 m`) y luz plana/whiteout sobre nieve. **Si faltan datos meteorológicos reales, el nivel debe marcarse como `partial` (precaución), jamás como bajo/seguro.**
+- **Nota semántica para `mushing_snow` vs `ski_touring`:** `mushing_snow` aplica exclusivamente a **trineos de perros** (con evaluación térmica canina IFSS); las raquetas de nieve y el esquí de travesía se agrupan en `ski_touring` (con `snowCover` activo por defecto y avisos ARVA/pala/sonda y pisanieves).
 
 - **Factor por intensidad prevista (`F_intensidad`):** `easy = 0.85` · `moderate = 1.00` · `high = 1.25`.
 - **Factor por experiencia nocturna (`F_experiencia`):** `beginner = 1.20` · `intermediate = 1.00` · `expert = 0.88`.

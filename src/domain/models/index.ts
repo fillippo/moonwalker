@@ -136,6 +136,12 @@ export interface WeatherData {
   readonly isSevereWeather: boolean;
   /** true si el punto procede de interpolación lineal entre horas enteras */
   readonly isInterpolated: boolean;
+  /** Altitud estimada de la isoterma 0 °C en metros sobre el nivel del mar (Open-Meteo opcional) */
+  readonly freezingLevelHeightM?: number;
+  /** Espesor de nieve en el suelo en metros (Open-Meteo opcional) */
+  readonly snowDepthM?: number;
+  /** Temperatura superficial suelo/nieve a 0 cm en °C (Open-Meteo opcional) */
+  readonly soilTemperature0cmC?: number;
   /**
    * true si los datos proceden de previsión meteorológica real (~9 días MET Norway);
    * false si son una referencia astronómica neutra (fechas lejanas u offline sin caché).

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeAvalancheSlopeWarning,
   computeDarkSkyAuroraScore,
+  computeFlatLightSnowRisk,
+  computeRefreezeAssessment,
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
   evaluateTrailRunningAdvisory,
@@ -125,10 +128,56 @@ describe('NightActivityProfile & mw:night-v1 v1.1', () => {
     expect(overflow.kind).toBe('overflow_risk');
   });
 
-  it('applies conservative snow albedo capped at 100%', () => {
+  it('applies conservative snow albedo capped at 100% or uncapped up to 140% for over-illumination ring', () => {
     expect(computeSnowAdjustedLightPct(50, false)).toBe(50);
     expect(computeSnowAdjustedLightPct(50, true)).toBe(66);
     expect(computeSnowAdjustedLightPct(90, true)).toBe(100);
+    expect(computeSnowAdjustedLightPct(95, true, false)).toBe(125);
+    expect(computeSnowAdjustedLightPct(110, true, false)).toBe(140);
+  });
+
+  it('supports ski_touring defaults, avalanche slopes, refreeze/isotherm, and flat light', () => {
+    expect(isNightActivityId('ski_touring')).toBe(true);
+    expect(NIGHT_ACTIVITY_PROFILES.ski_touring.defaultSnowCover).toBe(true);
+    expect(NIGHT_ACTIVITY_PROFILES.ski_touring.thermalProfile).toBe('human');
+    expect(NIGHT_ACTIVITY_PROFILES.ski_touring.fallbackSpeedMs).toBe(4.5);
+
+    const avy = computeAvalancheSlopeWarning({
+      thirds: [
+        { maxClimbPercent: 10, maxDescentPercent: 10, gainM: 100, lossM: 50 },
+        { maxClimbPercent: 60, maxDescentPercent: 20, gainM: 300, lossM: 40 },
+        { maxClimbPercent: 10, maxDescentPercent: 15, gainM: 50, lossM: 80 },
+      ],
+      maxClimbPercent: 60, // ~31°
+      maxDescentPercent: 20,
+      steepClimbThirdIndex: 1,
+      steepDescentThirdIndex: null,
+    });
+    expect(avy.level).toBe('danger');
+    expect(avy.maxDeg).toBeGreaterThanOrEqual(30);
+
+    const refreeze = computeRefreezeAssessment({
+      currentTempC: -2.5,
+      past24hMaxTempC: 3.0,
+      past24hPrecipMm: 2.0,
+      routeMinElevationM: 1400,
+      routeMaxElevationM: 2200,
+    });
+    expect(refreeze.kind).toBe('refreeze');
+    expect(refreeze.level).toBe('danger');
+
+    const isoCross = computeRefreezeAssessment({
+      currentTempC: 4.0,
+      freezingLevelHeightM: 1850,
+      routeMinElevationM: 1400,
+      routeMaxElevationM: 2200,
+      modelElevationM: 1500,
+    });
+    expect(isoCross.kind).toBe('iso_cross');
+    expect(isoCross.summitTempC).toBeLessThan(0);
+
+    expect(computeFlatLightSnowRisk({ snowActive: true, visibilityM: 900, cloudsPct: 100 })).toBe('danger');
+    expect(computeFlatLightSnowRisk({ snowActive: false, visibilityM: 900, cloudsPct: 100 })).toBe('none');
   });
 
   it('round-trips additive mw:night-v1 v1.1 fields (activity, snowCover, apparentWindChillC, kpIndex)', () => {

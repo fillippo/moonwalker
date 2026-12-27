@@ -56,6 +56,8 @@ export type { NaturalNightLightPanelProps } from './NaturalNightLightPanel';
 export { ActivityRadarModal } from './ActivityRadarModal';
 export type { ActivityRadarModalProps } from './ActivityRadarModal';
 export { ActivityMiniPill } from './ActivityMiniPill';
+export { ActivityRiskBar } from './ActivityRiskBar';
+export type { ActivityRiskBarProps } from './ActivityRiskBar';
 export { ActivityProfilePickerModal } from './ActivityProfilePickerModal';
 export type { ActivityProfilePickerModalProps } from './ActivityProfilePickerModal';
 export { NightActivityIcon } from './NightActivityIcon';

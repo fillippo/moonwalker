@@ -28,13 +28,15 @@ export const NightProfileBadges: React.FC<{
   const actLabel =
     actId === 'mushing_snow'
       ? ap.mushingTitle
-      : actId === 'trail_running'
-        ? ap.runningTitle
-        : actId === 'stars_aurora'
-          ? ap.auroraTitle
-          : actId === 'hiking'
-            ? ap.hikingTitle
-            : null;
+      : actId === 'ski_touring'
+        ? ap.skiTitle
+        : actId === 'trail_running'
+          ? ap.runningTitle
+          : actId === 'stars_aurora'
+            ? ap.auroraTitle
+            : actId === 'hiking'
+              ? ap.hikingTitle
+              : null;
 
   const obs = profile.observed;
   const parts: string[] = [];
@@ -150,6 +152,7 @@ export const NightAdvisoryStrip: React.FC<{
   const activityName = (id: NightActivityId): string => {
     switch (id) {
       case 'mushing_snow': return ap.mushingTitle;
+      case 'ski_touring': return ap.skiTitle;
       case 'trail_running': return ap.runningTitle;
       case 'stars_aurora': return ap.auroraTitle;
       default: return ap.hikingTitle;

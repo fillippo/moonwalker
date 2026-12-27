@@ -1,36 +1,36 @@
 <es-ES>
-- Ruta 2D en Radar con track, migas, peligros/arroyos y línea de vuelta con flechas; seguimiento .gpx más fiable y aviso de auto-regreso.
-- Restaurado compartir/abrir .gpx desde Wikiloc y otras apps; GPS con cola en segundo plano, filtro anti-saltos y desnivel real (+ele).
-- Popup guiado de calibración de brújula (∞), duración inicial 2 h y tope de 3 días unificado en Básico.
-- Tour afinado (pasos 7 y 8), arranque limpio y modal Finalizar claro de día/noche (mw:night-v1).
+- Nueva actividad Esquí / Raquetas (ARVA, pala y sonda; aludes ≥ 25°/30°, luz plana y nieve activa). Trineos de perros separado.
+- Sobreanillo continuo de luz en nieve (+40 %) en el marcador lunar.
+- Barra vertical de riesgo en vivo (verde→rojo o parcial sin meteo): aviso rápido, sobrehelada, isoterma 0 °C, nieve, temp. cima y boletines oficiales (Varsom/Albina/AEMET/SLF).
+- Capturas y gráficos actualizados (actividades y seguridad gratuita).
 </es-ES>
 <ca>
-- Ruta 2D al Radar amb track, molles, perills/rierols i línia de tornada amb fletxes; seguiment .gpx fiable i avís d’auto-retorn.
-- Restaurat compartir/obrir .gpx des de Wikiloc i altres apps; GPS amb cua en 2n pla, filtre anti-salts i desnivell real (+ele).
-- Popup guiat de calibració de brúixola (∞), durada inicial 2 h i límit de 3 dies unificat a Bàsic.
-- Tour afinat (passos 7 i 8), inici net i modal Finalitzar clar de dia/nit (mw:night-v1).
+- Nova activitat Esquí / Raquetes (ARVA, pala i sonda; allaus ≥ 25°/30°, llum plana i neu activa). Trineus separat.
+- Sobreanell continu de llum en neu (+40 %) al marcador lunar.
+- Barra vertical de risc en viu (verd→vermell o parcial sense meteo): avís ràpid, regel, isoterma 0 °C, neu, temp. cim i butlletins oficials (Varsom/Albina/AEMET/SLF).
+- Captures i gràfics actualitzats (activitats i seguretat gratuïta).
 </ca>
 <de-DE>
-- 2D-Route im Radar mit Track, Spur, Gefahren/Bächen & Rückweg-Pfeilen; besseres .gpx-Tracking & Auto-Rückkehr-Hinweis.
-- .gpx-Teilen/Öffnen aus Wikiloc & anderen Apps wiederhergestellt; GPS-Puffer, Sprungfilter & echte Höhe (+ele).
-- Geführte Kompass-Kalibrierung (∞), 2 h Standarddauer & einheitliches 3-Tage-Limit im Basisplan.
-- Tour (Schritt 7/8), sauberer Neustart & klares Tag/Nacht-Speichern (mw:night-v1).
+- Neue Aktivität Ski / Schneeschuhe (LVS, Schaufel & Sonde; Lawine ≥ 25°/30°, Whiteout & Schnee). Hundeschlitten getrennt.
+- Durchgehender Schneelicht-Ring (+40 %) am Mond-Wert.
+- Live-Risikobalken (grün→rot / teilweise ohne Wetter): Schnellhinweis, Eis, Nullgradgrenze, Schneehöhe, Gipfeltemp. & offizielle Berichte (Varsom/Albina/AEMET/SLF).
+- Store-Grafiken aktualisiert (Profile & kostenlose Sicherheit).
 </de-DE>
 <en-GB>
-- 2D Route in Radar with trail, breadcrumbs, hazards/streams & arrowed return line; smarter .gpx tracking & auto-return prompt.
-- Restored .gpx sharing/opening from Wikiloc & other apps; background GPS buffer, spike filter & real elevation (+ele).
-- Guided ∞ compass calibration popup, 2 h default duration & unified 3-day Free limit.
-- Refined tour (steps 7 & 8), clean reinstall start & clear day/night Finish modal (mw:night-v1).
+- New Ski / Snowshoe activity (transceiver, shovel & probe; avy slope ≥ 25°/30°, flat light & snow on). Dog sledding separate.
+- Continuous snow over-illumination ring (+40%) on the Moon Score dial.
+- Live vertical risk bar (green→red or partial if no weather): quick chip, refreeze, freezing level, snow depth, summit temp & official bulletins (Varsom/Albina/AEMET/SLF).
+- Updated store visuals (activities & free safety).
 </en-GB>
 <en-US>
-- 2D Route in Radar with trail, breadcrumbs, hazards/streams & arrowed return line; smarter .gpx tracking & auto-return prompt.
-- Restored .gpx sharing/opening from Wikiloc & other apps; background GPS buffer, spike filter & real elevation (+ele).
-- Guided ∞ compass calibration popup, 2 h default duration & unified 3-day Free limit.
-- Refined tour (steps 7 & 8), clean reinstall start & clear day/night Finish modal (mw:night-v1).
+- New Ski / Snowshoe activity (transceiver, shovel & probe; avy slope ≥ 25°/30°, flat light & snow on). Dog sledding separate.
+- Continuous snow over-illumination ring (+40%) on the Moon Score dial.
+- Live vertical risk bar (green→red or partial if no weather): quick chip, refreeze, freezing level, snow depth, summit temp & official bulletins (Varsom/Albina/AEMET/SLF).
+- Updated store visuals (activities & free safety).
 </en-US>
 <fr-FR>
-- Tracé 2D dans le Radar : trace, dangers/ruisseaux & retour fléché ; suivi .gpx fiabilisé & alerte d’auto-retour.
-- Partage/ouverture .gpx depuis Wikiloc & autres apps rétabli ; tampon GPS, filtre anti-sauts & dénivelé réel (+ele).
-- Popup guidé de calibrage boussole (∞), durée initiale 2 h & limite 3 j unifiée en Basique.
-- Tour ajusté (étapes 7–8), démarrage propre & fenêtre Terminer jour/nuit (mw:night-v1).
+- Nouvelle activité Ski / Raquettes (DVA, pelle & sonde ; pente ≥ 25°/30°, jour blanc & neige). Chiens de traîneau séparé.
+- Anneau continu sur neige (+40 %) autour du score lunaire.
+- Barre de risque live (vert→rouge / partiel sans météo) : alerte rapide, regel, iso 0 °C, neige, temp. sommet & bulletins officiels (Varsom/Albina/AEMET/SLF).
+- Visuels mis à jour (activités & sécurité gratuite).
 </fr-FR>

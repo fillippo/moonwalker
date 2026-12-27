@@ -22,6 +22,12 @@ export interface ScoreRingProps {
   showLabel?: boolean;
   /** Etiqueta compacta opcional */
   compact?: boolean;
+  /** Porcentaje extra de sobreiluminación refleja (ej. nieve +32 %, futuro mar/olas). Arranca donde acaba el arco base y salta al exterior al pasar de 100 %. Tope visual: +40 %. */
+  overIlluminationPercent?: number;
+  /** Tono visual de la sobreiluminación (genérico para permitir reflejo marino futuro) */
+  overIlluminationTone?: 'snow' | 'water' | 'generic';
+  /** Micro-etiqueta opcional junto al anillo (ej. "+30% ❄") */
+  overIlluminationLabel?: string;
 }
 
 export const ScoreRing: React.FC<ScoreRingProps> = ({
@@ -34,6 +40,9 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
   strokeWidth = 10,
   showLabel = true,
   compact = false,
+  overIlluminationPercent = 0,
+  overIlluminationTone = 'snow',
+  overIlluminationLabel,
 }) => {
   const gradId = useId();
   const { lang, t } = useI18n();
@@ -115,10 +124,30 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
   const pillLabel = customLabel ?? (isDaytime ? t.daytime.daytimePill : baseMeta.label);
 
   const center = size / 2;
-  const radius = center - strokeWidth - 2;
-  const circumference = 2 * Math.PI * radius;
   const ringFillPercent = isBelowHorizon ? 0 : clamped;
+  const clampedBonus =
+    isBelowHorizon || isSolarEclipse || isDaytime
+      ? 0
+      : Math.max(0, Math.min(40, Math.round(overIlluminationPercent)));
+  const hasOverflow = clampedBonus > 0 && ringFillPercent + clampedBonus > 100;
+  const outerPad = hasOverflow ? 4.5 : 0;
+  const radius = center - strokeWidth - 2 - outerPad;
+  const circumference = 2 * Math.PI * radius;
   const progressOffset = circumference * (1 - ringFillPercent / 100);
+
+  // Arco continuo de sobreiluminación: arranca exactamente donde acaba el anillo base
+  const inTrackBonusPct = clampedBonus > 0 ? Math.min(clampedBonus, Math.max(0, 100 - ringFillPercent)) : 0;
+  const outerBonusPct = clampedBonus > 0 ? Math.max(0, ringFillPercent + clampedBonus - 100) : 0;
+  const outerRadius = radius + Math.max(3, strokeWidth * 0.68);
+  const outerCirc = 2 * Math.PI * outerRadius;
+  const bonusColor = nightVision
+    ? '#FF9B95'
+    : overIlluminationTone === 'water'
+      ? '#67E8F9'
+      : overIlluminationTone === 'generic'
+        ? '#E2E8F0'
+        : '#BAE6FD';
+  const bonusCoreColor = nightVision ? '#FFC2BD' : '#F0F9FF';
 
   return (
     <div
@@ -178,6 +207,43 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
               transition: 'stroke-dashoffset 140ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           />
+
+          {/* Sobreiluminación en la misma pista (ej. base 50% + 16% nieve = 66%) */}
+          {inTrackBonusPct > 0 && (
+            <circle
+              cx={center}
+              cy={center}
+              r={radius}
+              fill="none"
+              stroke={bonusColor}
+              strokeWidth={strokeWidth * 0.92}
+              strokeLinecap="round"
+              strokeDasharray={`${(inTrackBonusPct / 100) * circumference} ${circumference}`}
+              strokeDashoffset={-((ringFillPercent / 100) * circumference)}
+              style={{
+                transition: 'stroke-dasharray 180ms ease, stroke-dashoffset 180ms ease',
+              }}
+            />
+          )}
+
+          {/* Sobre-arco exterior continuo cuando supera 100% (ej. 95% -> 100% -> 125%) */}
+          {outerBonusPct > 0 && (
+            <circle
+              cx={center}
+              cy={center}
+              r={outerRadius}
+              fill="none"
+              stroke={bonusCoreColor}
+              strokeWidth={3.2}
+              strokeLinecap="round"
+              strokeDasharray={`${(outerBonusPct / 100) * outerCirc} ${outerCirc}`}
+              strokeDashoffset={0}
+              style={{
+                filter: nightVision ? 'none' : `drop-shadow(0 0 4px ${bonusColor})`,
+                transition: 'stroke-dasharray 180ms ease',
+              }}
+            />
+          )}
         </svg>
 
         {/* Valor numérico central */}
@@ -229,26 +295,45 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
       </div>
 
       {showLabel && (
-        <span
-          className="mw-display"
-          style={{
-            fontSize: compact ? '9.5px' : '10px',
-            fontWeight: 700,
-            letterSpacing: '0.06em',
-            color,
-            background: glowColor,
-            border: `1px solid ${color}44`,
-            padding: compact ? '3px 8px' : '4px 9px',
-            borderRadius: '9999px',
-            whiteSpace: 'nowrap',
-            maxWidth: '100%',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            display: 'inline-block',
-          }}
-        >
-          {pillLabel}
-        </span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', maxWidth: '100%' }}>
+          <span
+            className="mw-display"
+            style={{
+              fontSize: compact ? '9.5px' : '10px',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              color,
+              background: glowColor,
+              border: `1px solid ${color}44`,
+              padding: compact ? '3px 8px' : '4px 9px',
+              borderRadius: '9999px',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              display: 'inline-block',
+            }}
+          >
+            {pillLabel}
+          </span>
+          {clampedBonus > 0 && overIlluminationLabel && (
+            <span
+              className="mw-tabular"
+              style={{
+                fontSize: '9px',
+                fontWeight: 800,
+                color: bonusCoreColor,
+                background: nightVision ? 'rgba(224,72,62,0.22)' : 'rgba(125,211,252,0.18)',
+                border: `1px solid ${bonusColor}66`,
+                padding: '2px 5px',
+                borderRadius: '9999px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {overIlluminationLabel}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

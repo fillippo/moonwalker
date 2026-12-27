@@ -63,12 +63,16 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
     { id: 'hiking', title: ap.hikingTitle, desc: ap.hikingDesc },
     { id: 'trail_running', title: ap.runningTitle, desc: ap.runningDesc },
     { id: 'mushing_snow', title: ap.mushingTitle, desc: ap.mushingDesc },
+    { id: 'ski_touring', title: ap.skiTitle, desc: ap.skiDesc },
     { id: 'stars_aurora', title: ap.auroraTitle, desc: ap.auroraDesc },
   ];
 
   const handleChoose = (id: NightActivityId) => {
     triggerSubtleHaptic();
-    updateSettings({ nightActivityId: id });
+    updateSettings({
+      nightActivityId: id,
+      ...(id === 'ski_touring' ? { snowCoverEnabled: true } : {}),
+    });
     onSelected?.(id);
   };
 
@@ -200,33 +204,47 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
                   {active && <Check size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />}
                 </button>
 
-                {opt.id === 'mushing_snow' && active && (
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px 10px 6px 14px',
-                      borderRadius: '10px',
-                      background: 'var(--mw-surface-subtle)',
-                      border: '1px solid var(--mw-border)',
-                      fontSize: '11.5px',
-                      color: 'var(--mw-text-primary)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={snowCoverEnabled}
-                      onChange={(e) => {
-                        triggerSubtleHaptic();
-                        updateSettings({ snowCoverEnabled: e.target.checked });
+                {(opt.id === 'mushing_snow' || opt.id === 'ski_touring') && active && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '6px 10px 6px 14px',
+                        borderRadius: '10px',
+                        background: 'var(--mw-surface-subtle)',
+                        border: '1px solid var(--mw-border)',
+                        fontSize: '11.5px',
+                        color: 'var(--mw-text-primary)',
+                        cursor: 'pointer',
                       }}
-                      style={{ width: 15, height: 15, accentColor: 'var(--mw-gold)' }}
-                    />
-                    <Snowflake size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-                    <span>{ap.snowCoverToggle}</span>
-                  </label>
+                    >
+                      <input
+                        type="checkbox"
+                        checked={snowCoverEnabled}
+                        onChange={(e) => {
+                          triggerSubtleHaptic();
+                          updateSettings({ snowCoverEnabled: e.target.checked });
+                        }}
+                        style={{ width: 15, height: 15, accentColor: 'var(--mw-gold)' }}
+                      />
+                      <Snowflake size={13} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                      <span>{ap.snowCoverToggle}</span>
+                    </label>
+                    {opt.id === 'ski_touring' && (
+                      <div
+                        style={{
+                          fontSize: '10.5px',
+                          lineHeight: 1.3,
+                          color: 'var(--mw-text-secondary)',
+                          padding: '2px 10px 0 14px',
+                        }}
+                      >
+                        ⚠ {ap.skiArvaNotice}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             );

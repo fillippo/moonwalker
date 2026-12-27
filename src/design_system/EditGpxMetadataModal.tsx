@@ -321,6 +321,7 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                   { id: 'hiking', label: ap.hikingTitle },
                   { id: 'trail_running', label: ap.runningTitle },
                   { id: 'mushing_snow', label: ap.mushingTitle },
+                  { id: 'ski_touring', label: ap.skiTitle },
                   { id: 'stars_aurora', label: ap.auroraTitle },
                 ] as const
               ).map((opt) => {
@@ -344,7 +345,7 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                 );
               })}
             </div>
-            {(activity === 'mushing_snow' || snowCover) && (
+            {(activity === 'mushing_snow' || activity === 'ski_touring' || snowCover) && (
               <label
                 style={{
                   display: 'inline-flex',

@@ -208,6 +208,21 @@ export function interpolateWeatherAt(
       isSevereWeather: p0.isSevereWeather || p1.isSevereWeather,
       isInterpolated: true,
       hasRealWeather: true,
+      ...(typeof p0.freezingLevelHeightM === 'number' && typeof p1.freezingLevelHeightM === 'number'
+        ? { freezingLevelHeightM: Math.round(lerp(p0.freezingLevelHeightM, p1.freezingLevelHeightM, alpha)) }
+        : p0.freezingLevelHeightM !== undefined || p1.freezingLevelHeightM !== undefined
+          ? { freezingLevelHeightM: p0.freezingLevelHeightM ?? p1.freezingLevelHeightM }
+          : {}),
+      ...(typeof p0.snowDepthM === 'number' && typeof p1.snowDepthM === 'number'
+        ? { snowDepthM: Number(lerp(p0.snowDepthM, p1.snowDepthM, alpha).toFixed(2)) }
+        : p0.snowDepthM !== undefined || p1.snowDepthM !== undefined
+          ? { snowDepthM: p0.snowDepthM ?? p1.snowDepthM }
+          : {}),
+      ...(typeof p0.soilTemperature0cmC === 'number' && typeof p1.soilTemperature0cmC === 'number'
+        ? { soilTemperature0cmC: Number(lerp(p0.soilTemperature0cmC, p1.soilTemperature0cmC, alpha).toFixed(1)) }
+        : p0.soilTemperature0cmC !== undefined || p1.soilTemperature0cmC !== undefined
+          ? { soilTemperature0cmC: p0.soilTemperature0cmC ?? p1.soilTemperature0cmC }
+          : {}),
     },
   };
 }

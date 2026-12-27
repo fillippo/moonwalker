@@ -3,6 +3,7 @@ import {
   buildWorstCaseWindowForecast,
   computeEffectiveRisk,
   computePrecipAccum24h,
+  evaluateInstantActivityRisk,
   evaluateWeightedGpxRisks,
 } from '@/core/utils/activityRiskMatrix';
 import { buildGpxFromBreadcrumbs } from '@/core/utils/breadcrumbGpxExporter';
@@ -182,5 +183,83 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
     expect(parsed?.nightProfile?.meta.activity).toBe('trail_running');
     expect(parsed?.nightProfile?.meta.intensity).toBe('high');
     expect(parsed?.nightProfile?.meta.experience).toBe('expert');
+  });
+
+  it('never marks instant risk as low when real weather is missing, and flags center caveat on long routes', () => {
+    const noWeather = evaluateInstantActivityRisk({
+      targetActivity: 'hiking',
+      snowActive: false,
+      hasRealWeather: false,
+      isSevereWeather: false,
+      tempC: 12,
+      feelsLikeC: 12,
+      windMs: 1,
+      visibilityM: 15_000,
+      cloudsPct: 0,
+      precipMm: 0,
+      groundLightPct: 80,
+      routeDistanceKm: 18,
+      routeMinElevationM: 1000,
+      routeMaxElevationM: 1650,
+    });
+    expect(noWeather.noWeatherData).toBe(true);
+    expect(noWeather.level).toBe('partial');
+    expect(noWeather.centerForecastCaveat).toBe(true);
+    expect(noWeather.percent).toBeGreaterThanOrEqual(40);
+
+    const skiDanger = evaluateInstantActivityRisk({
+      targetActivity: 'ski_touring',
+      snowActive: true,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: -3,
+      feelsLikeC: -10,
+      windMs: 5,
+      visibilityM: 1200,
+      cloudsPct: 95,
+      precipMm: 0,
+      past24hMaxTempC: 2.5,
+      past24hPrecipMm: 1.5,
+      groundLightPct: 70,
+      freezingLevelHeightM: 1600,
+      snowDepthM: 0.8,
+      soilTemp0cmC: -0.5,
+      modelElevationM: 1500,
+      routeMinElevationM: 1400,
+      routeMaxElevationM: 2100,
+      slopeSummary: {
+        thirds: [
+          { maxClimbPercent: 12, maxDescentPercent: 10, gainM: 100, lossM: 40 },
+          { maxClimbPercent: 62, maxDescentPercent: 30, gainM: 320, lossM: 100 },
+          { maxClimbPercent: 10, maxDescentPercent: 20, gainM: 50, lossM: 100 },
+        ],
+        maxClimbPercent: 62,
+        maxDescentPercent: 30,
+        steepClimbThirdIndex: 1,
+        steepDescentThirdIndex: null,
+      },
+    });
+    expect(skiDanger.level).toBe('critical');
+    expect(skiDanger.avalancheSlopeDeg).toBeGreaterThanOrEqual(30);
+    expect(skiDanger.summitTempC).toBeLessThan(-5);
+    expect(skiDanger.centerForecastCaveat).toBe(true);
+
+    // Boletín oficial de aludes grado 4/5 impone suelo de riesgo alto incluso con tiempo despejado
+    const bul4 = evaluateInstantActivityRisk({
+      targetActivity: 'ski_touring',
+      snowActive: true,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: -1,
+      feelsLikeC: -2,
+      windMs: 1,
+      visibilityM: 15_000,
+      cloudsPct: 10,
+      precipMm: 0,
+      groundLightPct: 90,
+      avalancheDangerLevel: 4,
+    });
+    expect(bul4.percent).toBeGreaterThanOrEqual(65);
+    expect(bul4.primaryFactor?.id).toBe('avalanche_bulletin');
   });
 });

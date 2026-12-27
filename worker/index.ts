@@ -25,6 +25,8 @@ export interface Env {
   ASSETS: FetcherBinding;
   /** Binding opcional de Cloudflare D1 (`moonwalker-sync`) para sincronización de preferencias Pro */
   SYNC_DB?: D1DatabaseLike;
+  /** API key gratuita opcional de AEMET OpenData para boletín nivológico de Pirineos (secret) */
+  AEMET_API_KEY?: string;
 }
 
 interface WorkerExecutionContext {
@@ -1784,6 +1786,330 @@ async function handleCloudSync(request: Request, env: Env): Promise<Response> {
   }
 }
 
+const AVALANCHE_CACHE_SECONDS = 10800; // 3 horas
+const AVALANCHE_NO_COV_CACHE_SECONDS = 86400; // 24 horas
+
+type AvalancheDangerNum = 1 | 2 | 3 | 4 | 5;
+
+function caamlRatingToNum(val: string | undefined): AvalancheDangerNum | null {
+  switch ((val ?? '').toLowerCase()) {
+    case 'low':
+      return 1;
+    case 'moderate':
+      return 2;
+    case 'considerable':
+      return 3;
+    case 'high':
+      return 4;
+    case 'very_high':
+      return 5;
+    default:
+      return null;
+  }
+}
+
+function parseAemetDangerFromText(text: string): AvalancheDangerNum | null {
+  const upper = text.toUpperCase();
+  if (/(?:PELIGRO|PERILL|RIESGO)[\s\S]{0,40}MUY FUERTE|\b5\s*[-–/]\s*5\b|\bGRADO\s*5\b/.test(upper)) return 5;
+  if (/(?:PELIGRO|PERILL|RIESGO)[\s\S]{0,40}FUERTE|\b4\s*[-–/]\s*5\b|\bGRADO\s*4\b/.test(upper)) return 4;
+  if (/(?:PELIGRO|PERILL|RIESGO)[\s\S]{0,40}NOTABLE|\b3\s*[-–/]\s*5\b|\bGRADO\s*3\b/.test(upper)) return 3;
+  if (/(?:PELIGRO|PERILL|RIESGO)[\s\S]{0,40}LIMITADO|\b2\s*[-–/]\s*5\b|\bGRADO\s*2\b/.test(upper)) return 2;
+  if (/(?:PELIGRO|PERILL|RIESGO)[\s\S]{0,40}D[EÉ]BIL|\b1\s*[-–/]\s*5\b|\bGRADO\s*1\b/.test(upper)) return 1;
+  return null;
+}
+
+/**
+ * Boletines oficiales regionales de aludes (0 €/mes, caché perimetral 3 h):
+ * - Noruega (Varsom / NVE v6.3.0 por coordenadas exactas)
+ * - EUREGIO Tirol/Alto Adigio/Trentino (Albina CAAML v6 JSON → enlace o máximo conservador)
+ * - Pirineos / Val d'Aran (AEMET OpenData si existe secret AEMET_API_KEY + enlaces oficiales Lauegi/ICGC)
+ * - Suiza (SLF enlace oficial / CAAML)
+ * - Resto del mundo: `no_coverage` (nunca inventa datos ni nivel de peligro)
+ */
+async function handleAvalancheLookup(
+  request: Request,
+  url: URL,
+  env: Env,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const rawLat = Number(url.searchParams.get('lat'));
+  const rawLon = Number(url.searchParams.get('lon'));
+  const rawLang = (url.searchParams.get('lang') ?? 'en').slice(0, 2).toLowerCase();
+  const lang = /^(es|ca|en|fr|de|no|it|oc)$/.test(rawLang) ? rawLang : 'en';
+
+  if (
+    !Number.isFinite(rawLat) ||
+    !Number.isFinite(rawLon) ||
+    rawLat < -90 ||
+    rawLat > 90 ||
+    rawLon < -180 ||
+    rawLon > 180
+  ) {
+    return jsonError(400, 'Invalid lat/lon coordinates');
+  }
+
+  const lat = rawLat.toFixed(2);
+  const lon = rawLon.toFixed(2);
+  const latNum = Number(lat);
+  const lonNum = Number(lon);
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/avalanche?lat=${lat}&lon=${lon}&lang=${lang}`,
+    { method: 'GET' },
+  );
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const hitHeaders = new Headers(cached.headers);
+    hitHeaders.set('X-MoonWalker-Cache', 'HIT');
+    for (const [k, v] of Object.entries(CORS_HEADERS)) hitHeaders.set(k, v);
+    return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+  }
+
+  const replyJson = (payload: Record<string, unknown>, maxAgeSec: number): Response => {
+    const res = new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${maxAgeSec}`,
+        'X-MoonWalker-Cache': 'MISS',
+        ...CORS_HEADERS,
+      },
+    });
+    ctx.waitUntil(cache.put(cacheKey, res.clone()));
+    return res;
+  };
+
+  // 1) Noruega — Varsom / NVE (sin API key, precisión por coordenadas)
+  if (latNum >= 57.9 && latNum <= 71.3 && lonNum >= 4.5 && lonNum <= 31.5) {
+    const today = new Date().toISOString().slice(0, 10);
+    const nveLang = lang === 'no' ? '1' : '2';
+    const nveUrl = `https://api01.nve.no/hydrology/forecast/avalanche/v6.3.0/api/AvalancheWarningByCoordinates/Simple/${lat}/${lon}/${nveLang}/${today}/${today}`;
+    try {
+      const res = await fetch(nveUrl, {
+        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const list = (await res.json()) as Array<{
+          DangerLevel?: string | number;
+          RegionName?: string;
+          MainText?: string;
+          ValidFrom?: string;
+          ValidTo?: string;
+          PublishTime?: string;
+        }>;
+        const item = Array.isArray(list) ? list[0] : undefined;
+        const dlNum = Number(item?.DangerLevel ?? 0);
+        if (item && Number.isFinite(dlNum) && dlNum >= 1 && dlNum <= 5) {
+          return replyJson(
+            {
+              status: 'active',
+              provider: 'varsom',
+              attribution: 'NVE / Varsom',
+              dangerLevel: dlNum as AvalancheDangerNum,
+              regionName: item.RegionName ?? null,
+              summary: typeof item.MainText === 'string' ? item.MainText.slice(0, 260) : null,
+              validFrom: item.ValidFrom ?? null,
+              validTo: item.ValidTo ?? null,
+              sourceUrl: 'https://www.varsom.no/en/avalanche-bulletins/',
+            },
+            AVALANCHE_CACHE_SECONDS,
+          );
+        }
+      }
+    } catch {
+      // cae a link oficial
+    }
+    return replyJson(
+      {
+        status: 'link_only',
+        provider: 'varsom',
+        attribution: 'NVE / Varsom',
+        dangerLevel: null,
+        regionName: null,
+        summary: null,
+        validFrom: null,
+        validTo: null,
+        sourceUrl: 'https://www.varsom.no/en/avalanche-bulletins/',
+      },
+      AVALANCHE_CACHE_SECONDS,
+    );
+  }
+
+  // 2) EUREGIO (Tirol, Alto Adigio, Trentino) — Albina CAAML v6 JSON
+  if (latNum >= 45.65 && latNum <= 47.8 && lonNum >= 10.0 && lonNum <= 12.9) {
+    const albLang = ['de', 'it', 'en', 'fr', 'es', 'ca', 'oc'].includes(lang) ? lang : 'en';
+    const albUrl = `https://static.avalanche.report/bulletins/latest/EUREGIO_${albLang}_CAAMLv6.json`;
+    try {
+      const res = await fetch(albUrl, {
+        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          bulletins?: Array<{
+            dangerRatings?: Array<{ mainValue?: string }>;
+            validTime?: { startTime?: string; endTime?: string };
+            avalancheActivity?: { highlights?: string };
+          }>;
+        };
+        const bulletins = Array.isArray(data.bulletins) ? data.bulletins : [];
+        let maxLevel: AvalancheDangerNum | null = null;
+        let validFrom: string | null = null;
+        let validTo: string | null = null;
+        for (const b of bulletins) {
+          for (const dr of b.dangerRatings ?? []) {
+            const lvl = caamlRatingToNum(dr.mainValue);
+            if (lvl && (!maxLevel || lvl > maxLevel)) maxLevel = lvl;
+          }
+          if (!validFrom && b.validTime?.startTime) validFrom = b.validTime.startTime;
+          if (!validTo && b.validTime?.endTime) validTo = b.validTime.endTime;
+        }
+        // Como el JSON agrupa varias subregiones sin polígono de corte exacto en edge,
+        // devolvemos estado `link_only` si hay duda, o el máximo regional marcado explícitamente.
+        return replyJson(
+          {
+            status: 'link_only',
+            provider: 'albina_euregio',
+            attribution: 'EAWS / avalanche.report (EUREGIO)',
+            dangerLevel: null,
+            regionalMaxLevel: maxLevel,
+            regionName: 'EUREGIO (Tyrol · South Tyrol · Trentino)',
+            summary: null,
+            validFrom,
+            validTo,
+            sourceUrl: 'https://avalanche.report/bulletin/latest',
+          },
+          AVALANCHE_CACHE_SECONDS,
+        );
+      }
+    } catch {
+      // cae a link oficial
+    }
+    return replyJson(
+      {
+        status: 'link_only',
+        provider: 'albina_euregio',
+        attribution: 'EAWS / avalanche.report',
+        dangerLevel: null,
+        regionName: 'EUREGIO',
+        summary: null,
+        validFrom: null,
+        validTo: null,
+        sourceUrl: 'https://avalanche.report/bulletin/latest',
+      },
+      AVALANCHE_CACHE_SECONDS,
+    );
+  }
+
+  // 3) Val d'Aran (Lauegi) y Pirineos (AEMET OpenData si existe secret AEMET_API_KEY)
+  const isValAran = latNum >= 42.6 && latNum <= 42.95 && lonNum >= 0.6 && lonNum <= 1.08;
+  const isPyrenees = latNum >= 41.8 && latNum <= 43.3 && lonNum >= -2.0 && lonNum <= 3.3;
+  if (isValAran || isPyrenees) {
+    if (env.AEMET_API_KEY) {
+      const area = lonNum >= 0.6 ? '0' : '1'; // 0: Pirineo Catalán · 1: Navarro/Aragonés
+      try {
+        const metaRes = await fetch(
+          `https://opendata.aemet.es/opendata/api/prediccion/especifica/nivologica/${area}?api_key=${encodeURIComponent(env.AEMET_API_KEY)}`,
+          { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+        );
+        if (metaRes.ok) {
+          const meta = (await metaRes.json()) as { estado?: number; datos?: string };
+          if (meta.estado === 200 && typeof meta.datos === 'string' && meta.datos.startsWith('https://')) {
+            const dataRes = await fetch(meta.datos, {
+              headers: { 'User-Agent': MET_NORWAY_USER_AGENT },
+            });
+            if (dataRes.ok) {
+              const rawText = await dataRes.text();
+              const dl = parseAemetDangerFromText(rawText);
+              const regionName = isValAran
+                ? "Val d'Aran / Pirineo Catalán"
+                : area === '0'
+                  ? 'Pirineo Catalán'
+                  : 'Pirineo Navarro y Aragonés';
+              return replyJson(
+                {
+                  status: dl ? 'active' : 'link_only',
+                  provider: 'aemet',
+                  attribution: 'AEMET OpenData',
+                  dangerLevel: dl,
+                  regionName,
+                  summary: rawText.replace(/\s+/g, ' ').trim().slice(0, 260) || null,
+                  validFrom: new Date().toISOString(),
+                  validTo: null,
+                  sourceUrl: isValAran
+                    ? 'https://www.lauegi.report/'
+                    : 'https://www.aemet.es/es/eltiempo/prediccion/montana/nivologica',
+                },
+                AVALANCHE_CACHE_SECONDS,
+              );
+            }
+          }
+        }
+      } catch {
+        // cae a link oficial
+      }
+    }
+
+    return replyJson(
+      {
+        status: 'link_only',
+        provider: isValAran ? 'lauegi' : 'icgc_aemet',
+        attribution: isValAran ? "Lauegi · Conselh Generau d'Aran" : 'AEMET / ICGC',
+        dangerLevel: null,
+        regionName: isValAran ? "Val d'Aran" : 'Pirineos',
+        summary: null,
+        validFrom: null,
+        validTo: null,
+        sourceUrl: isValAran
+          ? 'https://www.lauegi.report/'
+          : 'https://www.aemet.es/es/eltiempo/prediccion/montana/nivologica',
+      },
+      AVALANCHE_CACHE_SECONDS,
+    );
+  }
+
+  // 4) Suiza — SLF (enlace oficial seguro hasta mapear polígono cantonal)
+  if (latNum >= 45.8 && latNum <= 47.85 && lonNum >= 5.95 && lonNum <= 10.5) {
+    return replyJson(
+      {
+        status: 'link_only',
+        provider: 'slf',
+        attribution: 'SLF (Switzerland)',
+        dangerLevel: null,
+        regionName: 'Swiss Alps',
+        summary: null,
+        validFrom: null,
+        validTo: null,
+        sourceUrl: 'https://www.slf.ch/en/avalanche-bulletin-and-snow-situation.html',
+      },
+      AVALANCHE_CACHE_SECONDS,
+    );
+  }
+
+  // 5) Resto del mundo: sin API pública unificada
+  return replyJson(
+    {
+      status: 'no_coverage',
+      provider: null,
+      attribution: null,
+      dangerLevel: null,
+      regionName: null,
+      summary: null,
+      validFrom: null,
+      validTo: null,
+      sourceUrl: 'https://www.avalanches.org/',
+    },
+    AVALANCHE_NO_COV_CACHE_SECONDS,
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -1797,6 +2123,9 @@ export default {
     }
     if (url.pathname === '/api/aurora') {
       return handleAuroraLookup(request, url, ctx);
+    }
+    if (url.pathname === '/api/avalanche') {
+      return handleAvalancheLookup(request, url, env, ctx);
     }
     if (url.pathname === '/api/horizon') {
       return handleHorizonProxy(request, url, ctx);
