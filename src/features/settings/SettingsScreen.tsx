@@ -326,6 +326,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleClearCache = () => {
     geospatialWeatherCache.clearAll();
+    try {
+      const prefixes = ['mw_snow_cond_v1_', 'mw_avy_v1_', 'mw_horizon_v1::'];
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && prefixes.some((p) => key.startsWith(p))) {
+          toRemove.push(key);
+        }
+      }
+      for (const k of toRemove) window.localStorage.removeItem(k);
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
     setCacheClearedMsg(true);
     setTimeout(() => setCacheClearedMsg(false), 2500);
   };

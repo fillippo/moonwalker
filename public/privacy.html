@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#081229" />
-    <title>Política de Privacidad — MoonWalker</title>
+    <title>Política de Privacidad — MoonWalker: Guía Nocturna</title>
     <style>
       body {
         margin: 0;
@@ -15,63 +15,121 @@
         line-height: 1.6;
       }
       main {
-        max-width: 680px;
+        max-width: 720px;
         margin: 0 auto;
         background: #131c33;
         border: 1px solid #1f2b4d;
         border-radius: 20px;
         padding: 24px;
       }
-      h1, h2 { color: #f7d26a; margin-top: 1.2em; }
+      h1, h2 { color: #f7d26a; margin-top: 1.3em; }
       h1 { margin-top: 0; font-size: 1.5rem; }
       h2 { font-size: 1.05rem; }
-      p, li { color: #dde5f2; font-size: 0.95rem; }
+      p, li { color: #dde5f2; font-size: 0.94rem; }
       a { color: #f7d26a; }
+      .lang-note { color: #a8b5cb; font-size: 0.85rem; }
+      hr { border: 0; border-top: 1px solid #1f2b4d; margin: 22px 0; }
     </style>
   </head>
   <body>
     <main>
-      <h1>Política de Privacidad — MoonWalker</h1>
+      <h1>Política de Privacidad — MoonWalker: Guía Nocturna</h1>
       <p><strong>Última actualización:</strong> Diciembre 2026</p>
+      <p class="lang-note">English summary below.</p>
       <p>
-        MoonWalker está diseñado bajo el principio de privacidad por defecto. No requerimos registro,
-        no recopilamos datos personales identificables y no utilizamos rastreadores publicitarios ni
-        cookies de seguimiento.
+        MoonWalker está diseñado bajo el principio de privacidad por defecto. No exigimos registro,
+        no vendemos datos personales y no utilizamos rastreadores publicitarios ni cookies de
+        seguimiento.
       </p>
-      <h2>1. Uso de la ubicación</h2>
+
+      <h2>1. Ubicación y GPS en segundo plano</h2>
       <ul>
         <li>
-          Si concedes permiso de ubicación (GPS aproximado), las coordenadas se procesan localmente en
-          tu dispositivo para calcular las efemérides solares y lunares.
+          Los cálculos astronómicos (fase lunar, altura, azimut, crepúsculos y eclipses) se ejecutan
+          localmente en tu dispositivo.
         </li>
         <li>
-          Para consultar la previsión meteorológica en <strong>MET Norway</strong> (Locationforecast
-          2.0, licencia{' '}
-          <a
-            href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            CC BY 4.0
-          </a>
-          ), las coordenadas se redondean siempre a <strong>2 decimales (~1,1 km de precisión)</strong>{' '}
-          antes de salir del dispositivo.
+          Para previsión meteorológica, nieve, aurora, boletines de aludes, relieve y nombre de
+          lugar, las coordenadas se redondean a <strong>1–2 decimales (~1,1–11 km)</strong> antes de
+          consultar a terceros.
         </li>
         <li>
-          Puedes utilizar la aplicación completamente sin GPS seleccionando ubicaciones manualmente.
+          Al analizar cobertura arbórea de una ruta <code>.gpx</code> (<code>/api/canopy</code>) o
+          cargar peligros del entorno en el Radar (<code>/api/hazards</code>), la app puede enviar
+          coordenadas con mayor detalle temporalmente (<strong>3–5 decimales</strong>) únicamente
+          para obtener resolución cartográfica de sendero/bosque.
+        </li>
+        <li>
+          Durante una actividad en vivo iniciada por ti, MoonWalker usa ubicación en segundo plano
+          (servicio en primer plano en Android / modo ubicación en iOS) para grabar tus migas de pan
+          y emitir alertas de entorno con la pantalla bloqueada. El registro se detiene al finalizar
+          la actividad y las rutas <code>.gpx</code> se guardan en tu dispositivo.
+        </li>
+        <li>
+          Puedes compartir tu posición manualmente (botón SOS / compartir ruta); la app nunca envía
+          tu ubicación de emergencia por su cuenta.
         </li>
       </ul>
-      <h2>2. Sensores de orientación (Brújula)</h2>
+
+      <h2>2. Proveedores de datos externos</h2>
+      <ul>
+        <li><strong>MET Norway</strong> (Locationforecast 2.0, <a href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) — previsión meteorológica (2 dec.).</li>
+        <li><strong>Open-Meteo</strong> — datos opcionales de nieve/isoterma 0 °C, huso horario (2 dec.) y búsqueda de localidades por nombre.</li>
+        <li><strong>NOAA SWPC</strong> — índice Kp y rejilla global de aurora (sin coordenadas del usuario).</li>
+        <li><strong>NVE / Varsom</strong> (Noruega, 2 dec.), <strong>EAWS / Albina</strong> (EUREGIO), <strong>Lauegi / AEMET</strong> (Pirineos, opcional) y enlace oficial <strong>SLF</strong> (Suiza) — boletines oficiales de aludes.</li>
+        <li><strong>OpenTopoData</strong> (ASTER 30m) — perfil de horizonte del relieve.</li>
+        <li><strong>BigDataCloud</strong> y <strong>Nominatim (OpenStreetMap)</strong> — nombre aproximado de localidad (2 dec.).</li>
+        <li><strong>ESA WorldCover / Terrascope</strong> y <strong>OpenStreetMap Overpass</strong> — cobertura arbórea y obstáculos cartográficos (barrancos, cruces, puentes, agua).</li>
+        <li><strong>Resolución de enlaces de ruta</strong> (<code>/api/resolve-route</code>) — solo cuando compartes o pegas manualmente un enlace externo de ruta.</li>
+      </ul>
+
+      <h2>3. Sensores del dispositivo</h2>
       <p>
-        El sensor de orientación/magnetómetro del dispositivo se lee únicamente en tiempo real en tu
-        navegador para alinear la brújula lunar. Estos datos nunca se almacenan ni se transmiten a
-        ningún servidor.
+        La brújula, inclinómetro y giroscopio (incluido el gesto de doble giro de muñeca para la
+        linterna) se procesan en tiempo real en el dispositivo. Estos datos nunca se almacenan ni se
+        transmiten a servidores.
       </p>
-      <h2>3. Almacenamiento local</h2>
+
+      <h2>4. Almacenamiento local, sincronización opcional y compras</h2>
+      <ul>
+        <li>
+          Tus ubicaciones guardadas, preferencias, rutas <code>.gpx</code> y cachés temporales se
+          guardan localmente en el dispositivo. Puedes borrar las cachés o desinstalar la app para
+          eliminarlos.
+        </li>
+        <li>
+          Si en el futuro activas la sincronización opcional en la nube (<code>/api/sync</code>), se
+          utiliza un código privado cuyo hash se almacena junto con tus preferencias en Cloudflare
+          D1, con opción de borrado inmediato e irreversible desde Ajustes.
+        </li>
+        <li>
+          Las compras y suscripciones <strong>MoonWalker Pro</strong> se gestionan directamente a
+          través de <strong>Google Play Billing</strong> o <strong>Apple App Store (StoreKit)</strong>;
+          MoonWalker nunca accede a los datos de tu tarjeta.
+        </li>
+      </ul>
+
+      <h2>5. Contacto y derechos RGPD</h2>
       <p>
-        Tus lugares favoritos, preferencias de unidades/visión nocturna y la caché meteorológica (TTL
-        de 6 horas) se guardan exclusivamente en el almacenamiento local de tu dispositivo.
+        Puedes ejercer tus derechos de acceso, rectificación o supresión escribiendo a
+        <a href="mailto:alvarvaillo@gmail.com">alvarvaillo@gmail.com</a>.
       </p>
+
+      <hr />
+
+      <h2>Privacy Policy Summary (English)</h2>
+      <p>
+        MoonWalker requires no account, contains no ads or tracking cookies, and processes astronomy
+        and sensor data (compass, gyroscope) on-device. Weather, snow, aurora, avalanche bulletins,
+        horizon, and reverse geocoding use coordinates rounded to 1–2 decimals (~1.1–11 km). Route
+        canopy analysis (<code>/api/canopy</code>) and live Radar hazard lookup (<code>/api/hazards</code>)
+        may transiently send 3–5 decimal coordinates solely for trail-scale accuracy. Background GPS
+        runs only during a live activity you explicitly start, and <code>.gpx</code> tracks stay on
+        your device. In-app purchases are handled directly by Google Play or Apple App Store. For
+        GDPR requests or questions, contact
+        <a href="mailto:alvarvaillo@gmail.com">alvarvaillo@gmail.com</a>.
+      </p>
+
       <p><a href="/">← Volver a MoonWalker</a></p>
     </main>
   </body>

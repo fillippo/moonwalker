@@ -1855,12 +1855,26 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
 
     let rafId = 0;
     let lastTs = performance.now();
+    let inViewport = true;
+    // Throttle a ~24 FPS (41 ms) + pausa fuera de viewport para ahorrar batería OLED en rutas nocturnas
+    const MIN_FRAME_INTERVAL_MS = 41;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) return;
+
     const tick = (now: number) => {
-      if (document.visibilityState === 'hidden') {
+      if (!inViewport || document.visibilityState === 'hidden') {
         rafId = 0;
         return;
       }
-      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      const elapsed = now - lastTs;
+      if (elapsed < MIN_FRAME_INTERVAL_MS) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(0.1, elapsed / 1000);
       lastTs = now;
       animTimeRef.current += dt;
       drawFrame(animTimeRef.current);
@@ -1868,28 +1882,46 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
     };
 
     const startLoop = () => {
-      if (rafId === 0 && document.visibilityState !== 'hidden') {
+      if (rafId === 0 && inViewport && document.visibilityState !== 'hidden') {
         lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const onVisChange = () => {
       if (document.visibilityState === 'hidden') {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && canvasRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          inViewport = entries.some((entry) => entry.isIntersecting);
+          if (inViewport) startLoop();
+          else stopLoop();
+        },
+        { threshold: 0.01 },
+      );
+      observer.observe(canvasRef.current);
+    }
+
     startLoop();
     document.addEventListener('visibilitychange', onVisChange);
     return () => {
       document.removeEventListener('visibilitychange', onVisChange);
-      if (rafId !== 0) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      stopLoop();
     };
   }, [
     phase,

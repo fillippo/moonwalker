@@ -176,7 +176,7 @@ export interface ActivitySessionState extends PersistedActivitySlice {
   openRadar: (fromAlert?: boolean) => void;
   minimizeRadarToApp: () => void;
   closeRadarAfterAck: () => void;
-  recordGpsFix: (fix: LiveGpsFix) => void;
+  recordGpsFix: (fix: LiveGpsFix, maxPlausibleSpeedMs?: number) => void;
   setHazardBubble: (params: {
     hazards: readonly HazardFeature[];
     canopyPoints: readonly CanopySamplePoint[];
@@ -422,9 +422,13 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
       });
     },
 
-    recordGpsFix: (fix) => {
+    recordGpsFix: (fix, maxPlausibleSpeedMs = MAX_PLAUSIBLE_SPEED_MS) => {
       const s = get();
       if (!s.active) return;
+      // Descartar fixes antiguos fuera de orden para no retroceder ni corromper latestGps
+      if (s.latestGps && fix.tsUtcMs < s.latestGps.tsUtcMs) {
+        return;
+      }
 
       let nextBreadcrumbs = s.breadcrumbs;
       let isSpikeFix = false;
@@ -434,8 +438,13 @@ export const useActivitySessionStore = create<ActivitySessionState>((set, get) =
         if (last) {
           const distFromLast = haversineMeters(last.lat, last.lon, fix.lat, fix.lon);
           const dtSec = (fix.tsUtcMs - last.tsUtcMs) / 1000;
-          // Filtro anti-teletransporte GPS (evita picos de red/Wi-Fi tipo 80–500 km/h)
-          if (dtSec >= 0 && dtSec < 60 && distFromLast >= SPIKE_MIN_DIST_M && distFromLast / Math.max(0.5, dtSec) > MAX_PLAUSIBLE_SPEED_MS) {
+          // Filtro anti-teletransporte GPS (escalado por actividad para no congelar descensos rápidos en esquí/trineos)
+          if (
+            dtSec >= 0 &&
+            dtSec < 60 &&
+            distFromLast >= SPIKE_MIN_DIST_M &&
+            distFromLast / Math.max(0.5, dtSec) > maxPlausibleSpeedMs
+          ) {
             isSpikeFix = true;
           } else if (distFromLast >= MIN_BREADCRUMB_STEP_M && dtSec >= 0) {
             const eleVal =

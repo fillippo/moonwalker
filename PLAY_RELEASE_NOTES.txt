@@ -1,36 +1,36 @@
 <es-ES>
-- Nueva actividad Esquí / Raquetas (ARVA, pala y sonda; aludes ≥ 25°/30°, luz plana y nieve activa). Trineos de perros separado.
+- Nueva actividad Esquí / Raquetas (aludes ≥ 25°/30°, luz plana y nieve). Trineos separado.
 - Sobreanillo continuo de luz en nieve (+40 %) en el marcador lunar.
-- Barra vertical de riesgo en vivo (verde→rojo o parcial sin meteo): aviso rápido, sobrehelada, isoterma 0 °C, nieve, temp. cima y boletines oficiales (Varsom/Albina/AEMET/SLF).
-- Capturas y gráficos actualizados (actividades y seguridad gratuita).
+- Barra vertical de riesgo en vivo: aviso rápido, sobrehelada, isoterma 0 °C, nieve, temp. cima y boletines (Varsom/Albina/AEMET/SLF).
+- Mejoras de seguridad: pendiente real .gpx hasta 50°, alerta de aludes con nieve real, GPS en descensos rápidos, ETA conservadora, contraste Rojo OLED, privacidad y batería.
 </es-ES>
 <ca>
-- Nova activitat Esquí / Raquetes (ARVA, pala i sonda; allaus ≥ 25°/30°, llum plana i neu activa). Trineus separat.
+- Nova activitat Esquí / Raquetes (allaus ≥ 25°/30°, llum plana i neu). Trineus separat.
 - Sobreanell continu de llum en neu (+40 %) al marcador lunar.
-- Barra vertical de risc en viu (verd→vermell o parcial sense meteo): avís ràpid, regel, isoterma 0 °C, neu, temp. cim i butlletins oficials (Varsom/Albina/AEMET/SLF).
-- Captures i gràfics actualitzats (activitats i seguretat gratuïta).
+- Barra vertical de risc en viu: avís ràpid, regel, isoterma 0 °C, neu, temp. cim i butlletins (Varsom/Albina/AEMET/SLF).
+- Millores de seguretat: pendent real .gpx fins a 50°, alerta d'allaus amb neu real, GPS en baixades ràpides, ETA conservadora, contrast Vermell OLED, privadesa i bateria.
 </ca>
 <de-DE>
-- Neue Aktivität Ski / Schneeschuhe (LVS, Schaufel & Sonde; Lawine ≥ 25°/30°, Whiteout & Schnee). Hundeschlitten getrennt.
+- Neu: Ski / Schneeschuhe (Lawine ≥ 25°/30°, Whiteout & Schnee). Schlitten getrennt.
 - Durchgehender Schneelicht-Ring (+40 %) am Mond-Wert.
-- Live-Risikobalken (grün→rot / teilweise ohne Wetter): Schnellhinweis, Eis, Nullgradgrenze, Schneehöhe, Gipfeltemp. & offizielle Berichte (Varsom/Albina/AEMET/SLF).
-- Store-Grafiken aktualisiert (Profile & kostenlose Sicherheit).
+- Live-Risikobalken: Schnellhinweis, Eis, Nullgradgrenze, Schnee, Gipfeltemp. & Berichte (Varsom/Albina/AEMET/SLF).
+- Sicherheit: echte .gpx-Steigung bis 50°, Lawinen bei Schnee, GPS in Abfahrten, sichere ETA, OLED-Rot-Kontrast, Datenschutz & Akku.
 </de-DE>
 <en-GB>
-- New Ski / Snowshoe activity (transceiver, shovel & probe; avy slope ≥ 25°/30°, flat light & snow on). Dog sledding separate.
+- New Ski / Snowshoe activity (avy slope ≥ 25°/30°, flat light & snow). Dog sledding separate.
 - Continuous snow over-illumination ring (+40%) on the Moon Score dial.
-- Live vertical risk bar (green→red or partial if no weather): quick chip, refreeze, freezing level, snow depth, summit temp & official bulletins (Varsom/Albina/AEMET/SLF).
-- Updated store visuals (activities & free safety).
+- Live vertical risk bar: quick chip, refreeze, freezing level, snow depth, summit temp & bulletins (Varsom/Albina/AEMET/SLF).
+- Safety fixes: true .gpx slope up to 50°, avy checks on snow, fast-descent GPS, conservative ETA, OLED Red contrast, privacy & battery.
 </en-GB>
 <en-US>
-- New Ski / Snowshoe activity (transceiver, shovel & probe; avy slope ≥ 25°/30°, flat light & snow on). Dog sledding separate.
+- New Ski / Snowshoe activity (avy slope ≥ 25°/30°, flat light & snow). Dog sledding separate.
 - Continuous snow over-illumination ring (+40%) on the Moon Score dial.
-- Live vertical risk bar (green→red or partial if no weather): quick chip, refreeze, freezing level, snow depth, summit temp & official bulletins (Varsom/Albina/AEMET/SLF).
-- Updated store visuals (activities & free safety).
+- Live vertical risk bar: quick chip, refreeze, freezing level, snow depth, summit temp & bulletins (Varsom/Albina/AEMET/SLF).
+- Safety fixes: true .gpx slope up to 50°, avy checks on snow, fast-descent GPS, conservative ETA, OLED Red contrast, privacy & battery.
 </en-US>
 <fr-FR>
-- Nouvelle activité Ski / Raquettes (DVA, pelle & sonde ; pente ≥ 25°/30°, jour blanc & neige). Chiens de traîneau séparé.
+- Nouvelle activité Ski / Raquettes (pente ≥ 25°/30°, jour blanc & neige). Traîneau séparé.
 - Anneau continu sur neige (+40 %) autour du score lunaire.
-- Barre de risque live (vert→rouge / partiel sans météo) : alerte rapide, regel, iso 0 °C, neige, temp. sommet & bulletins officiels (Varsom/Albina/AEMET/SLF).
-- Visuels mis à jour (activités & sécurité gratuite).
+- Barre de risque live : alerte rapide, regel, iso 0 °C, neige, temp. sommet & bulletins (Varsom/Albina/AEMET/SLF).
+- Sécurité : pente .gpx réelle jusqu'à 50°, avalanche sur neige, GPS descente rapide, ETA prudente, contraste Rouge OLED, vie privée & batterie.
 </fr-FR>

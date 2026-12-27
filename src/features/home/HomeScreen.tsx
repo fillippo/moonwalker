@@ -1325,14 +1325,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const isDaytimeNoMoonNow =
     current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isDaytime;
 
-  // Sobreiluminación refleja por nieve (arranca donde acaba el arco base; desactivada en eclipse/día/estrellas)
+  // Sobreiluminación refleja por nieve sobre la luz natural real (arranca donde acaba el arco base;
+  // desactivada en eclipse, día, estrellas o tormenta severa)
   const overIllumPct =
     snowCoverEffective &&
     current.moon.position.altitudeDeg > 0 &&
     !isSolarEclipseVisibleNow &&
     !current.daytimeVisibility &&
+    !current.weather.isSevereWeather &&
     nightActivityId !== 'stars_aurora'
-      ? Math.min(40, Math.max(0, computeSnowAdjustedLightPct(current.score, true, false) - current.score))
+      ? Math.min(
+          40,
+          Math.max(
+            0,
+            computeSnowAdjustedLightPct(currentNaturalLight.totalOptimalRefPercent, true, false) -
+              currentNaturalLight.totalOptimalRefPercent,
+          ),
+        )
       : 0;
 
   // Condiciones de nieve e isoterma 0 °C (Open-Meteo opcional, 0 €/mes, cache 3h) + riesgo físico en directo

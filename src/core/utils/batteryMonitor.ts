@@ -64,13 +64,16 @@ export function useBatteryStatus(active: boolean): BatteryStatus {
     };
     window.addEventListener('mw-battery-level', onNativeBattery);
 
+    let cancelled = false;
     let cleanupWebBattery: (() => void) | null = null;
     const nav = navigator as NavigatorWithBattery;
     if (typeof nav.getBattery === 'function') {
       void nav
         .getBattery()
         .then((bat) => {
+          if (cancelled) return;
           const update = () => {
+            if (cancelled) return;
             setStatus({
               levelPct: Math.max(0, Math.min(100, Math.round(bat.level * 100))),
               charging: Boolean(bat.charging),
@@ -90,6 +93,7 @@ export function useBatteryStatus(active: boolean): BatteryStatus {
     }
 
     return () => {
+      cancelled = true;
       window.removeEventListener('mw-battery-level', onNativeBattery);
       cleanupWebBattery?.();
     };

@@ -177,12 +177,18 @@ export function computePrecipAccum24h(
       e.weather.hasRealWeather !== false,
   );
   if (inRange.length === 0) return 0;
-  let stepHours = 1;
-  if (inRange.length >= 2) {
-    const dtMs = Math.max(60_000, inRange[1].timestampUtcMs - inRange[0].timestampUtcMs);
-    stepHours = Math.min(1, dtMs / 3_600_000);
+  let total = 0;
+  for (let i = 0; i < inRange.length; i += 1) {
+    let stepHours = 1;
+    if (i > 0) {
+      const dtMs = Math.max(60_000, inRange[i].timestampUtcMs - inRange[i - 1].timestampUtcMs);
+      stepHours = Math.min(1, dtMs / 3_600_000);
+    } else if (inRange.length >= 2) {
+      const dtMs = Math.max(60_000, inRange[1].timestampUtcMs - inRange[0].timestampUtcMs);
+      stepHours = Math.min(1, dtMs / 3_600_000);
+    }
+    total += Math.max(0, inRange[i].weather.precipitationMm) * stepHours;
   }
-  const total = inRange.reduce((acc, e) => acc + Math.max(0, e.weather.precipitationMm) * stepHours, 0);
   return Number(total.toFixed(1));
 }
 
@@ -597,12 +603,11 @@ export function evaluateInstantActivityRisk(params: {
       : 0;
   const centerForecastCaveat = (routeDistanceKm ?? 0) >= 15 || elevSpan >= 400;
 
+  const hasSnowContext =
+    targetActivity === 'ski_touring' || snowActive || (snowDepthM ?? 0) >= 0.05;
+
   // 0) Boletín oficial regional de aludes (grado 1..5 cuando hay cobertura pública exacta)
-  if (
-    (targetActivity === 'ski_touring' || snowActive) &&
-    typeof avalancheDangerLevel === 'number' &&
-    avalancheDangerLevel >= 2
-  ) {
+  if (hasSnowContext && typeof avalancheDangerLevel === 'number' && avalancheDangerLevel >= 2) {
     const pts =
       avalancheDangerLevel >= 5
         ? 68
@@ -621,7 +626,7 @@ export function evaluateInstantActivityRisk(params: {
 
   // 1) Pendiente compatible con aludes (no depende de meteo; vital en esquí/nieve)
   const aval = computeAvalancheSlopeWarning(slopeSummary);
-  if ((targetActivity === 'ski_touring' || snowActive) && aval.level !== 'none') {
+  if (hasSnowContext && aval.level !== 'none') {
     const base = aval.level === 'danger' ? 42 : 24;
     factors.push({
       id: 'avalanche_slope',
@@ -645,11 +650,24 @@ export function evaluateInstantActivityRisk(params: {
     }
   }
 
-  // Sin meteo real -> devolver nivel 'partial' por precaución (jamás verde seguro)
+  // Sin meteo real -> devolver nivel 'partial' por precaución (jamás verde seguro),
+  // aplicando la misma amortiguación y suelos explícitos de aludes (4→65 %, 5→80 %)
   if (!hasRealWeather) {
     factors.push({ id: 'no_weather', points: 42, severity: 'warn' });
     factors.sort((a, b) => b.points - a.points);
-    const total = Math.min(100, Math.max(42, factors.reduce((s, f) => s + f.points, 0)));
+    let weighted = 0;
+    for (let i = 0; i < factors.length; i += 1) {
+      const w = i === 0 ? 1 : i === 1 ? 0.55 : 0.3;
+      weighted += factors[i].points * w;
+    }
+    let total = Math.min(100, Math.max(42, Math.round(weighted)));
+    if (hasSnowContext && aval.level === 'danger') {
+      total = Math.max(total, 55);
+    }
+    if (hasSnowContext && typeof avalancheDangerLevel === 'number') {
+      if (avalancheDangerLevel >= 5) total = Math.max(total, 80);
+      else if (avalancheDangerLevel === 4) total = Math.max(total, 65);
+    }
     return {
       percent: total,
       level: total >= 75 ? 'critical' : total >= 55 ? 'high' : 'partial',

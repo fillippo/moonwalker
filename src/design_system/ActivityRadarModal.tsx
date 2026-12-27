@@ -197,7 +197,7 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   onFinishActivity,
   activeForecast = null,
 }) => {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const v21 = getV21Strings(lang);
   const routeFlow = getRouteFlowStrings(lang);
   const np = getNightProfileStrings(lang);
@@ -715,10 +715,10 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
   const totalWalkedM = computeBreadcrumbsLengthM(breadcrumbs);
 
   const cardinals = [
-    { lbl: 'N', deg: 0 },
-    { lbl: 'E', deg: 90 },
-    { lbl: 'S', deg: 180 },
-    { lbl: 'O', deg: 270 },
+    { lbl: t.cardinals8[0], deg: 0 },
+    { lbl: t.cardinals8[2], deg: 90 },
+    { lbl: t.cardinals8[4], deg: 180 },
+    { lbl: t.cardinals8[6], deg: 270 },
   ];
 
   const baseForPrimary =
@@ -858,7 +858,9 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     : v21.radarNoMoonNow}
               </span>
               <span style={{ color: goldCol, fontWeight: 700 }}>
-                {(nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') && snowCoverEnabled
+                {moonIsUp &&
+                (nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring') &&
+                snowCoverEnabled
                   ? `${computeSnowAdjustedLightPct(currentIlluminationPercent, true, false)}% ❄`
                   : `${currentIlluminationPercent}%`}
               </span>
@@ -951,9 +953,13 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
               })
             : 'none';
           const isDanger = aval.level === 'danger' || flatLight === 'danger';
+          const hasActiveSnowRisk =
+            aval.level !== 'none' ||
+            flatLight !== 'none' ||
+            (avalancheSnap?.dangerLevel ?? 0) >= 3;
           return (
             <div
-              role="alert"
+              role={hasActiveSnowRisk ? 'alert' : 'note'}
               style={{
                 padding: '6px 10px',
                 borderRadius: '10px',
@@ -1974,15 +1980,29 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
                     ~{primaryAlert.distanceM} m (±{primaryAlert.gpsAccuracyM} m)
                     {(() => {
                       const spd = latestGps?.speedMs ?? 0;
+                      const isFastProfile =
+                        nightActivityId === 'mushing_snow' ||
+                        nightActivityId === 'ski_touring' ||
+                        nightActivityId === 'trail_running';
+                      const fallbackSpd =
+                        nightActivityId === 'mushing_snow'
+                          ? 5.0
+                          : nightActivityId === 'ski_touring'
+                            ? 4.5
+                            : nightActivityId === 'trail_running'
+                              ? 3.0
+                              : 0;
+                      const effSpd = spd >= 1.2 ? spd : isFastProfile ? fallbackSpd : 0;
                       const showEta =
-                        (nightActivityId === 'mushing_snow' ||
-                          nightActivityId === 'ski_touring' ||
-                          nightActivityId === 'trail_running' ||
-                          spd >= 2.2) &&
-                        spd >= 1.2 &&
+                        (isFastProfile || spd >= 2.2) &&
+                        effSpd >= 1.2 &&
                         primaryAlert.distanceM <= 250;
                       if (!showEta) return null;
-                      const sec = Math.max(1, Math.round(primaryAlert.distanceM / spd));
+                      const conservativeDistM = Math.max(
+                        0,
+                        primaryAlert.distanceM - Math.min(primaryAlert.distanceM * 0.75, primaryAlert.gpsAccuracyM),
+                      );
+                      const sec = Math.max(1, Math.round(conservativeDistM / effSpd));
                       return ` · ~${sec} s`;
                     })()}
                   </div>

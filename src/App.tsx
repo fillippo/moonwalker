@@ -56,6 +56,7 @@ import {
 import { useCloudSyncStore } from '@/core/state/useCloudSyncStore';
 import { useVisionModeStore } from '@/core/theme/useVisionMode';
 import { getSunAltitudeDeg } from '@/core/utils/astronomyEngine';
+import { calculateNaturalNightLight } from '@/core/utils/naturalNightLight';
 import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
@@ -935,9 +936,16 @@ export const App: React.FC = () => {
 
     const v17Widget = getV17Strings(lang);
     const line1 = `${actEmoji} ${score}/100 · ${winRange} · ${riseSet}`;
+    const midNatLight = calculateNaturalNightLight(
+      mid.moon,
+      mid.weather,
+      settings.twilightThresholdDeg,
+    );
     const displayLightPct =
-      (activeWidgetActivity === 'mushing_snow' || activeWidgetActivity === 'ski_touring') && activeSnowCover
-        ? `${computeSnowAdjustedLightPct(mid.moon.illuminationPercent, true, false)}%❄`
+      mid.moon.position.altitudeDeg > 0 &&
+      (activeWidgetActivity === 'mushing_snow' || activeWidgetActivity === 'ski_touring') &&
+      activeSnowCover
+        ? `${computeSnowAdjustedLightPct(midNatLight.totalOptimalRefPercent, true, false)}%❄`
         : `${mid.moon.illuminationPercent}%`;
     let line2 = isDefaultProfile
       ? `${primarySavedLocation.name} · ${displayLightPct} ${t.common.lightShort}`
@@ -1351,7 +1359,9 @@ export const App: React.FC = () => {
     const onGps = (ev: Event) => {
       const d = (ev as CustomEvent<LiveGpsFix>).detail;
       if (!d || typeof d.lat !== 'number' || typeof d.lon !== 'number') return;
-      useActivitySessionStore.getState().recordGpsFix(d);
+      const act = useMoonWalkerStore.getState().settings.nightActivityId ?? 'hiking';
+      const maxSpd = act === 'ski_touring' ? 30 : act === 'mushing_snow' ? 20 : 15;
+      useActivitySessionStore.getState().recordGpsFix(d, maxSpd);
     };
     const onOpenRadar = (ev: Event) => {
       const d = (ev as CustomEvent<{ fromAlert?: boolean }>).detail;
@@ -1398,15 +1408,20 @@ export const App: React.FC = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        useActivitySessionStore.getState().recordGpsFix({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          accuracyM: pos.coords.accuracy ?? 25,
-          ele: typeof pos.coords.altitude === 'number' && Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null,
-          bearingDeg: typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : null,
-          speedMs: typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) ? pos.coords.speed : null,
-          tsUtcMs: pos.timestamp || Date.now(),
-        });
+        const act = useMoonWalkerStore.getState().settings.nightActivityId ?? 'hiking';
+        const maxSpd = act === 'ski_touring' ? 30 : act === 'mushing_snow' ? 20 : 15;
+        useActivitySessionStore.getState().recordGpsFix(
+          {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracyM: pos.coords.accuracy ?? 25,
+            ele: typeof pos.coords.altitude === 'number' && Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null,
+            bearingDeg: typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : null,
+            speedMs: typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) ? pos.coords.speed : null,
+            tsUtcMs: pos.timestamp || Date.now(),
+          },
+          maxSpd,
+        );
       },
       () => {
         // Silencioso si el navegador no obtiene señal temporalmente
@@ -1543,6 +1558,7 @@ export const App: React.FC = () => {
     linkedRoute?.sampledCoords,
     settings.activitySupportRadarEnabled,
     settings.activityForestAlertsEnabled,
+    settings.nightActivityId,
     v21,
   ]);
 

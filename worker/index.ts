@@ -43,18 +43,125 @@ const DEFAULT_CACHE_SECONDS = 3600; // 1 hora
 const MAX_CACHE_SECONDS = 21600; // 6 horas
 const HORIZON_CACHE_SECONDS = 2592000; // 30 días (el relieve no cambia)
 
+const CORS_ALLOWED_ORIGINS = new Set<string>([
+  'https://moonwalker.alvarvaillo.workers.dev',
+  'capacitor://localhost',
+  'https://localhost',
+  'http://localhost',
+  'http://127.0.0.1',
+]);
+
+function isAllowedOrigin(origin: string | null): string | null {
+  if (!origin) return null;
+  if (CORS_ALLOWED_ORIGINS.has(origin)) return origin;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return origin;
+  return null;
+}
+
 const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Max-Age': '86400',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+const SYNC_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization',
   'Access-Control-Max-Age': '86400',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
 };
+
+function applyResponseSecurityHeaders(
+  response: Response,
+  request: Request,
+  isSync: boolean,
+): Response {
+  const headers = new Headers(response.headers);
+  const allowedOrigin = isAllowedOrigin(request.headers.get('Origin'));
+  headers.delete('Access-Control-Allow-Origin');
+  if (allowedOrigin) {
+    headers.set('Access-Control-Allow-Origin', allowedOrigin);
+    headers.append('Vary', 'Origin');
+  }
+  const base = isSync ? SYNC_CORS_HEADERS : CORS_HEADERS;
+  for (const [k, v] of Object.entries(base)) {
+    headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function parseFiniteParam(params: URLSearchParams, key: string): number | null {
+  const raw = params.get(key);
+  if (raw === null || raw.trim() === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
+async function fetchWithTimeout(
+  input: string | URL,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readTextWithLimit(
+  response: Response | Request,
+  maxBytes: number,
+): Promise<{ text: string; truncated: boolean }> {
+  const body = response.body;
+  if (!body) return { text: '', truncated: false };
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (total + value.byteLength > maxBytes) {
+        const remaining = maxBytes - total;
+        if (remaining > 0) chunks.push(value.subarray(0, remaining));
+        total = maxBytes;
+        truncated = true;
+        await reader.cancel().catch(() => undefined);
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return { text: new TextDecoder('utf-8', { fatal: false }).decode(merged), truncated };
+}
 
 function jsonError(status: number, message: string): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
       ...CORS_HEADERS,
     },
   });
@@ -81,12 +188,12 @@ async function handleWeatherProxy(
     return jsonError(405, 'Method not allowed');
   }
 
-  const rawLat = Number(url.searchParams.get('lat'));
-  const rawLon = Number(url.searchParams.get('lon'));
+  const rawLat = parseFiniteParam(url.searchParams, 'lat');
+  const rawLon = parseFiniteParam(url.searchParams, 'lon');
 
   if (
-    !Number.isFinite(rawLat) ||
-    !Number.isFinite(rawLon) ||
+    rawLat === null ||
+    rawLon === null ||
     rawLat < -90 ||
     rawLat > 90 ||
     rawLon < -180 ||
@@ -119,13 +226,17 @@ async function handleWeatherProxy(
   }
 
   try {
-    const upstream = await fetch(upstreamUrl, {
-      method: 'GET',
-      headers: {
-        'User-Agent': MET_NORWAY_USER_AGENT,
-        Accept: 'application/json',
+    const upstream = await fetchWithTimeout(
+      upstreamUrl,
+      {
+        method: 'GET',
+        headers: {
+          'User-Agent': MET_NORWAY_USER_AGENT,
+          Accept: 'application/json',
+        },
       },
-    });
+      8000,
+    );
 
     if (!upstream.ok) {
       console.error(
@@ -394,7 +505,13 @@ function toIcsUtc(date: Date): string {
 }
 
 function escapeIcsText(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return s
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\r\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
 }
 
 /**
@@ -414,11 +531,11 @@ async function handleEphemeridesIcs(
     return jsonError(405, 'Method not allowed');
   }
 
-  const rawLat = Number(url.searchParams.get('lat'));
-  const rawLon = Number(url.searchParams.get('lon'));
+  const rawLat = parseFiniteParam(url.searchParams, 'lat');
+  const rawLon = parseFiniteParam(url.searchParams, 'lon');
   if (
-    !Number.isFinite(rawLat) ||
-    !Number.isFinite(rawLon) ||
+    rawLat === null ||
+    rawLon === null ||
     rawLat < -85 ||
     rawLat > 85 ||
     rawLon < -180 ||
@@ -429,16 +546,25 @@ async function handleEphemeridesIcs(
 
   const lat = Number(rawLat.toFixed(2));
   const lon = Number(rawLon.toFixed(2));
-  const lang = (url.searchParams.get('lang') ?? 'es').slice(0, 2).toLowerCase();
-  const placeName = (url.searchParams.get('name') ?? `${lat}, ${lon}`).trim().slice(0, 50);
+  const rawLang = (url.searchParams.get('lang') ?? 'es').slice(0, 2).toLowerCase();
+  const lang = /^(es|ca|en|fr|de)$/.test(rawLang) ? rawLang : 'es';
+  const rawName = (url.searchParams.get('name') ?? '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\r\n\x00-\x1f\x7f]/g, ' ')
+    .trim()
+    .slice(0, 50);
+  const placeName = rawName || `${lat}, ${lon}`;
+  const isCustomName = rawName.length > 0;
 
   const cache = (caches as unknown as { default: Cache }).default;
   const cacheKey = new Request(
     `https://moonwalker-cache.internal/api/ephemerides.ics?lat=${lat}&lon=${lon}&lang=${lang}`,
     { method: 'GET' },
   );
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (!isCustomName) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
 
   const isEn = lang === 'en';
   const isCa = lang === 'ca';
@@ -476,6 +602,7 @@ async function handleEphemeridesIcs(
     );
   };
 
+  let hadIcsError = false;
   try {
     // 1. Eclipses solares locales (sin URLs internas de desarrollo)
     let se = Astronomy.SearchLocalSolarEclipse(now, observer);
@@ -638,6 +765,7 @@ async function handleEphemeridesIcs(
       }
     }
   } catch {
+    hadIcsError = true;
     // Continuar con los eventos ya calculados
   }
 
@@ -666,21 +794,29 @@ async function handleEphemeridesIcs(
     },
   });
 
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  if (!isCustomName && !hadIcsError) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
   return response;
 }
 
 function isSafePublicHttpUrl(raw: string): URL | null {
   try {
+    if (!raw || raw.length > 2048) return null;
     const parsed = new URL(raw);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-    const host = parsed.hostname.toLowerCase();
+    if (parsed.username || parsed.password) return null;
+    if (parsed.port && parsed.port !== '80' && parsed.port !== '443') return null;
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
     if (
+      !host ||
       host === 'localhost' ||
       host.endsWith('.local') ||
       host.endsWith('.internal') ||
+      host.endsWith('.localhost') ||
       /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
-      host.includes(':')
+      host.includes(':') ||
+      /^\[.*\]$/.test(host)
     ) {
       return null;
     }
@@ -969,31 +1105,53 @@ async function handleResolveRoute(
   let elevationGainM: number | null = null;
   let durationMinutes: number | null = null;
 
+  let resolveHadError = false;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(finalUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
-        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-      },
-    });
-    clearTimeout(timer);
-
-    if (res.url) {
-      finalUrl = res.url;
-      coords = coords ?? extractCoordsFromUrlString(finalUrl);
+    let currentUrl = finalUrl;
+    let res: Response | null = null;
+    for (let hop = 0; hop < 5; hop++) {
+      const checkedHop = isSafePublicHttpUrl(currentUrl);
+      if (!checkedHop) {
+        resolveHadError = true;
+        break;
+      }
+      const hopRes = await fetchWithTimeout(
+        checkedHop.toString(),
+        {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+            'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+          },
+        },
+        4000,
+      );
+      if (hopRes.status >= 300 && hopRes.status < 400) {
+        const loc = hopRes.headers.get('location');
+        if (!loc) break;
+        const nextUrl = new URL(loc, checkedHop.toString()).toString();
+        if (!isSafePublicHttpUrl(nextUrl)) {
+          resolveHadError = true;
+          break;
+        }
+        currentUrl = nextUrl;
+        coords = coords ?? extractCoordsFromUrlString(currentUrl);
+        continue;
+      }
+      res = hopRes;
+      break;
     }
 
-    if (res.ok) {
+    finalUrl = currentUrl;
+    coords = coords ?? extractCoordsFromUrlString(finalUrl);
+
+    if (res && res.ok) {
       const contentType = res.headers.get('content-type') ?? '';
       if (contentType.includes('text/html')) {
-        const html = (await res.text()).slice(0, 120_000);
+        const { text: html } = await readTextWithLimit(res, 120_000);
 
         const ogTitle =
           html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ??
@@ -1014,7 +1172,7 @@ async function handleResolveRoute(
           if (latMeta && lonMeta) {
             const la = Number(latMeta);
             const lo = Number(lonMeta);
-            if (Number.isFinite(la) && Number.isFinite(lo)) {
+            if (Number.isFinite(la) && Number.isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180) {
               coords = { lat: Number(la.toFixed(5)), lon: Number(lo.toFixed(5)) };
             }
           }
@@ -1100,7 +1258,7 @@ async function handleResolveRoute(
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=3600',
+        'Cache-Control': resolveHadError ? 'no-store' : 'public, max-age=3600',
         ...CORS_HEADERS,
       },
     },
@@ -1604,23 +1762,24 @@ async function handleAuroraLookup(
     // Respuesta offline-safe sin lanzar 500
   }
 
+  const hasAuroraData = kpIndex !== null || auroraProbPct !== null;
   const out = new Response(
     JSON.stringify({
       kpIndex,
       auroraProbPct,
       obsTime,
-      source: kpIndex !== null || auroraProbPct !== null ? 'noaa_swpc' : 'unavailable',
+      source: hasAuroraData ? 'noaa_swpc' : 'unavailable',
     }),
     {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': `public, max-age=${AURORA_CACHE_SECONDS}`,
+        'Cache-Control': hasAuroraData ? `public, max-age=${AURORA_CACHE_SECONDS}` : 'no-store',
         ...CORS_HEADERS,
       },
     },
   );
-  if (kpIndex !== null || auroraProbPct !== null) {
+  if (hasAuroraData) {
     ctx.waitUntil(cache.put(cacheKey, out.clone()));
   }
   return out;
@@ -1714,8 +1873,11 @@ async function handleCloudSync(request: Request, env: Env): Promise<Response> {
       if (Number.isFinite(declaredLen) && declaredLen > SYNC_MAX_PAYLOAD_BYTES + 1024) {
         return jsonError(413, 'Sync payload too large');
       }
-      const rawBody = await request.text();
-      if (new TextEncoder().encode(rawBody).byteLength > SYNC_MAX_PAYLOAD_BYTES + 1024) {
+      const { text: rawBody, truncated } = await readTextWithLimit(
+        request,
+        SYNC_MAX_PAYLOAD_BYTES + 1024,
+      );
+      if (truncated || new TextEncoder().encode(rawBody).byteLength > SYNC_MAX_PAYLOAD_BYTES + 1024) {
         return jsonError(413, 'Sync payload too large');
       }
       let parsed: { payload?: unknown; updatedAtMs?: unknown };
@@ -1724,7 +1886,12 @@ async function handleCloudSync(request: Request, env: Env): Promise<Response> {
       } catch {
         return jsonError(400, 'Invalid JSON body');
       }
-      if (!parsed || typeof parsed.payload !== 'object' || parsed.payload === null) {
+      if (
+        !parsed ||
+        typeof parsed.payload !== 'object' ||
+        parsed.payload === null ||
+        Array.isArray(parsed.payload)
+      ) {
         return jsonError(400, 'Missing payload object');
       }
       const payloadJson = JSON.stringify(parsed.payload);
@@ -1839,14 +2006,14 @@ async function handleAvalancheLookup(
     return jsonError(405, 'Method not allowed');
   }
 
-  const rawLat = Number(url.searchParams.get('lat'));
-  const rawLon = Number(url.searchParams.get('lon'));
+  const rawLat = parseFiniteParam(url.searchParams, 'lat');
+  const rawLon = parseFiniteParam(url.searchParams, 'lon');
   const rawLang = (url.searchParams.get('lang') ?? 'en').slice(0, 2).toLowerCase();
   const lang = /^(es|ca|en|fr|de|no|it|oc)$/.test(rawLang) ? rawLang : 'en';
 
   if (
-    !Number.isFinite(rawLat) ||
-    !Number.isFinite(rawLon) ||
+    rawLat === null ||
+    rawLon === null ||
     rawLat < -90 ||
     rawLat > 90 ||
     rawLon < -180 ||
@@ -1873,17 +2040,23 @@ async function handleAvalancheLookup(
     return new Response(cached.body, { status: cached.status, headers: hitHeaders });
   }
 
-  const replyJson = (payload: Record<string, unknown>, maxAgeSec: number): Response => {
+  const replyJson = (
+    payload: Record<string, unknown>,
+    maxAgeSec: number,
+    shouldCache = true,
+  ): Response => {
     const res = new Response(JSON.stringify(payload), {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': `public, max-age=${maxAgeSec}`,
+        'Cache-Control': shouldCache ? `public, max-age=${maxAgeSec}` : 'public, max-age=60',
         'X-MoonWalker-Cache': 'MISS',
         ...CORS_HEADERS,
       },
     });
-    ctx.waitUntil(cache.put(cacheKey, res.clone()));
+    if (shouldCache) {
+      ctx.waitUntil(cache.put(cacheKey, res.clone()));
+    }
     return res;
   };
 
@@ -1893,9 +2066,11 @@ async function handleAvalancheLookup(
     const nveLang = lang === 'no' ? '1' : '2';
     const nveUrl = `https://api01.nve.no/hydrology/forecast/avalanche/v6.3.0/api/AvalancheWarningByCoordinates/Simple/${lat}/${lon}/${nveLang}/${today}/${today}`;
     try {
-      const res = await fetch(nveUrl, {
-        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
-      });
+      const res = await fetchWithTimeout(
+        nveUrl,
+        { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+        6000,
+      );
       if (res.ok) {
         const list = (await res.json()) as Array<{
           DangerLevel?: string | number;
@@ -1939,7 +2114,8 @@ async function handleAvalancheLookup(
         validTo: null,
         sourceUrl: 'https://www.varsom.no/en/avalanche-bulletins/',
       },
-      AVALANCHE_CACHE_SECONDS,
+      60,
+      false,
     );
   }
 
@@ -1948,9 +2124,11 @@ async function handleAvalancheLookup(
     const albLang = ['de', 'it', 'en', 'fr', 'es', 'ca', 'oc'].includes(lang) ? lang : 'en';
     const albUrl = `https://static.avalanche.report/bulletins/latest/EUREGIO_${albLang}_CAAMLv6.json`;
     try {
-      const res = await fetch(albUrl, {
-        headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' },
-      });
+      const res = await fetchWithTimeout(
+        albUrl,
+        { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+        6000,
+      );
       if (res.ok) {
         const data = (await res.json()) as {
           bulletins?: Array<{
@@ -2004,7 +2182,8 @@ async function handleAvalancheLookup(
         validTo: null,
         sourceUrl: 'https://avalanche.report/bulletin/latest',
       },
-      AVALANCHE_CACHE_SECONDS,
+      60,
+      false,
     );
   }
 
@@ -2015,18 +2194,36 @@ async function handleAvalancheLookup(
     if (env.AEMET_API_KEY) {
       const area = lonNum >= 0.6 ? '0' : '1'; // 0: Pirineo Catalán · 1: Navarro/Aragonés
       try {
-        const metaRes = await fetch(
+        const metaRes = await fetchWithTimeout(
           `https://opendata.aemet.es/opendata/api/prediccion/especifica/nivologica/${area}?api_key=${encodeURIComponent(env.AEMET_API_KEY)}`,
           { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+          6000,
         );
         if (metaRes.ok) {
           const meta = (await metaRes.json()) as { estado?: number; datos?: string };
-          if (meta.estado === 200 && typeof meta.datos === 'string' && meta.datos.startsWith('https://')) {
-            const dataRes = await fetch(meta.datos, {
-              headers: { 'User-Agent': MET_NORWAY_USER_AGENT },
-            });
+          let safeAemetDataUrl: string | null = null;
+          if (meta.estado === 200 && typeof meta.datos === 'string') {
+            try {
+              const parsedMetaUrl = new URL(meta.datos);
+              if (
+                parsedMetaUrl.protocol === 'https:' &&
+                (parsedMetaUrl.hostname === 'opendata.aemet.es' ||
+                  parsedMetaUrl.hostname.endsWith('.aemet.es'))
+              ) {
+                safeAemetDataUrl = parsedMetaUrl.toString();
+              }
+            } catch {
+              safeAemetDataUrl = null;
+            }
+          }
+          if (safeAemetDataUrl) {
+            const dataRes = await fetchWithTimeout(
+              safeAemetDataUrl,
+              { headers: { 'User-Agent': MET_NORWAY_USER_AGENT } },
+              6000,
+            );
             if (dataRes.ok) {
-              const rawText = await dataRes.text();
+              const { text: rawText } = await readTextWithLimit(dataRes, 256_000);
               const dl = parseAemetDangerFromText(rawText);
               const regionName = isValAran
                 ? "Val d'Aran / Pirineo Catalán"
@@ -2114,39 +2311,36 @@ export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === '/api/sync') {
-      return handleCloudSync(request, env);
+    const isApi = url.pathname.startsWith('/api/');
+    const isSync = url.pathname === '/api/sync';
+    let apiRes: Response | null = null;
+
+    if (isSync) {
+      apiRes = await handleCloudSync(request, env);
+    } else if (url.pathname === '/api/weather') {
+      apiRes = await handleWeatherProxy(request, url, ctx);
+    } else if (url.pathname === '/api/aurora') {
+      apiRes = await handleAuroraLookup(request, url, ctx);
+    } else if (url.pathname === '/api/avalanche') {
+      apiRes = await handleAvalancheLookup(request, url, env, ctx);
+    } else if (url.pathname === '/api/horizon') {
+      apiRes = await handleHorizonProxy(request, url, ctx);
+    } else if (url.pathname === '/api/geo') {
+      apiRes = handleGeoLookup(request);
+    } else if (url.pathname === '/api/ephemerides.ics') {
+      apiRes = await handleEphemeridesIcs(request, url, ctx);
+    } else if (url.pathname === '/api/reverse-geo') {
+      apiRes = await handleReverseGeo(request, url, ctx);
+    } else if (url.pathname === '/api/canopy') {
+      apiRes = await handleCanopyLookup(request, url, ctx);
+    } else if (url.pathname === '/api/hazards') {
+      apiRes = await handleHazardsLookup(request, url, ctx);
+    } else if (url.pathname === '/api/resolve-route') {
+      apiRes = await handleResolveRoute(request, url, ctx);
     }
 
-    if (url.pathname === '/api/weather') {
-      return handleWeatherProxy(request, url, ctx);
-    }
-    if (url.pathname === '/api/aurora') {
-      return handleAuroraLookup(request, url, ctx);
-    }
-    if (url.pathname === '/api/avalanche') {
-      return handleAvalancheLookup(request, url, env, ctx);
-    }
-    if (url.pathname === '/api/horizon') {
-      return handleHorizonProxy(request, url, ctx);
-    }
-    if (url.pathname === '/api/geo') {
-      return handleGeoLookup(request);
-    }
-    if (url.pathname === '/api/ephemerides.ics') {
-      return handleEphemeridesIcs(request, url, ctx);
-    }
-    if (url.pathname === '/api/reverse-geo') {
-      return handleReverseGeo(request, url, ctx);
-    }
-    if (url.pathname === '/api/canopy') {
-      return handleCanopyLookup(request, url, ctx);
-    }
-    if (url.pathname === '/api/hazards') {
-      return handleHazardsLookup(request, url, ctx);
-    }
-    if (url.pathname === '/api/resolve-route') {
-      return handleResolveRoute(request, url, ctx);
+    if (apiRes && isApi) {
+      return applyResponseSecurityHeaders(apiRes, request, isSync);
     }
 
     return env.ASSETS.fetch(request);

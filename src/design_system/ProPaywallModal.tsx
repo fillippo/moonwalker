@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Check, Crown, RotateCcw, Sparkles, X } from 'lucide-react';
 import {
@@ -25,6 +25,16 @@ export const ProPaywallModal: React.FC = () => {
   const billingFeedbackKey = useEntitlementsStore((s) => s.billingFeedbackKey);
 
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'lifetime'>('lifetime');
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!paywallOpen) return;
@@ -43,7 +53,9 @@ export const ProPaywallModal: React.FC = () => {
   const handlePurchase = async () => {
     const ok = await purchaseProPlan(selectedPlan);
     if (ok) {
-      setTimeout(() => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
         useEntitlementsStore.getState().closePaywall();
       }, 900);
     }
@@ -52,7 +64,9 @@ export const ProPaywallModal: React.FC = () => {
   const handleRestore = async () => {
     const ok = await restoreProPurchases();
     if (ok) {
-      setTimeout(() => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
         useEntitlementsStore.getState().closePaywall();
       }, 900);
     }

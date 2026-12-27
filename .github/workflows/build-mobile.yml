@@ -167,22 +167,28 @@ jobs:
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< "$(security cms -D -i "${{ runner.temp }}/moonwalker.mobileprovision")")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" /dev/stdin <<< "$(security cms -D -i "${{ runner.temp }}/moonwalker.mobileprovision")")
           cp "${{ runner.temp }}/moonwalker.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"${PROFILE_UUID}.mobileprovision"
-          echo "PROFILE_NAME=${PROFILE_NAME}" >> "$GITHUB_ENV"
+          {
+            echo "PROFILE_NAME<<__MW_EOF__"
+            echo "$PROFILE_NAME"
+            echo "__MW_EOF__"
+          } >> "$GITHUB_ENV"
 
       - name: Archive & Export signed iOS IPA
         if: steps.apple_signing.outputs.signed == 'true'
         working-directory: ios/App
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MW_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          MW_VERSION_CODE: ${{ github.event.inputs.version_code }}
         run: |
-          sed -i '' "s/REPLACE_WITH_TEAM_ID/${APPLE_TEAM_ID}/g" ExportOptions.plist
-          sed -i '' "s/REPLACE_WITH_PROFILE_NAME/${PROFILE_NAME}/g" ExportOptions.plist
+          /usr/libexec/PlistBuddy -c "Set :teamID $APPLE_TEAM_ID" ExportOptions.plist
+          /usr/libexec/PlistBuddy -c "Set :provisioningProfiles:com.alvarvaillo.moonwalker $PROFILE_NAME" ExportOptions.plist
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -archivePath "${{ runner.temp }}/MoonWalker.xcarchive" \
             DEVELOPMENT_TEAM="${APPLE_TEAM_ID}" \
             CODE_SIGN_STYLE=Manual \
             PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
-            MARKETING_VERSION=${{ github.event.inputs.version_name }} \
+            MARKETING_VERSION="${MW_VERSION_NAME}" \
             CURRENT_PROJECT_VERSION=${{ github.event.inputs.version_code }} \
             archive
           xcodebuild -exportArchive \

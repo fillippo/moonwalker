@@ -353,7 +353,7 @@ export function evaluateGpxTrackProgress(
       const hOut = bearingDegrees(pPivot.lat, pPivot.lon, pAfter.lat, pAfter.lon);
       let delta = ((hOut - hIn + 540) % 360) - 180;
       const absDelta = Math.abs(delta);
-      if (absDelta >= 70 && absDelta <= 165) {
+      if (absDelta >= 70 && absDelta <= 180) {
         upcomingTurn = {
           direction: delta < 0 ? 'left' : 'right',
           angleDeg: Math.round(absDelta),

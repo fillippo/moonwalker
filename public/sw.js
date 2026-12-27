@@ -1,5 +1,5 @@
 // MoonWalker PWA Service Worker — Offline-First App Shell
-const CACHE_NAME = 'moonwalker-shell-v2';
+const CACHE_NAME = 'moonwalker-shell-v3';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/privacy.html',
+  '/gpx/night-v1/index.html',
 ];
 
 self.addEventListener('install', (event) => {
@@ -34,10 +35,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // No interceptar APIs externas (MET Norway tiene su propia caché geoespacial en la app)
+  // No interceptar APIs externas ni endpoints dinámicos del mismo origen (/api/*)
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
-  // Navegación HTML: Network-first con fallback offline a caché
+  // Navegación HTML: Network-first con fallback offline a caché (respetando páginas estáticas)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -48,7 +50,17 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(async () => {
+          const exact = await caches.match(request);
+          if (exact) return exact;
+          if (url.pathname.startsWith('/gpx/night-v1')) {
+            return (await caches.match('/gpx/night-v1/index.html')) || caches.match('/index.html');
+          }
+          if (url.pathname === '/privacy.html') {
+            return (await caches.match('/privacy.html')) || caches.match('/index.html');
+          }
+          return caches.match('/index.html');
+        }),
     );
     return;
   }

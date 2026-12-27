@@ -75,7 +75,6 @@
 			<array>
 				<string>com.topografix.gpx</string>
 				<string>org.topografix.gpx</string>
-				<string>public.xml</string>
 			</array>
 		</dict>
 	</array>
@@ -150,9 +149,15 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>MoonWalker uses your approximate location on-device to calculate local moonrise, moonset, lunar altitude, and night weather forecasts.</string>
+	<string>MoonWalker uses your location on-device to calculate local moonrise, moonset, lunar altitude, night weather forecasts, and live route (.gpx) tracking when you start an activity.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>MoonWalker uses background location only while you actively record a live night route (.gpx) so breadcrumbs and hazard alerts continue with the screen locked.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSMotionUsageDescription</key>
-	<string>MoonWalker uses the compass and tilt sensor to guide you toward the Moon's exact azimuth and elevation in the sky.</string>
+	<string>MoonWalker uses the compass, tilt sensor, and gyroscope to guide you toward the Moon and detect the double-twist flashlight gesture during night activities.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

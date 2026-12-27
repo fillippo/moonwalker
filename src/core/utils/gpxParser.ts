@@ -440,9 +440,10 @@ export function parseGpxXml(
       }
       const dKm = cumDistKm[i] - cumDistKm[j];
       const eleJ = activePoints[j]?.ele;
-      if (dKm >= 0.06 && eleJ !== null && eleJ !== undefined) {
+      if (dKm >= 0.08 && eleJ !== null && eleJ !== undefined) {
         const gradePct = ((eleI - eleJ) / (dKm * 1000)) * 100;
-        const clampedGrade = Math.max(-55, Math.min(55, gradePct));
+        // Permitir hasta ±120 % (~50°) para detectar pendientes compatibles con aludes (≥ 30°).
+        const clampedGrade = Math.max(-120, Math.min(120, gradePct));
         if (clampedGrade > thirdsStats[tIdx].maxClimbPercent) {
           thirdsStats[tIdx].maxClimbPercent = clampedGrade;
         }

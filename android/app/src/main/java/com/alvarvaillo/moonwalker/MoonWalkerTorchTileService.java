@@ -28,17 +28,7 @@ public class MoonWalkerTorchTileService extends TileService {
     @Override
     public void onClick() {
         super.onClick();
-        SharedPreferences prefs = getSharedPreferences(
-            MoonWalkerWidgetHelper.PREFS_NAME,
-            Context.MODE_PRIVATE
-        );
-        boolean proUnlocked = prefs.getBoolean(PREF_KEY_TORCH_PRO_UNLOCKED, false);
-
-        if (!proUnlocked) {
-            openMainActivity(false);
-            return;
-        }
-
+        // La linterna por doble giro de muñeca es gratuita por seguridad en MoonWalker.
         Intent serviceIntent = new Intent(this, MoonWalkerTorchGestureService.class);
         if (MoonWalkerTorchGestureService.isServiceActive()) {
             stopService(serviceIntent);

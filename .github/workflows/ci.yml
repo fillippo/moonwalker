@@ -1,0 +1,52 @@
+name: CI Checks (Tests, Types, Build, Release Notes)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck app
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Check Worker bundle (esbuild)
+        run: npx esbuild worker/index.ts --bundle --format=esm --platform=browser --outfile=/dev/null
+
+      - name: Validate PLAY_RELEASE_NOTES.txt (<= 500 chars per locale)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync("PLAY_RELEASE_NOTES.txt", "utf8");
+            const re = /<([^>]+)>\r?\n([\s\S]*?)\r?\n<\/\1>/g;
+            let m, count = 0, failed = false;
+            while ((m = re.exec(raw)) !== null) {
+              count++;
+              const len = m[2].length;
+              console.log(`${m[1]}: ${len}/500 chars`);
+              if (len > 500) { console.error(`ERROR: ${m[1]} exceeds 500 chars`); failed = true; }
+            }
+            if (count === 0) { console.error("ERROR: no locale blocks found"); process.exit(1); }
+            if (failed) process.exit(1);
+          '

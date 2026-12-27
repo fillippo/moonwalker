@@ -40,9 +40,7 @@ android {
     }
     buildTypes {
         debug {
-            if (hasReleaseSigning) {
-                signingConfig signingConfigs.release
-            }
+            // No reutilizar el keystore de producción en builds FLAG_DEBUGGABLE
         }
         release {
             if (hasReleaseSigning) {

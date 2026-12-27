@@ -165,6 +165,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
           width={size}
           height={size}
           viewBox={`0 0 ${size} ${size}`}
+          role="img"
           style={{
             transform: 'rotate(-90deg)',
             filter: nightVision ? 'none' : `drop-shadow(0 0 12px ${glowColor})`,
@@ -172,7 +173,11 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
           aria-label={
             isDaytime
               ? `${clamped}% ${t.daytime.visibleUnit}`
-              : `${t.home.scoreBreakdown} ${clamped}/100, ${baseMeta.shortLabel}`
+              : isBelowHorizon
+                ? baseMeta.shortLabel
+                : `${t.home.scoreBreakdown} ${clamped}/100, ${baseMeta.shortLabel}${
+                    clampedBonus > 0 ? `, +${clampedBonus}%` : ''
+                  }`
           }
         >
           <defs>

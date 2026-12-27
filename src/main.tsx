@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
 import '@/core/theme/global.css';
 import { applyLanguageToDocument } from '@/core/i18n/activeLanguage';
 import { useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
@@ -10,8 +11,13 @@ import App from './App';
 applyVisionModeToDocument(useVisionModeStore.getState().nightVision);
 applyLanguageToDocument(useMoonWalkerStore.getState().settings.language);
 
-// Registrar Service Worker PWA en producción para soporte offline y compatibilidad TWA/Google Play
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// Registrar Service Worker PWA solo en web (en Android/iOS Capacitor los assets ya van sellados en el paquete)
+if (
+  import.meta.env.PROD &&
+  !Capacitor.isNativePlatform() &&
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator
+) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // No bloquear la app si el navegador restringe Service Workers

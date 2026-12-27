@@ -113,15 +113,37 @@ function loadEntries(): SavedGpxRoute[] {
   }
 }
 
+function purgeRegenerableCaches(): void {
+  try {
+    const prefixes = ['mw_snow_cond_v1_', 'mw_avy_v1_', 'mw_horizon_v1::', 'mw_geo_cache::'];
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && prefixes.some((p) => k.startsWith(p))) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) window.localStorage.removeItem(k);
+  } catch {
+    // ignore
+  }
+}
+
 function persistEntries(entries: readonly SavedGpxRoute[]): SavedGpxRoute[] {
   if (typeof window === 'undefined') return [...entries];
   let candidate = pruneSavedGpxEntries(entries);
+  let cachesPurged = false;
   while (candidate.length > 0) {
     try {
       window.localStorage.setItem(SAVED_GPX_STORAGE_KEY, JSON.stringify(candidate));
       return candidate;
     } catch {
-      // QuotaExceededError: eliminar la ruta más antigua y reintentar sin borrar lo ya guardado si falla todo
+      // En el primer QuotaExceededError, purgar cachés regenerables antes de descartar rutas GPX
+      if (!cachesPurged) {
+        cachesPurged = true;
+        purgeRegenerableCaches();
+        continue;
+      }
       candidate = candidate.slice(0, -1);
     }
   }
