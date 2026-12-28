@@ -51,9 +51,11 @@ export const FavoritesScreen: React.FC = () => {
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
   const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
   const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
+  const ephemeralCurrentLocation = useMoonWalkerStore((s) => s.ephemeralCurrentLocation);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
   const setEphemeralRouteLocation = useMoonWalkerStore((s) => s.setEphemeralRouteLocation);
+  const setEphemeralCurrentLocation = useMoonWalkerStore((s) => s.setEphemeralCurrentLocation);
   const addLocation = useMoonWalkerStore((s) => s.addLocation);
   const replaceActiveLocation = useMoonWalkerStore((s) => s.replaceActiveLocation);
   const removeLocation = useMoonWalkerStore((s) => s.removeLocation);
@@ -103,9 +105,9 @@ export const FavoritesScreen: React.FC = () => {
     };
   }, [ephemeralRouteLocation, t.favorites.myGpsLocation]);
 
-  // Determinar ubicación temporal no guardada a mostrar en primer lugar (si existe)
+  // Determinar ubicación temporal no guardada a mostrar en primer lugar (ruta GPX, actual de arranque o GPS)
   const unsavedCurrentLocation: SavedLocation | null = (() => {
-    const candidate = ephemeralRouteLocation ?? detectedGpsLoc;
+    const candidate = ephemeralRouteLocation ?? ephemeralCurrentLocation ?? detectedGpsLoc;
     if (!candidate) return null;
     const alreadyFixed = savedLocations.some(
       (l) => l.id === candidate.id || isSamePlace(l, candidate),
@@ -166,6 +168,7 @@ export const FavoritesScreen: React.FC = () => {
           const activeMatchIdx = savedEntries.findIndex((e) => {
             if (detectedGpsLoc && isSamePlace(e.location, detectedGpsLoc)) return true;
             if (ephemeralRouteLocation && isSamePlace(e.location, ephemeralRouteLocation)) return true;
+            if (ephemeralCurrentLocation && isSamePlace(e.location, ephemeralCurrentLocation)) return true;
             return e.location.id === selectedLocationId;
           });
           if (activeMatchIdx > 0) {
@@ -189,6 +192,7 @@ export const FavoritesScreen: React.FC = () => {
     unsavedCurrentLocation,
     detectedGpsLoc,
     ephemeralRouteLocation,
+    ephemeralCurrentLocation,
     settings.twilightThresholdDeg,
   ]);
 
@@ -236,7 +240,11 @@ export const FavoritesScreen: React.FC = () => {
       return;
     }
     if (entry.isUnsaved) {
-      setEphemeralRouteLocation(entry.location);
+      if (ephemeralRouteLocation && isSamePlace(ephemeralRouteLocation, entry.location)) {
+        setEphemeralRouteLocation(entry.location);
+      } else {
+        setEphemeralCurrentLocation(entry.location);
+      }
       setActiveTab('home');
       return;
     }
@@ -479,13 +487,16 @@ export const FavoritesScreen: React.FC = () => {
           {ranked.map((entry, idx) => {
             const { location, forecast, score, isUnsaved } = entry;
             const meta = getScoreVisualMeta(score, nightVision, lang);
+            const activeEphemeral = ephemeralRouteLocation ?? ephemeralCurrentLocation;
             const isSelected = Boolean(
               isUnsaved
-                ? ephemeralRouteLocation && isSamePlace(ephemeralRouteLocation, location)
-                : !ephemeralRouteLocation && location.id === selectedLocationId,
+                ? activeEphemeral && isSamePlace(activeEphemeral, location)
+                : !activeEphemeral && location.id === selectedLocationId,
             );
+            // La ubicación temporal extra NO consume ninguno de los 2 slots gratuitos de favoritos
+            const savedIdx = unsavedCurrentLocation ? idx - 1 : idx;
             const isLocked =
-              !isPro && !isUnsaved && !isSelected && idx >= BASIC_LIMITS.MAX_SAVED_LOCATIONS;
+              !isPro && !isUnsaved && !isSelected && savedIdx >= BASIC_LIMITS.MAX_SAVED_LOCATIONS;
             const isBestSaved = isPro && !isUnsaved && score === bestSavedScore && bestSavedScore > 0;
             const opt = forecast?.optimalWindow;
 

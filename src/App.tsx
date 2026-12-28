@@ -14,8 +14,10 @@ import { getRouteFlowStrings } from '@/core/i18n/routeFlowStrings';
 import { getV21Strings } from '@/core/i18n/v21Strings';
 import type { ActiveGpxTrack } from '@/core/utils/gpxTrackFollower';
 import {
+  detectApproximateGeoLocation,
   detectDebugBuild,
   dismissNativeActivityHazardAlert,
+  getDeviceCurrentLocation,
   phaseToMoonEmoji,
   requestNativeNotificationPermission,
   showNativeActivityHazardAlert,
@@ -61,7 +63,7 @@ import { getTodayAndTomorrowEphemerides } from '@/core/utils/celestialEvents';
 import { parseMoonWalkerDeepLink } from '@/core/utils/deepLink';
 import { resolveSharedExternalRoute } from '@/core/utils/externalRouteResolver';
 import { fetchAuroraSnapshot, type AuroraSnapshot } from '@/core/network/auroraClient';
-import { fetchTimeZoneForCoords } from '@/core/network/openMeteoClient';
+import { fetchTimeZoneForCoords, reverseGeocodeLocation } from '@/core/network/openMeteoClient';
 import { calculateFeelsLikeC, formatTemperature } from '@/core/utils/formatters';
 import {
   computeSnowAdjustedLightPct,
@@ -180,6 +182,7 @@ export const App: React.FC = () => {
   const resetToToday = useMoonWalkerStore((s) => s.resetToToday);
   const webGeoWatchIdRef = useRef<number | null>(null);
   const bubbleFetchInFlightRef = useRef<boolean>(false);
+  const startupGeoCheckedRef = useRef<boolean>(false);
 
   // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
   // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
@@ -429,6 +432,119 @@ export const App: React.FC = () => {
       window.removeEventListener('mw-open-shared-route', onNativeSharedRoute);
     };
   }, [syncDayRollover]);
+
+  // Detectar ubicación actual al arrancar si estamos lejos (> 5 km) de la favorita:
+  // se activa como ubicación temporal extra SIN guardarla en Mis Lugares y SIN ocupar los 2 slots gratuitos.
+  useEffect(() => {
+    if (startupGeoCheckedRef.current) return;
+    if (!onboardingCompleted || needsSafetyAcceptance || welcomeTourOpen) return;
+    const initSt = useMoonWalkerStore.getState();
+    if (initSt.ephemeralRouteLocation || initSt.pendingExternalGpx || initSt.pendingSharedRouteText) {
+      startupGeoCheckedRef.current = true;
+      return;
+    }
+    startupGeoCheckedRef.current = true;
+    let cancelled = false;
+
+    const resolveStartupLocation = async () => {
+      try {
+        let coords: { lat: number; lon: number; name?: string; region?: string } | null = null;
+
+        // Solo usar GPS real en el arranque si el permiso ya fue concedido (sin popups intrusivos en frío)
+        let hasGrantedGeo = false;
+        if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+          try {
+            const perm = await navigator.permissions.query({
+              name: 'geolocation' as PermissionName,
+            });
+            hasGrantedGeo = perm.state === 'granted';
+          } catch {
+            hasGrantedGeo = false;
+          }
+        }
+
+        if (hasGrantedGeo) {
+          const gps = await getDeviceCurrentLocation(t.favorites.myGpsLocation);
+          if (gps.ok) {
+            coords = {
+              lat: gps.latitude,
+              lon: gps.longitude,
+              name: gps.name,
+              region: gps.region,
+            };
+          }
+        }
+
+        // Fallback silencioso por IP aproximada (Cloudflare edge /api/geo, 0 permisos)
+        if (!coords) {
+          const approx = await detectApproximateGeoLocation();
+          if (approx) {
+            coords = {
+              lat: approx.latitude,
+              lon: approx.longitude,
+              name: approx.city,
+              region: approx.region,
+            };
+          }
+        }
+
+        if (cancelled || !coords) return;
+        const latest = useMoonWalkerStore.getState();
+        if (latest.ephemeralRouteLocation) return;
+
+        const baseLoc =
+          latest.savedLocations.find((l) => l.id === latest.selectedLocationId) ??
+          latest.savedLocations[0];
+        if (!baseLoc) return;
+
+        const distM = haversineMeters(
+          baseLoc.latitude,
+          baseLoc.longitude,
+          coords.lat,
+          coords.lon,
+        );
+        if (distM <= 5_000) {
+          if (latest.ephemeralCurrentLocation) {
+            latest.setEphemeralCurrentLocation(null);
+          }
+          return;
+        }
+
+        let name = coords.name?.trim() || '';
+        let region = coords.region?.trim() || '';
+        if (!name || name === t.favorites.myGpsLocation) {
+          const rev = await reverseGeocodeLocation(coords.lat, coords.lon, lang);
+          if (rev?.name) name = rev.name;
+          if (!region && rev?.region) region = rev.region;
+        }
+        const resolvedName = name || t.favorites.myGpsLocation;
+        const resolvedRegion = region || `${coords.lat.toFixed(2)}°, ${coords.lon.toFixed(2)}°`;
+
+        if (cancelled) return;
+        const timeZone = await fetchTimeZoneForCoords(coords.lat, coords.lon).catch(() => undefined);
+        if (cancelled) return;
+
+        const stillClean = useMoonWalkerStore.getState();
+        if (stillClean.ephemeralRouteLocation) return;
+
+        stillClean.setEphemeralCurrentLocation({
+          id: 'mw-current-auto',
+          name: resolvedName,
+          region: resolvedRegion,
+          latitude: Number(coords.lat.toFixed(4)),
+          longitude: Number(coords.lon.toFixed(4)),
+          ...(timeZone ? { timeZone } : {}),
+        });
+      } catch {
+        // Silencioso si no hay red o el entorno bloquea geolocalización
+      }
+    };
+
+    void resolveStartupLocation();
+    return () => {
+      cancelled = true;
+    };
+  }, [onboardingCompleted, needsSafetyAcceptance, welcomeTourOpen, lang, t.favorites.myGpsLocation]);
 
   // Autoarranque del tour interactivo al abrir la app (una vez por sesión) mientras el usuario no marque "No volver a mostrar al inicio"
   useEffect(() => {

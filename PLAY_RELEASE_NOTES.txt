@@ -1,36 +1,18 @@
 <es-ES>
-- Nueva actividad Esquí / Raquetas (aludes ≥ 25°/30°, luz plana y nieve). Trineos separado.
-- Sobreanillo continuo de luz en nieve (+40 %) en el marcador lunar.
-- Barra vertical de riesgo en vivo: aviso rápido, sobrehelada, isoterma 0 °C, nieve, temp. cima y boletines (Varsom/Albina/AEMET/SLF).
-- Mejoras de seguridad: pendiente real .gpx hasta 50°, alerta de aludes con nieve real, GPS en descensos rápidos, ETA conservadora, contraste Rojo OLED, privacidad y batería.
+- Ubicación actual automática al arrancar: si no estás en tu ubicación favorita, MoonWalker busca la localidad más próxima y la usa temporalmente sin guardarla ni ocupar plazas del plan gratuito.
 </es-ES>
 <ca>
-- Nova activitat Esquí / Raquetes (allaus ≥ 25°/30°, llum plana i neu). Trineus separat.
-- Sobreanell continu de llum en neu (+40 %) al marcador lunar.
-- Barra vertical de risc en viu: avís ràpid, regel, isoterma 0 °C, neu, temp. cim i butlletins (Varsom/Albina/AEMET/SLF).
-- Millores de seguretat: pendent real .gpx fins a 50°, alerta d'allaus amb neu real, GPS en baixades ràpides, ETA conservadora, contrast Vermell OLED, privadesa i bateria.
+- Ubicació actual automàtica en arrencar: si no ets a la teva ubicació preferida, MoonWalker cerca la localitat més propera i la fa servir temporalment sense desar-la ni ocupar places del pla gratuït.
 </ca>
 <de-DE>
-- Neu: Ski / Schneeschuhe (Lawine ≥ 25°/30°, Whiteout & Schnee). Schlitten getrennt.
-- Durchgehender Schneelicht-Ring (+40 %) am Mond-Wert.
-- Live-Risikobalken: Schnellhinweis, Eis, Nullgradgrenze, Schnee, Gipfeltemp. & Berichte (Varsom/Albina/AEMET/SLF).
-- Sicherheit: echte .gpx-Steigung bis 50°, Lawinen bei Schnee, GPS in Abfahrten, sichere ETA, OLED-Rot-Kontrast, Datenschutz & Akku.
+- Automatischer Start-Standort: Bist du nicht an deinem Favoritenort, wählt MoonWalker temporär den nächstgelegenen Ort – ohne Speicherung und ohne Gratis-Slot zu belegen.
 </de-DE>
 <en-GB>
-- New Ski / Snowshoe activity (avy slope ≥ 25°/30°, flat light & snow). Dog sledding separate.
-- Continuous snow over-illumination ring (+40%) on the Moon Score dial.
-- Live vertical risk bar: quick chip, refreeze, freezing level, snow depth, summit temp & bulletins (Varsom/Albina/AEMET/SLF).
-- Safety fixes: true .gpx slope up to 50°, avy checks on snow, fast-descent GPS, conservative ETA, OLED Red contrast, privacy & battery.
+- Automatic current location on launch: when you are away from your default place, MoonWalker selects the nearest location temporarily without saving it or using a free slot.
 </en-GB>
 <en-US>
-- New Ski / Snowshoe activity (avy slope ≥ 25°/30°, flat light & snow). Dog sledding separate.
-- Continuous snow over-illumination ring (+40%) on the Moon Score dial.
-- Live vertical risk bar: quick chip, refreeze, freezing level, snow depth, summit temp & bulletins (Varsom/Albina/AEMET/SLF).
-- Safety fixes: true .gpx slope up to 50°, avy checks on snow, fast-descent GPS, conservative ETA, OLED Red contrast, privacy & battery.
+- Automatic current location on launch: when you are away from your default place, MoonWalker selects the nearest location temporarily without saving it or using a free slot.
 </en-US>
 <fr-FR>
-- Nouvelle activité Ski / Raquettes (pente ≥ 25°/30°, jour blanc & neige). Traîneau séparé.
-- Anneau continu sur neige (+40 %) autour du score lunaire.
-- Barre de risque live : alerte rapide, regel, iso 0 °C, neige, temp. sommet & bulletins (Varsom/Albina/AEMET/SLF).
-- Sécurité : pente .gpx réelle jusqu'à 50°, avalanche sur neige, GPS descente rapide, ETA prudente, contraste Rouge OLED, vie privée & batterie.
+- Position actuelle automatique au démarrage : hors de votre lieu favori, MoonWalker sélectionne temporairement la localité la plus proche sans l'enregistrer ni occuper d'emplacement gratuit.
 </fr-FR>

@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getSelectedLocation, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import type { SavedLocation } from '@/domain/models';
+
+const HOME: SavedLocation = {
+  id: 'loc-home',
+  name: 'Barcelona',
+  region: 'Catalunya',
+  latitude: 41.3874,
+  longitude: 2.1686,
+};
+
+const SECOND: SavedLocation = {
+  id: 'loc-second',
+  name: 'Puigcerdà',
+  region: 'Catalunya',
+  latitude: 42.4319,
+  longitude: 1.928,
+};
+
+const AUTO_TEMP: SavedLocation = {
+  id: 'mw-current-auto',
+  name: 'Tromsø',
+  region: 'Norway',
+  latitude: 69.6492,
+  longitude: 18.9553,
+};
+
+const ROUTE_TEMP: SavedLocation = {
+  id: 'mw-route-temp',
+  name: 'Vall de Núria',
+  region: 'Catalunya',
+  latitude: 42.397,
+  longitude: 2.153,
+};
+
+describe('useMoonWalkerStore ephemeralCurrentLocation', () => {
+  beforeEach(() => {
+    useMoonWalkerStore.setState({
+      savedLocations: [HOME, SECOND],
+      selectedLocationId: HOME.id,
+      ephemeralCurrentLocation: null,
+      ephemeralRouteLocation: null,
+      linkedRoute: null,
+    });
+  });
+
+  it('uses ephemeralCurrentLocation without modifying savedLocations (does not consume Free slots)', () => {
+    const st = useMoonWalkerStore.getState();
+    st.setEphemeralCurrentLocation(AUTO_TEMP);
+
+    const next = useMoonWalkerStore.getState();
+    expect(next.savedLocations).toHaveLength(2);
+    expect(getSelectedLocation(next).id).toBe('mw-current-auto');
+  });
+
+  it('prioritizes ephemeralRouteLocation over ephemeralCurrentLocation and restores current on clearLinkedRoute', () => {
+    const st = useMoonWalkerStore.getState();
+    st.setEphemeralCurrentLocation(AUTO_TEMP);
+    st.setEphemeralRouteLocation(ROUTE_TEMP);
+
+    expect(getSelectedLocation(useMoonWalkerStore.getState()).id).toBe('mw-route-temp');
+
+    useMoonWalkerStore.getState().clearLinkedRoute();
+    expect(getSelectedLocation(useMoonWalkerStore.getState()).id).toBe('mw-current-auto');
+  });
+
+  it('clears ephemeralCurrentLocation when user manually selects a saved location', () => {
+    const st = useMoonWalkerStore.getState();
+    st.setEphemeralCurrentLocation(AUTO_TEMP);
+    st.selectLocation(SECOND.id);
+
+    const next = useMoonWalkerStore.getState();
+    expect(next.ephemeralCurrentLocation).toBeNull();
+    expect(getSelectedLocation(next).id).toBe(SECOND.id);
+  });
+});
