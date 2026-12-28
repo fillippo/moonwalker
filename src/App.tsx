@@ -183,6 +183,13 @@ export const App: React.FC = () => {
   const webGeoWatchIdRef = useRef<number | null>(null);
   const bubbleFetchInFlightRef = useRef<boolean>(false);
   const startupGeoCheckedRef = useRef<boolean>(false);
+  const lastActivityResyncRef = useRef<{
+    lat: number;
+    lon: number;
+    ele: number | null;
+    tsUtcMs: number;
+  } | null>(null);
+  const activityResyncInFlightRef = useRef<boolean>(false);
 
   // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
   // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
@@ -958,21 +965,25 @@ export const App: React.FC = () => {
         ? '🛷'
         : activeWidgetActivity === 'ski_touring'
           ? '⛷'
-          : activeWidgetActivity === 'trail_running'
-            ? '🏃'
-            : activeWidgetActivity === 'stars_aurora'
-              ? '🌌'
-              : moonEmoji;
+          : activeWidgetActivity === 'marine_night'
+            ? '⛵'
+            : activeWidgetActivity === 'trail_running'
+              ? '🏃'
+              : activeWidgetActivity === 'stars_aurora'
+                ? '🌌'
+                : moonEmoji;
     const actLabel =
       activeWidgetActivity === 'mushing_snow'
         ? apWidget.mushingTitle
         : activeWidgetActivity === 'ski_touring'
           ? apWidget.skiTitle
-          : activeWidgetActivity === 'trail_running'
-            ? apWidget.runningTitle
-            : activeWidgetActivity === 'stars_aurora'
-              ? apWidget.auroraTitle
-              : apWidget.hikingTitle;
+          : activeWidgetActivity === 'marine_night'
+            ? apWidget.marineTitle
+            : activeWidgetActivity === 'trail_running'
+              ? apWidget.runningTitle
+              : activeWidgetActivity === 'stars_aurora'
+                ? apWidget.auroraTitle
+                : apWidget.hikingTitle;
     const intLabel =
       activeWidgetIntensity === 'easy'
         ? rmWidget.intEasy
@@ -1232,21 +1243,25 @@ export const App: React.FC = () => {
         ? '🛷'
         : activeWidgetActivity === 'ski_touring'
           ? '⛷'
-          : activeWidgetActivity === 'trail_running'
-            ? '🏃'
-            : activeWidgetActivity === 'stars_aurora'
-              ? '🌌'
-              : '🌙';
+          : activeWidgetActivity === 'marine_night'
+            ? '⛵'
+            : activeWidgetActivity === 'trail_running'
+              ? '🏃'
+              : activeWidgetActivity === 'stars_aurora'
+                ? '🌌'
+                : '🌙';
     const notifActLabel =
       activeWidgetActivity === 'mushing_snow'
         ? apNotif.mushingTitle
         : activeWidgetActivity === 'ski_touring'
           ? apNotif.skiTitle
-          : activeWidgetActivity === 'trail_running'
-            ? apNotif.runningTitle
-            : activeWidgetActivity === 'stars_aurora'
-              ? apNotif.auroraTitle
-              : t.settings.alertsTitle;
+          : activeWidgetActivity === 'marine_night'
+            ? apNotif.marineTitle
+            : activeWidgetActivity === 'trail_running'
+              ? apNotif.runningTitle
+              : activeWidgetActivity === 'stars_aurora'
+                ? apNotif.auroraTitle
+                : t.settings.alertsTitle;
     const notifIntLabel =
       activeWidgetIntensity === 'easy'
         ? rmNotif.intEasy
@@ -1592,6 +1607,107 @@ export const App: React.FC = () => {
     activityLatestGps,
     activityBubbleCenter,
     linkedRoute?.sampledCoords,
+  ]);
+
+  // Resituación automática inteligente durante una actividad en vivo (reutiliza activityLatestGps, 0 batería GPS extra):
+  // - >= 3 km y >= 10 min (>= 2 km y >= 8 min en esquí/trineos)
+  // - O cambio de cota >= 250 m y >= 10 min
+  // - O >= 45 min para refrescar meteo aunque sigas en la misma zona
+  // No toca favoritos ni slots Free y no sobrescribe una ruta .gpx vinculada.
+  useEffect(() => {
+    if (!activityActive) {
+      lastActivityResyncRef.current = null;
+      return;
+    }
+    if (!activityLatestGps || activityResyncInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const nowMs = Date.now();
+    const prev = lastActivityResyncRef.current;
+    if (!prev) {
+      lastActivityResyncRef.current = {
+        lat: location.latitude,
+        lon: location.longitude,
+        ele: activityLatestGps.ele ?? null,
+        tsUtcMs: nowMs,
+      };
+      return;
+    }
+
+    const actId = settings.nightActivityId ?? 'hiking';
+    const isFastActivity = actId === 'mushing_snow' || actId === 'ski_touring';
+    const distM = haversineMeters(prev.lat, prev.lon, activityLatestGps.lat, activityLatestGps.lon);
+    const elapsedMs = nowMs - prev.tsUtcMs;
+    const eleDeltaM =
+      typeof activityLatestGps.ele === 'number' &&
+      Number.isFinite(activityLatestGps.ele) &&
+      typeof prev.ele === 'number' &&
+      Number.isFinite(prev.ele)
+        ? Math.abs(activityLatestGps.ele - prev.ele)
+        : 0;
+
+    const shouldMove =
+      (distM >= (isFastActivity ? 2_000 : 3_000) &&
+        elapsedMs >= (isFastActivity ? 8 : 10) * 60_000) ||
+      (eleDeltaM >= 250 && elapsedMs >= 10 * 60_000) ||
+      elapsedMs >= 45 * 60_000;
+    if (!shouldMove) return;
+
+    const fixLat = activityLatestGps.lat;
+    const fixLon = activityLatestGps.lon;
+    const fixEle =
+      typeof activityLatestGps.ele === 'number' && Number.isFinite(activityLatestGps.ele)
+        ? activityLatestGps.ele
+        : prev.ele;
+    activityResyncInFlightRef.current = true;
+    lastActivityResyncRef.current = {
+      lat: fixLat,
+      lon: fixLon,
+      ele: fixEle,
+      tsUtcMs: nowMs,
+    };
+
+    void (async () => {
+      try {
+        const mw = useMoonWalkerStore.getState();
+        // Si hay ruta .gpx vinculada, no pisar su ubicación principal ni su mapa
+        if (mw.ephemeralRouteLocation) return;
+
+        let name = mw.ephemeralCurrentLocation?.name ?? primarySavedLocation.name;
+        let region = mw.ephemeralCurrentLocation?.region ?? primarySavedLocation.region;
+        if (distM >= 2_000) {
+          const rev = await reverseGeocodeLocation(fixLat, fixLon, lang);
+          if (rev?.name) name = rev.name;
+          if (rev?.region) region = rev.region;
+        }
+        const timeZone = await fetchTimeZoneForCoords(fixLat, fixLon).catch(() => undefined);
+        if (!useActivitySessionStore.getState().active) return;
+
+        const latestMw = useMoonWalkerStore.getState();
+        if (latestMw.ephemeralRouteLocation) return;
+        latestMw.setEphemeralCurrentLocation({
+          id: 'mw-current-auto',
+          name,
+          region,
+          latitude: Number(fixLat.toFixed(4)),
+          longitude: Number(fixLon.toFixed(4)),
+          ...(timeZone ? { timeZone } : {}),
+        });
+      } catch {
+        // Silencioso en montaña sin cobertura
+      } finally {
+        activityResyncInFlightRef.current = false;
+      }
+    })();
+  }, [
+    activityActive,
+    activityLatestGps,
+    settings.nightActivityId,
+    location.latitude,
+    location.longitude,
+    primarySavedLocation.name,
+    primarySavedLocation.region,
+    lang,
   ]);
 
   // Evaluar proximidad del radar en cada fix GPS + disparar tarjeta Heads-Up si estamos en segundo plano

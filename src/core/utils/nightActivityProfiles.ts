@@ -13,6 +13,7 @@ export type NightActivityId =
   | 'trail_running'
   | 'mushing_snow'
   | 'ski_touring'
+  | 'marine_night'
   | 'stars_aurora';
 
 export function isNightActivityId(value: string | null | undefined): value is NightActivityId {
@@ -21,6 +22,7 @@ export function isNightActivityId(value: string | null | undefined): value is Ni
     value === 'trail_running' ||
     value === 'mushing_snow' ||
     value === 'ski_touring' ||
+    value === 'marine_night' ||
     value === 'stars_aurora'
   );
 }
@@ -35,6 +37,8 @@ export interface NightActivityProfileSpec {
   readonly thermalProfile: 'human' | 'sled_dog';
   /** true si este perfil asume habitualmente terreno nevado salvo que el usuario lo desactive */
   readonly defaultSnowCover?: boolean;
+  /** true si este perfil consulta condiciones marítimas (oleaje, SST, corriente, moon path) */
+  readonly defaultMarine?: boolean;
 }
 
 export const NIGHT_ACTIVITY_PROFILES: Record<NightActivityId, NightActivityProfileSpec> = {
@@ -70,6 +74,15 @@ export const NIGHT_ACTIVITY_PROFILES: Record<NightActivityId, NightActivityProfi
     scoreMode: 'moonlight',
     thermalProfile: 'human',
     defaultSnowCover: true,
+  },
+  marine_night: {
+    id: 'marine_night',
+    typicalSpeedMs: 3.0, // ~5,8 kn (kayak / vela costera mixta)
+    hazardReactionSeconds: 8,
+    fallbackSpeedMs: 2.5,
+    scoreMode: 'moonlight',
+    thermalProfile: 'human',
+    defaultMarine: true,
   },
   stars_aurora: {
     id: 'stars_aurora',
@@ -478,4 +491,112 @@ export function findBestDarkSkyWindow(params: {
     meetsIdealThreshold: roundedScore >= 65,
     summaryText: summaryTextBuilder(roundedScore, roundedClouds, kpIndex),
   };
+}
+
+export type SnowPresenceStatus = 'confirmed' | 'absent' | 'unknown';
+
+export interface SnowPresenceAssessment {
+  readonly status: SnowPresenceStatus;
+  /** true cuando el modelo marca ausencia de nieve en base pero la cima GPX está ≥400 m más arriba y cerca/bajo 0 °C */
+  readonly possibleHighAltitudeSnow: boolean;
+  readonly modelElevationM?: number;
+  readonly routeMaxElevationM?: number;
+}
+
+/**
+ * Clasifica con honestidad si consta nieve acumulada real en la ubicación actual:
+ * - `confirmed`: espesor ≥ 5 cm o nieve nueva ≥ 2 cm en 24 h.
+ * - `absent`: el modelo sí devolvió dato y no consta manto suficiente.
+ * - `unknown`: offline / sin dato de espesor (no afirmar ausencia de nieve).
+ */
+export function assessSnowPresence(params: {
+  readonly snowDepthM?: number;
+  readonly snowfall24hCm?: number;
+  readonly modelElevationM?: number;
+  readonly freezingLevelHeightM?: number;
+  readonly routeMaxElevationM?: number | null;
+}): SnowPresenceAssessment {
+  const {
+    snowDepthM,
+    snowfall24hCm,
+    modelElevationM,
+    freezingLevelHeightM,
+    routeMaxElevationM,
+  } = params;
+
+  if (typeof snowDepthM !== 'number' || !Number.isFinite(snowDepthM)) {
+    return {
+      status: 'unknown',
+      possibleHighAltitudeSnow: false,
+      modelElevationM,
+      ...(typeof routeMaxElevationM === 'number' ? { routeMaxElevationM } : {}),
+    };
+  }
+
+  if (snowDepthM >= 0.05 || (typeof snowfall24hCm === 'number' && snowfall24hCm >= 2)) {
+    return {
+      status: 'confirmed',
+      possibleHighAltitudeSnow: false,
+      modelElevationM,
+      ...(typeof routeMaxElevationM === 'number' ? { routeMaxElevationM } : {}),
+    };
+  }
+
+  const possibleHighAltitudeSnow =
+    typeof routeMaxElevationM === 'number' &&
+    typeof modelElevationM === 'number' &&
+    routeMaxElevationM - modelElevationM >= 400 &&
+    (typeof freezingLevelHeightM !== 'number' || routeMaxElevationM >= freezingLevelHeightM - 300);
+
+  return {
+    status: 'absent',
+    possibleHighAltitudeSnow,
+    modelElevationM,
+    ...(typeof routeMaxElevationM === 'number' ? { routeMaxElevationM } : {}),
+  };
+}
+
+/**
+ * Calcula el bonus de reflejo especular lunar sobre el agua («camino de plata» / moon path).
+ * A diferencia de la nieve (difuso hasta +40 %), en el mar es direccional (+8..+20 % máx.)
+ * y solo aparece con Luna baja–media (5°–38°), visibilidad limpia y mar en calma/rizado suave.
+ */
+export function computeMarineMoonPathBonusPct(params: {
+  readonly marineConfirmed: boolean;
+  readonly moonAltitudeDeg: number;
+  readonly baseLightPct: number;
+  readonly waveHeightM?: number;
+  readonly cloudsPct: number;
+  readonly fogPercent?: number;
+  readonly visibilityM: number;
+}): number {
+  const {
+    marineConfirmed,
+    moonAltitudeDeg,
+    baseLightPct,
+    waveHeightM,
+    cloudsPct,
+    fogPercent = 0,
+    visibilityM,
+  } = params;
+  if (!marineConfirmed) return 0;
+  if (moonAltitudeDeg < 5 || moonAltitudeDeg > 38) return 0;
+  if (baseLightPct < 10) return 0;
+  if (fogPercent >= 35 || visibilityM < 4000 || cloudsPct >= 70) return 0;
+  if (typeof waveHeightM === 'number' && waveHeightM >= 1.2) return 0;
+
+  const altFactor = Math.max(0, 1 - Math.abs(moonAltitudeDeg - 19) / 20);
+  const seaFactor =
+    typeof waveHeightM === 'number'
+      ? waveHeightM <= 0.35
+        ? 1.0
+        : Math.max(0.35, 1 - (waveHeightM - 0.35) / 0.95)
+      : 0.7;
+  const skyFactor = Math.max(0.3, 1 - cloudsPct / 95);
+  const bonus = Math.round(20 * altFactor * seaFactor * skyFactor);
+  return Math.max(0, Math.min(20, bonus));
+}
+
+export function msToKnots(ms: number): number {
+  return Number((ms * 1.94384).toFixed(1));
 }

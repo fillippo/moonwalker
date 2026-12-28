@@ -1,18 +1,30 @@
 <es-ES>
-- Ubicación actual automática al arrancar: si no estás en tu ubicación favorita, MoonWalker busca la localidad más próxima y la usa temporalmente sin guardarla ni ocupar plazas del plan gratuito.
+- Nueva actividad Náutica / Kayak (oleaje, temp. agua, corriente, reflejo lunar cian «camino de plata» y aviso náutico en radar).
+- Ubicación actual automática al arrancar (sin usar plazas gratuitas) y resituación inteligente en actividad.
+- Nieve más precisa y honesta: espesor (cm), nieve 24 h, cota ref., lluvia sobre nieve y aviso si no consta nieve (desactiva +X% ❄).
 </es-ES>
 <ca>
-- Ubicació actual automàtica en arrencar: si no ets a la teva ubicació preferida, MoonWalker cerca la localitat més propera i la fa servir temporalment sense desar-la ni ocupar places del pla gratuït.
+- Nova activitat Nàutica / Caiac (onatge, temp. aigua, corrent, reflex lunar cian i avís nàutic al radar).
+- Ubicació automàtica en arrencar (sense ocupar places gratuïtes) i resituació intel·ligent en activitat.
+- Neu més precisa i honesta: gruix (cm), neu 24 h, cota ref., pluja sobre neu i avís si no consta neu (desactiva +X% ❄).
 </ca>
 <de-DE>
-- Automatischer Start-Standort: Bist du nicht an deinem Favoritenort, wählt MoonWalker temporär den nächstgelegenen Ort – ohne Speicherung und ohne Gratis-Slot zu belegen.
+- Neu: Boot / Kajak (Wellen, Wassertemp., Strömung, cyanfarbener Mondpfad & Seekarten-Hinweis im Radar).
+- Automatischer Start-Standort (kein Gratis-Slot) & Live-Aktualisierung unterwegs.
+- Genauere Schneewerte: Schneehöhe (cm), Neuschnee 24 h, Modellhöhe, Regen auf Schnee & Hinweis ohne Schnee (+X% ❄ aus).
 </de-DE>
 <en-GB>
-- Automatic current location on launch: when you are away from your default place, MoonWalker selects the nearest location temporarily without saving it or using a free slot.
+- New Sea / Kayak activity (waves, water temp, current, cyan moon-path ring & nautical notice in radar).
+- Automatic location on launch (no free slot used) and smart live resync during outings.
+- Refined, honest snow data: depth (cm), 24h fresh snow, model elevation, rain-on-snow & notice when no snowpack is detected (+X% ❄ off).
 </en-GB>
 <en-US>
-- Automatic current location on launch: when you are away from your default place, MoonWalker selects the nearest location temporarily without saving it or using a free slot.
+- New Sea / Kayak activity (waves, water temp, current, cyan moon-path ring & nautical notice in radar).
+- Automatic location on launch (no free slot used) and smart live resync during outings.
+- Refined, honest snow data: depth (cm), 24h fresh snow, model elevation, rain-on-snow & notice when no snowpack is detected (+X% ❄ off).
 </en-US>
 <fr-FR>
-- Position actuelle automatique au démarrage : hors de votre lieu favori, MoonWalker sélectionne temporairement la localité la plus proche sans l'enregistrer ni occuper d'emplacement gratuit.
+- Nouvelle activité Nautisme / Kayak (vagues, temp. eau, courant, reflet lunaire cyan & avis nautique au radar).
+- Position auto au démarrage (sans place gratuite) et recalage intelligent en activité.
+- Neige plus précise : épaisseur (cm), neige 24 h, altitude réf., pluie sur neige & avis sans neige (+X% ❄ désactivé).
 </fr-FR>

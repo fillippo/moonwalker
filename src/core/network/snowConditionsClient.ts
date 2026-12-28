@@ -16,6 +16,8 @@ export interface SnowHourlyPoint {
   readonly timestampUtcMs: number;
   readonly freezingLevelHeightM?: number;
   readonly snowDepthM?: number;
+  readonly snowfallCm?: number;
+  readonly rainMm?: number;
   readonly soilTemperature0cmC?: number;
 }
 
@@ -31,6 +33,8 @@ interface OpenMeteoSnowResponse {
     time?: string[];
     freezing_level_height?: Array<number | null>;
     snow_depth?: Array<number | null>;
+    snowfall?: Array<number | null>;
+    rain?: Array<number | null>;
     soil_temperature_0cm?: Array<number | null>;
   };
 }
@@ -86,7 +90,8 @@ export async function fetchSnowConditionsSeries(
   const params = new URLSearchParams({
     latitude: latitude.toFixed(2),
     longitude: longitude.toFixed(2),
-    hourly: 'freezing_level_height,snow_depth,soil_temperature_0cm',
+    hourly: 'freezing_level_height,snow_depth,snowfall,rain,soil_temperature_0cm',
+    models: 'best_match',
     forecast_days: '7',
     past_days: '1',
     timezone: 'UTC',
@@ -101,6 +106,8 @@ export async function fetchSnowConditionsSeries(
     const times = raw.hourly?.time ?? [];
     const fl = raw.hourly?.freezing_level_height ?? [];
     const sd = raw.hourly?.snow_depth ?? [];
+    const sf = raw.hourly?.snowfall ?? [];
+    const rn = raw.hourly?.rain ?? [];
     const st = raw.hourly?.soil_temperature_0cm ?? [];
     const points: SnowHourlyPoint[] = [];
     for (let i = 0; i < times.length; i += 1) {
@@ -111,6 +118,8 @@ export async function fetchSnowConditionsSeries(
         timestampUtcMs: ts,
         ...(typeof fl[i] === 'number' && Number.isFinite(fl[i]!) ? { freezingLevelHeightM: Math.round(fl[i]!) } : {}),
         ...(typeof sd[i] === 'number' && Number.isFinite(sd[i]!) ? { snowDepthM: Number(sd[i]!.toFixed(2)) } : {}),
+        ...(typeof sf[i] === 'number' && Number.isFinite(sf[i]!) ? { snowfallCm: Number(sf[i]!.toFixed(2)) } : {}),
+        ...(typeof rn[i] === 'number' && Number.isFinite(rn[i]!) ? { rainMm: Number(rn[i]!.toFixed(2)) } : {}),
         ...(typeof st[i] === 'number' && Number.isFinite(st[i]!) ? { soilTemperature0cmC: Number(st[i]!.toFixed(1)) } : {}),
       });
     }
@@ -129,7 +138,10 @@ export async function fetchSnowConditionsSeries(
   }
 }
 
-/** Interpola linealmente `freezingLevelHeightM`, `snowDepthM` y `soilTemperature0cmC` para un instante UTC. */
+/**
+ * Interpola linealmente `freezingLevelHeightM`, `snowDepthM` y `soilTemperature0cmC` para un instante UTC,
+ * y calcula acumulados 24 h de nieve fresca, variación de espesor y alerta de lluvia sobre nieve.
+ */
 export function lookupSnowConditionsAt(
   series: SnowConditionsSeries | null | undefined,
   targetUtcMs: number,
@@ -138,15 +150,65 @@ export function lookupSnowConditionsAt(
   readonly snowDepthM?: number;
   readonly soilTemperature0cmC?: number;
   readonly modelElevationM?: number;
+  readonly snowfall24hCm?: number;
+  readonly snowDepthDelta24hCm?: number;
+  readonly rainOnSnowRisk?: boolean;
 } {
   if (!series || series.points.length === 0) return {};
   const pts = series.points;
+
+  const computeStats = (curDepthM?: number) => {
+    const start24h = targetUtcMs - 24 * 3_600_000;
+    const start12h = targetUtcMs - 12 * 3_600_000;
+    let snowfall24h = 0;
+    let hasSnowfall = false;
+    let rain12h = 0;
+    let depth24hAgo: number | undefined;
+    let bestDiff24h = Infinity;
+
+    for (const p of pts) {
+      if (p.timestampUtcMs >= start24h && p.timestampUtcMs <= targetUtcMs) {
+        if (typeof p.snowfallCm === 'number' && Number.isFinite(p.snowfallCm)) {
+          snowfall24h += Math.max(0, p.snowfallCm);
+          hasSnowfall = true;
+        }
+      }
+      if (p.timestampUtcMs >= start12h && p.timestampUtcMs <= targetUtcMs) {
+        if (typeof p.rainMm === 'number' && Number.isFinite(p.rainMm)) {
+          rain12h += Math.max(0, p.rainMm);
+        }
+      }
+      if (typeof p.snowDepthM === 'number' && Number.isFinite(p.snowDepthM)) {
+        const diff = Math.abs(p.timestampUtcMs - start24h);
+        if (diff <= 3 * 3_600_000 && diff < bestDiff24h) {
+          bestDiff24h = diff;
+          depth24hAgo = p.snowDepthM;
+        }
+      }
+    }
+
+    const snowfall24hCm = hasSnowfall ? Number(snowfall24h.toFixed(1)) : undefined;
+    const snowDepthDelta24hCm =
+      typeof curDepthM === 'number' && typeof depth24hAgo === 'number'
+        ? Math.round((curDepthM - depth24hAgo) * 100)
+        : undefined;
+    const rainOnSnowRisk =
+      typeof curDepthM === 'number' && curDepthM >= 0.05 && rain12h >= 0.5 ? true : undefined;
+
+    return {
+      ...(snowfall24hCm !== undefined ? { snowfall24hCm } : {}),
+      ...(snowDepthDelta24hCm !== undefined ? { snowDepthDelta24hCm } : {}),
+      ...(rainOnSnowRisk ? { rainOnSnowRisk } : {}),
+    };
+  };
+
   if (targetUtcMs <= pts[0].timestampUtcMs) {
     return {
       freezingLevelHeightM: pts[0].freezingLevelHeightM,
       snowDepthM: pts[0].snowDepthM,
       soilTemperature0cmC: pts[0].soilTemperature0cmC,
       modelElevationM: series.elevationM,
+      ...computeStats(pts[0].snowDepthM),
     };
   }
   const last = pts[pts.length - 1];
@@ -156,6 +218,7 @@ export function lookupSnowConditionsAt(
       snowDepthM: last.snowDepthM,
       soilTemperature0cmC: last.soilTemperature0cmC,
       modelElevationM: series.elevationM,
+      ...computeStats(last.snowDepthM),
     };
   }
 
@@ -176,10 +239,12 @@ export function lookupSnowConditionsAt(
     }
     return a ?? b;
   };
+  const snowDepthM = lerpOpt(p0.snowDepthM, p1.snowDepthM, 2);
   return {
     freezingLevelHeightM: lerpOpt(p0.freezingLevelHeightM, p1.freezingLevelHeightM, 0),
-    snowDepthM: lerpOpt(p0.snowDepthM, p1.snowDepthM, 2),
+    snowDepthM,
     soilTemperature0cmC: lerpOpt(p0.soilTemperature0cmC, p1.soilTemperature0cmC, 1),
     modelElevationM: series.elevationM,
+    ...computeStats(snowDepthM),
   };
 }

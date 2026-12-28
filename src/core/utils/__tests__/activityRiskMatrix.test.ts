@@ -301,5 +301,24 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
 </trkseg></trk></gpx>`;
     const parsed = parseGpxXml(gpxXml);
     expect(parsed?.slopeSummary?.maxClimbPercent ?? 0).toBeGreaterThanOrEqual(60);
+
+    // Lluvia sobre nieve en esquí/trineo debe disparar severidad danger (suelo >= 55 %)
+    const ros = evaluateInstantActivityRisk({
+      targetActivity: 'ski_touring',
+      snowActive: true,
+      snowDepthM: 0.5,
+      rainOnSnowRisk: true,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: 1,
+      feelsLikeC: -1,
+      windMs: 2,
+      visibilityM: 8000,
+      cloudsPct: 80,
+      precipMm: 1,
+      groundLightPct: 60,
+    });
+    expect(ros.factors.some((f) => f.id === 'rain_on_snow' && f.severity === 'danger')).toBe(true);
+    expect(ros.percent).toBeGreaterThanOrEqual(55);
   });
 });

@@ -72,6 +72,12 @@ export const StartActivityModal: React.FC<StartActivityModalProps> = ({
       icon: <NightActivityIcon activity="ski_touring" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
     },
     {
+      id: 'marine_night',
+      title: ap.marineTitle,
+      desc: ap.marineDesc,
+      icon: <NightActivityIcon activity="marine_night" size={18} color="var(--mw-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />,
+    },
+    {
       id: 'stars_aurora',
       title: ap.auroraTitle,
       desc: ap.auroraDesc,

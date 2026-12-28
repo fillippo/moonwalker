@@ -36,7 +36,7 @@ export interface MwNightMeta {
   readonly nameResolution?: MwNameResolution;
   readonly recordedStartUtc: string;
   readonly recordedEndUtc: string;
-  /** Perfil de actividad (aditivo en v1.1: hiking | trail_running | mushing_snow | ski_touring | stars_aurora) */
+  /** Perfil de actividad (aditivo en v1.1: hiking | trail_running | mushing_snow | ski_touring | marine_night | stars_aurora) */
   readonly activity?: string;
   /** Intensidad prevista/grabada (aditivo en v1.1: easy | moderate | high) */
   readonly intensity?: NightIntensity;
@@ -614,13 +614,15 @@ export function buildNightProfileDescription(
       ? 'Trineos de perros'
       : profile.meta.activity === 'ski_touring'
         ? 'Esquí / Raquetas'
-        : profile.meta.activity === 'trail_running'
-          ? 'Running / Trail'
-          : profile.meta.activity === 'stars_aurora'
-            ? 'Estrellas y Aurora'
-            : profile.meta.activity === 'hiking'
-              ? 'Caminata'
-              : undefined;
+        : profile.meta.activity === 'marine_night'
+          ? 'Náutica / Kayak'
+          : profile.meta.activity === 'trail_running'
+            ? 'Running / Trail'
+            : profile.meta.activity === 'stars_aurora'
+              ? 'Estrellas y Aurora'
+              : profile.meta.activity === 'hiking'
+                ? 'Caminata'
+                : undefined;
   const lines = [
     `MoonWalker ${modeLabel}${activityLabel ? ` (${activityLabel})` : ''} · ${summary.distanceKm.toFixed(2)} km · +${summary.elevationGainM} m · ${durStr}`,
   ];

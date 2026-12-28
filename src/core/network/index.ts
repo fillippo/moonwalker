@@ -37,6 +37,16 @@ export type { SnowConditionsSeries, SnowHourlyPoint } from './snowConditionsClie
 export { fetchAvalancheBulletin } from './avalancheClient';
 export type { AvalancheBulletinSnapshot, AvalancheDangerLevel } from './avalancheClient';
 
+export {
+  fetchMarineConditionsSeries,
+  lookupMarineConditionsAt,
+} from './marineConditionsClient';
+export type {
+  MarineConditionsSeries,
+  MarineDataStatus,
+  MarineHourlyPoint,
+} from './marineConditionsClient';
+
 export { MoonNightRepository, moonNightRepository } from './moonNightRepository';
 export type {
   DailyNightSummary,

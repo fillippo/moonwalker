@@ -178,11 +178,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       ? ap.mushingTitle
       : nightActivityId === 'ski_touring'
         ? ap.skiTitle
-        : nightActivityId === 'trail_running'
-          ? ap.runningTitle
-          : nightActivityId === 'stars_aurora'
-            ? ap.auroraTitle
-            : ap.hikingTitle;
+        : nightActivityId === 'marine_night'
+          ? ap.marineTitle
+          : nightActivityId === 'trail_running'
+            ? ap.runningTitle
+            : nightActivityId === 'stars_aurora'
+              ? ap.auroraTitle
+              : ap.hikingTitle;
   const activeIntensityLabel =
     nightIntensity === 'easy' ? rm.intEasy : nightIntensity === 'high' ? rm.intHigh : rm.intModerate;
   const activeExperienceLabel =

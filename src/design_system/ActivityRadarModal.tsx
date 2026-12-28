@@ -1000,6 +1000,31 @@ export const ActivityRadarModal: React.FC<ActivityRadarModalProps> = ({
           );
         })()}
 
+        {nightActivityId === 'marine_night' && (() => {
+          const rgRadar = getRiskGaugeStrings(lang);
+          return (
+            <div
+              role="note"
+              style={{
+                padding: '6px 10px',
+                borderRadius: '10px',
+                fontSize: '11px',
+                lineHeight: 1.32,
+                border: isRed
+                  ? '1px solid rgba(224,72,62,0.5)'
+                  : '1px solid rgba(103,232,249,0.36)',
+                background: isRed ? '#120204' : 'rgba(6,182,212,0.09)',
+                color: isRed ? '#fca5a5' : '#cffafe',
+              }}
+            >
+              <div style={{ fontWeight: 700 }}>⛵ {rgRadar.marineRadarNotice}</div>
+              <div style={{ opacity: 0.88, fontSize: '10px', marginTop: '2px' }}>
+                {ap.marineSafetyNotice}
+              </div>
+            </div>
+          );
+        })()}
+
         {nightActivityId === 'trail_running' && (() => {
           const evNow = pickCurrentEvaluation(activeForecast, clockNowMs);
           if (!evNow) return null;

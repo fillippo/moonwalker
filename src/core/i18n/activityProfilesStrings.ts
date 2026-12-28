@@ -13,6 +13,9 @@ export interface ActivityProfilesStrings {
   readonly skiTitle: string;
   readonly skiDesc: string;
   readonly skiArvaNotice: string;
+  readonly marineTitle: string;
+  readonly marineDesc: string;
+  readonly marineSafetyNotice: string;
   readonly auroraTitle: string;
   readonly auroraDesc: string;
   readonly snowCoverToggle: string;
@@ -48,6 +51,9 @@ const ES: ActivityProfilesStrings = {
   skiTitle: 'Esquí / Raquetas',
   skiDesc: 'Travesía nocturna y raquetas: sobreheladas, pendiente de aludes, luz plana y nieve.',
   skiArvaNotice: 'Orientativo: no sustituye BPA oficial ni detecta máquinas pisanieves. Lleva ARVA, pala y sonda.',
+  marineTitle: 'Náutica / Kayak',
+  marineDesc: 'Vela, kayak o SUP nocturno: oleaje, temp. del agua, corriente, niebla marina y camino lunar.',
+  marineSafetyNotice: 'Orientativo: NO sustituye cartas náuticas oficiales, VHF, AIS ni parte marítimo oficial.',
   auroraTitle: 'Estrellas y Aurora',
   auroraDesc: 'Observación nocturna, astrofotografía y auroras. Prioriza oscuridad real.',
   snowCoverToggle: 'Terreno nevado (ajusta luz estimada)',
@@ -91,6 +97,9 @@ const CA: ActivityProfilesStrings = {
   skiTitle: 'Esquí / Raquetes',
   skiDesc: 'Travessa nocturna i raquetes: regel, pendent d’allaus, llum plana i neu.',
   skiArvaNotice: 'Orientatiu: no substitueix BPA oficial ni detecta trepitjaneus. Porta ARVA, pala i sonda.',
+  marineTitle: 'Nàutica / Caiac',
+  marineDesc: 'Vela, caiac o SUP nocturn: onatge, temp. de l’aigua, corrent, boira marina i camí lunar.',
+  marineSafetyNotice: 'Orientatiu: NO substitueix cartes nàutiques oficials, VHF, AIS ni comunicat marítim.',
   auroraTitle: 'Estrelles i Aurora',
   auroraDesc: 'Observació nocturna, astrofotografia i aurores. Prioritza foscor real.',
   snowCoverToggle: 'Terreny nevat (ajusta llum estimada)',
@@ -134,6 +143,9 @@ const EN: ActivityProfilesStrings = {
   skiTitle: 'Ski / Snowshoes',
   skiDesc: 'Night ski touring & snowshoes: refreeze, avalanche slopes, flat light & snow.',
   skiArvaNotice: 'Advisory only: no official avalanche bulletin or snowcat detection. Carry transceiver, shovel & probe.',
+  marineTitle: 'Sea / Kayak',
+  marineDesc: 'Night sailing, kayak or SUP: waves, water temp, currents, sea fog & moon path.',
+  marineSafetyNotice: 'Advisory only: does NOT replace official nautical charts, VHF, AIS or marine forecasts.',
   auroraTitle: 'Stars & Aurora',
   auroraDesc: 'Stargazing, astrophotography & northern lights. Prioritizes dark skies.',
   snowCoverToggle: 'Snow cover (adjusts estimated moonlight)',
@@ -177,6 +189,9 @@ const NO: ActivityProfilesStrings = {
   skiTitle: 'Ski / Truger',
   skiDesc: 'Topptur og truger i mørke: skare, skredhelling, flatt lys og snø.',
   skiArvaNotice: 'Veiledende: erstatter ikke Varsom eller varsler om tråkkemaskin. Ta med søker, spade og stang.',
+  marineTitle: 'Sjø / Kajakk',
+  marineDesc: 'Nattseiling, kajakk eller SUP: bølger, vanntemp., strøm, havtåke og månesti.',
+  marineSafetyNotice: 'Veiledende: erstatter IKKE offisielle sjøkart, VHF, AIS eller maritim værmelding.',
   auroraTitle: 'Stjerner og Nordlys',
   auroraDesc: 'Stjernekikking, astrofoto og nordlys. Prioriterer ekte mørke.',
   snowCoverToggle: 'Snødekke (justerer anslått lys)',
@@ -220,6 +235,9 @@ const FR: ActivityProfilesStrings = {
   skiTitle: 'Ski / Raquettes',
   skiDesc: 'Ski de rando et raquettes : regel, pentes avalancheuses, jour blanc et neige.',
   skiArvaNotice: 'Indicatif : ne remplace pas le BERA ni la détection des dameuses. DVA, pelle et sonde.',
+  marineTitle: 'Nautisme / Kayak',
+  marineDesc: 'Voile, kayak ou SUP de nuit : houle, temp. de l’eau, courant, brume marine et reflet lunaire.',
+  marineSafetyNotice: 'Indicatif : ne remplace PAS les cartes nautiques, VHF, AIS ni le bulletin marin officiel.',
   auroraTitle: 'Étoiles et Aurores',
   auroraDesc: 'Observation du ciel, astrophotographie et aurores. Priorité à l’obscurité.',
   snowCoverToggle: 'Terrain enneigé (ajuste la lumière estimée)',
@@ -263,6 +281,9 @@ const DE: ActivityProfilesStrings = {
   skiTitle: 'Ski / Schneeschuh',
   skiDesc: 'Skitour & Schneeschuhe: Wiedergefrieren, Lawinenhang, flaches Licht & Schnee.',
   skiArvaNotice: 'Richtwert: kein offizieller Lawinenbericht, keine Pistenraupen-Erkennung. LVS/Schaufel/Sonde.',
+  marineTitle: 'Boot / Kajak',
+  marineDesc: 'Nachtsegeln, Kajak oder SUP: Wellen, Wassertemp., Strömung, Seenebel & Mondpfad.',
+  marineSafetyNotice: 'Richtwert: ersetzt KEINE Seekarten, VHF, AIS oder offiziellen Seewetterberichte.',
   auroraTitle: 'Sterne & Polarlicht',
   auroraDesc: 'Himmelsbeobachtung, Astrofoto & Polarlicht. Fokus auf Dunkelheit.',
   snowCoverToggle: 'Schneedecke (passt geschätztes Licht an)',
@@ -306,6 +327,9 @@ const ZH: ActivityProfilesStrings = {
   skiTitle: '滑雪 / 雪鞋',
   skiDesc: '夜间滑雪与雪鞋：再冻结、雪崩坡度、平光无起伏与雪面。',
   skiArvaNotice: '仅供参考：不含官方雪崩公报或压雪机检测。请携带信标、雪铲与探杆。',
+  marineTitle: '航海 / 皮划艇',
+  marineDesc: '夜间帆船、皮划艇或桨板：浪高、水温、海流、海雾与月光带。',
+  marineSafetyNotice: '仅供参考：不能替代官方海图、VHF、AIS 或海洋气象预报。',
   auroraTitle: '星空与极光',
   auroraDesc: '观星、星空摄影与极光。优先真黑夜评分。',
   snowCoverToggle: '积雪地面（调整估算月光）',
@@ -349,6 +373,9 @@ const JA: ActivityProfilesStrings = {
   skiTitle: 'スキー / スノーシュー',
   skiDesc: 'ナイトスキー・雪山歩行：再凍結・雪崩斜面・フラット光・雪面。',
   skiArvaNotice: '目安値：公式雪崩情報や圧雪車の検知なし。ビーコン・スコップ・プローブを携行。',
+  marineTitle: 'マリン / カヤック',
+  marineDesc: 'ナイトセーリング・カヤック・SUP：波高・水温・潮流・海霧・ムーンロード。',
+  marineSafetyNotice: '目安値：公式海図・VHF・AIS・海上予報の代替にはなりません。',
   auroraTitle: '星空とオーロラ',
   auroraDesc: '天体観測・星景撮影・オーロラ。暗闇を最優先評価。',
   snowCoverToggle: '積雪あり（推定月光を補正）',

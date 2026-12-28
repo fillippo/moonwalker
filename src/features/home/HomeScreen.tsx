@@ -45,11 +45,14 @@ import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { useActivitySessionStore } from '@/core/state/useActivitySessionStore';
 import {
   fetchAvalancheBulletin,
+  fetchMarineConditionsSeries,
   fetchSnowConditionsSeries,
   formatCacheAgeBadge,
+  lookupMarineConditionsAt,
   lookupSnowConditionsAt,
   moonNightRepository,
   type AvalancheBulletinSnapshot,
+  type MarineConditionsSeries,
   type OperationalNightForecast,
   type SnowConditionsSeries,
   type WeatherSeriesResult,
@@ -135,10 +138,13 @@ import {
   type NightIntensity,
 } from '@/core/utils/activityRiskMatrix';
 import {
+  assessSnowPresence,
+  computeMarineMoonPathBonusPct,
   computeSnowAdjustedLightPct,
   evaluateCanineThermalAdvisory,
   evaluateTrailRunningAdvisory,
   findBestDarkSkyWindow,
+  msToKnots,
 } from '@/core/utils/nightActivityProfiles';
 import {
   ActivityProfilePickerModal,
@@ -225,13 +231,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const nightIntensity: NightIntensity = settings.nightIntensity ?? 'moderate';
   const nightExperience: NightExperience = settings.nightExperience ?? 'intermediate';
   const snowCoverEnabled = Boolean(settings.snowCoverEnabled);
-  const snowCoverEffective = Boolean(
+  const snowActivityPrefOn = Boolean(
     settings.snowCoverEnabled &&
       (nightActivityId === 'mushing_snow' || nightActivityId === 'ski_touring'),
   );
+  const [forceSnowOverride, setForceSnowOverride] = useState(false);
+  useEffect(() => {
+    setForceSnowOverride(false);
+  }, [location.id]);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
   const [snowSeries, setSnowSeries] = useState<SnowConditionsSeries | null>(null);
+  const [marineSeries, setMarineSeries] = useState<MarineConditionsSeries | null>(null);
   const [avalancheSnap, setAvalancheSnap] = useState<AvalancheBulletinSnapshot | null>(null);
   useEffect(() => {
     if (nightActivityId !== 'stars_aurora') return;
@@ -253,7 +264,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, [location.latitude, location.longitude]);
   useEffect(() => {
-    if (nightActivityId !== 'ski_touring' && !snowCoverEffective) {
+    if (nightActivityId !== 'ski_touring' && !snowActivityPrefOn) {
       setAvalancheSnap(null);
       return;
     }
@@ -264,17 +275,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => {
       alive = false;
     };
-  }, [nightActivityId, snowCoverEffective, location.latitude, location.longitude, lang]);
+  }, [nightActivityId, snowActivityPrefOn, location.latitude, location.longitude, lang]);
+  useEffect(() => {
+    if (nightActivityId !== 'marine_night') {
+      setMarineSeries(null);
+      return;
+    }
+    let alive = true;
+    void fetchMarineConditionsSeries(location.latitude, location.longitude).then((series) => {
+      if (alive) setMarineSeries(series);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [nightActivityId, location.latitude, location.longitude]);
   const activeActivityName =
     nightActivityId === 'mushing_snow'
       ? ap.mushingTitle
       : nightActivityId === 'ski_touring'
         ? ap.skiTitle
-        : nightActivityId === 'trail_running'
-          ? ap.runningTitle
-          : nightActivityId === 'stars_aurora'
-            ? ap.auroraTitle
-            : ap.hikingTitle;
+        : nightActivityId === 'marine_night'
+          ? ap.marineTitle
+          : nightActivityId === 'trail_running'
+            ? ap.runningTitle
+            : nightActivityId === 'stars_aurora'
+              ? ap.auroraTitle
+              : ap.hikingTitle;
   const collapsedOptimal = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.optimal);
   const collapsedCompass = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.compassWeather);
   const collapsedMetrics = !welcomeTourOpen && Boolean(settings.collapsedHomeBlocks?.metricsGrid);
@@ -1325,8 +1351,47 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const isDaytimeNoMoonNow =
     current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isDaytime;
 
+  // Condiciones de nieve e isoterma 0 °C (Open-Meteo opcional, 0 €/mes, cache 3h) + presencia honesta de nieve
+  const snowAtCurrent = useMemo(
+    () => lookupSnowConditionsAt(snowSeries, current.timestampUtcMs),
+    [snowSeries, current.timestampUtcMs],
+  );
+  const snowPresence = useMemo(
+    () =>
+      assessSnowPresence({
+        snowDepthM: snowAtCurrent.snowDepthM,
+        snowfall24hCm: snowAtCurrent.snowfall24hCm,
+        modelElevationM: snowAtCurrent.modelElevationM,
+        freezingLevelHeightM: snowAtCurrent.freezingLevelHeightM,
+        routeMaxElevationM: linkedRoute?.maxElevationM ?? null,
+      }),
+    [snowAtCurrent, linkedRoute?.maxElevationM],
+  );
+  const snowCoverEffective =
+    snowActivityPrefOn && (snowPresence.status !== 'absent' || forceSnowOverride);
+
+  const marineAtCurrent = useMemo(
+    () => lookupMarineConditionsAt(marineSeries, current.timestampUtcMs),
+    [marineSeries, current.timestampUtcMs],
+  );
+  const marineBonusPct =
+    nightActivityId === 'marine_night' &&
+    !isSolarEclipseVisibleNow &&
+    !current.daytimeVisibility &&
+    !current.weather.isSevereWeather
+      ? computeMarineMoonPathBonusPct({
+          marineConfirmed: marineAtCurrent.status === 'active',
+          moonAltitudeDeg: current.moon.position.altitudeDeg,
+          baseLightPct: currentNaturalLight.totalOptimalRefPercent,
+          waveHeightM: marineAtCurrent.waveHeightM,
+          cloudsPct: current.weather.cloudsPercent,
+          fogPercent: current.weather.fogPercent,
+          visibilityM: current.weather.visibilityMeters,
+        })
+      : 0;
+
   // Sobreiluminación refleja por nieve sobre la luz natural real (arranca donde acaba el arco base;
-  // desactivada en eclipse, día, estrellas o tormenta severa; redondeada a entero para evitar 6.39999999999%)
+  // desactivada en eclipse, día, estrellas, tormenta severa o cuando no consta nieve real)
   const overIllumPct =
     snowCoverEffective &&
     current.moon.position.altitudeDeg > 0 &&
@@ -1342,12 +1407,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           );
         })()
       : 0;
-
-  // Condiciones de nieve e isoterma 0 °C (Open-Meteo opcional, 0 €/mes, cache 3h) + riesgo físico en directo
-  const snowAtCurrent = useMemo(
-    () => lookupSnowConditionsAt(snowSeries, current.timestampUtcMs),
-    [snowSeries, current.timestampUtcMs],
-  );
+  const ringBonusPct = nightActivityId === 'marine_night' ? marineBonusPct : overIllumPct;
+  const ringBonusTone: 'snow' | 'water' =
+    nightActivityId === 'marine_night' ? 'water' : 'snow';
   const past24hStats = useMemo(() => {
     const startMs = current.timestampUtcMs - 24 * 3_600_000;
     let maxTemp: number | null = null;
@@ -1392,6 +1454,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         groundLightPct: currentNaturalLight.totalOptimalRefPercent,
         freezingLevelHeightM: snowAtCurrent.freezingLevelHeightM ?? null,
         snowDepthM: snowAtCurrent.snowDepthM ?? null,
+        snowfall24hCm: snowAtCurrent.snowfall24hCm ?? null,
+        snowDepthDelta24hCm: snowAtCurrent.snowDepthDelta24hCm ?? null,
+        rainOnSnowRisk: snowAtCurrent.rainOnSnowRisk,
         soilTemp0cmC: snowAtCurrent.soilTemperature0cmC ?? null,
         modelElevationM: snowAtCurrent.modelElevationM ?? null,
         routeDistanceKm: linkedRoute?.distanceKm ?? null,
@@ -1400,6 +1465,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         slopeSummary: linkedRoute?.slopeSummary ?? null,
         avalancheDangerLevel:
           avalancheSnap?.status === 'active' ? avalancheSnap.dangerLevel : null,
+        marineWaveHeightM: marineAtCurrent.status === 'active' ? (marineAtCurrent.waveHeightM ?? null) : null,
+        marineWavePeriodS: marineAtCurrent.status === 'active' ? (marineAtCurrent.wavePeriodS ?? null) : null,
+        marineSeaTempC: marineAtCurrent.status === 'active' ? (marineAtCurrent.seaSurfaceTempC ?? null) : null,
+        marineCurrentMs: marineAtCurrent.status === 'active' ? (marineAtCurrent.oceanCurrentMs ?? null) : null,
       }),
     [
       nightActivityId,
@@ -1412,6 +1481,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       snowAtCurrent,
       linkedRoute,
       avalancheSnap,
+      marineAtCurrent,
     ],
   );
 
@@ -1438,9 +1508,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       });
     }
     if (instantRisk.snowDepthM !== undefined && instantRisk.snowDepthM > 0) {
+      const cm = Math.round(instantRisk.snowDepthM * 100);
+      const refElev =
+        instantRisk.modelElevationM !== undefined
+          ? ` (${rg.snowRefElevationLabel(instantRisk.modelElevationM)})`
+          : '';
       rows.push({
         label: rg.snowDepthLabel,
-        value: `${Math.round(instantRisk.snowDepthM * 100)} cm`,
+        value: `${cm} cm${refElev}`,
+      });
+    }
+    if (instantRisk.snowfall24hCm !== undefined && instantRisk.snowfall24hCm >= 1) {
+      rows.push({
+        label: rg.snowFresh24hLabel,
+        value: `+${instantRisk.snowfall24hCm} cm`,
+        highlight: instantRisk.snowfall24hCm >= 15,
+      });
+    }
+    if (instantRisk.snowDepthDelta24hCm !== undefined && instantRisk.snowDepthDelta24hCm !== 0) {
+      const sign = instantRisk.snowDepthDelta24hCm > 0 ? '+' : '';
+      rows.push({
+        label: rg.snowDelta24hLabel,
+        value: `${sign}${instantRisk.snowDepthDelta24hCm} cm`,
       });
     }
     if (instantRisk.soilTemp0cmC !== undefined) {
@@ -1455,6 +1544,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         value: summitTempFmt ?? '—',
         highlight: instantRisk.summitTempC <= 0,
       });
+    }
+    if (nightActivityId === 'marine_night' && marineAtCurrent.status === 'active') {
+      if (marineAtCurrent.waveHeightM !== undefined) {
+        const periodStr =
+          marineAtCurrent.wavePeriodS !== undefined ? ` · ${marineAtCurrent.wavePeriodS} s` : '';
+        rows.push({
+          label: rg.marineWaveLabel,
+          value: `${marineAtCurrent.waveHeightM.toFixed(1)} m${periodStr}`,
+          highlight: marineAtCurrent.waveHeightM >= 1.2,
+        });
+      }
+      if (marineAtCurrent.seaSurfaceTempC !== undefined) {
+        rows.push({
+          label: rg.marineSeaTempLabel,
+          value: formatTemperature(marineAtCurrent.seaSurfaceTempC, settings.temperatureUnit),
+          highlight: marineAtCurrent.seaSurfaceTempC <= 12,
+        });
+      }
+      if (marineAtCurrent.oceanCurrentMs !== undefined) {
+        rows.push({
+          label: rg.marineCurrentLabel,
+          value: `${msToKnots(marineAtCurrent.oceanCurrentMs)} kn`,
+          highlight: marineAtCurrent.oceanCurrentMs >= 0.75,
+        });
+      }
     }
     if (avalancheSnap?.status === 'active' && avalancheSnap.dangerLevel) {
       const dl = avalancheSnap.dangerLevel;
@@ -1485,7 +1599,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       const baseLightPct = Math.round(currentNaturalLight.totalOptimalRefPercent);
       notes.push(rg.snowZoomNote(baseLightPct, baseLightPct + overIllumPct));
     }
+    if (snowActivityPrefOn && snowPresence.status === 'absent') {
+      notes.push(
+        forceSnowOverride
+          ? rg.snowForcedNote
+          : snowPresence.possibleHighAltitudeSnow &&
+              snowPresence.modelElevationM !== undefined &&
+              snowPresence.routeMaxElevationM !== undefined
+            ? rg.noSnowBaseHighPeakChip(snowPresence.modelElevationM, snowPresence.routeMaxElevationM)
+            : rg.noSnowHereChip(snowPresence.modelElevationM),
+      );
+    } else if (snowActivityPrefOn && snowPresence.status === 'unknown') {
+      notes.push(rg.noSnowOfflineNote);
+    }
+    if (nightActivityId === 'marine_night') {
+      if (marineBonusPct > 0) notes.push(rg.marineMoonPathNote(marineBonusPct));
+      if (marineAtCurrent.status === 'no_marine_data') notes.push(rg.marineNoDataChip);
+      else if (marineAtCurrent.status === 'unknown') notes.push(rg.marineOfflineNote);
+      notes.push(ap.marineSafetyNotice);
+    }
     notes.push(rg.zoomDisclaimer);
+
+    const snowOverrideSection =
+      snowActivityPrefOn && snowPresence.status === 'absent' ? (
+        <button
+          type="button"
+          onClick={() => {
+            setForceSnowOverride((prev) => !prev);
+            setZoomDetail(null);
+          }}
+          style={{
+            width: '100%',
+            padding: '9px 12px',
+            borderRadius: '11px',
+            border: '1px solid var(--mw-border-hero)',
+            background: 'var(--mw-surface-subtle)',
+            color: 'var(--mw-gold)',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {forceSnowOverride ? rg.snowForceDisableBtn : rg.snowForceEnableBtn}
+        </button>
+      ) : undefined;
 
     const bulletinSection =
       avalancheSnap && (avalancheSnap.status === 'active' || avalancheSnap.status === 'link_only') ? (
@@ -1531,13 +1688,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       ) : undefined;
 
+    const riskCustomSection =
+      bulletinSection || snowOverrideSection ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {bulletinSection}
+          {snowOverrideSection}
+        </div>
+      ) : undefined;
+
     openZoom({
       title: rg.zoomTitle,
       badge: `${activeActivityName} · ${rg.levelLongLabels[instantRisk.level]}`,
       accentColor: accent,
       primaryValue: `${instantRisk.percent}%`,
       rows,
-      customSection: bulletinSection,
+      customSection: riskCustomSection,
       customSectionPosition: 'bottom',
       bodyText: notes.join(' '),
     });
@@ -3877,9 +4042,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 score={current.score}
                 size={94}
                 strokeWidth={8}
-                overIlluminationPercent={overIllumPct}
-                overIlluminationTone="snow"
-                overIlluminationLabel={overIllumPct > 0 ? rg.snowBonusShort(overIllumPct) : undefined}
+                overIlluminationPercent={ringBonusPct}
+                overIlluminationTone={ringBonusTone}
+                overIlluminationLabel={
+                  ringBonusPct > 0
+                    ? ringBonusTone === 'water'
+                      ? rg.marineBonusShort(ringBonusPct)
+                      : rg.snowBonusShort(ringBonusPct)
+                    : undefined
+                }
               />
             )}
             <ZoomIn
@@ -3903,73 +4074,121 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* Chip compacto de precaución (1 línea visible SIN abrir el zoom) */}
-        {(instantRisk.noWeatherData ||
-          instantRisk.level === 'high' ||
-          instantRisk.level === 'critical' ||
-          instantRisk.centerForecastCaveat) && (
-          <button
-            type="button"
-            onClick={openRiskZoom}
-            style={{
-              marginTop: '4px',
-              width: '100%',
-              padding: '3px 8px',
-              borderRadius: '8px',
-              border:
-                instantRisk.level === 'critical' || instantRisk.level === 'high'
-                  ? nightVision
-                    ? '1px solid rgba(224,72,62,0.55)'
-                    : '1px solid rgba(249,115,22,0.48)'
-                  : '1px dashed var(--mw-border)',
-              background:
-                instantRisk.level === 'critical'
-                  ? nightVision
-                    ? 'rgba(224,72,62,0.18)'
-                    : 'rgba(239,68,68,0.14)'
-                  : instantRisk.level === 'high'
+        {/* Chip compacto de precaución o estado real de nieve (1 línea visible SIN abrir el zoom) */}
+        {(() => {
+          const depthCm = Math.round((instantRisk.snowDepthM ?? 0) * 100);
+          const freshCm = instantRisk.snowfall24hCm ?? 0;
+          const showSnowChip = depthCm >= 5 || freshCm >= 2;
+          const showNoSnowChip = snowActivityPrefOn && snowPresence.status === 'absent';
+          const showNoMarineChip =
+            nightActivityId === 'marine_night' && marineAtCurrent.status === 'no_marine_data';
+          const noSnowText = forceSnowOverride
+            ? rg.snowForcedNote
+            : snowPresence.possibleHighAltitudeSnow &&
+                snowPresence.modelElevationM !== undefined &&
+                snowPresence.routeMaxElevationM !== undefined
+              ? rg.noSnowBaseHighPeakChip(
+                  snowPresence.modelElevationM,
+                  snowPresence.routeMaxElevationM,
+                )
+              : rg.noSnowHereChip(snowPresence.modelElevationM);
+          const showRiskChip =
+            instantRisk.noWeatherData ||
+            instantRisk.level === 'high' ||
+            instantRisk.level === 'critical' ||
+            instantRisk.centerForecastCaveat;
+          if (!showRiskChip && !showSnowChip && !showNoSnowChip && !showNoMarineChip) return null;
+
+          const isHighRisk = instantRisk.level === 'high' || instantRisk.level === 'critical';
+          return (
+            <button
+              type="button"
+              onClick={openRiskZoom}
+              style={{
+                marginTop: '4px',
+                width: '100%',
+                padding: '3px 8px',
+                borderRadius: '8px',
+                border: showRiskChip
+                  ? isHighRisk
                     ? nightVision
-                      ? 'rgba(224,72,62,0.12)'
-                      : 'rgba(249,115,22,0.12)'
-                    : 'var(--mw-surface-subtle)',
-              color:
-                nightVision
-                  ? 'var(--mw-text-primary)'
-                  : instantRisk.level === 'critical'
-                    ? '#fecaca'
+                      ? '1px solid rgba(224,72,62,0.55)'
+                      : '1px solid rgba(249,115,22,0.48)'
+                    : '1px dashed var(--mw-border)'
+                  : showNoSnowChip
+                    ? '1px dashed var(--mw-border)'
+                    : nightVision
+                      ? '1px solid rgba(224,72,62,0.36)'
+                      : '1px solid rgba(125,211,252,0.38)',
+                background: showRiskChip
+                  ? instantRisk.level === 'critical'
+                    ? nightVision
+                      ? 'rgba(224,72,62,0.18)'
+                      : 'rgba(239,68,68,0.14)'
                     : instantRisk.level === 'high'
-                      ? '#fed7aa'
-                      : 'var(--mw-text-secondary)',
-              fontSize: '10.5px',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '5px',
-              cursor: 'pointer',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <AlertTriangle size={11} style={{ flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {instantRisk.noWeatherData
-                ? rg.noWeatherChip
-                : (instantRisk.level === 'high' || instantRisk.level === 'critical') &&
-                    instantRisk.primaryFactor
-                  ? rg.chipLabel(
-                      instantRisk.primaryFactor.id,
-                      instantRisk.primaryFactor.value,
-                      instantRisk.primaryFactor.id === 'summit_freeze' &&
-                        instantRisk.summitTempC !== undefined
-                        ? formatTemperature(instantRisk.summitTempC, settings.temperatureUnit)
-                        : undefined,
-                    )
-                  : rg.centerCaveatLine}
-            </span>
-          </button>
-        )}
+                      ? nightVision
+                        ? 'rgba(224,72,62,0.12)'
+                        : 'rgba(249,115,22,0.12)'
+                      : 'var(--mw-surface-subtle)'
+                  : showNoSnowChip
+                    ? 'var(--mw-surface-subtle)'
+                    : nightVision
+                      ? 'rgba(224,72,62,0.10)'
+                      : 'rgba(125,211,252,0.10)',
+                color: nightVision
+                  ? 'var(--mw-text-primary)'
+                  : showRiskChip
+                    ? instantRisk.level === 'critical'
+                      ? '#fecaca'
+                      : instantRisk.level === 'high'
+                        ? '#fed7aa'
+                        : 'var(--mw-text-secondary)'
+                    : showNoSnowChip
+                      ? 'var(--mw-text-secondary)'
+                      : '#bae6fd',
+                fontSize: '10.5px',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {showRiskChip && <AlertTriangle size={11} style={{ flexShrink: 0 }} />}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {showRiskChip
+                  ? instantRisk.noWeatherData
+                    ? rg.noWeatherChip
+                    : isHighRisk && instantRisk.primaryFactor
+                      ? rg.chipLabel(
+                          instantRisk.primaryFactor.id,
+                          instantRisk.primaryFactor.value,
+                          instantRisk.primaryFactor.id === 'summit_freeze' &&
+                            instantRisk.summitTempC !== undefined
+                            ? formatTemperature(instantRisk.summitTempC, settings.temperatureUnit)
+                            : undefined,
+                        )
+                      : rg.centerCaveatLine
+                  : showNoSnowChip
+                    ? noSnowText
+                    : showNoMarineChip
+                      ? rg.marineNoDataChip
+                      : rg.snowDepthChip(depthCm, freshCm)}
+                {showRiskChip && showSnowChip
+                  ? ` · ${rg.snowDepthChip(depthCm, freshCm)}`
+                  : showRiskChip && showNoSnowChip
+                    ? ` · ${noSnowText}`
+                    : showRiskChip && showNoMarineChip
+                      ? ` · ${rg.marineNoDataChip}`
+                      : ''}
+              </span>
+            </button>
+          );
+        })()}
 
         {/* Franja de estado fija de 1 sola línea + botón conmutador rápido Óptima ↔ Ahora (0px de salto) */}
         <div
@@ -5686,11 +5905,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ? ap.mushingTitle
               : nextAct === 'ski_touring'
                 ? ap.skiTitle
-                : nextAct === 'trail_running'
-                  ? ap.runningTitle
-                  : nextAct === 'stars_aurora'
-                    ? ap.auroraTitle
-                    : ap.hikingTitle;
+                : nextAct === 'marine_night'
+                  ? ap.marineTitle
+                  : nextAct === 'trail_running'
+                    ? ap.runningTitle
+                    : nextAct === 'stars_aurora'
+                      ? ap.auroraTitle
+                      : ap.hikingTitle;
           showHeaderToast(label);
         }}
       />

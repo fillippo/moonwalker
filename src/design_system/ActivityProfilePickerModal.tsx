@@ -64,6 +64,7 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
     { id: 'trail_running', title: ap.runningTitle, desc: ap.runningDesc },
     { id: 'mushing_snow', title: ap.mushingTitle, desc: ap.mushingDesc },
     { id: 'ski_touring', title: ap.skiTitle, desc: ap.skiDesc },
+    { id: 'marine_night', title: ap.marineTitle, desc: ap.marineDesc },
     { id: 'stars_aurora', title: ap.auroraTitle, desc: ap.auroraDesc },
   ];
 

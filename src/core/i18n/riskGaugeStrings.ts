@@ -14,6 +14,24 @@ export interface RiskGaugeStrings {
   readonly zoomDisclaimer: string;
   readonly freezingLevelLabel: string;
   readonly snowDepthLabel: string;
+  readonly snowFresh24hLabel: string;
+  readonly snowDelta24hLabel: string;
+  readonly snowRefElevationLabel: (elevM: number) => string;
+  readonly snowDepthChip: (depthCm: number, freshCm?: number) => string;
+  readonly noSnowHereChip: (refElevM?: number) => string;
+  readonly noSnowBaseHighPeakChip: (baseM: number, peakM: number) => string;
+  readonly noSnowOfflineNote: string;
+  readonly snowForcedNote: string;
+  readonly snowForceEnableBtn: string;
+  readonly snowForceDisableBtn: string;
+  readonly marineWaveLabel: string;
+  readonly marineSeaTempLabel: string;
+  readonly marineCurrentLabel: string;
+  readonly marineNoDataChip: string;
+  readonly marineOfflineNote: string;
+  readonly marineRadarNotice: string;
+  readonly marineBonusShort: (pct: number) => string;
+  readonly marineMoonPathNote: (bonusPct: number) => string;
   readonly soilTempLabel: string;
   readonly summitTempLabel: string;
   readonly avalancheNotice: string;
@@ -39,6 +57,31 @@ const ES: RiskGaugeStrings = {
   zoomDisclaimer: 'Estimación orientativa de condiciones físicas. La decisión final sobre salir, ritmo y equipo es siempre tuya.',
   freezingLevelLabel: 'Isoterma 0 °C',
   snowDepthLabel: 'Espesor de nieve',
+  snowFresh24hLabel: 'Nieve nueva (24 h)',
+  snowDelta24hLabel: 'Variación espesor (24 h)',
+  snowRefElevationLabel: (m) => `ref. ~${m} m`,
+  snowDepthChip: (depthCm, freshCm) =>
+    depthCm >= 5
+      ? `❄ ${depthCm} cm${freshCm && freshCm >= 1 ? ` (+${Math.round(freshCm)} · 24h)` : ''}`
+      : `❄ +${Math.round(freshCm ?? 0)} cm · 24h`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `No consta nieve acumulada (~${m} m) · reflejo desactivado`
+      : 'No consta nieve acumulada · reflejo desactivado',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `Sin nieve en base (~${baseM} m) · posible en cima (~${peakM} m)`,
+  noSnowOfflineNote: 'Sin datos de espesor de nieve (offline): se respeta tu ajuste de nieve.',
+  snowForcedNote: 'Modo nieve forzado manualmente (el modelo no indica nieve acumulada en esta celda).',
+  snowForceEnableBtn: 'Hay nieve en mi cota (activar reflejo)',
+  snowForceDisableBtn: 'Usar dato real (sin nieve)',
+  marineWaveLabel: 'Oleaje',
+  marineSeaTempLabel: 'Temp. del agua',
+  marineCurrentLabel: 'Corriente marina',
+  marineNoDataChip: 'Sin datos marítimos aquí · reflejo marino desactivado',
+  marineOfflineNote: 'Sin datos marítimos (offline): consulta parte marítimo oficial.',
+  marineRadarNotice: 'Sin cartografía náutica ni AIS · usa carta y radar oficiales.',
+  marineBonusShort: (pct) => `+${Math.round(pct)}% 〰`,
+  marineMoonPathNote: (pct) => `Reflejo sobre el agua («camino de plata»): +${Math.round(pct)}% direccional hacia la Luna.`,
   soilTempLabel: 'Temp. suelo (0 cm)',
   summitTempLabel: 'Temp. est. cima',
   avalancheNotice: 'No incluye boletín oficial de aludes (BPA) ni detecta máquinas pisanieves.',
@@ -50,6 +93,10 @@ const ES: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Aludes ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Pend. aludes ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Lluvia sobre nieve';
+      case 'marine_waves': return `Oleaje ${v ?? '—'} m`;
+      case 'cold_water': return `Agua fría ${v ?? '—'} °C`;
+      case 'marine_current': return `Corriente ${v ?? '—'} kn`;
       case 'refreeze': return 'Sobrehelada / hielo';
       case 'summit_freeze': return `Cima ~${t ?? '0°'}`;
       case 'iso_cross': return `Isot. 0° · ${v ?? '—'} m`;
@@ -67,6 +114,10 @@ const ES: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Boletín oficial regional de aludes: grado ${v ?? '—'}/5 (${ES.avalancheDangerNames[(v as 1|2|3|4|5) ?? 3] ?? ''}).`;
       case 'avalanche_slope': return `Terreno compatible con aludes (~${v ?? 30}°). Consulta BPA oficial y lleva ARVA, pala y sonda.`;
+      case 'rain_on_snow': return `Lluvia reciente sobre nieve${v !== undefined ? ` (~${v} cm)` : ''}: manto inestable y posible placa helada al bajar la temperatura.`;
+      case 'marine_waves': return `Oleaje significativo${v !== undefined ? ` (~${v} m)` : ''}: precaución en kayak, SUP o embarcación pequeña.`;
+      case 'cold_water': return `Agua superficial fría${v !== undefined ? ` (~${v} °C)` : ''}: riesgo de hipotermia en caso de caída o vuelco.`;
+      case 'marine_current': return `Corriente marina destacada${v !== undefined ? ` (~${v} kn)` : ''}: planifica deriva y regreso.`;
       case 'refreeze': return 'Deshielo o humedad previa con bajada bajo 0 °C: posible costra o hielo azul.';
       case 'summit_freeze': return `En la cota máxima se estima ${t ?? '≤0°'} aunque la base parezca templada.`;
       case 'iso_cross': return `La isoterma 0 °C (~${v ?? '—'} m) cruza las cotas de la ruta (cambio a hielo/nieve dura).`;
@@ -95,6 +146,26 @@ const CA: RiskGaugeStrings = {
   zoomTitle: 'Risc estimat de l’activitat',
   zoomDisclaimer: 'Estimació orientativa de condicions físiques. La decisió final sobre sortir, ritme i equip és sempre teva.',
   snowDepthLabel: 'Gruix de neu',
+  snowFresh24hLabel: 'Neu nova (24 h)',
+  snowDelta24hLabel: 'Variació gruix (24 h)',
+  snowRefElevationLabel: (m) => `ref. ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `No consta neu acumulada (~${m} m) · reflex desactivat`
+      : 'No consta neu acumulada · reflex desactivat',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `Sense neu a la base (~${baseM} m) · possible al cim (~${peakM} m)`,
+  noSnowOfflineNote: 'Sense dades de gruix de neu (offline): es respecta el teu ajust.',
+  snowForcedNote: 'Mode neu forçat manualment (el model no indica neu acumulada aquí).',
+  snowForceEnableBtn: 'Hi ha neu a la meva cota (activar reflex)',
+  snowForceDisableBtn: 'Usar dada real (sense neu)',
+  marineWaveLabel: 'Onatge',
+  marineSeaTempLabel: 'Temp. de l’aigua',
+  marineCurrentLabel: 'Corrent marí',
+  marineNoDataChip: 'Sense dades marítimes aquí · reflex marí desactivat',
+  marineOfflineNote: 'Sense dades marítimes (offline): consulta comunicat oficial.',
+  marineRadarNotice: 'Sense cartografia nàutica ni AIS · usa carta i radar oficials.',
+  marineMoonPathNote: (pct) => `Reflex sobre l’aigua (camí de plata): +${Math.round(pct)}% direccional cap a la Lluna.`,
   soilTempLabel: 'Temp. terra (0 cm)',
   summitTempLabel: 'Temp. est. cim',
   avalancheNotice: 'No inclou butlletí oficial d’allaus (BPA) ni detecta màquines trepitjaneus.',
@@ -106,6 +177,10 @@ const CA: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Allaus ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Pend. allaus ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Pluja sobre neu';
+      case 'marine_waves': return `Onatge ${v ?? '—'} m`;
+      case 'cold_water': return `Aigua freda ${v ?? '—'} °C`;
+      case 'marine_current': return `Corrent ${v ?? '—'} kn`;
       case 'refreeze': return 'Regel / gel';
       case 'summit_freeze': return `Cim ~${t ?? '0°'}`;
       case 'iso_cross': return `Isot. 0° · ${v ?? '—'} m`;
@@ -123,6 +198,10 @@ const CA: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Butlletí oficial regional d’allaus: grau ${v ?? '—'}/5.`;
       case 'avalanche_slope': return `Terreny compatible amb allaus (~${v ?? 30}°). Consulta BPA oficial i porta ARVA, pala i sonda.`;
+      case 'rain_on_snow': return `Pluja recent sobre neu${v !== undefined ? ` (~${v} cm)` : ''}: mantell inestable i possible placa gelada.`;
+      case 'marine_waves': return `Onatge significatiu${v !== undefined ? ` (~${v} m)` : ''}: precaució en caiac, SUP o barca petita.`;
+      case 'cold_water': return `Aigua freda${v !== undefined ? ` (~${v} °C)` : ''}: risc d’hipotèrmia en cas de caiguda.`;
+      case 'marine_current': return `Corrent marí notable${v !== undefined ? ` (~${v} kn)` : ''}: preveu deriva i tornada.`;
       case 'refreeze': return 'Desglaç o humitat prèvia amb baixada sota 0 °C: possible crosta o gel.';
       case 'summit_freeze': return `A la cota màxima s’estima ${t ?? '≤0°'} encara que a baix sembli temperat.`;
       case 'iso_cross': return `La isoterma 0 °C (~${v ?? '—'} m) creua les cotes de la ruta.`;
@@ -152,6 +231,31 @@ const EN: RiskGaugeStrings = {
   zoomDisclaimer: 'Advisory estimate of physical conditions. Final decision on going, pace, and gear is always yours.',
   freezingLevelLabel: 'Freezing level',
   snowDepthLabel: 'Snow depth',
+  snowFresh24hLabel: 'Fresh snow (24h)',
+  snowDelta24hLabel: 'Depth change (24h)',
+  snowRefElevationLabel: (m) => `ref. ~${m} m`,
+  snowDepthChip: (depthCm, freshCm) =>
+    depthCm >= 5
+      ? `❄ ${depthCm} cm${freshCm && freshCm >= 1 ? ` (+${Math.round(freshCm)} · 24h)` : ''}`
+      : `❄ +${Math.round(freshCm ?? 0)} cm · 24h`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `No snowpack detected (~${m} m) · bounce disabled`
+      : 'No snowpack detected · bounce disabled',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `No snow at base (~${baseM} m) · possible near peak (~${peakM} m)`,
+  noSnowOfflineNote: 'Snow-depth data unavailable (offline): keeping your snow setting.',
+  snowForcedNote: 'Snow bounce forced manually (model reports no snowpack in this cell).',
+  snowForceEnableBtn: 'There is snow at my elevation (enable bounce)',
+  snowForceDisableBtn: 'Use model data (no snow)',
+  marineWaveLabel: 'Wave height',
+  marineSeaTempLabel: 'Water temp',
+  marineCurrentLabel: 'Current',
+  marineNoDataChip: 'No marine data here · water bounce disabled',
+  marineOfflineNote: 'Marine data unavailable (offline): check official sea forecast.',
+  marineRadarNotice: 'No nautical charts or AIS · use official charts and radar.',
+  marineBonusShort: (pct) => `+${Math.round(pct)}% 〰`,
+  marineMoonPathNote: (pct) => `Moon path glitter on water: +${Math.round(pct)}% directional boost toward the Moon.`,
   soilTempLabel: 'Ground temp (0 cm)',
   summitTempLabel: 'Est. summit temp',
   avalancheNotice: 'Does not include official avalanche bulletins or detect snowcats/winch cables.',
@@ -163,6 +267,10 @@ const EN: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Avy ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Avy slope ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Rain on snow';
+      case 'marine_waves': return `Waves ${v ?? '—'} m`;
+      case 'cold_water': return `Cold water ${v ?? '—'} °C`;
+      case 'marine_current': return `Current ${v ?? '—'} kn`;
       case 'refreeze': return 'Refreeze / ice';
       case 'summit_freeze': return `Summit ~${t ?? '0°'}`;
       case 'iso_cross': return `0°C lvl · ${v ?? '—'} m`;
@@ -180,6 +288,10 @@ const EN: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Official regional avalanche bulletin: danger level ${v ?? '—'}/5.`;
       case 'avalanche_slope': return `Avalanche-angle terrain (~${v ?? 30}°). Check official bulletin and carry transceiver, shovel & probe.`;
+      case 'rain_on_snow': return `Recent rain on snow${v !== undefined ? ` (~${v} cm)` : ''}: unstable snowpack and icy crust risk as temps drop.`;
+      case 'marine_waves': return `Significant wave height${v !== undefined ? ` (~${v} m)` : ''}: caution for kayaks, SUPs or small craft.`;
+      case 'cold_water': return `Cold surface water${v !== undefined ? ` (~${v} °C)` : ''}: hypothermia risk if capsized.`;
+      case 'marine_current': return `Notable sea current${v !== undefined ? ` (~${v} kn)` : ''}: plan drift and return.`;
       case 'refreeze': return 'Prior thaw/moisture followed by sub-zero temps: expect icy crust or blue ice.';
       case 'summit_freeze': return `Top elevation estimated at ${t ?? '≤0°'} even if start feels mild.`;
       case 'iso_cross': return `Freezing level (~${v ?? '—'} m) crosses the route elevation band.`;
@@ -209,6 +321,26 @@ const NO: RiskGaugeStrings = {
   zoomDisclaimer: 'Veiledende estimat av fysiske forhold. Endelig avgjørelse er alltid din.',
   freezingLevelLabel: 'Frysegrense (0 °C)',
   snowDepthLabel: 'Snødybde',
+  snowFresh24hLabel: 'Nysnø (24 t)',
+  snowDelta24hLabel: 'Endring (24 t)',
+  snowRefElevationLabel: (m) => `ref. ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `Ingen snødekke funnet (~${m} m) · refleks av`
+      : 'Ingen snødekke funnet · refleks av',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `Bar bakke nederst (~${baseM} m) · mulig snø på topp (~${peakM} m)`,
+  noSnowOfflineNote: 'Ingen snødybdedata (offline): beholder valget ditt.',
+  snowForcedNote: 'Snørefleks aktivert manuelt (modellen viser ingen snø her).',
+  snowForceEnableBtn: 'Det er snø i min høyde (aktiver refleks)',
+  snowForceDisableBtn: 'Bruk modelldata (ingen snø)',
+  marineWaveLabel: 'Bølgehøyde',
+  marineSeaTempLabel: 'Vanntemp.',
+  marineCurrentLabel: 'Strøm',
+  marineNoDataChip: 'Ingen havdata her · vannrefleks av',
+  marineOfflineNote: 'Ingen havdata (offline): sjekk offisielt sjøvarsel.',
+  marineRadarNotice: 'Ingen sjøkart eller AIS · bruk offisielle kart og radar.',
+  marineMoonPathNote: (pct) => `Månesti på vannet: +${Math.round(pct)}% retningsbestemt lys mot Månen.`,
   soilTempLabel: 'Bakketemp. (0 cm)',
   summitTempLabel: 'Ansl. topptemp.',
   avalancheNotice: 'Inkluderer ikke offisielt skredvarsel (Varsom) eller tråkkemaskiner.',
@@ -220,6 +352,10 @@ const NO: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Skred ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Skredhelling ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Regn på snø';
+      case 'marine_waves': return `Bølger ${v ?? '—'} m`;
+      case 'cold_water': return `Kaldt vann ${v ?? '—'} °C`;
+      case 'marine_current': return `Strøm ${v ?? '—'} kn`;
       case 'refreeze': return 'Skare / is';
       case 'summit_freeze': return `Topp ~${t ?? '0°'}`;
       case 'iso_cross': return `0°C · ${v ?? '—'} m`;
@@ -237,6 +373,10 @@ const NO: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Offisielt regionalt skredvarsel: faregrad ${v ?? '—'}/5.`;
       case 'avalanche_slope': return `Skredterreng (~${v ?? 30}°). Sjekk Varsom og ta med sender/mottaker, spade og søkestang.`;
+      case 'rain_on_snow': return `Nylig regn på snø${v !== undefined ? ` (~${v} cm)` : ''}: ustabil snø og fare for skare/is.`;
+      case 'marine_waves': return `Signifikant bølgehøyde${v !== undefined ? ` (~${v} m)` : ''}: varsom i kajakk/småbåt.`;
+      case 'cold_water': return `Kaldt overflatevann${v !== undefined ? ` (~${v} °C)` : ''}: hypotermifare ved velt.`;
+      case 'marine_current': return `Sterk strøm${v !== undefined ? ` (~${v} kn)` : ''}: ta høyde for avdrift.`;
       case 'refreeze': return 'Tining/fukt fulgt av frost: fare for skare eller blankis.';
       case 'summit_freeze': return `Topphøyden er anslått til ${t ?? '≤0°'} selv om starten virker mild.`;
       case 'iso_cross': return `Frysegrensen (~${v ?? '—'} m) krysser rutens høydespenn.`;
@@ -266,6 +406,26 @@ const FR: RiskGaugeStrings = {
   zoomDisclaimer: 'Estimation indicative des conditions physiques. La décision finale vous appartient toujours.',
   freezingLevelLabel: 'Isotherme 0 °C',
   snowDepthLabel: 'Hauteur de neige',
+  snowFresh24hLabel: 'Neige fraîche (24 h)',
+  snowDelta24hLabel: 'Variation (24 h)',
+  snowRefElevationLabel: (m) => `réf. ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `Pas de neige détectée (~${m} m) · rebond désactivé`
+      : 'Pas de neige détectée · rebond désactivé',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `Sans neige en bas (~${baseM} m) · possible au sommet (~${peakM} m)`,
+  noSnowOfflineNote: 'Données de neige indisponibles (hors ligne) : réglage conservé.',
+  snowForcedNote: 'Rebond neige forcé manuellement (le modèle ne signale aucune neige ici).',
+  snowForceEnableBtn: 'Neige présente à mon altitude (activer rebond)',
+  snowForceDisableBtn: 'Utiliser les données réelles (sans neige)',
+  marineWaveLabel: 'Houle / vagues',
+  marineSeaTempLabel: 'Temp. de l’eau',
+  marineCurrentLabel: 'Courant',
+  marineNoDataChip: 'Aucune donnée marine ici · reflet désactivé',
+  marineOfflineNote: 'Données marines indisponibles (hors ligne).',
+  marineRadarNotice: 'Sans cartes nautiques ni AIS · utilisez cartes et radar officiels.',
+  marineMoonPathNote: (pct) => `Reflet lunaire sur l’eau : +${Math.round(pct)}% directionnel vers la Lune.`,
   soilTempLabel: 'Temp. sol (0 cm)',
   summitTempLabel: 'Temp. est. sommet',
   avalancheNotice: 'N’inclut pas le bulletin d’avalanches officiel ni la détection des dameuses.',
@@ -277,6 +437,10 @@ const FR: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Aval. ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Pente aval. ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Pluie sur neige';
+      case 'marine_waves': return `Vagues ${v ?? '—'} m`;
+      case 'cold_water': return `Eau froide ${v ?? '—'} °C`;
+      case 'marine_current': return `Courant ${v ?? '—'} kn`;
       case 'refreeze': return 'Regel / glace';
       case 'summit_freeze': return `Sommet ~${t ?? '0°'}`;
       case 'iso_cross': return `Iso 0° · ${v ?? '—'} m`;
@@ -294,6 +458,10 @@ const FR: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Bulletin d’avalanches officiel régional : risque ${v ?? '—'}/5.`;
       case 'avalanche_slope': return `Terrain avalancheux (~${v ?? 30}°). Consultez le BERA et emportez DVA, pelle et sonde.`;
+      case 'rain_on_snow': return `Pluie récente sur neige${v !== undefined ? ` (~${v} cm)` : ''} : manteau instable et risque de croûte glacée.`;
+      case 'marine_waves': return `Hauteur significative${v !== undefined ? ` (~${v} m)` : ''} : prudence en kayak/SUP.`;
+      case 'cold_water': return `Eau froide${v !== undefined ? ` (~${v} °C)` : ''} : risque d’hypothermie en cas de chute.`;
+      case 'marine_current': return `Courant notable${v !== undefined ? ` (~${v} kn)` : ''} : anticipez la dérive.`;
       case 'refreeze': return 'Dégel ou humidité suivis de gel : risque de croûte ou glace.';
       case 'summit_freeze': return `Sommet estimé à ${t ?? '≤0°'} même si le départ paraît doux.`;
       case 'iso_cross': return `L’isotherme 0 °C (~${v ?? '—'} m) traverse les altitudes de la trace.`;
@@ -323,6 +491,26 @@ const DE: RiskGaugeStrings = {
   zoomDisclaimer: 'Unverbindliche Schätzung physischer Bedingungen. Die letzte Entscheidung liegt bei dir.',
   freezingLevelLabel: 'Nullgradgrenze',
   snowDepthLabel: 'Schneehöhe',
+  snowFresh24hLabel: 'Neuschnee (24 h)',
+  snowDelta24hLabel: 'Änderung (24 h)',
+  snowRefElevationLabel: (m) => `Ref. ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `Keine Schneedecke erkannt (~${m} m) · Reflexion aus`
+      : 'Keine Schneedecke erkannt · Reflexion aus',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `Kein Schnee im Tal (~${baseM} m) · evtl. am Gipfel (~${peakM} m)`,
+  noSnowOfflineNote: 'Keine Schneehöhendaten (offline): Einstellung beibehalten.',
+  snowForcedNote: 'Schneereflexion manuell erzwungen (Modell meldet keinen Schnee hier).',
+  snowForceEnableBtn: 'Schnee auf meiner Höhe (Reflexion aktivieren)',
+  snowForceDisableBtn: 'Echtdaten nutzen (kein Schnee)',
+  marineWaveLabel: 'Wellenhöhe',
+  marineSeaTempLabel: 'Wassertemp.',
+  marineCurrentLabel: 'Strömung',
+  marineNoDataChip: 'Keine Meeresdaten hier · Wasserreflex aus',
+  marineOfflineNote: 'Meeresdaten offline nicht verfügbar.',
+  marineRadarNotice: 'Keine Seekarten oder AIS · offizielle Karten & Radar nutzen.',
+  marineMoonPathNote: (pct) => `Mondpfad auf dem Wasser: +${Math.round(pct)}% gerichtet zum Mond.`,
   soilTempLabel: 'Bodentemp. (0 cm)',
   summitTempLabel: 'Gesch. Gipfeltemp.',
   avalancheNotice: 'Kein offizieller Lawinenlagebericht und keine Pistenraupen-Erkennung.',
@@ -334,6 +522,10 @@ const DE: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Lawine ${v ?? '—'}/5`;
       case 'avalanche_slope': return `Lawinenhang ~${v ?? 30}°`;
+      case 'rain_on_snow': return 'Regen auf Schnee';
+      case 'marine_waves': return `Wellen ${v ?? '—'} m`;
+      case 'cold_water': return `Kaltwasser ${v ?? '—'} °C`;
+      case 'marine_current': return `Strömung ${v ?? '—'} kn`;
       case 'refreeze': return 'Wiedergefrieren / Eis';
       case 'summit_freeze': return `Gipfel ~${t ?? '0°'}`;
       case 'iso_cross': return `0°C · ${v ?? '—'} m`;
@@ -351,6 +543,10 @@ const DE: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `Offizieller regionaler Lawinenbericht: Gefahrenstufe ${v ?? '—'}/5.`;
       case 'avalanche_slope': return `Lawinengelände (~${v ?? 30}°). Lagebericht prüfen, LVS/Schaufel/Sonde mitnehmen.`;
+      case 'rain_on_snow': return `Regen auf Schnee${v !== undefined ? ` (~${v} cm)` : ''}: instabile Schneedecke und Vereisungsgefahr.`;
+      case 'marine_waves': return `Signifikante Wellenhöhe${v !== undefined ? ` (~${v} m)` : ''}: Vorsicht im Kajak/Kleinboot.`;
+      case 'cold_water': return `Kaltes Wasser${v !== undefined ? ` (~${v} °C)` : ''}: Unterkühlungsrisiko bei Kenterung.`;
+      case 'marine_current': return `Starke Strömung${v !== undefined ? ` (~${v} kn)` : ''}: Abdrift einplanen.`;
       case 'refreeze': return 'Tauwetter/Nässe mit anschließender Kälte: Harschdeckel oder Eis.';
       case 'summit_freeze': return `Am höchsten Punkt ca. ${t ?? '≤0°'}, auch wenn es unten milder wirkt.`;
       case 'iso_cross': return `Nullgradgrenze (~${v ?? '—'} m) schneidet die Route.`;
@@ -380,6 +576,26 @@ const ZH: RiskGaugeStrings = {
   zoomDisclaimer: '物理条件的参考估算，最终决策始终由您本人做出。',
   freezingLevelLabel: '零度层高度',
   snowDepthLabel: '积雪深度',
+  snowFresh24hLabel: '新增积雪 (24h)',
+  snowDelta24hLabel: '雪深变化 (24h)',
+  snowRefElevationLabel: (m) => `参考 ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `未检测到积雪 (~${m} m) · 已关闭雪面反光`
+      : '未检测到积雪 · 已关闭雪面反光',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `山下无雪 (~${baseM} m) · 山顶 (~${peakM} m) 可能有雪`,
+  noSnowOfflineNote: '暂无积雪深度数据（离线）：保留您的雪地设置。',
+  snowForcedNote: '已手动强制开启雪面反光（模型显示此区域无积雪）。',
+  snowForceEnableBtn: '我所在海拔有积雪（开启反光）',
+  snowForceDisableBtn: '使用实际数据（无积雪）',
+  marineWaveLabel: '浪高',
+  marineSeaTempLabel: '水温',
+  marineCurrentLabel: '海流',
+  marineNoDataChip: '此处无海洋数据 · 已关闭水面反光',
+  marineOfflineNote: '暂无海洋数据（离线）：请查阅官方海况。',
+  marineRadarNotice: '无海图与 AIS · 请使用官方海图和雷达。',
+  marineMoonPathNote: (pct) => `水面月光带：朝向月亮方向约 +${Math.round(pct)}% 增强。`,
   soilTempLabel: '地表温度 (0 cm)',
   summitTempLabel: '山顶估算温度',
   avalancheNotice: '不包含官方雪崩公报，也无法检测压雪机。',
@@ -391,6 +607,10 @@ const ZH: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `雪崩 ${v ?? '—'}/5`;
       case 'avalanche_slope': return `雪崩坡 ~${v ?? 30}°`;
+      case 'rain_on_snow': return '雨夹雪覆盖';
+      case 'marine_waves': return `浪高 ${v ?? '—'} m`;
+      case 'cold_water': return `冷水 ${v ?? '—'} °C`;
+      case 'marine_current': return `海流 ${v ?? '—'} kn`;
       case 'refreeze': return '再冻结/暗冰';
       case 'summit_freeze': return `山顶 ~${t ?? '0°'}`;
       case 'iso_cross': return `0°C · ${v ?? '—'} m`;
@@ -408,6 +628,10 @@ const ZH: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `官方区域雪崩公报：危险等级 ${v ?? '—'}/5。`;
       case 'avalanche_slope': return `处于雪崩常见坡度（~${v ?? 30}°），请查官方公报并携带三件套。`;
+      case 'rain_on_snow': return `近期雪面降雨${v !== undefined ? `（~${v} cm）` : ''}：雪层不稳定且降温易结冰壳。`;
+      case 'marine_waves': return `有效浪高${v !== undefined ? `（~${v} m）` : ''}：皮划艇/小船需谨慎。`;
+      case 'cold_water': return `表层水温偏低${v !== undefined ? `（~${v} °C）` : ''}：落水失温风险高。`;
+      case 'marine_current': return `海流较强${v !== undefined ? `（~${v} kn）` : ''}：请预留返航余量。`;
       case 'refreeze': return '前期融雪或潮湿后降温至冰点以下，易形成冰壳或暗冰。';
       case 'summit_freeze': return `高海拔处估算约 ${t ?? '≤0°'}，即使起点看似温和。`;
       case 'iso_cross': return `零度层（~${v ?? '—'} m）穿过路线海拔区间。`;
@@ -437,6 +661,26 @@ const JA: RiskGaugeStrings = {
   zoomDisclaimer: '物理条件の参考推定です。最終判断は常にユーザーご自身が行ってください。',
   freezingLevelLabel: '0℃ 高度',
   snowDepthLabel: '積雪深',
+  snowFresh24hLabel: '新雪 (24時間)',
+  snowDelta24hLabel: '積雪変化 (24時間)',
+  snowRefElevationLabel: (m) => `基準 ~${m} m`,
+  noSnowHereChip: (m) =>
+    m !== undefined
+      ? `積雪データなし (~${m} m) · 反射オフ`
+      : '積雪データなし · 反射オフ',
+  noSnowBaseHighPeakChip: (baseM, peakM) =>
+    `麓は積雪なし (~${baseM} m) · 山頂付近 (~${peakM} m) の可能性`,
+  noSnowOfflineNote: '積雪深データ取得不可（オフライン）：雪設定を維持します。',
+  snowForcedNote: '雪面反射を手動で有効化中（モデル上は積雪なし）。',
+  snowForceEnableBtn: 'この標高には雪がある（反射を有効化）',
+  snowForceDisableBtn: '実データを使用（積雪なし）',
+  marineWaveLabel: '波高',
+  marineSeaTempLabel: '水温',
+  marineCurrentLabel: '潮流',
+  marineNoDataChip: 'この地点に海洋データなし · 水面反射オフ',
+  marineOfflineNote: '海洋データ取得不可（オフライン）：公式予報を確認。',
+  marineRadarNotice: '海図・AIS 非対応 · 公式海図とレーダーを使用。',
+  marineMoonPathNote: (pct) => `水面のムーンロード：月方向へ約 +${Math.round(pct)}% の反射光。`,
   soilTempLabel: '地表面温度 (0 cm)',
   summitTempLabel: '山頂推定気温',
   avalancheNotice: '公式雪崩情報や圧雪車の検知は含まれません。',
@@ -448,6 +692,10 @@ const JA: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `雪崩 ${v ?? '—'}/5`;
       case 'avalanche_slope': return `雪崩斜面 ~${v ?? 30}°`;
+      case 'rain_on_snow': return '積雪上の雨';
+      case 'marine_waves': return `波高 ${v ?? '—'} m`;
+      case 'cold_water': return `低水温 ${v ?? '—'} °C`;
+      case 'marine_current': return `潮流 ${v ?? '—'} kn`;
       case 'refreeze': return '再凍結 / 氷';
       case 'summit_freeze': return `山頂 ~${t ?? '0°'}`;
       case 'iso_cross': return `0°C · ${v ?? '—'} m`;
@@ -465,6 +713,10 @@ const JA: RiskGaugeStrings = {
     switch (id) {
       case 'avalanche_bulletin': return `公式地域の雪崩情報：危険度 ${v ?? '—'}/5。`;
       case 'avalanche_slope': return `雪崩発生しやすい斜度 (~${v ?? 30}°)。公式情報を確認しビーコン・スコップ・プローブを携行。`;
+      case 'rain_on_snow': return `積雪上での降雨${v !== undefined ? ` (~${v} cm)` : ''}：雪層不安定化と凍結の恐れ。`;
+      case 'marine_waves': return `有義波高${v !== undefined ? ` (~${v} m)` : ''}：カヤック/小型艇は注意。`;
+      case 'cold_water': return `低水温${v !== undefined ? ` (~${v} °C)` : ''}：落水時の低体温症に注意。`;
+      case 'marine_current': return `強い潮流${v !== undefined ? ` (~${v} kn)` : ''}：ドリフトと帰還余裕を計画。`;
       case 'refreeze': return '融解や湿気の後の氷点下：アイスバーンやクラストの恐れ。';
       case 'summit_freeze': return `起点が穏やかでも山頂付近は ${t ?? '≤0°'} と推定されます。`;
       case 'iso_cross': return `0℃高度 (~${v ?? '—'} m) がルート標高帯と交差します。`;

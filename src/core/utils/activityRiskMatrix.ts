@@ -89,6 +89,13 @@ export const ACTIVITY_RISK_FACTORS: Readonly<
     wind_exposure: 1.35,
     darkness: 1.3,
   },
+  marine_night: {
+    wet_slip: 0.8,
+    steep_ice: 0.4,
+    low_vis: 1.65, // Niebla marina sin referencias visuales es crítica
+    wind_exposure: 1.55,
+    darkness: 1.2,
+  },
   stars_aurora: {
     wet_slip: 0.6,
     steep_ice: 0.7,
@@ -495,6 +502,10 @@ export type InstantRiskLevel = 'low' | 'caution' | 'high' | 'critical' | 'partia
 export type InstantRiskFactorId =
   | 'avalanche_bulletin'
   | 'avalanche_slope'
+  | 'rain_on_snow'
+  | 'marine_waves'
+  | 'cold_water'
+  | 'marine_current'
   | 'refreeze'
   | 'summit_freeze'
   | 'iso_cross'
@@ -523,8 +534,14 @@ export interface InstantActivityRiskAssessment {
   readonly summitTempC?: number;
   readonly freezingLevelHeightM?: number;
   readonly snowDepthM?: number;
+  readonly snowfall24hCm?: number;
+  readonly snowDepthDelta24hCm?: number;
+  readonly rainOnSnowRisk?: boolean;
+  readonly modelElevationM?: number;
   readonly soilTemp0cmC?: number;
   readonly avalancheSlopeDeg?: number;
+  readonly marineWaveHeightM?: number;
+  readonly marineSeaTempC?: number;
   readonly primaryFactor: InstantRiskFactor | null;
   readonly factors: readonly InstantRiskFactor[];
 }
@@ -555,6 +572,9 @@ export function evaluateInstantActivityRisk(params: {
   readonly groundLightPct: number;
   readonly freezingLevelHeightM?: number | null;
   readonly snowDepthM?: number | null;
+  readonly snowfall24hCm?: number | null;
+  readonly snowDepthDelta24hCm?: number | null;
+  readonly rainOnSnowRisk?: boolean;
   readonly soilTemp0cmC?: number | null;
   readonly modelElevationM?: number | null;
   readonly routeDistanceKm?: number | null;
@@ -563,6 +583,11 @@ export function evaluateInstantActivityRisk(params: {
   readonly slopeSummary?: GpxSlopeSummary | null;
   /** Grado oficial de aludes (1..5) si el servicio regional público está disponible */
   readonly avalancheDangerLevel?: 1 | 2 | 3 | 4 | 5 | null;
+  /** Datos marinos (solo usados en `marine_night` cuando hay cobertura marítima real) */
+  readonly marineWaveHeightM?: number | null;
+  readonly marineWavePeriodS?: number | null;
+  readonly marineSeaTempC?: number | null;
+  readonly marineCurrentMs?: number | null;
 }): InstantActivityRiskAssessment {
   const {
     targetActivity,
@@ -584,6 +609,9 @@ export function evaluateInstantActivityRisk(params: {
     groundLightPct,
     freezingLevelHeightM = null,
     snowDepthM = null,
+    snowfall24hCm = null,
+    snowDepthDelta24hCm = null,
+    rainOnSnowRisk = false,
     soilTemp0cmC = null,
     modelElevationM = null,
     routeDistanceKm = null,
@@ -591,6 +619,10 @@ export function evaluateInstantActivityRisk(params: {
     routeMaxElevationM = null,
     slopeSummary = null,
     avalancheDangerLevel = null,
+    marineWaveHeightM = null,
+    marineWavePeriodS = null,
+    marineSeaTempC = null,
+    marineCurrentMs = null,
   } = params;
 
   const factors: InstantRiskFactor[] = [];
@@ -745,7 +777,18 @@ export function evaluateInstantActivityRisk(params: {
     });
   }
 
-  // 6) Humedad / precipitación en firme no congelado
+  // 6) Lluvia sobre nieve (manto inestable / placa helada al bajar la temperatura)
+  if (rainOnSnowRisk) {
+    const isSnowSport = targetActivity === 'ski_touring' || targetActivity === 'mushing_snow';
+    factors.push({
+      id: 'rain_on_snow',
+      points: isSnowSport ? 40 : 30,
+      severity: isSnowSport ? 'danger' : 'warn',
+      value: typeof snowDepthM === 'number' ? Math.round(snowDepthM * 100) : undefined,
+    });
+  }
+
+  // 7) Humedad / precipitación en firme no congelado
   const wet = precipMm >= 0.5 || (past24hPrecipMm ?? 0) >= 1.5 || (humidityPct ?? 0) >= 88;
   if (wet && refreeze.kind === 'none') {
     const wetBase = precipMm >= 1.5 ? 24 : 14;
@@ -760,7 +803,49 @@ export function evaluateInstantActivityRisk(params: {
     }
   }
 
-  // 7) Térmica canina (solo mushing_snow)
+  // 7) Riesgos marítimos (solo marine_night con datos reales de mar)
+  if (targetActivity === 'marine_night') {
+    if (typeof marineWaveHeightM === 'number' && marineWaveHeightM >= 0.7) {
+      const shortChop = typeof marineWavePeriodS === 'number' && marineWavePeriodS > 0 && marineWavePeriodS < 6;
+      const pts =
+        marineWaveHeightM >= 2.0
+          ? 60
+          : marineWaveHeightM >= 1.2
+            ? shortChop
+              ? 46
+              : 38
+            : shortChop
+              ? 28
+              : 18;
+      factors.push({
+        id: 'marine_waves',
+        points: Math.round(pts * mult),
+        severity: marineWaveHeightM >= 1.5 || (marineWaveHeightM >= 1.2 && shortChop) ? 'danger' : 'warn',
+        value: Number(marineWaveHeightM.toFixed(1)),
+      });
+    }
+    if (typeof marineSeaTempC === 'number' && marineSeaTempC <= 15) {
+      const pts = marineSeaTempC <= 8 ? 50 : marineSeaTempC <= 12 ? 34 : 18;
+      factors.push({
+        id: 'cold_water',
+        points: Math.round(pts * (intensity === 'easy' ? 0.9 : 1.0)),
+        severity: marineSeaTempC <= 10 ? 'danger' : 'warn',
+        value: Math.round(marineSeaTempC),
+      });
+    }
+    if (typeof marineCurrentMs === 'number' && marineCurrentMs >= 0.75) {
+      const kn = Number((marineCurrentMs * 1.94384).toFixed(1));
+      const pts = marineCurrentMs >= 1.5 ? 42 : 24;
+      factors.push({
+        id: 'marine_current',
+        points: Math.round(pts * mult),
+        severity: marineCurrentMs >= 1.5 ? 'danger' : 'warn',
+        value: kn,
+      });
+    }
+  }
+
+  // 8) Térmica canina (solo mushing_snow)
   if (targetActivity === 'mushing_snow') {
     const canine = evaluateCanineThermalAdvisory({
       tempC,
@@ -826,8 +911,14 @@ export function evaluateInstantActivityRisk(params: {
     summitTempC: refreeze.summitTempC,
     freezingLevelHeightM: freezingLevelHeightM ?? undefined,
     snowDepthM: snowDepthM ?? undefined,
+    snowfall24hCm: snowfall24hCm ?? undefined,
+    snowDepthDelta24hCm: snowDepthDelta24hCm ?? undefined,
+    rainOnSnowRisk: rainOnSnowRisk || undefined,
+    modelElevationM: modelElevationM ?? undefined,
     soilTemp0cmC: soilTemp0cmC ?? undefined,
     avalancheSlopeDeg: aval.level !== 'none' ? aval.maxDeg : undefined,
+    marineWaveHeightM: marineWaveHeightM ?? undefined,
+    marineSeaTempC: marineSeaTempC ?? undefined,
     primaryFactor: factors[0] ?? null,
     factors,
   };

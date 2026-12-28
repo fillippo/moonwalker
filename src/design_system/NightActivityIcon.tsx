@@ -22,6 +22,29 @@ export const NightActivityIcon: React.FC<NightActivityIconProps> = ({
   strokeWidth = 1.9,
   style,
 }) => {
+  if (activity === 'marine_night') {
+    // Olas + casco/vela estilizada (náutica, vela y kayak nocturno)
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        style={style}
+      >
+        <path d="M12 4v11" />
+        <path d="M12 4.5l6.2 8.5H12" />
+        <path d="M5 15h14l-2 3.2H7L5 15z" />
+        <path d="M3 20.8c1.5-1.1 3-1.1 4.5 0s3 1.1 4.5 0 3-1.1 4.5 0 3 1.1 4.5 0" strokeOpacity="0.6" />
+      </svg>
+    );
+  }
+
   if (activity === 'ski_touring') {
     // Esquís cruzados con punta curva + línea de bastón (esquí de travesía y raquetas)
     return (

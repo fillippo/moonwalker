@@ -2307,6 +2307,263 @@ async function handleAvalancheLookup(
   );
 }
 
+const MARINE_CACHE_SECONDS = 10_800; // 3 h (oleaje/corriente cambia de forma suave)
+const MARINE_NO_DATA_CACHE_SECONDS = 86_400; // 24 h para zonas claramente de interior
+
+interface WorkerMarinePoint {
+  timestampUtcMs: number;
+  waveHeightM?: number;
+  wavePeriodS?: number;
+  waveDirectionDeg?: number;
+  swellWaveHeightM?: number;
+  windWaveHeightM?: number;
+  seaSurfaceTempC?: number;
+  oceanCurrentMs?: number;
+  seaLevelM?: number;
+}
+
+/**
+ * Proxy perimetral de condiciones marítimas (0 €/mes):
+ * 1) En Atlántico Norte / Mar del Norte / Noruega / Barents consulta primero MET Norway Oceanforecast 2.0 (CC BY 4.0 comercial).
+ * 2) Globalmente (y como fallback) consulta Open-Meteo Marine API (olas, período, swell, SST, corriente, nivel).
+ * Devuelve `no_marine_data` si el punto es de interior para que la app nunca invente olas en tierra.
+ */
+async function handleMarineLookup(
+  request: Request,
+  url: URL,
+  ctx: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed');
+  }
+
+  const rawLat = parseFiniteParam(url.searchParams, 'lat');
+  const rawLon = parseFiniteParam(url.searchParams, 'lon');
+  if (
+    rawLat === null ||
+    rawLon === null ||
+    rawLat < -90 ||
+    rawLat > 90 ||
+    rawLon < -180 ||
+    rawLon > 180
+  ) {
+    return jsonError(400, 'Invalid lat/lon coordinates');
+  }
+
+  const lat = rawLat.toFixed(2);
+  const lon = rawLon.toFixed(2);
+  const latNum = Number(lat);
+  const lonNum = Number(lon);
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(
+    `https://moonwalker-cache.internal/api/marine?lat=${lat}&lon=${lon}`,
+    { method: 'GET' },
+  );
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const hitHeaders = new Headers(cached.headers);
+    hitHeaders.set('X-MoonWalker-Cache', 'HIT');
+    return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+  }
+
+  const replyJson = (
+    payload: Record<string, unknown>,
+    maxAgeSec: number,
+    shouldCache = true,
+  ): Response => {
+    const res = new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': shouldCache ? `public, max-age=${maxAgeSec}` : 'public, max-age=60',
+        'X-MoonWalker-Cache': 'MISS',
+        ...CORS_HEADERS,
+      },
+    });
+    if (shouldCache) {
+      ctx.waitUntil(cache.put(cacheKey, res.clone()));
+    }
+    return res;
+  };
+
+  let hadUpstreamError = false;
+
+  // 1) Cobertura preferente comercial 0 €/mes: MET Norway Oceanforecast 2.0 (norte de Europa / Noruega)
+  const inMetOceanBox = latNum >= 50.0 && latNum <= 78.0 && lonNum >= -15.0 && lonNum <= 45.0;
+  if (inMetOceanBox) {
+    try {
+      const metUrl = `https://api.met.no/weatherapi/oceanforecast/2.0/complete?lat=${lat}&lon=${lon}`;
+      const res = await fetchWithTimeout(
+        metUrl,
+        { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+        6000,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          properties?: {
+            timeseries?: Array<{
+              time?: string;
+              data?: {
+                instant?: {
+                  details?: {
+                    sea_surface_wave_height?: number;
+                    sea_surface_wave_from_direction?: number;
+                    sea_water_speed?: number;
+                    sea_water_temperature?: number;
+                  };
+                };
+              };
+            }>;
+          };
+        };
+        const series = data.properties?.timeseries ?? [];
+        const points: WorkerMarinePoint[] = [];
+        for (const item of series) {
+          if (!item.time) continue;
+          const ts = Date.parse(item.time);
+          if (!Number.isFinite(ts)) continue;
+          const d = item.data?.instant?.details;
+          if (!d) continue;
+          const pt: WorkerMarinePoint = { timestampUtcMs: ts };
+          if (typeof d.sea_surface_wave_height === 'number' && Number.isFinite(d.sea_surface_wave_height)) {
+            pt.waveHeightM = Number(d.sea_surface_wave_height.toFixed(2));
+          }
+          if (typeof d.sea_surface_wave_from_direction === 'number' && Number.isFinite(d.sea_surface_wave_from_direction)) {
+            pt.waveDirectionDeg = Math.round(d.sea_surface_wave_from_direction);
+          }
+          if (typeof d.sea_water_speed === 'number' && Number.isFinite(d.sea_water_speed)) {
+            pt.oceanCurrentMs = Number(d.sea_water_speed.toFixed(2));
+          }
+          if (typeof d.sea_water_temperature === 'number' && Number.isFinite(d.sea_water_temperature)) {
+            pt.seaSurfaceTempC = Number(d.sea_water_temperature.toFixed(1));
+          }
+          if (pt.waveHeightM !== undefined || pt.seaSurfaceTempC !== undefined) {
+            points.push(pt);
+          }
+        }
+        if (points.length > 0) {
+          return replyJson(
+            {
+              status: 'active',
+              provider: 'met_norway_ocean',
+              attribution: 'MET Norway Oceanforecast 2.0 (CC BY 4.0)',
+              fetchedAtUtcMs: Date.now(),
+              points,
+            },
+            MARINE_CACHE_SECONDS,
+            true,
+          );
+        }
+      } else if (res.status >= 500) {
+        hadUpstreamError = true;
+      }
+    } catch {
+      hadUpstreamError = true;
+    }
+  }
+
+  // 2) Cobertura global: Open-Meteo Marine API (incluye período, swell, ola de viento, SST y nivel del mar)
+  try {
+    const omUrl =
+      `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}` +
+      `&hourly=wave_height,wave_period,wave_direction,swell_wave_height,wind_wave_height,sea_surface_temperature,ocean_current_velocity,sea_level_height_msl` +
+      `&forecast_days=7&past_days=1&timezone=UTC`;
+    const res = await fetchWithTimeout(
+      omUrl,
+      { headers: { 'User-Agent': MET_NORWAY_USER_AGENT, Accept: 'application/json' } },
+      6500,
+    );
+    if (res.ok) {
+      const raw = (await res.json()) as {
+        hourly?: {
+          time?: string[];
+          wave_height?: Array<number | null>;
+          wave_period?: Array<number | null>;
+          wave_direction?: Array<number | null>;
+          swell_wave_height?: Array<number | null>;
+          wind_wave_height?: Array<number | null>;
+          sea_surface_temperature?: Array<number | null>;
+          ocean_current_velocity?: Array<number | null>;
+          sea_level_height_msl?: Array<number | null>;
+        };
+      };
+      const times = raw.hourly?.time ?? [];
+      const h = raw.hourly ?? {};
+      const points: WorkerMarinePoint[] = [];
+      for (let i = 0; i < times.length; i += 1) {
+        const iso = times[i].endsWith('Z') ? times[i] : `${times[i]}Z`;
+        const ts = Date.parse(iso);
+        if (!Number.isFinite(ts)) continue;
+        const pt: WorkerMarinePoint = { timestampUtcMs: ts };
+        const n = (arr?: Array<number | null>) =>
+          typeof arr?.[i] === 'number' && Number.isFinite(arr[i]!) ? arr[i]! : undefined;
+        const wh = n(h.wave_height);
+        const wp = n(h.wave_period);
+        const wd = n(h.wave_direction);
+        const sw = n(h.swell_wave_height);
+        const ww = n(h.wind_wave_height);
+        const sst = n(h.sea_surface_temperature);
+        const cur = n(h.ocean_current_velocity);
+        const lvl = n(h.sea_level_height_msl);
+        if (wh !== undefined) pt.waveHeightM = Number(wh.toFixed(2));
+        if (wp !== undefined) pt.wavePeriodS = Number(wp.toFixed(1));
+        if (wd !== undefined) pt.waveDirectionDeg = Math.round(wd);
+        if (sw !== undefined) pt.swellWaveHeightM = Number(sw.toFixed(2));
+        if (ww !== undefined) pt.windWaveHeightM = Number(ww.toFixed(2));
+        if (sst !== undefined) pt.seaSurfaceTempC = Number(sst.toFixed(1));
+        if (cur !== undefined) pt.oceanCurrentMs = Number(cur.toFixed(2));
+        if (lvl !== undefined) pt.seaLevelM = Number(lvl.toFixed(2));
+        if (pt.waveHeightM !== undefined || pt.seaSurfaceTempC !== undefined) {
+          points.push(pt);
+        }
+      }
+      if (points.length > 0) {
+        return replyJson(
+          {
+            status: 'active',
+            provider: 'open_meteo_marine',
+            attribution: 'Open-Meteo Marine (CC BY 4.0)',
+            fetchedAtUtcMs: Date.now(),
+            points,
+          },
+          MARINE_CACHE_SECONDS,
+          true,
+        );
+      }
+      return replyJson(
+        {
+          status: 'no_marine_data',
+          provider: null,
+          attribution: null,
+          fetchedAtUtcMs: Date.now(),
+          points: [],
+        },
+        MARINE_NO_DATA_CACHE_SECONDS,
+        true,
+      );
+    }
+    hadUpstreamError = true;
+  } catch {
+    hadUpstreamError = true;
+  }
+
+  return replyJson(
+    {
+      status: hadUpstreamError ? 'unavailable' : 'no_marine_data',
+      provider: null,
+      attribution: null,
+      fetchedAtUtcMs: Date.now(),
+      points: [],
+    },
+    hadUpstreamError ? 60 : MARINE_NO_DATA_CACHE_SECONDS,
+    !hadUpstreamError,
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -2323,6 +2580,8 @@ export default {
       apiRes = await handleAuroraLookup(request, url, ctx);
     } else if (url.pathname === '/api/avalanche') {
       apiRes = await handleAvalancheLookup(request, url, env, ctx);
+    } else if (url.pathname === '/api/marine') {
+      apiRes = await handleMarineLookup(request, url, ctx);
     } else if (url.pathname === '/api/horizon') {
       apiRes = await handleHorizonProxy(request, url, ctx);
     } else if (url.pathname === '/api/geo') {

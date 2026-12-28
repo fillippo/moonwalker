@@ -322,6 +322,7 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                   { id: 'trail_running', label: ap.runningTitle },
                   { id: 'mushing_snow', label: ap.mushingTitle },
                   { id: 'ski_touring', label: ap.skiTitle },
+                  { id: 'marine_night', label: ap.marineTitle },
                   { id: 'stars_aurora', label: ap.auroraTitle },
                 ] as const
               ).map((opt) => {

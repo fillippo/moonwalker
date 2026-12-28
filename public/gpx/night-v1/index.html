@@ -328,7 +328,7 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
               <tr><td><code>mw:weatherSource</code></td><td><code>live | cached | offline</code></td><td>Si es <code>offline</code>, no asumir datos climáticos ausentes.</td></tr>
               <tr><td><code>mw:nameResolution</code></td><td><code>tracked_route | online_geocoded | active_location | custom_user | fallback_date</code></td><td>Cómo se generó el nombre (<code>custom_user</code> si el usuario lo editó).</td></tr>
               <tr><td><code>mw:recordedStartUtc / EndUtc</code></td><td>ISO-8601 UTC</td><td>Inicio y fin reales del primer/último <code>&lt;trkpt&gt;</code>.</td></tr>
-              <tr><td><code>mw:activity</code> <em>(v1.1)</em></td><td><code>hiking | trail_running | mushing_snow | ski_touring | stars_aurora</code></td><td>Perfil funcional activo durante la grabación (<code>mushing_snow</code>: trineos de perros; <code>ski_touring</code>: esquí/raquetas).</td></tr>
+              <tr><td><code>mw:activity</code> <em>(v1.1)</em></td><td><code>hiking | trail_running | mushing_snow | ski_touring | marine_night | stars_aurora</code></td><td>Perfil funcional activo durante la grabación (<code>mushing_snow</code>: trineos de perros; <code>ski_touring</code>: esquí/raquetas; <code>marine_night</code>: náutica/kayak nocturno, sin cartas ni AIS).</td></tr>
               <tr><td><code>mw:intensity</code> <em>(v1.1)</em></td><td><code>easy | moderate | high</code></td><td>Intensidad o ritmo con que se recorrió la ruta.</td></tr>
               <tr><td><code>mw:experience</code> <em>(v1.1)</em></td><td><code>beginner | intermediate | expert</code></td><td>Nivel de experiencia nocturna del autor.</td></tr>
               <tr><td><code>mw:daylightContext</code> <em>(v1.1)</em></td><td><code>day | twilight | night</code></td><td>Distingue salida <strong>diurna/preparatoria</strong> (<code>day</code>), crepúsculo (<code>twilight</code>) o <strong>nocturna real</strong> (<code>night</code>).</td></tr>
@@ -409,7 +409,7 @@ Consejo: Losa lisa en el km 3 muy resbaladiza con rocío o lluvia.&lt;/desc&gt;
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Riesgo</th><th><code>hiking</code></th><th><code>trail_running</code></th><th><code>mushing_snow</code></th><th><code>ski_touring</code></th><th><code>stars_aurora</code></th><th>Aplica a</th></tr>
+              <tr><th>Riesgo</th><th><code>hiking</code></th><th><code>trail_running</code></th><th><code>mushing_snow</code></th><th><code>ski_touring</code></th><th><code>marine_night</code></th><th><code>stars_aurora</code></th><th>Aplica a</th></tr>
             </thead>
             <tbody>
               <tr><td><code>wet_slip</code></td><td>1.00</td><td>1.40</td><td>1.25</td><td>1.20</td><td>0.60</td><td>Todas</td></tr>
