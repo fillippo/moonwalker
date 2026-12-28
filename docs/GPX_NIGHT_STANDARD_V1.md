@@ -280,12 +280,12 @@ R_efectivo = B × F_actividad(actividad_destino, riesgo) × F_intensidad(intensi
 - **Factor por actividad destino (`F_actividad`):**
 
 | Riesgo | `hiking` | `trail_running` | `mushing_snow` | `ski_touring` | `marine_night` | `stars_aurora` | Aplica a |
-|---|---:|---:|---:|---:|---:|---|
-| `wet_slip` | `1.00` | `1.40` | `1.25` | `1.20` | `0.60` | Todas (menor peso estático) |
-| `steep_ice` | `1.00` | `1.50` | `1.60` | `1.65` | `0.70` | Todas con pendiente ≥ 12 % |
-| `low_vis` | `1.00` | `1.20` | `1.35` | `1.50` | `0.80` | Desplazamiento y acceso |
-| `wind_exposure` | `1.00` | `1.15` | `1.40` | `1.35` | `1.20` | Todas |
-| `darkness` | `1.00` | `1.30` | `1.25` | `1.30` | `0.00` | Desplazamiento *(invertido en `stars_aurora`)* |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `wet_slip` | `1.00` | `1.40` | `1.25` | `1.20` | `0.80` | `0.60` | Todas (menor peso estático) |
+| `steep_ice` | `1.00` | `1.50` | `1.60` | `1.65` | `0.40` | `0.70` | Todas con pendiente ≥ 12 % |
+| `low_vis` | `1.00` | `1.20` | `1.35` | `1.50` | `1.65` | `0.80` | Desplazamiento y acceso |
+| `wind_exposure` | `1.00` | `1.15` | `1.40` | `1.35` | `1.55` | `1.20` | Todas |
+| `darkness` | `1.00` | `1.30` | `1.25` | `1.30` | `1.20` | `0.00` | Desplazamiento *(invertido en `stars_aurora`)* |
 
 - **Indicador de riesgo en vivo (`Risk Gauge`):** las aplicaciones pueden evaluar en tiempo real (0–100 %, independiente de la sobreiluminación por nieve) combinando pendiente compatible con aludes (`≥ 25°` / `≥ 30°`), boletines regionales oficiales de aludes cuando existan (`Varsom` NVE, `EAWS / Albina`, `SLF`, `AEMET`), sobrehelada/costra (`refreeze`), isoterma 0 °C (`freezing_level_height`), espesor de nieve (`snow_depth`), temperatura del suelo (`soil_temperature_0cm`), gradiente térmico a cima (`−0.65 °C / 100 m`) y luz plana/whiteout sobre nieve. **Si faltan datos meteorológicos reales, el nivel debe marcarse como `partial` (precaución), jamás como bajo/seguro.**
 - **Nota semántica para `mushing_snow` vs `ski_touring`:** `mushing_snow` aplica exclusivamente a **trineos de perros** (con evaluación térmica canina IFSS); las raquetas de nieve y el esquí de travesía se agrupan en `ski_touring` (con `snowCover` activo por defecto y avisos ARVA/pala/sonda y pisanieves).

@@ -346,7 +346,7 @@ export const EditGpxMetadataModal: React.FC<EditGpxMetadataModalProps> = ({
                 );
               })}
             </div>
-            {(activity === 'mushing_snow' || activity === 'ski_touring' || snowCover) && (
+            {(activity === 'mushing_snow' || activity === 'ski_touring' || (snowCover && activity !== 'marine_night')) && (
               <label
                 style={{
                   display: 'inline-flex',

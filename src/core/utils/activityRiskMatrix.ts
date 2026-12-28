@@ -751,13 +751,16 @@ export function evaluateInstantActivityRisk(params: {
     });
   }
 
-  // 5) Luz plana / whiteout sobre nieve
-  const flatLight = computeFlatLightSnowRisk({
-    snowActive: snowActive || (snowDepthM ?? 0) >= 0.05,
-    visibilityM,
-    cloudsPct,
-    fogPercent,
-  });
+  // 5) Luz plana / whiteout sobre nieve (no aplica en el mar)
+  const isMarineActivity = targetActivity === 'marine_night';
+  const flatLight = isMarineActivity
+    ? 'none'
+    : computeFlatLightSnowRisk({
+        snowActive: snowActive || (snowDepthM ?? 0) >= 0.05,
+        visibilityM,
+        cloudsPct,
+        fogPercent,
+      });
   if (flatLight !== 'none') {
     const flBase = flatLight === 'danger' ? 36 : 20;
     const pts = Math.round(flBase * fAct.low_vis * mult);
@@ -777,8 +780,8 @@ export function evaluateInstantActivityRisk(params: {
     });
   }
 
-  // 6) Lluvia sobre nieve (manto inestable / placa helada al bajar la temperatura)
-  if (rainOnSnowRisk) {
+  // 6) Lluvia sobre nieve (manto inestable / placa helada al bajar la temperatura; no aplica en el mar)
+  if (rainOnSnowRisk && !isMarineActivity) {
     const isSnowSport = targetActivity === 'ski_touring' || targetActivity === 'mushing_snow';
     factors.push({
       id: 'rain_on_snow',

@@ -364,7 +364,10 @@ interface MoonWalkerState extends PersistedSlice {
   setPendingSharedRouteText: (payload: { text: string; subject?: string } | null) => void;
   setLinkedRoute: (route: LinkedRouteSession | null) => void;
   setEphemeralRouteLocation: (location: SavedLocation | null) => void;
-  setEphemeralCurrentLocation: (location: SavedLocation | null) => void;
+  setEphemeralCurrentLocation: (
+    location: SavedLocation | null,
+    options?: { preserveDate?: boolean },
+  ) => void;
   clearLinkedRoute: () => void;
   setSimulatorSelectedUtcMs: (utcMs: number | null) => void;
   startWelcomeTour: () => void;
@@ -455,15 +458,20 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         set({ ephemeralRouteLocation: null });
       }
     },
-    setEphemeralCurrentLocation: (location) => {
+    setEphemeralCurrentLocation: (location, options) => {
+      const preserveDate = Boolean(options?.preserveDate);
       if (location) {
         // Si hay una ruta externa/GPX activa, mantenerla como prioridad visual sin pisar su zona horaria
         if (!get().ephemeralRouteLocation) {
           setActiveTimeZone(resolveLocationTimeZone(location));
           set({
             ephemeralCurrentLocation: location,
-            selectedDateIso: getTodayIsoLocal(),
-            jumpToUtcMs: null,
+            ...(preserveDate
+              ? {}
+              : {
+                  selectedDateIso: getTodayIsoLocal(),
+                  jumpToUtcMs: null,
+                }),
           });
         } else {
           set({ ephemeralCurrentLocation: location });

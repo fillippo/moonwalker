@@ -329,7 +329,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleClearCache = () => {
     geospatialWeatherCache.clearAll();
     try {
-      const prefixes = ['mw_snow_cond_v1_', 'mw_avy_v1_', 'mw_horizon_v1::'];
+      const prefixes = ['mw_snow_cond_v1_', 'mw_marine_v1_', 'mw_avy_v1_', 'mw_horizon_v1::'];
       const toRemove: string[] = [];
       for (let i = 0; i < window.localStorage.length; i += 1) {
         const key = window.localStorage.key(i);

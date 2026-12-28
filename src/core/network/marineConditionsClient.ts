@@ -80,11 +80,47 @@ function loadCached(key: string): MarineConditionsSeries | null {
   return null;
 }
 
+function pruneMarineStorage(maxEntries = 20): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const entries: { key: string; ts: number }[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k || !k.startsWith(CACHE_PREFIX)) continue;
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as MarineConditionsSeries;
+        if (!isFresh(parsed)) {
+          window.localStorage.removeItem(k);
+        } else {
+          entries.push({ key: k, ts: parsed.fetchedAtUtcMs });
+        }
+      } catch {
+        window.localStorage.removeItem(k);
+      }
+    }
+    if (entries.length > maxEntries) {
+      entries.sort((a, b) => a.ts - b.ts);
+      for (const e of entries.slice(0, entries.length - maxEntries)) {
+        window.localStorage.removeItem(e.key);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function saveCached(key: string, data: MarineConditionsSeries): void {
   if (data.status === 'unavailable') return;
+  if (memCache.size >= 24) {
+    const firstKey = memCache.keys().next().value;
+    if (firstKey) memCache.delete(firstKey);
+  }
   memCache.set(key, data);
   if (typeof window === 'undefined') return;
   try {
+    pruneMarineStorage(19);
     window.localStorage.setItem(key, JSON.stringify(data));
   } catch {
     // ignore quota errors

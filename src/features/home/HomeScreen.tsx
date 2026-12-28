@@ -238,7 +238,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [forceSnowOverride, setForceSnowOverride] = useState(false);
   useEffect(() => {
     setForceSnowOverride(false);
-  }, [location.id]);
+  }, [location.id, location.latitude, location.longitude, settings.snowCoverEnabled]);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [auroraSnap, setAuroraSnap] = useState<AuroraSnapshot | null>(null);
   const [snowSeries, setSnowSeries] = useState<SnowConditionsSeries | null>(null);
@@ -255,6 +255,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, [nightActivityId, location.latitude, location.longitude]);
   useEffect(() => {
+    if (nightActivityId === 'marine_night') {
+      setSnowSeries(null);
+      return;
+    }
+    setSnowSeries(null);
     let alive = true;
     void fetchSnowConditionsSeries(location.latitude, location.longitude).then((series) => {
       if (alive) setSnowSeries(series);
@@ -262,12 +267,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => {
       alive = false;
     };
-  }, [location.latitude, location.longitude]);
+  }, [nightActivityId, location.latitude, location.longitude]);
   useEffect(() => {
     if (nightActivityId !== 'ski_touring' && !snowActivityPrefOn) {
       setAvalancheSnap(null);
       return;
     }
+    setAvalancheSnap(null);
     let alive = true;
     void fetchAvalancheBulletin(location.latitude, location.longitude, lang).then((snap) => {
       if (alive) setAvalancheSnap(snap);
@@ -281,6 +287,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       setMarineSeries(null);
       return;
     }
+    setMarineSeries(null);
     let alive = true;
     void fetchMarineConditionsSeries(location.latitude, location.longitude).then((series) => {
       if (alive) setMarineSeries(series);
@@ -2235,12 +2242,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         : `${vetoMessage ? `${vetoMessage}. ` : ''}${
             hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
           }${
-            overIllumPct > 0
-              ? ` ${rg.snowZoomNote(
-                  Math.round(currentNaturalLight.totalOptimalRefPercent),
-                  Math.round(currentNaturalLight.totalOptimalRefPercent) + overIllumPct,
-                )}`
-              : ''
+            marineBonusPct > 0
+              ? ` ${rg.marineMoonPathNote(marineBonusPct)}`
+              : overIllumPct > 0
+                ? ` ${rg.snowZoomNote(
+                    Math.round(currentNaturalLight.totalOptimalRefPercent),
+                    Math.round(currentNaturalLight.totalOptimalRefPercent) + overIllumPct,
+                  )}`
+                : ''
           }`,
     });
   };
@@ -4074,14 +4083,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* Chip compacto de precaución o estado real de nieve (1 línea visible SIN abrir el zoom) */}
+        {/* Chip compacto de precaución o estado real de nieve/mar (1 línea visible SIN abrir el zoom) */}
         {(() => {
+          const isMarineNow = nightActivityId === 'marine_night';
           const depthCm = Math.round((instantRisk.snowDepthM ?? 0) * 100);
           const freshCm = instantRisk.snowfall24hCm ?? 0;
-          const showSnowChip = depthCm >= 5 || freshCm >= 2;
-          const showNoSnowChip = snowActivityPrefOn && snowPresence.status === 'absent';
+          const showSnowChip = !isMarineNow && (depthCm >= 5 || freshCm >= 2);
+          const showNoSnowChip = !isMarineNow && snowActivityPrefOn && snowPresence.status === 'absent';
           const showNoMarineChip =
-            nightActivityId === 'marine_night' && marineAtCurrent.status === 'no_marine_data';
+            isMarineNow && marineAtCurrent.status === 'no_marine_data';
           const noSnowText = forceSnowOverride
             ? rg.snowForcedNote
             : snowPresence.possibleHighAltitudeSnow &&

@@ -534,14 +534,17 @@ export const App: React.FC = () => {
         const stillClean = useMoonWalkerStore.getState();
         if (stillClean.ephemeralRouteLocation) return;
 
-        stillClean.setEphemeralCurrentLocation({
-          id: 'mw-current-auto',
-          name: resolvedName,
-          region: resolvedRegion,
-          latitude: Number(coords.lat.toFixed(4)),
-          longitude: Number(coords.lon.toFixed(4)),
-          ...(timeZone ? { timeZone } : {}),
-        });
+        stillClean.setEphemeralCurrentLocation(
+          {
+            id: `mw-current-auto_${coords.lat.toFixed(2)}_${coords.lon.toFixed(2)}`,
+            name: resolvedName,
+            region: resolvedRegion,
+            latitude: Number(coords.lat.toFixed(4)),
+            longitude: Number(coords.lon.toFixed(4)),
+            ...(timeZone ? { timeZone } : {}),
+          },
+          { preserveDate: true },
+        );
       } catch {
         // Silencioso si no hay red o el entorno bloquea geolocalización
       }
@@ -1567,8 +1570,10 @@ export const App: React.FC = () => {
   }, [activityActive, v21.notifOngoingTitle, v21.notifOngoingBody, v21.notifStopLabel]);
 
   // Renovar burbuja de entorno si el usuario se aleja > 2,2 km del centro descargado (cuando haya red)
+  // En `marine_night` sin ruta terrestre vinculada no se consultan obstáculos OSM de tierra.
   useEffect(() => {
     if (!activityActive || !settings.activitySupportRadarEnabled || !activityLatestGps) return;
+    if (settings.nightActivityId === 'marine_night' && !linkedRoute) return;
     if (bubbleFetchInFlightRef.current) return;
     const needRefresh =
       !activityBubbleCenter ||
@@ -1607,6 +1612,8 @@ export const App: React.FC = () => {
     activityLatestGps,
     activityBubbleCenter,
     linkedRoute?.sampledCoords,
+    linkedRoute,
+    settings.nightActivityId,
   ]);
 
   // Resituación automática inteligente durante una actividad en vivo (reutiliza activityLatestGps, 0 batería GPS extra):
@@ -1671,7 +1678,7 @@ export const App: React.FC = () => {
       try {
         const mw = useMoonWalkerStore.getState();
         // Si hay ruta .gpx vinculada, no pisar su ubicación principal ni su mapa
-        if (mw.ephemeralRouteLocation) return;
+        if (mw.ephemeralRouteLocation || mw.linkedRoute) return;
 
         let name = mw.ephemeralCurrentLocation?.name ?? primarySavedLocation.name;
         let region = mw.ephemeralCurrentLocation?.region ?? primarySavedLocation.region;
@@ -1684,15 +1691,18 @@ export const App: React.FC = () => {
         if (!useActivitySessionStore.getState().active) return;
 
         const latestMw = useMoonWalkerStore.getState();
-        if (latestMw.ephemeralRouteLocation) return;
-        latestMw.setEphemeralCurrentLocation({
-          id: 'mw-current-auto',
-          name,
-          region,
-          latitude: Number(fixLat.toFixed(4)),
-          longitude: Number(fixLon.toFixed(4)),
-          ...(timeZone ? { timeZone } : {}),
-        });
+        if (latestMw.ephemeralRouteLocation || latestMw.linkedRoute) return;
+        latestMw.setEphemeralCurrentLocation(
+          {
+            id: `mw-current-auto_${fixLat.toFixed(2)}_${fixLon.toFixed(2)}`,
+            name,
+            region,
+            latitude: Number(fixLat.toFixed(4)),
+            longitude: Number(fixLon.toFixed(4)),
+            ...(timeZone ? { timeZone } : {}),
+          },
+          { preserveDate: true },
+        );
       } catch {
         // Silencioso en montaña sin cobertura
       } finally {

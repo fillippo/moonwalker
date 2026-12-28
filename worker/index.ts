@@ -2479,6 +2479,9 @@ async function handleMarineLookup(
     );
     if (res.ok) {
       const raw = (await res.json()) as {
+        hourly_units?: {
+          ocean_current_velocity?: string;
+        };
         hourly?: {
           time?: string[];
           wave_height?: Array<number | null>;
@@ -2491,6 +2494,14 @@ async function handleMarineLookup(
           sea_level_height_msl?: Array<number | null>;
         };
       };
+      const curUnit = (raw.hourly_units?.ocean_current_velocity ?? 'km/h').toLowerCase();
+      const curToMs = curUnit.includes('km/h')
+        ? 1 / 3.6
+        : curUnit.includes('kn')
+          ? 1 / 1.94384
+          : curUnit.includes('mph')
+            ? 0.44704
+            : 1;
       const times = raw.hourly?.time ?? [];
       const h = raw.hourly ?? {};
       const points: WorkerMarinePoint[] = [];
@@ -2515,7 +2526,7 @@ async function handleMarineLookup(
         if (sw !== undefined) pt.swellWaveHeightM = Number(sw.toFixed(2));
         if (ww !== undefined) pt.windWaveHeightM = Number(ww.toFixed(2));
         if (sst !== undefined) pt.seaSurfaceTempC = Number(sst.toFixed(1));
-        if (cur !== undefined) pt.oceanCurrentMs = Number(cur.toFixed(2));
+        if (cur !== undefined) pt.oceanCurrentMs = Number((cur * curToMs).toFixed(2));
         if (lvl !== undefined) pt.seaLevelM = Number(lvl.toFixed(2));
         if (pt.waveHeightM !== undefined || pt.seaSurfaceTempC !== undefined) {
           points.push(pt);
@@ -2534,6 +2545,19 @@ async function handleMarineLookup(
           true,
         );
       }
+      return replyJson(
+        {
+          status: 'no_marine_data',
+          provider: null,
+          attribution: null,
+          fetchedAtUtcMs: Date.now(),
+          points: [],
+        },
+        MARINE_NO_DATA_CACHE_SECONDS,
+        true,
+      );
+    }
+    if (res.status === 400 || res.status === 404) {
       return replyJson(
         {
           status: 'no_marine_data',

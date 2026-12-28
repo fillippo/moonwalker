@@ -115,7 +115,7 @@ function loadEntries(): SavedGpxRoute[] {
 
 function purgeRegenerableCaches(): void {
   try {
-    const prefixes = ['mw_snow_cond_v1_', 'mw_avy_v1_', 'mw_horizon_v1::', 'mw_geo_cache::'];
+    const prefixes = ['mw_snow_cond_v1_', 'mw_marine_v1_', 'mw_avy_v1_', 'mw_horizon_v1::', 'mw_geo_cache::'];
     const keys: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
