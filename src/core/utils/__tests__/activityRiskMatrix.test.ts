@@ -261,5 +261,45 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
     });
     expect(bul4.percent).toBeGreaterThanOrEqual(65);
     expect(bul4.primaryFactor?.id).toBe('avalanche_bulletin');
+
+    // Sin meteo real + nieve real en hiking: activa boletín de aludes y respeta suelo >= 80 % para grado 5
+    const hikingNoWxSnow = evaluateInstantActivityRisk({
+      targetActivity: 'hiking',
+      snowActive: false,
+      snowDepthM: 0.4,
+      hasRealWeather: false,
+      isSevereWeather: false,
+      tempC: 0,
+      feelsLikeC: 0,
+      windMs: 0,
+      visibilityM: 10_000,
+      cloudsPct: 0,
+      precipMm: 0,
+      groundLightPct: 80,
+      avalancheDangerLevel: 5,
+    });
+    expect(hikingNoWxSnow.percent).toBeGreaterThanOrEqual(80);
+    expect(hikingNoWxSnow.level).toBe('critical');
+  });
+
+  it('integrates mixed 15m/1h precipitation steps and preserves >= 30° avalanche slopes from GPX', () => {
+    const t0 = Date.UTC(2026, 11, 27, 12, 0, 0);
+    const mixed = [
+      { timestampUtcMs: t0, weather: { precipitationMm: 2, hasRealWeather: true } },
+      { timestampUtcMs: t0 + 15 * 60_000, weather: { precipitationMm: 2, hasRealWeather: true } },
+      { timestampUtcMs: t0 + 75 * 60_000, weather: { precipitationMm: 4, hasRealWeather: true } },
+    ];
+    // 2*0.25 + 2*0.25 + 4*1.0 = 5.0 mm (antes daba 2.0 mm al usar el paso 15m del primer par)
+    expect(computePrecipAccum24h(mixed, t0 + 75 * 60_000)).toBe(5);
+
+    // Pista corta de ~200 m con ~75% pendiente (~37°) no debe quedar recortada a 29°
+    const gpxXml = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"><trk><name>Couloir</name><trkseg>
+  <trkpt lat="42.7000" lon="0.8000"><ele>2000</ele></trkpt>
+  <trkpt lat="42.7009" lon="0.8000"><ele>2075</ele></trkpt>
+  <trkpt lat="42.7018" lon="0.8000"><ele>2150</ele></trkpt>
+</trkseg></trk></gpx>`;
+    const parsed = parseGpxXml(gpxXml);
+    expect(parsed?.slopeSummary?.maxClimbPercent ?? 0).toBeGreaterThanOrEqual(60);
   });
 });

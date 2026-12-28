@@ -1326,7 +1326,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     current.moon.position.altitudeDeg <= 0 && currentNaturalLight.isDaytime;
 
   // Sobreiluminación refleja por nieve sobre la luz natural real (arranca donde acaba el arco base;
-  // desactivada en eclipse, día, estrellas o tormenta severa)
+  // desactivada en eclipse, día, estrellas o tormenta severa; redondeada a entero para evitar 6.39999999999%)
   const overIllumPct =
     snowCoverEffective &&
     current.moon.position.altitudeDeg > 0 &&
@@ -1334,14 +1334,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     !current.daytimeVisibility &&
     !current.weather.isSevereWeather &&
     nightActivityId !== 'stars_aurora'
-      ? Math.min(
-          40,
-          Math.max(
-            0,
-            computeSnowAdjustedLightPct(currentNaturalLight.totalOptimalRefPercent, true, false) -
-              currentNaturalLight.totalOptimalRefPercent,
-          ),
-        )
+      ? (() => {
+          const basePct = Math.round(currentNaturalLight.totalOptimalRefPercent);
+          return Math.min(
+            40,
+            Math.max(0, Math.round(computeSnowAdjustedLightPct(basePct, true, false) - basePct)),
+          );
+        })()
       : 0;
 
   // Condiciones de nieve e isoterma 0 °C (Open-Meteo opcional, 0 €/mes, cache 3h) + riesgo físico en directo
@@ -1483,7 +1482,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       );
     }
     if (overIllumPct > 0) {
-      notes.push(rg.snowZoomNote(current.score, current.score + overIllumPct));
+      const baseLightPct = Math.round(currentNaturalLight.totalOptimalRefPercent);
+      notes.push(rg.snowZoomNote(baseLightPct, baseLightPct + overIllumPct));
     }
     notes.push(rg.zoomDisclaimer);
 
@@ -2069,7 +2069,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ? v19.ringDashExplainer
         : `${vetoMessage ? `${vetoMessage}. ` : ''}${
             hasRealWeatherNow ? v12.scoreZoomNightPhysicsNote : v12.astroOnlyNote
-          }${overIllumPct > 0 ? ` ${rg.snowZoomNote(current.score, current.score + overIllumPct)}` : ''}`,
+          }${
+            overIllumPct > 0
+              ? ` ${rg.snowZoomNote(
+                  Math.round(currentNaturalLight.totalOptimalRefPercent),
+                  Math.round(currentNaturalLight.totalOptimalRefPercent) + overIllumPct,
+                )}`
+              : ''
+          }`,
     });
   };
 

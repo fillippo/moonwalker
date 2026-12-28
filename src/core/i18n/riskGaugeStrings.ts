@@ -29,7 +29,7 @@ const ES: RiskGaugeStrings = {
   barTitle: 'RIESGO',
   levelLabels: { low: 'Bajo', caution: 'Mod.', high: 'Alto', critical: 'Crít.', partial: 'Parc.' },
   levelLongLabels: { low: 'Riesgo bajo', caution: 'Precaución', high: 'Riesgo alto', critical: 'Riesgo crítico', partial: 'Parcial (sin meteo)' },
-  snowBonusShort: (pct) => `+${pct}% ❄`,
+  snowBonusShort: (pct) => `+${Math.round(pct)}% ❄`,
   snowZoomNote: (base, total) =>
     `Luz cielo: ${base}% · con reflejo de nieve: ~${total}% ref. Luna Llena. Con nubes o niebla puede producir luz plana sin relieve: lleva siempre frontal.`,
   noWeatherChip: 'Sin meteo · precaución',
@@ -142,7 +142,7 @@ const EN: RiskGaugeStrings = {
   barTitle: 'RISK',
   levelLabels: { low: 'Low', caution: 'Mod.', high: 'High', critical: 'Crit.', partial: 'Part.' },
   levelLongLabels: { low: 'Low risk', caution: 'Caution', high: 'High risk', critical: 'Critical risk', partial: 'Partial (no weather)' },
-  snowBonusShort: (pct) => `+${pct}% ❄`,
+  snowBonusShort: (pct) => `+${Math.round(pct)}% ❄`,
   snowZoomNote: (base, total) =>
     `Sky light: ${base}% · with snow bounce: ~${total}% Full Moon ref. Under clouds/fog this can create flat light with zero relief—always carry a headlamp.`,
   noWeatherChip: 'No weather · caution',

@@ -300,7 +300,16 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
       </div>
 
       {showLabel && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', maxWidth: '100%' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '4px',
+            maxWidth: '100%',
+          }}
+        >
           <span
             className="mw-display"
             style={{
@@ -325,6 +334,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({
             <span
               className="mw-tabular"
               style={{
+                flexShrink: 0,
                 fontSize: '9px',
                 fontWeight: 800,
                 color: bonusCoreColor,
