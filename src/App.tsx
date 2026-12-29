@@ -190,6 +190,14 @@ export const App: React.FC = () => {
     tsUtcMs: number;
   } | null>(null);
   const activityResyncInFlightRef = useRef<boolean>(false);
+  const lastForegroundResyncRef = useRef<{
+    lat: number;
+    lon: number;
+    ele: number | null;
+    tsUtcMs: number;
+  } | null>(null);
+  const foregroundResyncInFlightRef = useRef<boolean>(false);
+  const followCurrentLocation = useMoonWalkerStore((s) => s.followCurrentLocation);
 
   // Aislar la posición de scroll entre pestañas: el scroll de Inicio (Luna→Brújula) nunca desplaza
   // las demás pestañas, que siempre arrancan arriba del todo (o recuerdan solo su propio scroll).
@@ -1718,6 +1726,139 @@ export const App: React.FC = () => {
     primarySavedLocation.name,
     primarySavedLocation.region,
     lang,
+  ]);
+
+  // Autorefresco ligero en primer plano («Ahora / En Vivo» + «Aquí donde estoy», gratis para todos):
+  // Re-comprueba GPS al volver a primer plano o cada 15 min SOLO si el permiso ya está concedido,
+  // aplicando los mismos umbrales que durante actividad (3 km/10m, 2 km/8m rápidos, Δ250m o 45m).
+  useEffect(() => {
+    if (!followCurrentLocation || activityActive || linkedRoute) {
+      lastForegroundResyncRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    const maybeForegroundResync = async () => {
+      if (cancelled || foregroundResyncInFlightRef.current) return;
+      if (document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const mw0 = useMoonWalkerStore.getState();
+      if (!mw0.followCurrentLocation || mw0.ephemeralRouteLocation || mw0.linkedRoute) return;
+      if (useActivitySessionStore.getState().active) return;
+
+      let hasGrantedGeo = false;
+      if (typeof navigator !== 'undefined' && 'permissions' in navigator) {
+        try {
+          const perm = await navigator.permissions.query({
+            name: 'geolocation' as PermissionName,
+          });
+          hasGrantedGeo = perm.state === 'granted';
+        } catch {
+          hasGrantedGeo = false;
+        }
+      }
+      if (!hasGrantedGeo || cancelled) return;
+
+      const nowMs = Date.now();
+      const prev = lastForegroundResyncRef.current;
+      if (!prev) {
+        lastForegroundResyncRef.current = {
+          lat: location.latitude,
+          lon: location.longitude,
+          ele: null,
+          tsUtcMs: nowMs,
+        };
+        return;
+      }
+
+      const actId = settings.nightActivityId ?? 'hiking';
+      const isFastActivity = actId === 'mushing_snow' || actId === 'ski_touring';
+      const minElapsedMs = (isFastActivity ? 8 : 10) * 60_000;
+      if (nowMs - prev.tsUtcMs < minElapsedMs) return;
+
+      foregroundResyncInFlightRef.current = true;
+      try {
+        const gps = await getDeviceCurrentLocation(t.favorites.myGpsLocation);
+        if (!gps.ok || cancelled) return;
+
+        const distM = haversineMeters(prev.lat, prev.lon, gps.latitude, gps.longitude);
+        const elapsedMs = Date.now() - prev.tsUtcMs;
+        const shouldUpdate =
+          (distM >= (isFastActivity ? 2_000 : 3_000) && elapsedMs >= minElapsedMs) ||
+          elapsedMs >= 45 * 60_000;
+        if (!shouldUpdate) return;
+
+        lastForegroundResyncRef.current = {
+          lat: gps.latitude,
+          lon: gps.longitude,
+          ele: null,
+          tsUtcMs: Date.now(),
+        };
+
+        const mw = useMoonWalkerStore.getState();
+        if (!mw.followCurrentLocation || mw.ephemeralRouteLocation || mw.linkedRoute) return;
+
+        let name = gps.name?.trim() || mw.ephemeralCurrentLocation?.name || primarySavedLocation.name;
+        let region =
+          gps.region?.trim() || mw.ephemeralCurrentLocation?.region || primarySavedLocation.region;
+        if (distM >= 2_000 || name === t.favorites.myGpsLocation) {
+          const rev = await reverseGeocodeLocation(gps.latitude, gps.longitude, lang);
+          if (rev?.name) name = rev.name;
+          if (rev?.region) region = rev.region;
+        }
+        const timeZone = await fetchTimeZoneForCoords(gps.latitude, gps.longitude).catch(
+          () => undefined,
+        );
+        if (cancelled) return;
+
+        const latestMw = useMoonWalkerStore.getState();
+        if (!latestMw.followCurrentLocation || latestMw.ephemeralRouteLocation || latestMw.linkedRoute) {
+          return;
+        }
+        latestMw.setEphemeralCurrentLocation(
+          {
+            id: `mw-current-auto_${gps.latitude.toFixed(2)}_${gps.longitude.toFixed(2)}`,
+            name,
+            region,
+            latitude: Number(gps.latitude.toFixed(4)),
+            longitude: Number(gps.longitude.toFixed(4)),
+            ...(timeZone ? { timeZone } : {}),
+          },
+          { preserveDate: true, follow: true },
+        );
+      } catch {
+        // Silencioso sin cobertura
+      } finally {
+        foregroundResyncInFlightRef.current = false;
+      }
+    };
+
+    void maybeForegroundResync();
+    const interval = window.setInterval(() => {
+      void maybeForegroundResync();
+    }, 15 * 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void maybeForegroundResync();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    followCurrentLocation,
+    activityActive,
+    linkedRoute,
+    location.latitude,
+    location.longitude,
+    settings.nightActivityId,
+    primarySavedLocation.name,
+    primarySavedLocation.region,
+    lang,
+    t.favorites.myGpsLocation,
   ]);
 
   // Evaluar proximidad del radar en cada fix GPS + disparar tarjeta Heads-Up si estamos en segundo plano

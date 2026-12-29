@@ -1,36 +1,36 @@
 <es-ES>
-- Inicio más limpio: arranca en Modo Sencillo (alertas críticas activas y selector Sencillo/Detallado arriba) y brújula compacta.
-- Nueva actividad Náutica / Kayak (oleaje, temp. agua, corriente y reflejo lunar cian).
-- Ubicación actual automática al arrancar (sin usar plazas gratuitas) y resituación en ruta.
-- Nieve más precisa y honesta: espesor (cm), nieve 24 h y aviso si no consta nieve (+X% ❄ off).
+- Inicio más limpio: Modo Sencillo por defecto (alertas críticas activas) y brújula compacta.
+- Selector de actividades en 3 pestañas: Tierra, Nieve y Mar (ordenadas por popularidad).
+- «Aquí donde estoy» gratis para todos en Lugares, con autorefresco inteligente en vivo.
+- Nueva actividad Náutica / Kayak y nieve más precisa y honesta (cm, 24 h y aviso sin nieve).
 </es-ES>
 <ca>
-- Inici més net: arrenca en Mode Senzill (alertes crítiques actives i botó Senzill/Detallat) i brúixola compacta.
-- Nova activitat Nàutica / Caiac (onatge, temp. aigua, corrent i reflex lunar cian).
-- Ubicació automàtica en arrencar (sense ocupar places gratuïtes) i resituació en ruta.
-- Neu més precisa: gruix (cm), neu 24 h i avís si no consta neu (+X% ❄ off).
+- Inici més net: Mode Senzill per defecte (alertes crítiques actives) i brúixola compacta.
+- Selector d’activitats en 3 pestanyes: Terra, Neu i Mar (ordenades per popularitat).
+- «Aquí on soc» gratuït per a tothom a Llocs, amb autorefresc intel·ligent en directe.
+- Nova activitat Nàutica / Caiac i neu més precisa i honesta (cm, 24 h i avís sense neu).
 </ca>
 <de-DE>
 - Schlichterer Start: Einfach-Modus als Standard (kritische Warnungen aktiv) & kompakter Kompass.
-- Neu: Boot / Kajak (Wellen, Wassertemp., Strömung & cyanfarbener Mondpfad).
-- Auto-Start-Standort (kein Gratis-Slot) & Live-Aktualisierung unterwegs.
-- Genauere Schneewerte (cm, 24 h) & Hinweis ohne Schnee (+X% ❄ aus).
+- Aktivitäten in 3 Tabs: Land, Schnee & Meer (nach Beliebtheit sortiert).
+- „Wo ich gerade bin“ gratis für alle in Orte mit intelligentem Live-Auto-Update.
+- Neu: Boot / Kajak & genauere Schneewerte (cm, 24 h, Hinweis ohne Schnee).
 </de-DE>
 <en-GB>
-- Cleaner Home: starts in Simple Mode (critical alerts stay active, Simple/Detailed pill) & compact compass.
-- New Sea / Kayak activity (waves, water temp, current & cyan moon-path ring).
-- Auto location on launch (no free slot used) and smart live resync.
-- Honest snow data: depth (cm), 24h snow & notice when absent (+X% ❄ off).
+- Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
+- Activity picker split into 3 tabs: Land, Snow & Sea (ordered by popularity).
+- Free "Where I am now" option for everyone in Places, with smart live auto-refresh.
+- New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
 </en-GB>
 <en-US>
-- Cleaner Home: starts in Simple Mode (critical alerts stay active, Simple/Detailed pill) & compact compass.
-- New Sea / Kayak activity (waves, water temp, current & cyan moon-path ring).
-- Auto location on launch (no free slot used) and smart live resync.
-- Honest snow data: depth (cm), 24h snow & notice when absent (+X% ❄ off).
+- Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
+- Activity picker split into 3 tabs: Land, Snow & Sea (ordered by popularity).
+- Free "Where I am now" option for everyone in Places, with smart live auto-refresh.
+- New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
 </en-US>
 <fr-FR>
-- Accueil épuré : Mode Simple par défaut (alertes critiques actives, bouton Simple/Détaillé) et boussole compacte.
-- Nouvelle activité Nautisme / Kayak (vagues, temp. eau, courant et reflet cyan).
-- Position auto au démarrage (sans place gratuite) et recalage en activité.
-- Neige plus précise (cm, 24 h) et avis sans neige (+X% ❄ off).
+- Accueil épuré : Mode Simple par défaut (alertes critiques actives) et boussole compacte.
+- Activités en 3 onglets : Terre, Neige et Mer (triées par popularité).
+- « Là où je suis » gratuit pour tous dans Lieux, avec actualisation GPS intelligente.
+- Nouvelle activité Nautisme / Kayak et neige plus précise (cm, 24 h, avis sans neige).
 </fr-FR>

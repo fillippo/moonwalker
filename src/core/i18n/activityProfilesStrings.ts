@@ -36,6 +36,12 @@ export interface ActivityProfilesStrings {
   readonly auroraWindowTitle: (dur: string) => string;
   readonly auroraWindowSummary: (score: number, cloudsPct: number, kp?: number | null) => string;
   readonly snowLightBoostBadge: (boostPct: number) => string;
+  readonly groupLand: string;
+  readonly groupSnow: string;
+  readonly groupSea: string;
+  readonly hereNowLabel: string;
+  readonly hereNowSub: string;
+  readonly hereNowActiveBadge: string;
 }
 
 const ES: ActivityProfilesStrings = {
@@ -82,6 +88,12 @@ const ES: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Mejor tramo oscuro (${score}/100): ${clouds}% de nubes${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioriza ausencia de Luna y sol bajo.`,
   snowLightBoostBadge: (pct) => `Nieve: ~${pct}% luz`,
+  groupLand: 'Tierra',
+  groupSnow: 'Nieve',
+  groupSea: 'Mar',
+  hereNowLabel: 'Aquí donde estoy',
+  hereNowSub: 'Ubicación actual automática · no ocupa plazas',
+  hereNowActiveBadge: 'Siguiendo GPS',
 };
 
 const CA: ActivityProfilesStrings = {
@@ -128,6 +140,12 @@ const CA: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Millor tram fosc (${score}/100): ${clouds}% de núvols${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioritza absència de Lluna i sol baix.`,
   snowLightBoostBadge: (pct) => `Neu: ~${pct}% llum`,
+  groupLand: 'Terra',
+  groupSnow: 'Neu',
+  groupSea: 'Mar',
+  hereNowLabel: 'Aquí on soc',
+  hereNowSub: 'Ubicació actual automàtica · no ocupa places',
+  hereNowActiveBadge: 'Seguint GPS',
 };
 
 const EN: ActivityProfilesStrings = {
@@ -174,6 +192,12 @@ const EN: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Darkest clear slot (${score}/100): ${clouds}% clouds${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioritizes dark skies & Moon down.`,
   snowLightBoostBadge: (pct) => `Snow: ~${pct}% light`,
+  groupLand: 'Land',
+  groupSnow: 'Snow',
+  groupSea: 'Sea',
+  hereNowLabel: 'Where I am now',
+  hereNowSub: 'Automatic current location · uses no saved slots',
+  hereNowActiveBadge: 'Following GPS',
 };
 
 const NO: ActivityProfilesStrings = {
@@ -220,6 +244,12 @@ const NO: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Mørkeste klare periode (${score}/100): ${clouds}% skyer${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Prioriterer ekte mørke.`,
   snowLightBoostBadge: (pct) => `Snø: ~${pct}% lys`,
+  groupLand: 'Land',
+  groupSnow: 'Snø',
+  groupSea: 'Sjø',
+  hereNowLabel: 'Der jeg er nå',
+  hereNowSub: 'Automatisk posisjon · bruker ingen lagrede plasser',
+  hereNowActiveBadge: 'Følger GPS',
 };
 
 const FR: ActivityProfilesStrings = {
@@ -266,6 +296,12 @@ const FR: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Meilleur créneau sombre (${score}/100) : ${clouds}% nuages${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Priorité à l’obscurité.`,
   snowLightBoostBadge: (pct) => `Neige : ~${pct}% lumière`,
+  groupLand: 'Terre',
+  groupSnow: 'Neige',
+  groupSea: 'Mer',
+  hereNowLabel: 'Là où je suis',
+  hereNowSub: 'Position actuelle auto · sans place utilisée',
+  hereNowActiveBadge: 'Suivi GPS',
 };
 
 const DE: ActivityProfilesStrings = {
@@ -312,6 +348,12 @@ const DE: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `Dunkelstes klares Fenster (${score}/100): ${clouds}% Wolken${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}. Fokus auf Dunkelheit.`,
   snowLightBoostBadge: (pct) => `Schnee: ~${pct}% Licht`,
+  groupLand: 'Land',
+  groupSnow: 'Schnee',
+  groupSea: 'Meer',
+  hereNowLabel: 'Wo ich gerade bin',
+  hereNowSub: 'Automatischer Standort · kein Speicherplatz belegt',
+  hereNowActiveBadge: 'GPS folgt',
 };
 
 const ZH: ActivityProfilesStrings = {
@@ -358,6 +400,12 @@ const ZH: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `最暗晴朗时段 (${score}/100)：云量 ${clouds}%${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}。优先真黑夜。`,
   snowLightBoostBadge: (pct) => `积雪：~${pct}% 光照`,
+  groupLand: '陆地',
+  groupSnow: '雪地',
+  groupSea: '海洋',
+  hereNowLabel: '我现在的位置',
+  hereNowSub: '自动定位当前位置 · 不占用收藏名额',
+  hereNowActiveBadge: '跟随 GPS',
 };
 
 const JA: ActivityProfilesStrings = {
@@ -404,6 +452,12 @@ const JA: ActivityProfilesStrings = {
   auroraWindowSummary: (score, clouds, kp) =>
     `最も暗い晴天枠 (${score}/100)：雲量 ${clouds}%${kp !== null && kp !== undefined ? ` · Kp ${kp.toFixed(1)}` : ''}。暗闇を優先評価。`,
   snowLightBoostBadge: (pct) => `積雪：約${pct}% 光`,
+  groupLand: '陸上',
+  groupSnow: '雪上',
+  groupSea: '海上',
+  hereNowLabel: '現在地',
+  hereNowSub: '現在の場所を自動追従 · 保存枠を使いません',
+  hereNowActiveBadge: 'GPS 追従中',
 };
 
 const MAP: Record<AppLanguage, ActivityProfilesStrings> = {

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Snowflake, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
@@ -21,6 +21,14 @@ export interface ActivityProfilePickerModalProps {
  * (Caminata, Trineos / Nieve, Estrellas y Aurora) + opción de terreno nevado.
  * Se abre desde el icono grande de la tarjeta «Ventana Ruta» y desde Ajustes.
  */
+type ActivityGroup = 'land' | 'snow' | 'sea';
+
+function getActivityGroup(id: NightActivityId): ActivityGroup {
+  if (id === 'ski_touring' || id === 'mushing_snow') return 'snow';
+  if (id === 'marine_night') return 'sea';
+  return 'land';
+}
+
 export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProps> = ({
   open,
   onClose,
@@ -35,6 +43,15 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
   const nightExperience = useMoonWalkerStore((s) => s.settings.nightExperience ?? 'intermediate');
   const snowCoverEnabled = useMoonWalkerStore((s) => Boolean(s.settings.snowCoverEnabled));
   const updateSettings = useMoonWalkerStore((s) => s.updateSettings);
+  const [selectedGroup, setSelectedGroup] = useState<ActivityGroup>(() =>
+    getActivityGroup(nightActivityId),
+  );
+
+  useEffect(() => {
+    if (open) {
+      setSelectedGroup(getActivityGroup(nightActivityId));
+    }
+  }, [open, nightActivityId]);
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
@@ -55,17 +72,26 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
 
   if (!open) return null;
 
-  const options: readonly {
+  // Ordenadas por grupo (Tierra / Nieve / Mar) y por volumen inicial de aficionados
+  const allOptions: readonly {
     id: NightActivityId;
+    group: ActivityGroup;
     title: string;
     desc: string;
   }[] = [
-    { id: 'hiking', title: ap.hikingTitle, desc: ap.hikingDesc },
-    { id: 'trail_running', title: ap.runningTitle, desc: ap.runningDesc },
-    { id: 'mushing_snow', title: ap.mushingTitle, desc: ap.mushingDesc },
-    { id: 'ski_touring', title: ap.skiTitle, desc: ap.skiDesc },
-    { id: 'marine_night', title: ap.marineTitle, desc: ap.marineDesc },
-    { id: 'stars_aurora', title: ap.auroraTitle, desc: ap.auroraDesc },
+    { id: 'hiking', group: 'land', title: ap.hikingTitle, desc: ap.hikingDesc },
+    { id: 'trail_running', group: 'land', title: ap.runningTitle, desc: ap.runningDesc },
+    { id: 'stars_aurora', group: 'land', title: ap.auroraTitle, desc: ap.auroraDesc },
+    { id: 'ski_touring', group: 'snow', title: ap.skiTitle, desc: ap.skiDesc },
+    { id: 'mushing_snow', group: 'snow', title: ap.mushingTitle, desc: ap.mushingDesc },
+    { id: 'marine_night', group: 'sea', title: ap.marineTitle, desc: ap.marineDesc },
+  ];
+  const options = allOptions.filter((opt) => opt.group === selectedGroup);
+
+  const groups: readonly { id: ActivityGroup; label: string; icon: string }[] = [
+    { id: 'land', label: ap.groupLand, icon: '⛰' },
+    { id: 'snow', label: ap.groupSnow, icon: '❄' },
+    { id: 'sea', label: ap.groupSea, icon: '🌊' },
   ];
 
   const handleChoose = (id: NightActivityId) => {
@@ -141,6 +167,56 @@ export const ActivityProfilePickerModal: React.FC<ActivityProfilePickerModalProp
           >
             <X size={15} />
           </button>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label={ap.profileSectionLabel}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '5px',
+            padding: '4px',
+            borderRadius: '13px',
+            background: 'var(--mw-surface-subtle)',
+            border: '1px solid var(--mw-border)',
+          }}
+        >
+          {groups.map((grp) => {
+            const active = selectedGroup === grp.id;
+            return (
+              <button
+                key={grp.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  triggerSubtleHaptic();
+                  setSelectedGroup(grp.id);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  padding: '7px 8px',
+                  borderRadius: '9px',
+                  border: active ? '1px solid var(--mw-border-hero)' : '1px solid transparent',
+                  background: active ? 'var(--mw-gold-soft)' : 'transparent',
+                  color: active ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
+                  fontSize: '12px',
+                  fontWeight: active ? 800 : 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: '12px', lineHeight: 1 }}>
+                  {grp.icon}
+                </span>
+                <span>{grp.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>

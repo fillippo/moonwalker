@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BASIC_LIMITS, useEntitlementsStore } from '@/core/entitlements';
 import { useI18n } from '@/core/i18n';
+import { getActivityProfilesStrings } from '@/core/i18n/activityProfilesStrings';
 import { getDeviceCurrentLocation } from '@/core/native/moonWalkerNative';
 import {
   moonNightRepository,
@@ -48,10 +49,12 @@ function isSamePlace(a: { latitude: number; longitude: number }, b: { latitude: 
 
 export const FavoritesScreen: React.FC = () => {
   const { lang, t, v12 } = useI18n();
+  const ap = getActivityProfilesStrings(lang);
   const savedLocations = useMoonWalkerStore((s) => s.savedLocations);
   const selectedLocationId = useMoonWalkerStore((s) => s.selectedLocationId);
   const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
   const ephemeralCurrentLocation = useMoonWalkerStore((s) => s.ephemeralCurrentLocation);
+  const followCurrentLocation = useMoonWalkerStore((s) => s.followCurrentLocation);
   const linkedRoute = useMoonWalkerStore((s) => s.linkedRoute);
   const selectLocation = useMoonWalkerStore((s) => s.selectLocation);
   const setEphemeralRouteLocation = useMoonWalkerStore((s) => s.setEphemeralRouteLocation);
@@ -252,7 +255,7 @@ export const FavoritesScreen: React.FC = () => {
     setActiveTab('home');
   };
 
-  const handleAddGpsLocation = async () => {
+  const handleAddGpsLocation = async (goHome = false) => {
     setGpsNoticeKey('gpsLoading');
     const res = await getDeviceCurrentLocation(t.favorites.myGpsLocation);
     if (res.ok) {
@@ -266,16 +269,16 @@ export const FavoritesScreen: React.FC = () => {
       setGpsNoticeKey(null);
       const existingMatch = savedLocations.find((l) => isSamePlace(l, gpsLoc));
       if (existingMatch) {
-        if (isPro) {
-          selectLocation(existingMatch.id);
-        } else {
-          setEphemeralRouteLocation(existingMatch);
-        }
+        // Mantener el seguimiento GPS activo sin consumir plazas ni pisar el slot de ruta .gpx
+        setEphemeralCurrentLocation(existingMatch, { follow: true });
         setDetectedGpsLoc(null);
       } else {
-        // NO registrar automáticamente en favoritos: activar como ubicación actual temporal en 1.ª posición con botón +
+        // NO registrar automáticamente en favoritos: activar como ubicación actual temporal con seguimiento GPS
         setDetectedGpsLoc(gpsLoc);
-        setEphemeralRouteLocation(gpsLoc);
+        setEphemeralCurrentLocation(gpsLoc, { follow: true });
+      }
+      if (goHome) {
+        setActiveTab('home');
       }
     } else {
       setGpsNoticeKey(res.reason === 'denied' ? 'gpsDenied' : 'gpsUnavailable');
@@ -352,7 +355,7 @@ export const FavoritesScreen: React.FC = () => {
 
           <button
             type="button"
-            onClick={handleAddGpsLocation}
+            onClick={() => void handleAddGpsLocation(false)}
             title={t.favorites.myGpsLocation}
             aria-label={t.favorites.myGpsLocation}
             style={{
@@ -474,6 +477,90 @@ export const FavoritesScreen: React.FC = () => {
           </div>
         </GlassCard>
       )}
+
+      {/* Opción fija y gratuita para todos: «Aquí donde estoy» (ubicación actual + seguimiento GPS) */}
+      <GlassCard
+        variant={followCurrentLocation && !ephemeralRouteLocation ? 'hero' : 'default'}
+        padding="sm"
+        onClick={() => void handleAddGpsLocation(true)}
+        style={{ padding: '10px 12px' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <span
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '11px',
+                border: '1px solid var(--mw-border-hero)',
+                background: 'var(--mw-gold-soft)',
+                color: 'var(--mw-gold)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <LocateFixed size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div
+                className="mw-display"
+                style={{
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  color:
+                    followCurrentLocation && !ephemeralRouteLocation
+                      ? 'var(--mw-gold)'
+                      : 'var(--mw-text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {ap.hereNowLabel}
+              </div>
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--mw-text-secondary)',
+                  lineHeight: 1.25,
+                }}
+              >
+                {ap.hereNowSub}
+              </div>
+            </div>
+          </div>
+
+          {followCurrentLocation && !ephemeralRouteLocation && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                fontSize: '10px',
+                fontWeight: 700,
+                color: 'var(--mw-gold)',
+                background: 'var(--mw-gold-soft)',
+                border: '1px solid var(--mw-border-hero)',
+                padding: '3px 7px',
+                borderRadius: '9999px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <Check size={10} />
+              {ap.hereNowActiveBadge}
+            </span>
+          )}
+        </div>
+      </GlassCard>
 
       {/* Lista comparativa en tiempo real */}
       {isLoadingScores && ranked.length === 0 ? (

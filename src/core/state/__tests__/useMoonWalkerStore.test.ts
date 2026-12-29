@@ -69,13 +69,16 @@ describe('useMoonWalkerStore ephemeralCurrentLocation', () => {
     expect(getSelectedLocation(useMoonWalkerStore.getState()).id).toBe('mw-current-auto');
   });
 
-  it('clears ephemeralCurrentLocation when user manually selects a saved location', () => {
+  it('clears ephemeralCurrentLocation and followCurrentLocation when user manually selects a saved location', () => {
     const st = useMoonWalkerStore.getState();
     st.setEphemeralCurrentLocation(AUTO_TEMP);
+    expect(useMoonWalkerStore.getState().followCurrentLocation).toBe(true);
+
     st.selectLocation(SECOND.id);
 
     const next = useMoonWalkerStore.getState();
     expect(next.ephemeralCurrentLocation).toBeNull();
+    expect(next.followCurrentLocation).toBe(false);
     expect(getSelectedLocation(next).id).toBe(SECOND.id);
   });
 

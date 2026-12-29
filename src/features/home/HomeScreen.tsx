@@ -14,6 +14,7 @@ import {
   Focus,
   Footprints,
   HelpCircle,
+  LocateFixed,
   MapPin,
   Moon,
   Mountain,
@@ -224,6 +225,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const welcomeTourOpen = useMoonWalkerStore((s) => s.welcomeTourOpen);
   const toggleHomeBlockCollapsed = useMoonWalkerStore((s) => s.toggleHomeBlockCollapsed);
   const setAllHomeCardsSimplified = useMoonWalkerStore((s) => s.setAllHomeCardsSimplified);
+  const followCurrentLocation = useMoonWalkerStore((s) => s.followCurrentLocation);
+  const ephemeralRouteLocation = useMoonWalkerStore((s) => s.ephemeralRouteLocation);
   const plannedDurationMinutes = useMoonWalkerStore((s) => s.plannedDurationMinutes);
   const setPlannedDurationMinutes = useMoonWalkerStore((s) => s.setPlannedDurationMinutes);
   const settings = useMoonWalkerStore((s) => s.settings);
@@ -2311,7 +2314,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
           aria-label="Cambiar ubicación"
         >
-          <MapPin size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+          {followCurrentLocation && !ephemeralRouteLocation ? (
+            <LocateFixed size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+          ) : (
+            <MapPin size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+          )}
           <div style={{ minWidth: 0 }}>
             <div
               className="mw-display"

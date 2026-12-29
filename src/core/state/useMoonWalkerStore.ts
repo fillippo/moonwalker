@@ -352,6 +352,8 @@ interface MoonWalkerState extends PersistedSlice {
   ephemeralRouteLocation: SavedLocation | null;
   /** Ubicación actual detectada automáticamente al arrancar si difiere de la favorita (NO ocupa espacio en Free ni en Mis Lugares) */
   ephemeralCurrentLocation: SavedLocation | null;
+  /** true cuando el usuario quiere seguir su ubicación GPS actual («Aquí donde estoy») con autorefresco inteligente */
+  followCurrentLocation: boolean;
   /** Instante UTC actualmente seleccionado en el simulador de Inicio (para el modal de calendario) */
   simulatorSelectedUtcMs: number | null;
   /** Modal de herramientas de Ruta / GPX (3 tercios, bosque/pendientes y GPS de seguridad) */
@@ -366,8 +368,9 @@ interface MoonWalkerState extends PersistedSlice {
   setEphemeralRouteLocation: (location: SavedLocation | null) => void;
   setEphemeralCurrentLocation: (
     location: SavedLocation | null,
-    options?: { preserveDate?: boolean },
+    options?: { preserveDate?: boolean; follow?: boolean },
   ) => void;
+  setFollowCurrentLocation: (enabled: boolean) => void;
   clearLinkedRoute: () => void;
   setSimulatorSelectedUtcMs: (utcMs: number | null) => void;
   startWelcomeTour: () => void;
@@ -424,6 +427,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     linkedRoute: null,
     ephemeralRouteLocation: null,
     ephemeralCurrentLocation: null,
+    followCurrentLocation: false,
     simulatorSelectedUtcMs: null,
     plannerModalOpen: false,
 
@@ -460,12 +464,14 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
     },
     setEphemeralCurrentLocation: (location, options) => {
       const preserveDate = Boolean(options?.preserveDate);
+      const shouldFollow = options?.follow !== undefined ? options.follow : Boolean(location);
       if (location) {
         // Si hay una ruta externa/GPX activa, mantenerla como prioridad visual sin pisar su zona horaria
         if (!get().ephemeralRouteLocation) {
           setActiveTimeZone(resolveLocationTimeZone(location));
           set({
             ephemeralCurrentLocation: location,
+            followCurrentLocation: shouldFollow,
             ...(preserveDate
               ? {}
               : {
@@ -474,7 +480,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
                 }),
           });
         } else {
-          set({ ephemeralCurrentLocation: location });
+          set({ ephemeralCurrentLocation: location, followCurrentLocation: shouldFollow });
         }
       } else {
         if (!get().ephemeralRouteLocation) {
@@ -485,9 +491,10 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
             setActiveTimeZone(resolveLocationTimeZone(fallback));
           }
         }
-        set({ ephemeralCurrentLocation: null });
+        set({ ephemeralCurrentLocation: null, followCurrentLocation: false });
       }
     },
+    setFollowCurrentLocation: (enabled) => set({ followCurrentLocation: enabled }),
     clearLinkedRoute: () => {
       const fallback =
         get().ephemeralCurrentLocation ??
@@ -543,6 +550,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         selectedLocationId: locationId,
         ephemeralRouteLocation: null,
         ephemeralCurrentLocation: null,
+        followCurrentLocation: false,
         selectedDateIso: getTodayIsoLocal(),
         jumpToUtcMs: null,
       });
@@ -603,6 +611,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
             selectedLocationId: already.id,
             ephemeralRouteLocation: null,
             ephemeralCurrentLocation: null,
+            followCurrentLocation: false,
             selectedDateIso: getTodayIsoLocal(),
             jumpToUtcMs: null,
           }));
@@ -623,6 +632,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         selectedLocationId: selectImmediately ? location.id : get().selectedLocationId,
         ephemeralRouteLocation: selectImmediately ? null : get().ephemeralRouteLocation,
         ephemeralCurrentLocation: selectImmediately ? null : get().ephemeralCurrentLocation,
+        followCurrentLocation: selectImmediately ? false : get().followCurrentLocation,
         selectedDateIso: selectImmediately ? getTodayIsoLocal() : get().selectedDateIso,
         jumpToUtcMs: null,
       });
@@ -640,6 +650,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
           selectedLocationId: already.id,
           ephemeralRouteLocation: null,
           ephemeralCurrentLocation: null,
+          followCurrentLocation: false,
           selectedDateIso: getTodayIsoLocal(),
           jumpToUtcMs: null,
         });
@@ -653,6 +664,7 @@ export const useMoonWalkerStore = create<MoonWalkerState>((set, get) => {
         selectedLocationId: stamped.id,
         ephemeralRouteLocation: null,
         ephemeralCurrentLocation: null,
+        followCurrentLocation: false,
         selectedDateIso: getTodayIsoLocal(),
         jumpToUtcMs: null,
       });
