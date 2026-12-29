@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getSelectedLocation, useMoonWalkerStore } from '@/core/state/useMoonWalkerStore';
+import {
+  DEFAULT_SIMPLIFIED_HOME_CARDS,
+  getSelectedLocation,
+  useMoonWalkerStore,
+} from '@/core/state/useMoonWalkerStore';
 import type { SavedLocation } from '@/domain/models';
 
 const HOME: SavedLocation = {
@@ -73,5 +77,24 @@ describe('useMoonWalkerStore ephemeralCurrentLocation', () => {
     const next = useMoonWalkerStore.getState();
     expect(next.ephemeralCurrentLocation).toBeNull();
     expect(getSelectedLocation(next).id).toBe(SECOND.id);
+  });
+
+  it('defaults to full Simple Mode on fresh installs and preserves nightActivityId when toggling modes', () => {
+    expect(DEFAULT_SIMPLIFIED_HOME_CARDS).toEqual({
+      simulator: true,
+      optimal: true,
+      compassWeather: true,
+      metricsGrid: true,
+    });
+
+    const st = useMoonWalkerStore.getState();
+    st.updateSettings({ nightActivityId: 'ski_touring' });
+    st.setAllHomeCardsSimplified(true);
+    expect(useMoonWalkerStore.getState().settings.nightActivityId).toBe('ski_touring');
+    expect(useMoonWalkerStore.getState().settings.simplifiedHomeCards.optimal).toBe(true);
+
+    st.setAllHomeCardsSimplified(false);
+    expect(useMoonWalkerStore.getState().settings.nightActivityId).toBe('ski_touring');
+    expect(useMoonWalkerStore.getState().settings.simplifiedHomeCards.optimal).toBe(false);
   });
 });

@@ -417,15 +417,16 @@ html[data-vision-mode='night-vision'] .mw-solar-danger-pulse {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   min-height: 30px;
-  margin: 5px 0;
+  margin: 4px 0;
   padding: 0 2px;
 }
 
 .mw-block-seam-arrow {
-  width: 28px;
+  width: 30px;
   height: 26px;
+  margin-left: auto;
   border-radius: 9999px;
   border: 1px solid var(--mw-border-hero);
   background: var(--mw-gold-soft);

@@ -97,10 +97,10 @@ export const DEFAULT_COLLAPSED_HOME_BLOCKS: HomeCollapsedBlocks = {
 };
 
 export const DEFAULT_SIMPLIFIED_HOME_CARDS: HomeSimplifiedCards = {
-  simulator: false,
-  optimal: false,
-  compassWeather: false,
-  metricsGrid: false,
+  simulator: true,
+  optimal: true,
+  compassWeather: true,
+  metricsGrid: true,
 };
 
 export interface ExtendedUserSettings extends UserSettings {

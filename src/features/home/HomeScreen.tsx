@@ -610,6 +610,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   // 0 = Cabecera + Ventana Óptima | 1 = Luna + Score + Simulador Horario | 2 = Brújula + Condiciones + Métricas
   const blockTopRef = useRef<HTMLElement | null>(null);
   const blockSeamTopRef = useRef<HTMLDivElement | null>(null);
+  const blockSeamBottomRef = useRef<HTMLDivElement | null>(null);
   const blockSimRef = useRef<HTMLElement | null>(null);
   const blockCompassRef = useRef<HTMLElement | null>(null);
   const [activeBlock, setActiveBlock] = useState<0 | 1 | 2>(1);
@@ -620,17 +621,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return shield ? Math.max(0, shield.getBoundingClientRect().height) : 0;
   };
 
-  const getBlock1ScrollTop = () => {
-    const seamEl = blockSeamTopRef.current;
-    const simEl = blockSimRef.current;
+  const getSeamScrollTop = (
+    seamEl: HTMLElement | null,
+    fallbackEl: HTMLElement | null,
+    fallbackGap: number,
+  ) => {
     const safeTop = getSafeTopOffset();
     if (seamEl) {
       return Math.max(0, seamEl.getBoundingClientRect().top + window.scrollY - safeTop - 4);
     }
-    if (simEl) {
-      return Math.max(0, simEl.getBoundingClientRect().top + window.scrollY - safeTop - 40);
+    if (fallbackEl) {
+      return Math.max(
+        0,
+        fallbackEl.getBoundingClientRect().top + window.scrollY - safeTop - fallbackGap,
+      );
     }
     return 0;
+  };
+
+  const getBlock1ScrollTop = () => getSeamScrollTop(blockSeamTopRef.current, blockSimRef.current, 40);
+
+  const getBlock2ScrollTop = () =>
+    getSeamScrollTop(blockSeamBottomRef.current, blockCompassRef.current, 40);
+
+  const computeActiveBlock = (): 0 | 1 | 2 => {
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const y = window.scrollY;
+    if (maxScroll <= 16 || y <= 24) return 0;
+    if (y >= maxScroll - 28) return 2;
+    const seam1 = Math.min(getBlock1ScrollTop(), maxScroll);
+    const seam2 = Math.min(getBlock2ScrollTop(), maxScroll);
+    const topThreshold = Math.max(24, seam1 * 0.5);
+    const bottomThreshold = seam1 + Math.max(40, (seam2 - seam1) * 0.5);
+    if (y < topThreshold) return 0;
+    if (y < bottomThreshold) return 1;
+    return 2;
   };
 
   const scrollToBlock = (blockIndex: 0 | 1 | 2, behavior: ScrollBehavior = 'smooth') => {
@@ -640,26 +665,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       return;
     }
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const rawTop = blockIndex === 2 ? maxScroll : getBlock1ScrollTop();
-    const topOffset = Math.min(rawTop, maxScroll);
+    if (blockIndex === 1) {
+      const clamped = Math.min(getBlock1ScrollTop(), maxScroll);
+      const topOffset = activeBlock === 2 && clamped >= window.scrollY - 28 ? 0 : clamped;
+      window.scrollTo({ top: topOffset, behavior });
+      setActiveBlock(topOffset <= 24 ? 0 : 1);
+      return;
+    }
+    const topOffset = Math.min(getBlock2ScrollTop(), maxScroll);
     window.scrollTo({ top: topOffset, behavior });
-    setActiveBlock(blockIndex);
+    setActiveBlock(2);
   };
 
   // Ocultar flechas flotantes automáticamente si al minimizar bloques todo cabe ya en pantalla sin scroll
+  // y resincronizar activeBlock cuando cambia la altura de la página (Sencillo ↔ Detallado, plegar/desplegar, resize)
   const [pageNeedsScroll, setPageNeedsScroll] = useState<boolean>(true);
   useEffect(() => {
-    const checkOverflow = () => {
+    const syncLayoutAndBlock = () => {
       const overflow = document.documentElement.scrollHeight - window.innerHeight;
       setPageNeedsScroll(overflow > 56);
+      setActiveBlock(computeActiveBlock());
     };
-    const raf = requestAnimationFrame(checkOverflow);
-    const timer = setTimeout(checkOverflow, 180);
-    window.addEventListener('resize', checkOverflow);
+    const raf = requestAnimationFrame(syncLayoutAndBlock);
+    const timer = setTimeout(syncLayoutAndBlock, 180);
+    window.addEventListener('resize', syncLayoutAndBlock);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(timer);
-      window.removeEventListener('resize', checkOverflow);
+      window.removeEventListener('resize', syncLayoutAndBlock);
     };
   }, [
     collapsedOptimal,
@@ -670,6 +703,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     simpleCompass,
     simpleMetrics,
     welcomeTourOpen,
+    nightActivityId,
   ]);
 
   // Al iniciar la pantalla de Inicio, encuadrar automáticamente la junta 0↔1 (flecha ↑ visible arriba) + Bloque 1
@@ -699,19 +733,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   // Detectar en qué bloque está el usuario al hacer scroll manual para actualizar las flechas ↑ / ↓
   useEffect(() => {
     const onScroll = () => {
-      const simEl = blockSimRef.current;
-      const compassEl = blockCompassRef.current;
-      if (!simEl || !compassEl) return;
-      const y = window.scrollY;
-      const seamTop = getBlock1ScrollTop();
-      const compassTop = compassEl.getBoundingClientRect().top + y - 14;
-      if (y < Math.max(24, seamTop * 0.5)) {
-        setActiveBlock(0);
-      } else if (y < (seamTop + compassTop) * 0.5) {
-        setActiveBlock(1);
-      } else {
-        setActiveBlock(2);
-      }
+      if (!blockSimRef.current && !blockCompassRef.current) return;
+      setActiveBlock(computeActiveBlock());
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -2268,7 +2291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '8px',
+          gap: '6px',
         }}
       >
         <button
@@ -2319,7 +2342,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <ChevronDown size={14} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
         </button>
 
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
           <button
             type="button"
             data-tour="simple-mode-btn"
@@ -2334,18 +2357,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             aria-label={v12.simpleModeBtnTitle}
             title={v12.simpleModeBtnTitle}
             style={{
-              width: 34,
-              height: 34,
+              height: 32,
+              padding: '0 8px',
               borderRadius: '9999px',
               border: anySimple ? '1px solid var(--mw-border-hero)' : '1px solid var(--mw-border)',
               background: anySimple ? 'var(--mw-gold-soft)' : 'var(--mw-surface)',
               color: anySimple ? 'var(--mw-gold)' : 'var(--mw-text-secondary)',
-              display: 'grid',
-              placeItems: 'center',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
             }}
           >
-            <Focus size={15} />
+            <Focus size={13} style={{ flexShrink: 0 }} />
+            <span>{anySimple ? v22.modeSimplePill : v22.modeDetailedPill}</span>
           </button>
           {simpleModeHintOpen && (
             <div
@@ -2397,8 +2425,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             aria-label={tour.helpBtnAria}
             title={tour.helpBtnAria}
             style={{
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               borderRadius: '9999px',
               border: '1px solid var(--mw-border)',
               background: 'var(--mw-surface)',
@@ -2408,7 +2436,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               cursor: 'pointer',
             }}
           >
-            <HelpCircle size={15} />
+            <HelpCircle size={14} />
           </button>
           <button
             type="button"
@@ -2422,8 +2450,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             aria-label={t.common.refreshWeather}
             title={cacheBadge}
             style={{
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               borderRadius: '9999px',
               border: refreshAccentActive
                 ? `1px solid ${nightVision ? '#ff6b6b' : '#ef4444'}`
@@ -2737,50 +2765,71 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  triggerSubtleHaptic();
-                  setActivityPickerOpen(true);
-                }}
-                aria-label={ap.changeActivityAria(activeActivityName)}
-                title={ap.changeActivityAria(activeActivityName)}
-                style={{
-                  position: 'relative',
-                  width: 48,
-                  height: 48,
-                  borderRadius: '14px',
-                  border: '1.5px solid var(--mw-border-hero)',
-                  background: 'var(--mw-gold-soft)',
-                  color: 'var(--mw-gold)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                  cursor: 'pointer',
-                  padding: 0,
-                }}
-              >
-                <NightActivityIcon activity={nightActivityId} size={26} />
-                <span
-                  aria-hidden="true"
+              {!simpleOptimal ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerSubtleHaptic();
+                    setActivityPickerOpen(true);
+                  }}
+                  aria-label={ap.changeActivityAria(activeActivityName)}
+                  title={ap.changeActivityAria(activeActivityName)}
                   style={{
-                    position: 'absolute',
-                    right: -3,
-                    bottom: -3,
-                    width: 16,
-                    height: 16,
-                    borderRadius: '9999px',
-                    border: '1px solid var(--mw-border-hero)',
-                    background: nightVision ? '#160204' : '#0f1b38',
+                    position: 'relative',
+                    width: 48,
+                    height: 48,
+                    borderRadius: '14px',
+                    border: '1.5px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
                     color: 'var(--mw-gold)',
                     display: 'grid',
                     placeItems: 'center',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                    padding: 0,
                   }}
                 >
-                  <ChevronDown size={10} />
+                  <NightActivityIcon activity={nightActivityId} size={26} />
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      right: -3,
+                      bottom: -3,
+                      width: 16,
+                      height: 16,
+                      borderRadius: '9999px',
+                      border: '1px solid var(--mw-border-hero)',
+                      background: nightVision ? '#160204' : '#0f1b38',
+                      color: 'var(--mw-gold)',
+                      display: 'grid',
+                      placeItems: 'center',
+                    }}
+                  >
+                    <ChevronDown size={10} />
+                  </span>
+                </button>
+              ) : nightActivityId !== 'hiking' ? (
+                <span
+                  role="img"
+                  aria-label={activeActivityName}
+                  title={activeActivityName}
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '12px',
+                    border: '1px solid var(--mw-border-hero)',
+                    background: 'var(--mw-gold-soft)',
+                    color: 'var(--mw-gold)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <NightActivityIcon activity={nightActivityId} size={22} />
                 </span>
-              </button>
+              ) : null}
 
               <div
                 style={{
@@ -2819,7 +2868,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {!activityActive && (
+            {!activityActive && !simpleOptimal && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -3145,43 +3194,42 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               )}
             </div>
 
+            {!simpleOptimal && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                {!simpleOptimal && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!isPro) {
-                        openPaywall('alerts');
-                        return;
-                      }
-                      if (onOpenCalendarModal) {
-                        onOpenCalendarModal();
-                      } else {
-                        downloadOptimalWindowIcs(location, cardWindow ?? activeWindow, lang);
-                      }
-                    }}
-                    title={routeFlow.scheduleBtn}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 11px',
-                      borderRadius: '9999px',
-                      border: '1px solid var(--mw-border)',
-                      background: 'var(--mw-surface-subtle)',
-                      color: 'var(--mw-text-primary)',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <CalendarPlus size={12} color="var(--mw-gold)" />
-                    <span>{routeFlow.scheduleBtn}</span>
-                    {!isPro && <Crown size={10} color="var(--mw-gold)" />}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!isPro) {
+                      openPaywall('alerts');
+                      return;
+                    }
+                    if (onOpenCalendarModal) {
+                      onOpenCalendarModal();
+                    } else {
+                      downloadOptimalWindowIcs(location, cardWindow ?? activeWindow, lang);
+                    }
+                  }}
+                  title={routeFlow.scheduleBtn}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 11px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--mw-border)',
+                    background: 'var(--mw-surface-subtle)',
+                    color: 'var(--mw-text-primary)',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <CalendarPlus size={12} color="var(--mw-gold)" />
+                  <span>{routeFlow.scheduleBtn}</span>
+                  {!isPro && <Crown size={10} color="var(--mw-gold)" />}
+                </button>
 
                 <button
                   type="button"
@@ -3205,7 +3253,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
               </div>
 
-              {!simpleOptimal && effectiveTerrainMode !== 'flat' && (
+              {effectiveTerrainMode !== 'flat' && (
                 <span
                   className="mw-tabular"
                   style={{
@@ -3225,6 +3273,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               )}
             </div>
+            )}
             </>
             )}
           </div>
@@ -3429,6 +3478,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 overflow: 'hidden',
               }}
             >
+              {!showEvents && pageNeedsScroll && (
+                <span
+                  className="mw-block-seam-mobile-only"
+                  style={{
+                    fontSize: '10.5px',
+                    color: 'var(--mw-text-muted)',
+                    paddingLeft: '4px',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {activeBlock === 0 ? v22.scrollSimHint : v22.scrollToTopBtn}
+                </span>
+              )}
               {showEvents &&
                 nightCelestialEvents.map((ev) =>
                   ev.jumpUtcMs ? (
@@ -4051,10 +4115,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 score={current.score}
                 size={94}
                 strokeWidth={8}
-                overIlluminationPercent={ringBonusPct}
+                overIlluminationPercent={simpleSimulator ? 0 : ringBonusPct}
                 overIlluminationTone={ringBonusTone}
                 overIlluminationLabel={
-                  ringBonusPct > 0
+                  !simpleSimulator && ringBonusPct > 0
                     ? ringBonusTone === 'water'
                       ? rg.marineBonusShort(ringBonusPct)
                       : rg.snowBonusShort(ringBonusPct)
@@ -4074,12 +4138,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             />
           </button>
 
-          <ActivityRiskBar
-            percent={instantRisk.percent}
-            level={instantRisk.level}
-            height={74}
-            onClick={openRiskZoom}
-          />
+          {!simpleSimulator && (
+            <ActivityRiskBar
+              percent={instantRisk.percent}
+              level={instantRisk.level}
+              height={74}
+              onClick={openRiskZoom}
+            />
+          )}
           </div>
         </div>
 
@@ -4088,10 +4154,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           const isMarineNow = nightActivityId === 'marine_night';
           const depthCm = Math.round((instantRisk.snowDepthM ?? 0) * 100);
           const freshCm = instantRisk.snowfall24hCm ?? 0;
-          const showSnowChip = !isMarineNow && (depthCm >= 5 || freshCm >= 2);
-          const showNoSnowChip = !isMarineNow && snowActivityPrefOn && snowPresence.status === 'absent';
+          const showSnowChip = !simpleSimulator && !isMarineNow && (depthCm >= 5 || freshCm >= 2);
+          const showNoSnowChip =
+            !simpleSimulator && !isMarineNow && snowActivityPrefOn && snowPresence.status === 'absent';
           const showNoMarineChip =
-            isMarineNow && marineAtCurrent.status === 'no_marine_data';
+            !simpleSimulator && isMarineNow && marineAtCurrent.status === 'no_marine_data';
           const noSnowText = forceSnowOverride
             ? rg.snowForcedNote
             : snowPresence.possibleHighAltitudeSnow &&
@@ -4102,11 +4169,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   snowPresence.routeMaxElevationM,
                 )
               : rg.noSnowHereChip(snowPresence.modelElevationM);
-          const showRiskChip =
-            instantRisk.noWeatherData ||
-            instantRisk.level === 'high' ||
-            instantRisk.level === 'critical' ||
-            instantRisk.centerForecastCaveat;
+          const showRiskChip = simpleSimulator
+            ? instantRisk.noWeatherData ||
+              instantRisk.level === 'high' ||
+              instantRisk.level === 'critical'
+            : instantRisk.noWeatherData ||
+              instantRisk.level === 'high' ||
+              instantRisk.level === 'critical' ||
+              instantRisk.centerForecastCaveat;
           if (!showRiskChip && !showSnowChip && !showNoSnowChip && !showNoMarineChip) return null;
 
           const isHighRisk = instantRisk.level === 'high' || instantRisk.level === 'critical';
@@ -4740,7 +4810,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* JUNTA 1↔2: flecha contextual Opción A (solo móvil) */}
       {pageNeedsScroll && (
-        <div className="mw-block-seam mw-block-seam-mobile-only">
+        <div ref={blockSeamBottomRef} className="mw-block-seam mw-block-seam-mobile-only">
           <span
             style={{
               fontSize: '10.5px',
@@ -4951,8 +5021,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             triggerSubtleHaptic();
           };
 
-          const isCompactActivateOnly =
-            compass3dUnlocked && compass.status === 'needs_permission';
+          const showBelowGuidance =
+            isCompassActive ||
+            compass.status === 'requesting' ||
+            compass.status === 'denied' ||
+            (!compass3dUnlocked && !compass3dCanTryToday);
 
           return (
             <div
@@ -4962,14 +5035,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 gap: '6px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {/* Diseño compacto en 1 fila: dial a la izquierda, métricas + botón a la derecha */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <AzimuthCompass
                   azimuthDeg={current.moon.position.azimuthDeg}
                   altitudeDeg={moonAlt}
                   deviceHeadingDeg={effectiveHeadingDeg}
                   moonriseAzimuthDeg={riseAzimuth}
                   moonsetAzimuthDeg={setAzimuth}
-                  size={isAzimuthAligned ? 80 : 84}
+                  size={isAzimuthAligned ? 78 : 82}
                   showCaption={false}
                 />
 
@@ -4977,7 +5051,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <ElevationInclinometer
                     targetAltitudeDeg={moonAlt}
                     devicePitchDeg={effectivePitchDeg}
-                    height={80}
+                    height={78}
                   />
                 )}
 
@@ -4991,26 +5065,168 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     gap: '4px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12.5px, 3.5vw, 14px)' : 'clamp(11px, 3vw, 12px)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.3vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
                     <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAltitude}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {formatAltitudeDeg(moonAlt)}{simpleCompass ? '' : ` · ${trendText}`}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12.5px, 3.5vw, 14px)' : 'clamp(11px, 3vw, 12px)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.3vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
                     <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAzimuth}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {formatAzimuth(current.moon.position.azimuthDeg, lang)}
                     </strong>
                   </div>
                   {effectiveHeadingDeg !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.4vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(11.5px, 3.2vw, 13px)' : 'clamp(11px, 3vw, 12px)' }}>
                       <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.phoneHeading}</span>
                       <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap', flexShrink: 0 }}>
                         {formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
                   )}
+
+                  {/* Acciones compactas integradas a la derecha del dial (sin obligar a hacer scroll) */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    {!compass3dUnlocked && compass3dCanTryToday && (
+                      <button
+                        type="button"
+                        onClick={handleStartCompassTrial}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          minHeight: '30px',
+                          padding: '4px 10px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border-hero)',
+                          background: 'var(--mw-gold-soft)',
+                          color: 'var(--mw-gold)',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Navigation size={11} />
+                        <span>{t.pro.compassTrialBtn}</span>
+                      </button>
+                    )}
+
+                    {!compass3dUnlocked && !compass3dCanTryToday && (
+                      <button
+                        type="button"
+                        onClick={() => openPaywall('compass_3d')}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          minHeight: '30px',
+                          padding: '4px 10px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border-hero)',
+                          background: 'var(--mw-gold)',
+                          color: '#081229',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Crown size={11} />
+                        <span>{t.pro.compassUnlockProBtn}</span>
+                      </button>
+                    )}
+
+                    {showSensorRetryButton && (
+                      <button
+                        type="button"
+                        onClick={() => compass.start()}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          minHeight: '30px',
+                          padding: '4px 11px',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--mw-border-hero)',
+                          background: 'var(--mw-gold-soft)',
+                          color: 'var(--mw-gold)',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Navigation size={11} />
+                        <span>
+                          {compass.status === 'denied' ? t.common.retry : t.home.compassActivateBtn}
+                        </span>
+                      </button>
+                    )}
+
+                    {isCompassActive && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerSubtleHaptic();
+                            setCompassCalOpen(true);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            minHeight: '28px',
+                            padding: '4px 9px',
+                            borderRadius: '9999px',
+                            border: '1px solid var(--mw-border-hero)',
+                            background: 'var(--mw-gold-soft)',
+                            color: 'var(--mw-gold)',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span>{routeFlow.compassCalBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerSubtleHaptic();
+                            compass.stop();
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            minHeight: '28px',
+                            padding: '4px 9px',
+                            borderRadius: '9999px',
+                            border: '1px solid var(--mw-border)',
+                            background: 'var(--mw-surface-subtle)',
+                            color: 'var(--mw-text-secondary)',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span>{routeFlow.compassOffBtn}</span>
+                        </button>
+                      </>
+                    )}
+
+                    {!isPro && compass3dUnlocked && (
+                      <span
+                        className="mw-tabular"
+                        style={{ fontSize: '10px', fontWeight: 600, color: 'var(--mw-gold)', whiteSpace: 'nowrap' }}
+                      >
+                        {t.pro.compassTrialActive(trialCountdownText)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -5035,7 +5251,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? '1px solid rgba(224,72,62,0.34)'
                       : '1px solid rgba(245,158,11,0.32)',
                     borderRadius: '10px',
-                    padding: '6px 9px',
+                    padding: '5px 9px',
                     cursor: 'pointer',
                   }}
                 >
@@ -5061,7 +5277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? '1px solid rgba(239, 68, 68, 0.52)'
                       : '1px solid rgba(248, 113, 113, 0.48)',
                     borderRadius: '10px',
-                    padding: '6px 9px',
+                    padding: '5px 9px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -5080,62 +5296,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               )}
 
-              {isCompactActivateOnly ? (
-                <button
-                  type="button"
-                  onClick={() => compass.start()}
+              {showBelowGuidance && (
+                <div
                   style={{
-                    width: '100%',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
                     padding: '6px 10px',
-                    borderRadius: '11px',
-                    border: '1px solid var(--mw-border-hero)',
-                    background: 'var(--mw-gold-soft)',
-                    color: 'var(--mw-gold)',
-                    fontSize: '12.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    borderRadius: '10px',
+                    background: isElevationLocked
+                      ? nightVision
+                        ? 'var(--mw-gold-soft)'
+                        : 'rgba(38, 173, 124, 0.14)'
+                      : isAzimuthAligned
+                        ? 'var(--mw-gold-soft)'
+                        : 'var(--mw-surface-subtle)',
+                    border: isElevationLocked
+                      ? nightVision
+                        ? '1px solid var(--mw-border-hero)'
+                        : '1px solid rgba(38, 173, 124, 0.46)'
+                      : isAzimuthAligned
+                        ? '1px solid var(--mw-border-hero)'
+                        : '1px solid var(--mw-border)',
                   }}
                 >
-                  <Navigation size={13} />
-                  <span>{t.home.compassActivateBtn}</span>
-                </button>
-              ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  padding: '8px 10px',
-                  borderRadius: '12px',
-                  background: isElevationLocked
-                    ? nightVision
-                      ? 'var(--mw-gold-soft)'
-                      : 'rgba(38, 173, 124, 0.14)'
-                    : isAzimuthAligned
-                      ? 'var(--mw-gold-soft)'
-                      : 'var(--mw-surface-subtle)',
-                  border: isElevationLocked
-                    ? nightVision
-                      ? '1px solid var(--mw-border-hero)'
-                      : '1px solid rgba(38, 173, 124, 0.46)'
-                    : isAzimuthAligned
-                      ? '1px solid var(--mw-border-hero)'
-                      : '1px solid var(--mw-border)',
-                }}
-              >
-                {!(compass3dUnlocked && compass.status === 'needs_permission') && (
-                <div style={{ flex: 1, minWidth: '160px' }}>
                   <div
                     className="mw-tabular"
                     style={{
-                      fontSize: '12px',
+                      fontSize: '11.5px',
                       fontWeight: isAzimuthAligned ? 700 : 500,
+                      lineHeight: 1.35,
                       color: isElevationLocked
                         ? nightVision
                           ? 'var(--mw-gold)'
@@ -5147,158 +5334,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     {guidanceText}
                   </div>
-                  {!isPro && compass3dUnlocked && (
-                    <div
-                      className="mw-tabular"
-                      style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--mw-gold)', marginTop: '2px' }}
-                    >
-                      {t.pro.compassTrialActive(trialCountdownText)}
-                    </div>
-                  )}
                   {isCompassActive && !compass.isAbsolute && (
-                    <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
+                    <div style={{ fontSize: '10.5px', color: 'var(--mw-text-muted)', marginTop: '2px', lineHeight: 1.3 }}>
                       {t.home.compassRelativeHint}
                     </div>
                   )}
                 </div>
-                )}
-
-                {!isPro && compass3dUnlocked && compass.status === 'needs_permission' && (
-                  <div
-                    className="mw-tabular"
-                    style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mw-gold)' }}
-                  >
-                    {t.pro.compassTrialActive(trialCountdownText)}
-                  </div>
-                )}
-
-                {!compass3dUnlocked && compass3dCanTryToday && (
-                  <button
-                    type="button"
-                    onClick={handleStartCompassTrial}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 11px',
-                      borderRadius: '9999px',
-                      border: '1px solid var(--mw-border-hero)',
-                      background: 'var(--mw-gold-soft)',
-                      color: 'var(--mw-gold)',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <Navigation size={12} />
-                    <span>{t.pro.compassTrialBtn}</span>
-                  </button>
-                )}
-
-                {!compass3dUnlocked && !compass3dCanTryToday && (
-                  <button
-                    type="button"
-                    onClick={() => openPaywall('compass_3d')}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 11px',
-                      borderRadius: '9999px',
-                      border: '1px solid var(--mw-border-hero)',
-                      background: 'var(--mw-gold)',
-                      color: '#081229',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <Crown size={12} />
-                    <span>{t.pro.compassUnlockProBtn}</span>
-                  </button>
-                )}
-
-                {isCompassActive && (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSubtleHaptic();
-                        setCompassCalOpen(true);
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        minHeight: '34px',
-                        padding: '6px 10px',
-                        borderRadius: '9999px',
-                        border: '1px solid var(--mw-border-hero)',
-                        background: 'var(--mw-gold-soft)',
-                        color: 'var(--mw-gold)',
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <span>{routeFlow.compassCalBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerSubtleHaptic();
-                        compass.stop();
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        minHeight: '34px',
-                        padding: '6px 11px',
-                        borderRadius: '9999px',
-                        border: '1px solid var(--mw-border)',
-                        background: 'var(--mw-surface-subtle)',
-                        color: 'var(--mw-text-secondary)',
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <span>{routeFlow.compassOffBtn}</span>
-                    </button>
-                  </div>
-                )}
-
-                {showSensorRetryButton && (
-                  <button
-                    type="button"
-                    onClick={() => compass.start()}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 11px',
-                      borderRadius: '9999px',
-                      border: '1px solid var(--mw-border-hero)',
-                      background: 'var(--mw-gold-soft)',
-                      color: 'var(--mw-gold)',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <Navigation size={12} />
-                    <span>
-                      {compass.status === 'denied' ? t.common.retry : t.home.compassActivateBtn}
-                    </span>
-                  </button>
-                )}
-              </div>
               )}
             </div>
           );
@@ -5353,14 +5394,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 }
               }}
               style={{
-                marginTop: '10px',
-                padding: '10px 12px',
-                borderRadius: '13px',
+                marginTop: '8px',
+                padding: '8px 10px',
+                borderRadius: '12px',
                 background: toneBg,
                 border: `1px solid ${toneBorder}`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
+                gap: '5px',
                 cursor: 'pointer',
               }}
             >
@@ -5426,6 +5467,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   fontSize: '11.5px',
                   lineHeight: 1.4,
                   color: 'var(--mw-text-secondary)',
+                  whiteSpace: 'normal',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {momentNarrative.summary}

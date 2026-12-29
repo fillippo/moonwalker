@@ -15,6 +15,8 @@ export interface V22Strings {
   readonly shareIncludesLinkHint: (label: string) => string;
   readonly simpleModeHintText: string;
   readonly simpleModeHintDismiss: string;
+  readonly modeSimplePill: string;
+  readonly modeDetailedPill: string;
 }
 
 const ES: V22Strings = {
@@ -34,6 +36,8 @@ const ES: V22Strings = {
   shareIncludesLinkHint: (label) => `Incluye enlace original de ${label}`,
   simpleModeHintText: '¿Ya estás caminando? Toca aquí para ver solo números grandes.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Sencillo',
+  modeDetailedPill: 'Detallado',
 };
 
 const CA: V22Strings = {
@@ -53,6 +57,8 @@ const CA: V22Strings = {
   shareIncludesLinkHint: (label) => `Inclou enllaç original de ${label}`,
   simpleModeHintText: 'Ja estàs caminant? Toca aquí per veure només números grans.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Senzill',
+  modeDetailedPill: 'Detallat',
 };
 
 const EN: V22Strings = {
@@ -72,6 +78,8 @@ const EN: V22Strings = {
   shareIncludesLinkHint: (label) => `Includes original ${label} link`,
   simpleModeHintText: 'Already on the trail? Tap here for big, simple numbers.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Simple',
+  modeDetailedPill: 'Detailed',
 };
 
 const FR: V22Strings = {
@@ -91,6 +99,8 @@ const FR: V22Strings = {
   shareIncludesLinkHint: (label) => `Inclut le lien original ${label}`,
   simpleModeHintText: 'Déjà en marche ? Touchez ici pour afficher des chiffres plus grands.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Simple',
+  modeDetailedPill: 'Détaillé',
 };
 
 const DE: V22Strings = {
@@ -110,6 +120,8 @@ const DE: V22Strings = {
   shareIncludesLinkHint: (label) => `Enthält Original-Link von ${label}`,
   simpleModeHintText: 'Schon unterwegs? Hier tippen für große, übersichtliche Zahlen.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Einfach',
+  modeDetailedPill: 'Detail',
 };
 
 const NO: V22Strings = {
@@ -129,6 +141,8 @@ const NO: V22Strings = {
   shareIncludesLinkHint: (label) => `Inkluderer original lenke fra ${label}`,
   simpleModeHintText: 'Allerede ute og går? Trykk her for store, enkle tall.',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'Enkel',
+  modeDetailedPill: 'Detalj',
 };
 
 const ZH: V22Strings = {
@@ -147,6 +161,8 @@ const ZH: V22Strings = {
   shareIncludesLinkHint: (label) => `附带 ${label} 原始链接`,
   simpleModeHintText: '已经在徒步？点这里切换大字精简模式。',
   simpleModeHintDismiss: '知道了',
+  modeSimplePill: '精简',
+  modeDetailedPill: '详细',
 };
 
 const JA: V22Strings = {
@@ -165,6 +181,8 @@ const JA: V22Strings = {
   shareIncludesLinkHint: (label) => `${label} の元リンクを含みます`,
   simpleModeHintText: 'すでに歩き始めていますか？ここをタップすると大きくシンプルに表示できます。',
   simpleModeHintDismiss: 'OK',
+  modeSimplePill: 'シンプル',
+  modeDetailedPill: '詳細',
 };
 
 const V22_MAP: Record<AppLanguage, V22Strings> = {
