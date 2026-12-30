@@ -321,4 +321,76 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
     expect(ros.factors.some((f) => f.id === 'rain_on_snow' && f.severity === 'danger')).toBe(true);
     expect(ros.percent).toBeGreaterThanOrEqual(55);
   });
+
+  it('excludes darkness risk in daylight and grades twilight softly while preserving terrain/sea hazards', () => {
+    const base = {
+      targetActivity: 'hiking' as const,
+      snowActive: false,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: 16,
+      feelsLikeC: 16,
+      windMs: 2,
+      visibilityM: 18_000,
+      cloudsPct: 10,
+      precipMm: 0,
+      groundLightPct: 0,
+    };
+
+    const dayClear = evaluateInstantActivityRisk({ ...base, sunAltitudeDeg: 28 });
+    expect(dayClear.lightRegime).toBe('day');
+    expect(dayClear.factors.some((f) => f.id === 'darkness')).toBe(false);
+    expect(dayClear.percent).toBe(0);
+    expect(dayClear.level).toBe('low');
+
+    // Marine hazard still applies in broad daylight
+    const daySea = evaluateInstantActivityRisk({
+      ...base,
+      targetActivity: 'marine_night',
+      sunAltitudeDeg: 22,
+      marineWaveHeightM: 1.8,
+      marineWavePeriodS: 5,
+      marineSeaTempC: 10,
+    });
+    expect(daySea.lightRegime).toBe('day');
+    expect(daySea.factors.some((f) => f.id === 'darkness')).toBe(false);
+    expect(daySea.factors.some((f) => f.id === 'marine_waves')).toBe(true);
+    expect(daySea.factors.some((f) => f.id === 'cold_water')).toBe(true);
+
+    // Bright civil twilight (-2°): no darkness penalty
+    const civilBright = evaluateInstantActivityRisk({ ...base, sunAltitudeDeg: -2 });
+    expect(civilBright.lightRegime).toBe('twilight');
+    expect(civilBright.factors.some((f) => f.id === 'darkness')).toBe(false);
+
+    // Deep civil twilight (-4.5°): mild transition info only (<= 10 pts)
+    const civilLate = evaluateInstantActivityRisk({ ...base, sunAltitudeDeg: -4.5 });
+    const twDark = civilLate.factors.find((f) => f.id === 'darkness');
+    expect(twDark?.severity).toBe('info');
+    expect(twDark?.points ?? 0).toBeLessThanOrEqual(10);
+
+    // True night (-20°): full darkness factor applies
+    const night = evaluateInstantActivityRisk({ ...base, sunAltitudeDeg: -20 });
+    expect(night.lightRegime).toBe('night');
+    expect(night.factors.some((f) => f.id === 'darkness' && f.points >= 20)).toBe(true);
+
+    // Weighted GPX report skips nocturnal items on daytime forecast
+    const dayGpx = evaluateWeightedGpxRisks({
+      profile: {
+        version: '1.1',
+        meta: {
+          routeShape: 'linear',
+          weatherSource: 'live',
+          activity: 'hiking',
+          recordedStartUtc: '2026-12-22T20:00:00.000Z',
+          recordedEndUtc: '2026-12-22T21:00:00.000Z',
+        },
+        observed: {},
+        advisory: { darknessSensitivity: 'headlamp_required', recommendedMinGroundLightPct: 50 },
+      },
+      forecast: { groundLightPct: 0, sunAltitudeDeg: 30 },
+      targetActivity: 'hiking',
+    });
+    expect(dayGpx.items.some((i) => i.kind === 'headlamp_required')).toBe(false);
+    expect(dayGpx.items.some((i) => i.kind === 'below_min_light')).toBe(false);
+  });
 });

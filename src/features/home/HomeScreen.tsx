@@ -1411,6 +1411,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     nightActivityId === 'marine_night' &&
     !isSolarEclipseVisibleNow &&
     !current.daytimeVisibility &&
+    !currentNaturalLight.isDaytime &&
     !current.weather.isSevereWeather
       ? computeMarineMoonPathBonusPct({
           marineConfirmed: marineAtCurrent.status === 'active',
@@ -1430,6 +1431,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     current.moon.position.altitudeDeg > 0 &&
     !isSolarEclipseVisibleNow &&
     !current.daytimeVisibility &&
+    !currentNaturalLight.isDaytime &&
     !current.weather.isSevereWeather &&
     nightActivityId !== 'stars_aurora'
       ? (() => {
@@ -1485,6 +1487,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         past24hMaxTempC: past24hStats.past24hMaxTempC,
         past24hPrecipMm: past24hStats.past24hPrecipMm,
         groundLightPct: currentNaturalLight.totalOptimalRefPercent,
+        sunAltitudeDeg: current.moon.sunAltitudeDeg,
         freezingLevelHeightM: snowAtCurrent.freezingLevelHeightM ?? null,
         snowDepthM: snowAtCurrent.snowDepthM ?? null,
         snowfall24hCm: snowAtCurrent.snowfall24hCm ?? null,
@@ -1619,6 +1622,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       });
     }
     const notes: string[] = [];
+    if (instantRisk.lightRegime === 'day') {
+      notes.push(rg.daylightRiskNote);
+    } else if (instantRisk.lightRegime === 'twilight') {
+      notes.push(rg.twilightRiskNote);
+    }
     if (instantRisk.noWeatherData) notes.push(rg.noWeatherBody);
     if (instantRisk.centerForecastCaveat) notes.push(rg.centerCaveatLine);
     if (nightActivityId === 'ski_touring' || instantRisk.avalancheSlopeDeg !== undefined) {
@@ -1628,7 +1636,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           : rg.avalancheNotice,
       );
     }
-    if (overIllumPct > 0) {
+    if (overIllumPct > 0 && instantRisk.lightRegime !== 'day') {
       const baseLightPct = Math.round(currentNaturalLight.totalOptimalRefPercent);
       notes.push(rg.snowZoomNote(baseLightPct, baseLightPct + overIllumPct));
     }

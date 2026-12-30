@@ -12,6 +12,8 @@ export interface RiskGaugeStrings {
   readonly centerCaveatLine: string;
   readonly zoomTitle: string;
   readonly zoomDisclaimer: string;
+  readonly daylightRiskNote: string;
+  readonly twilightRiskNote: string;
   readonly freezingLevelLabel: string;
   readonly snowDepthLabel: string;
   readonly snowFresh24hLabel: string;
@@ -55,6 +57,8 @@ const ES: RiskGaugeStrings = {
   centerCaveatLine: 'Previsión tomada en el centro de la ruta; la cima o vertiente opuesta pueden variar.',
   zoomTitle: 'Riesgo estimado de la actividad',
   zoomDisclaimer: 'Estimación orientativa de condiciones físicas. La decisión final sobre salir, ritmo y equipo es siempre tuya.',
+  daylightRiskNote: 'Evaluación diurna: basada únicamente en terreno, meteorología y mar (sin factores nocturnos ni frontal).',
+  twilightRiskNote: 'Crepúsculo civil: luz solar residual; riesgo dominado por terreno, meteo y transición a la noche.',
   freezingLevelLabel: 'Isoterma 0 °C',
   snowDepthLabel: 'Espesor de nieve',
   snowFresh24hLabel: 'Nieve nueva (24 h)',
@@ -145,6 +149,8 @@ const CA: RiskGaugeStrings = {
   centerCaveatLine: 'Previsió presa al centre de la ruta; el cim o vessant oposat poden variar.',
   zoomTitle: 'Risc estimat de l’activitat',
   zoomDisclaimer: 'Estimació orientativa de condicions físiques. La decisió final sobre sortir, ritme i equip és sempre teva.',
+  daylightRiskNote: 'Avaluació diürna: basada només en terreny, meteorologia i mar (sense factors nocturns ni frontal).',
+  twilightRiskNote: 'Crepuscle civil: llum solar residual; risc dominat per terreny, meteo i transició a la nit.',
   snowDepthLabel: 'Gruix de neu',
   snowFresh24hLabel: 'Neu nova (24 h)',
   snowDelta24hLabel: 'Variació gruix (24 h)',
@@ -229,6 +235,8 @@ const EN: RiskGaugeStrings = {
   centerCaveatLine: 'Forecast sampled at route center; summit or opposite ridge may differ.',
   zoomTitle: 'Estimated activity risk',
   zoomDisclaimer: 'Advisory estimate of physical conditions. Final decision on going, pace, and gear is always yours.',
+  daylightRiskNote: 'Daytime assessment: based solely on terrain, weather and sea conditions (no night or headlamp factors).',
+  twilightRiskNote: 'Civil twilight: residual daylight; risk driven by terrain, weather and upcoming nightfall.',
   freezingLevelLabel: 'Freezing level',
   snowDepthLabel: 'Snow depth',
   snowFresh24hLabel: 'Fresh snow (24h)',
@@ -319,6 +327,8 @@ const NO: RiskGaugeStrings = {
   centerCaveatLine: 'Værvarsel hentet ved rutens senter; topp eller motsatt side kan avvike.',
   zoomTitle: 'Estimert aktivitetsrisiko',
   zoomDisclaimer: 'Veiledende estimat av fysiske forhold. Endelig avgjørelse er alltid din.',
+  daylightRiskNote: 'Dagtidsvurdering: kun basert på terreng, vær og sjø (uten nattfaktorer eller hodelykt).',
+  twilightRiskNote: 'Skumring: noe dagslys gjenstår; risiko styrt av terreng, vær og overgang til natt.',
   freezingLevelLabel: 'Frysegrense (0 °C)',
   snowDepthLabel: 'Snødybde',
   snowFresh24hLabel: 'Nysnø (24 t)',
@@ -404,6 +414,8 @@ const FR: RiskGaugeStrings = {
   centerCaveatLine: 'Prévision au centre de l’itinéraire ; le sommet ou l’autre versant peut différer.',
   zoomTitle: 'Risque estimé de l’activité',
   zoomDisclaimer: 'Estimation indicative des conditions physiques. La décision finale vous appartient toujours.',
+  daylightRiskNote: 'Évaluation de jour : basée uniquement sur le terrain, la météo et la mer (sans facteurs nocturnes ni frontale).',
+  twilightRiskNote: 'Crépuscule civil : lumière résiduelle ; risque lié au terrain, à la météo et à la tombée de la nuit.',
   freezingLevelLabel: 'Isotherme 0 °C',
   snowDepthLabel: 'Hauteur de neige',
   snowFresh24hLabel: 'Neige fraîche (24 h)',
@@ -489,6 +501,8 @@ const DE: RiskGaugeStrings = {
   centerCaveatLine: 'Prognose im Routenzentrum; Gipfel oder Gegenhang können abweichen.',
   zoomTitle: 'Geschätztes Aktivitätsrisiko',
   zoomDisclaimer: 'Unverbindliche Schätzung physischer Bedingungen. Die letzte Entscheidung liegt bei dir.',
+  daylightRiskNote: 'Tagesbewertung: basiert nur auf Gelände, Wetter und Meer (ohne Nachtfaktoren oder Stirnlampe).',
+  twilightRiskNote: 'Bürgerliche Dämmerung: Resttageslicht; Risiko durch Gelände, Wetter und Einbruch der Nacht.',
   freezingLevelLabel: 'Nullgradgrenze',
   snowDepthLabel: 'Schneehöhe',
   snowFresh24hLabel: 'Neuschnee (24 h)',
@@ -574,6 +588,8 @@ const ZH: RiskGaugeStrings = {
   centerCaveatLine: '天气取自路线中心点；山顶或背坡可能存在明显差异。',
   zoomTitle: '活动风险估算',
   zoomDisclaimer: '物理条件的参考估算，最终决策始终由您本人做出。',
+  daylightRiskNote: '日间评估：仅基于地形、天气与海况（不含夜间或头灯因素）。',
+  twilightRiskNote: '民用晨昏蒙影：仍有余光；风险主要由地形、天气及入夜过渡决定。',
   freezingLevelLabel: '零度层高度',
   snowDepthLabel: '积雪深度',
   snowFresh24hLabel: '新增积雪 (24h)',
@@ -659,6 +675,8 @@ const JA: RiskGaugeStrings = {
   centerCaveatLine: '予報はルート中心地点のものです。山頂や裏斜面では異なる場合があります。',
   zoomTitle: '推定アクティビティリスク',
   zoomDisclaimer: '物理条件の参考推定です。最終判断は常にユーザーご自身が行ってください。',
+  daylightRiskNote: '昼間の評価：地形・気象・海況のみに基づきます（夜間要因やヘッドライトは含みません）。',
+  twilightRiskNote: '薄明：残光あり。地形・気象と日没後の移行を中心に評価します。',
   freezingLevelLabel: '0℃ 高度',
   snowDepthLabel: '積雪深',
   snowFresh24hLabel: '新雪 (24時間)',

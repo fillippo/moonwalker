@@ -1,36 +1,36 @@
 <es-ES>
 - Inicio más limpio: Modo Sencillo por defecto (alertas críticas activas) y brújula compacta.
-- Selector de actividades en 3 pestañas: Tierra, Nieve y Mar (ordenadas por popularidad).
-- «Aquí donde estoy» gratis para todos en Lugares, con autorefresco inteligente en vivo.
-- Nueva actividad Náutica / Kayak y nieve más precisa y honesta (cm, 24 h y aviso sin nieve).
+- Selector en 3 pestañas: Tierra, Nieve y Mar; «Aquí donde estoy» gratis con autorefresco en vivo.
+- Riesgo diurno corregido: de día solo evalúa terreno, meteo y mar (sin oscuridad ni pedir frontal).
+- Nueva actividad Náutica / Kayak y nieve más precisa (cm, 24 h y aviso sin nieve).
 </es-ES>
 <ca>
 - Inici més net: Mode Senzill per defecte (alertes crítiques actives) i brúixola compacta.
-- Selector d’activitats en 3 pestanyes: Terra, Neu i Mar (ordenades per popularitat).
-- «Aquí on soc» gratuït per a tothom a Llocs, amb autorefresc intel·ligent en directe.
-- Nova activitat Nàutica / Caiac i neu més precisa i honesta (cm, 24 h i avís sense neu).
+- Selector en 3 pestanyes: Terra, Neu i Mar; «Aquí on soc» gratuït amb autorefresc en directe.
+- Risc diürn corregit: de dia només avalua terreny, meteo i mar (sense foscor ni frontal).
+- Nova activitat Nàutica / Caiac i neu més precisa (cm, 24 h i avís sense neu).
 </ca>
 <de-DE>
 - Schlichterer Start: Einfach-Modus als Standard (kritische Warnungen aktiv) & kompakter Kompass.
-- Aktivitäten in 3 Tabs: Land, Schnee & Meer (nach Beliebtheit sortiert).
-- „Wo ich gerade bin“ gratis für alle in Orte mit intelligentem Live-Auto-Update.
-- Neu: Boot / Kajak & genauere Schneewerte (cm, 24 h, Hinweis ohne Schnee).
+- 3 Tabs: Land, Schnee & Meer; „Wo ich gerade bin“ gratis mit Live-Auto-Update.
+- Tagesrisiko korrigiert: tagsüber nur Gelände, Wetter & Meer (ohne Dunkelheit/Stirnlampe).
+- Neu: Boot / Kajak & genauere Schneewerte (cm, 24 h).
 </de-DE>
 <en-GB>
 - Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
-- Activity picker split into 3 tabs: Land, Snow & Sea (ordered by popularity).
-- Free "Where I am now" option for everyone in Places, with smart live auto-refresh.
+- 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
+- Daytime risk fixed: daylight uses terrain, weather & sea only (no darkness or headlamp prompt).
 - New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
 </en-GB>
 <en-US>
 - Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
-- Activity picker split into 3 tabs: Land, Snow & Sea (ordered by popularity).
-- Free "Where I am now" option for everyone in Places, with smart live auto-refresh.
+- 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
+- Daytime risk fixed: daylight uses terrain, weather & sea only (no darkness or headlamp prompt).
 - New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
 </en-US>
 <fr-FR>
 - Accueil épuré : Mode Simple par défaut (alertes critiques actives) et boussole compacte.
-- Activités en 3 onglets : Terre, Neige et Mer (triées par popularité).
-- « Là où je suis » gratuit pour tous dans Lieux, avec actualisation GPS intelligente.
-- Nouvelle activité Nautisme / Kayak et neige plus précise (cm, 24 h, avis sans neige).
+- 3 onglets : Terre, Neige et Mer ; « Là où je suis » gratuit avec suivi GPS en direct.
+- Risque diurne corrigé : de jour, terrain, météo et mer uniquement (sans obscurité ni frontale).
+- Nouvelle activité Nautisme / Kayak et neige plus précise (cm, 24 h).
 </fr-FR>

@@ -840,7 +840,9 @@ export function buildMomentNarrative(
   );
   const visKm = (weather.visibilityMeters / 1000).toFixed(1);
 
-  const isDaylight = breakdown.vetoReason === 'daylight_twilight';
+  const isSolarDay = moon.sunAltitudeDeg > 0;
+  const isCivilTwilight = moon.sunAltitudeDeg > -6 && moon.sunAltitudeDeg <= 0;
+  const isDaylight = isSolarDay || breakdown.vetoReason === 'daylight_twilight';
   const isBelowHorizon = moon.position.altitudeDeg <= 0;
 
   // Fechas fuera del horizonte meteorológico real (~9 días MET Norway) o sin caché:
@@ -1034,8 +1036,11 @@ export function buildMomentNarrative(
       : '';
 
   let headlampSentence = '';
-  if (!isDaylight) {
-    if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
+  if (!isDaylight && !isSolarDay) {
+    if (isCivilTwilight && moon.sunAltitudeDeg > -3) {
+      // Crepúsculo civil luminoso: no exigir frontal potente todavía
+      headlampSentence = ` ${L.comfort.headlampBackup}`;
+    } else if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
       headlampSentence = ` ${L.comfort.headlampMinimal}`;
     } else if (score >= 55 && !hasAnyPrecipEvent) {
       headlampSentence = ` ${L.comfort.headlampBackup}`;
@@ -1051,8 +1056,10 @@ export function buildMomentNarrative(
 
   if (isStorm) {
     chips.push(L.chips.avoidStorm);
-  } else if (!isDaylight) {
-    if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
+  } else if (!isDaylight && !isSolarDay) {
+    if (isCivilTwilight && moon.sunAltitudeDeg > -3) {
+      chips.push(L.chips.headlampBackup);
+    } else if (score >= 81 && !hasAnyPrecipEvent && !isDenseFog) {
       chips.push(L.chips.headlampOptional);
     } else if (score >= 55 && !hasAnyPrecipEvent) {
       chips.push(L.chips.headlampBackup);

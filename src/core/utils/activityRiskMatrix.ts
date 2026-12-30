@@ -201,6 +201,8 @@ export function computePrecipAccum24h(
 
 export interface ExtendedForecastSnapshot extends NightForecastSnapshot {
   readonly precipMm24h?: number;
+  /** Altitud solar (°) para omitir avisos puramente nocturnos si se evalúa de día */
+  readonly sunAltitudeDeg?: number;
 }
 
 /**
@@ -423,8 +425,14 @@ export function evaluateWeightedGpxRisks(params: {
     }
   }
 
-  // 4) Dependencia de frontal (en desplazamiento; en Estrellas/Aurora no tiene sentido pedir luz lunar)
-  if (adv?.darknessSensitivity === 'headlamp_required' && targetActivity !== 'stars_aurora') {
+  // 4) Dependencia de frontal (solo de noche/crepúsculo; en Estrellas/Aurora o pleno día no aplica)
+  const isDayForecast =
+    typeof forecast.sunAltitudeDeg === 'number' && forecast.sunAltitudeDeg > 0;
+  if (
+    !isDayForecast &&
+    adv?.darknessSensitivity === 'headlamp_required' &&
+    targetActivity !== 'stars_aurora'
+  ) {
     items.push({ kind: 'headlamp_required', severity: 'info' });
   }
 
@@ -473,8 +481,9 @@ export function evaluateWeightedGpxRisks(params: {
     }
   }
 
-  // 8) Luz mínima recomendada (no aplica invertido en stars_aurora)
+  // 8) Luz mínima recomendada (no aplica invertido en stars_aurora ni de pleno día)
   if (
+    !isDayForecast &&
     targetActivity !== 'stars_aurora' &&
     typeof adv?.recommendedMinGroundLightPct === 'number' &&
     typeof forecast.groundLightPct === 'number' &&
@@ -529,6 +538,8 @@ export interface InstantActivityRiskAssessment {
   /** 0..100 (en `partial` representa nivel mínimo prudencial orientativo, nunca verde seguro) */
   readonly percent: number;
   readonly level: InstantRiskLevel;
+  /** Régimen solar usado para separar evaluación diurna (solo terreno/meteo/mar) de nocturna */
+  readonly lightRegime: 'day' | 'twilight' | 'night';
   readonly noWeatherData: boolean;
   readonly centerForecastCaveat: boolean;
   readonly summitTempC?: number;
@@ -570,6 +581,8 @@ export function evaluateInstantActivityRisk(params: {
   readonly past24hMaxTempC?: number | null;
   readonly past24hPrecipMm?: number | null;
   readonly groundLightPct: number;
+  /** Altitud solar (°): > 0 día puro (sin factores nocturnos), -6..0 crepúsculo civil, <= -6 noche */
+  readonly sunAltitudeDeg?: number;
   readonly freezingLevelHeightM?: number | null;
   readonly snowDepthM?: number | null;
   readonly snowfall24hCm?: number | null;
@@ -607,6 +620,7 @@ export function evaluateInstantActivityRisk(params: {
     past24hMaxTempC = null,
     past24hPrecipMm = 0,
     groundLightPct,
+    sunAltitudeDeg,
     freezingLevelHeightM = null,
     snowDepthM = null,
     snowfall24hCm = null,
@@ -668,8 +682,18 @@ export function evaluateInstantActivityRisk(params: {
     });
   }
 
-  // 2) Oscuridad (solo actividades de desplazamiento; invertido en stars_aurora)
-  if (fAct.darkness > 0 && groundLightPct < 35) {
+  const lightRegime: 'day' | 'twilight' | 'night' =
+    typeof sunAltitudeDeg === 'number'
+      ? sunAltitudeDeg > 0
+        ? 'day'
+        : sunAltitudeDeg > -6
+          ? 'twilight'
+          : 'night'
+      : 'night';
+
+  // 2) Oscuridad: NUNCA aplica de día (riesgo 100 % terreno/meteo/mar).
+  // En crepúsculo civil (-6..0°) solo transición leve si el Sol baja de -3°.
+  if (lightRegime === 'night' && fAct.darkness > 0 && groundLightPct < 35) {
     const darkBase = groundLightPct < 8 ? 26 : groundLightPct < 20 ? 18 : 10;
     const pts = Math.round(darkBase * fAct.darkness * mult);
     if (pts >= 8) {
@@ -680,6 +704,19 @@ export function evaluateInstantActivityRisk(params: {
         value: Math.round(groundLightPct),
       });
     }
+  } else if (
+    lightRegime === 'twilight' &&
+    typeof sunAltitudeDeg === 'number' &&
+    sunAltitudeDeg <= -3 &&
+    fAct.darkness > 0 &&
+    groundLightPct < 20
+  ) {
+    factors.push({
+      id: 'darkness',
+      points: Math.min(10, Math.round(8 * fAct.darkness)),
+      severity: 'info',
+      value: Math.round(groundLightPct),
+    });
   }
 
   // Sin meteo real -> devolver nivel 'partial' por precaución (jamás verde seguro),
@@ -703,6 +740,7 @@ export function evaluateInstantActivityRisk(params: {
     return {
       percent: total,
       level: total >= 75 ? 'critical' : total >= 55 ? 'high' : 'partial',
+      lightRegime,
       noWeatherData: true,
       centerForecastCaveat,
       avalancheSlopeDeg: aval.level !== 'none' ? aval.maxDeg : undefined,
@@ -909,6 +947,7 @@ export function evaluateInstantActivityRisk(params: {
   return {
     percent,
     level,
+    lightRegime,
     noWeatherData: false,
     centerForecastCaveat,
     summitTempC: refreeze.summitTempC,

@@ -131,4 +131,24 @@ describe('MomentNarrativeBuilder (condiciones textuales autónomas sin IA)', () 
     const riskEs = buildMomentNarrative(subZeroRisk, units, 'es');
     expect(riskEs.summary).toContain('Riesgo de nieve');
   });
+
+  it('nunca recomienda frontal durante el día solar ni con lluvia o Luna bajo el horizonte', () => {
+    const dayRain = calculateMoonWalkingScore(
+      makeMoon({ sunAltitudeDeg: 28, altitudeDeg: -15 }),
+      makeWeather({
+        cloudsPercent: 95,
+        precipitationProbabilityPercent: 90,
+        precipitationMm: 2.5,
+        severity: 'rain',
+      }),
+    );
+    const outEs = buildMomentNarrative(dayRain, units, 'es');
+    const outEn = buildMomentNarrative(dayRain, units, 'en');
+
+    expect(outEs.summary.toLowerCase()).not.toContain('frontal');
+    expect(outEs.gearChips.some((c) => c.toLowerCase().includes('frontal'))).toBe(false);
+    expect(outEs.gearChips).toContain('Impermeable');
+    expect(outEn.summary.toLowerCase()).not.toContain('headlamp');
+    expect(outEn.gearChips.some((c) => c.toLowerCase().includes('headlamp'))).toBe(false);
+  });
 });
