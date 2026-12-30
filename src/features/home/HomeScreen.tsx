@@ -1169,18 +1169,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     current.breakdown.vetoReason === 'none' ? null : t.vetos[current.breakdown.vetoReason];
 
   const trendText = t.trends[current.moon.position.trend];
-  const momentNarrative = useMemo(
-    () =>
-      buildMomentNarrative(
-        current,
-        {
-          temperatureUnit: settings.temperatureUnit,
-          windUnit: settings.windUnit,
-        },
-        lang,
-      ),
-    [current, settings.temperatureUnit, settings.windUnit, lang],
-  );
 
   // 1.1 Mejor noche alternativa de la semana si hoy es floja (< 65)
   const betterWeekNight = useMemo(() => {
@@ -1521,6 +1509,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ],
   );
 
+  const momentNarrative = useMemo(
+    () =>
+      buildMomentNarrative(
+        current,
+        {
+          temperatureUnit: settings.temperatureUnit,
+          windUnit: settings.windUnit,
+        },
+        lang,
+        {
+          surfaceHint: instantRisk.surfaceHint,
+          lowLightSlipCaveat: instantRisk.lowLightSlipCaveat,
+        },
+      ),
+    [
+      current,
+      settings.temperatureUnit,
+      settings.windUnit,
+      lang,
+      instantRisk.surfaceHint,
+      instantRisk.lowLightSlipCaveat,
+    ],
+  );
+
   const openRiskZoom = () => {
     const accent =
       instantRisk.level === 'critical'
@@ -1626,6 +1638,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       notes.push(rg.daylightRiskNote);
     } else if (instantRisk.lightRegime === 'twilight') {
       notes.push(rg.twilightRiskNote);
+    }
+    if (instantRisk.surfaceHint) {
+      notes.push(rg.surfaceHintNote(instantRisk.surfaceHint, instantRisk.lowLightSlipCaveat));
     }
     if (instantRisk.noWeatherData) notes.push(rg.noWeatherBody);
     if (instantRisk.centerForecastCaveat) notes.push(rg.centerCaveatLine);

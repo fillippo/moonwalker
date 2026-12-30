@@ -534,12 +534,24 @@ export interface InstantRiskFactor {
   readonly value?: number;
 }
 
+export type SurfaceSlipHint =
+  | 'dew'
+  | 'mud_patchy'
+  | 'mud_widespread'
+  | 'rain_active'
+  | 'ice_patchy'
+  | 'ice_widespread';
+
 export interface InstantActivityRiskAssessment {
   /** 0..100 (en `partial` representa nivel mínimo prudencial orientativo, nunca verde seguro) */
   readonly percent: number;
   readonly level: InstantRiskLevel;
   /** Régimen solar usado para separar evaluación diurna (solo terreno/meteo/mar) de nocturna */
   readonly lightRegime: 'day' | 'twilight' | 'night';
+  /** Matiz físico del firme (rocío vs barro puntual/generalizado vs lluvia vs hielo puntual/generalizado) */
+  readonly surfaceHint?: SurfaceSlipHint;
+  /** True si de noche con poca luz cuesta más distinguir charcos, barro o placas de hielo */
+  readonly lowLightSlipCaveat?: boolean;
   readonly noWeatherData: boolean;
   readonly centerForecastCaveat: boolean;
   readonly summitTempC?: number;
@@ -761,6 +773,7 @@ export function evaluateInstantActivityRisk(params: {
     past24hMaxTempC,
     past24hPrecipMm,
     soilTemp0cmC,
+    snowDepthM,
     freezingLevelHeightM,
     modelElevationM,
     routeMinElevationM,
@@ -829,16 +842,71 @@ export function evaluateInstantActivityRisk(params: {
     });
   }
 
-  // 7) Humedad / precipitación en firme no congelado
-  const wet = precipMm >= 0.5 || (past24hPrecipMm ?? 0) >= 1.5 || (humidityPct ?? 0) >= 88;
-  if (wet && refreeze.kind === 'none') {
-    const wetBase = precipMm >= 1.5 ? 24 : 14;
-    const pts = Math.round(wetBase * fAct.wet_slip * mult);
-    if (pts >= 10) {
+  // 7) Humedad / lluvia reciente / rocío en firme no congelado:
+  //    - Diferencia rocío puro (HR >= 90 % sin lluvia -> muy leve) de barro puntual/generalizado o lluvia activa.
+  //    - Ajusta por luz real: de día puedes ver y esquivar charcos/barro (0.65×);
+  //      de noche con poca luz cuesta más detectarlos a tiempo (1.05×–1.20×).
+  const precip24 = past24hPrecipMm ?? 0;
+  const isActiveRain = precipMm >= 0.5;
+  const isHeavyRain = precipMm >= 1.5;
+  const isRecentMudHeavy = !isActiveRain && precip24 >= 5.0;
+  const isRecentMudPatchy = !isActiveRain && !isRecentMudHeavy && precip24 >= 1.5;
+  const isDewOnly =
+    !isActiveRain && !isRecentMudHeavy && !isRecentMudPatchy && (humidityPct ?? 0) >= 90;
+
+  const slipVisFactor =
+    lightRegime === 'day'
+      ? visibilityM >= 4000
+        ? 0.65
+        : 0.9
+      : lightRegime === 'twilight'
+        ? 0.85
+        : groundLightPct < 15
+          ? 1.2
+          : groundLightPct < 30
+            ? 1.05
+            : 0.95;
+
+  let surfaceHint: SurfaceSlipHint | undefined;
+  let lowLightSlipCaveat = false;
+
+  if (refreeze.kind !== 'none') {
+    const iceHeavy =
+      refreeze.level === 'danger' || precip24 >= 1.5 || (snowDepthM ?? 0) >= 0.05;
+    surfaceHint = iceHeavy ? 'ice_widespread' : 'ice_patchy';
+    if (lightRegime === 'night' && groundLightPct < 30) {
+      lowLightSlipCaveat = true;
+    }
+  } else if (isActiveRain || isRecentMudHeavy || isRecentMudPatchy || (isDewOnly && lightRegime !== 'day')) {
+    const wetBase = isHeavyRain
+      ? 24
+      : isActiveRain
+        ? 16
+        : isRecentMudHeavy
+          ? 18
+          : isRecentMudPatchy
+            ? 12
+            : 6; // Rocío nocturno puro: riesgo leve (nunca warn/danger por sí solo)
+    surfaceHint = isActiveRain
+      ? 'rain_active'
+      : isRecentMudHeavy
+        ? 'mud_widespread'
+        : isRecentMudPatchy
+          ? 'mud_patchy'
+          : 'dew';
+    const pts = isDewOnly
+      ? Math.min(10, Math.round(wetBase * Math.min(1.2, fAct.wet_slip) * slipVisFactor))
+      : Math.round(wetBase * fAct.wet_slip * slipVisFactor * mult);
+    if (lightRegime === 'night' && groundLightPct < 30 && !isDewOnly) {
+      lowLightSlipCaveat = true;
+    } else if (lightRegime === 'night' && groundLightPct < 15 && isDewOnly) {
+      lowLightSlipCaveat = true;
+    }
+    if (pts >= (isDewOnly ? 6 : 8)) {
       factors.push({
         id: 'wet_slip',
         points: pts,
-        severity: pts >= 28 ? 'warn' : 'info',
+        severity: isDewOnly ? 'info' : pts >= 28 ? 'warn' : 'info',
         value: humidityPct,
       });
     }
@@ -948,6 +1016,8 @@ export function evaluateInstantActivityRisk(params: {
     percent,
     level,
     lightRegime,
+    surfaceHint,
+    lowLightSlipCaveat: lowLightSlipCaveat || undefined,
     noWeatherData: false,
     centerForecastCaveat,
     summitTempC: refreeze.summitTempC,

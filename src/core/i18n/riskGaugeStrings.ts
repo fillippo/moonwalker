@@ -14,6 +14,10 @@ export interface RiskGaugeStrings {
   readonly zoomDisclaimer: string;
   readonly daylightRiskNote: string;
   readonly twilightRiskNote: string;
+  readonly surfaceHintNote: (
+    hint: 'dew' | 'mud_patchy' | 'mud_widespread' | 'rain_active' | 'ice_patchy' | 'ice_widespread',
+    lowLightCaveat?: boolean,
+  ) => string;
   readonly freezingLevelLabel: string;
   readonly snowDepthLabel: string;
   readonly snowFresh24hLabel: string;
@@ -59,6 +63,23 @@ const ES: RiskGaugeStrings = {
   zoomDisclaimer: 'Estimación orientativa de condiciones físicas. La decisión final sobre salir, ritmo y equipo es siempre tuya.',
   daylightRiskNote: 'Evaluación diurna: basada únicamente en terreno, meteorología y mar (sin factores nocturnos ni frontal).',
   twilightRiskNote: 'Crepúsculo civil: luz solar residual; riesgo dominado por terreno, meteo y transición a la noche.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'Sin lluvia reciente: posible rocío puntual en hierba o roca lisa.'
+        : h === 'mud_patchy'
+          ? 'Lluvia reciente: posibles charcos o barro puntual.'
+          : h === 'mud_widespread'
+            ? 'Lluvia acumulada notable: firme muy húmedo, charcos y barro generalizado.'
+            : h === 'rain_active'
+              ? 'Lluvia activa: firme mojado y resbaladizo en general.'
+              : h === 'ice_patchy'
+                ? 'Hielo puntual probable en umbrías, charcos o zonas húmedas.'
+                : 'Posible hielo o costra generalizada por humedad/nieve previa y helada.';
+    return lowLight
+      ? `${base} De noche y con poca luz cuesta más distinguirlos y esquivarlos a tiempo.`
+      : base;
+  },
   freezingLevelLabel: 'Isoterma 0 °C',
   snowDepthLabel: 'Espesor de nieve',
   snowFresh24hLabel: 'Nieve nueva (24 h)',
@@ -127,7 +148,7 @@ const ES: RiskGaugeStrings = {
       case 'iso_cross': return `La isoterma 0 °C (~${v ?? '—'} m) cruza las cotas de la ruta (cambio a hielo/nieve dura).`;
       case 'flat_light': return 'Nubes bajas o niebla sobre nieve borran el relieve (efecto whiteout).';
       case 'canine_thermal': return 'Rango térmico exigente para perros de tiro (orientativo IFSS / °F+%H).';
-      case 'wet_slip': return `Humedad o lluvia previa${v !== undefined ? ` (${v}%)` : ''}: riesgo de resbalar.`;
+      case 'wet_slip': return `Humedad / firme húmedo${v !== undefined ? ` (HR ${v}%)` : ''}: riesgo variable según luz y lluvia previa.`;
       case 'low_vis': return `Visibilidad reducida${v !== undefined ? ` (~${v} m)` : ''}: precaución en orientación.`;
       case 'wind_cold': return `Viento o frío intenso${v !== undefined ? ` (~${v} km/h)` : ''}: mayor pérdida térmica.`;
       case 'darkness': return `Luz natural baja${v !== undefined ? ` (${v}%)` : ''}: lleva frontal listo.`;
@@ -151,6 +172,23 @@ const CA: RiskGaugeStrings = {
   zoomDisclaimer: 'Estimació orientativa de condicions físiques. La decisió final sobre sortir, ritme i equip és sempre teva.',
   daylightRiskNote: 'Avaluació diürna: basada només en terreny, meteorologia i mar (sense factors nocturns ni frontal).',
   twilightRiskNote: 'Crepuscle civil: llum solar residual; risc dominat per terreny, meteo i transició a la nit.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'Sense pluja recent: possible rosada puntual en herba o roca llisa.'
+        : h === 'mud_patchy'
+          ? 'Pluja recent: possibles bassals o fang puntual.'
+          : h === 'mud_widespread'
+            ? 'Pluja acumulada notable: ferm molt humit, bassals i fang generalitzat.'
+            : h === 'rain_active'
+              ? 'Pluja activa: ferm mullat i relliscós en general.'
+              : h === 'ice_patchy'
+                ? 'Gel puntual probable en obagues, bassals o zones humides.'
+                : 'Possible gel o crosta generalitzada per humitat/neu prèvia i glaçada.';
+    return lowLight
+      ? `${base} De nit i amb poca llum costa més distingir-los i esquivar-los a temps.`
+      : base;
+  },
   snowDepthLabel: 'Gruix de neu',
   snowFresh24hLabel: 'Neu nova (24 h)',
   snowDelta24hLabel: 'Variació gruix (24 h)',
@@ -213,7 +251,7 @@ const CA: RiskGaugeStrings = {
       case 'iso_cross': return `La isoterma 0 °C (~${v ?? '—'} m) creua les cotes de la ruta.`;
       case 'flat_light': return 'Núvols baixos o boira sobre neu esborren el relleu (whiteout).';
       case 'canine_thermal': return 'Rang tèrmic exigent per a gossos de tir (orientatiu IFSS / °F+%H).';
-      case 'wet_slip': return `Humitat o pluja prèvia${v !== undefined ? ` (${v}%)` : ''}: risc de relliscar.`;
+      case 'wet_slip': return `Humitat / terreny humit${v !== undefined ? ` (HR ${v}%)` : ''}: risc variable segons llum i pluja prèvia.`;
       case 'low_vis': return `Visibilitat reduïda${v !== undefined ? ` (~${v} m)` : ''}: precaució en orientació.`;
       case 'wind_cold': return `Vent o fred intens${v !== undefined ? ` (~${v} km/h)` : ''}: més pèrdua tèrmica.`;
       case 'darkness': return `Llum natural baixa${v !== undefined ? ` (${v}%)` : ''}: porta frontal preparat.`;
@@ -237,6 +275,23 @@ const EN: RiskGaugeStrings = {
   zoomDisclaimer: 'Advisory estimate of physical conditions. Final decision on going, pace, and gear is always yours.',
   daylightRiskNote: 'Daytime assessment: based solely on terrain, weather and sea conditions (no night or headlamp factors).',
   twilightRiskNote: 'Civil twilight: residual daylight; risk driven by terrain, weather and upcoming nightfall.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'No recent rain: possible light dew on grass or smooth rock.'
+        : h === 'mud_patchy'
+          ? 'Recent rain: expect patchy puddles or localized mud.'
+          : h === 'mud_widespread'
+            ? 'Significant recent rain: wet ground with widespread mud and puddles.'
+            : h === 'rain_active'
+              ? 'Active rain: wet, slippery ground overall.'
+              : h === 'ice_patchy'
+                ? 'Patchy ice likely in shaded hollows, puddles or damp spots.'
+                : 'Widespread ice or refrozen crust possible after prior moisture/snow.';
+    return lowLight
+      ? `${base} In low night light, slick spots are harder to spot and avoid in time.`
+      : base;
+  },
   freezingLevelLabel: 'Freezing level',
   snowDepthLabel: 'Snow depth',
   snowFresh24hLabel: 'Fresh snow (24h)',
@@ -305,7 +360,7 @@ const EN: RiskGaugeStrings = {
       case 'iso_cross': return `Freezing level (~${v ?? '—'} m) crosses the route elevation band.`;
       case 'flat_light': return 'Low clouds or fog over snow wipe out terrain relief (whiteout).';
       case 'canine_thermal': return 'Demanding thermal range for sled dogs (advisory IFSS / °F+%H).';
-      case 'wet_slip': return `Moisture or prior rain${v !== undefined ? ` (${v}%)` : ''}: higher slip risk.`;
+      case 'wet_slip': return `Moisture / damp ground${v !== undefined ? ` (RH ${v}%)` : ''}: depends on prior rain and light.`;
       case 'low_vis': return `Reduced visibility${v !== undefined ? ` (~${v} m)` : ''}: watch navigation.`;
       case 'wind_cold': return `Strong wind or cold${v !== undefined ? ` (~${v} km/h)` : ''}: faster heat loss.`;
       case 'darkness': return `Low natural light${v !== undefined ? ` (${v}%)` : ''}: keep headlamp ready.`;
@@ -329,6 +384,23 @@ const NO: RiskGaugeStrings = {
   zoomDisclaimer: 'Veiledende estimat av fysiske forhold. Endelig avgjørelse er alltid din.',
   daylightRiskNote: 'Dagtidsvurdering: kun basert på terreng, vær og sjø (uten nattfaktorer eller hodelykt).',
   twilightRiskNote: 'Skumring: noe dagslys gjenstår; risiko styrt av terreng, vær og overgang til natt.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'Ingen nylig nedbør: mulig lett dugg på gress eller glatt stein.'
+        : h === 'mud_patchy'
+          ? 'Nylig nedbør: lokale pytter eller gjørme mulig.'
+          : h === 'mud_widespread'
+            ? 'Mye nedbør siste 24 t: vått føre, pytter og utbredt gjørme.'
+            : h === 'rain_active'
+              ? 'Aktivt regn: vått og glatt føre generelt.'
+              : h === 'ice_patchy'
+                ? 'Lokal is sannsynlig i skyggefulle partier og pytter.'
+                : 'Utbredt is eller skare mulig etter fukt/snø og frost.';
+    return lowLight
+      ? `${base} I lite nattlys er glatte partier vanskeligere å oppdage i tide.`
+      : base;
+  },
   freezingLevelLabel: 'Frysegrense (0 °C)',
   snowDepthLabel: 'Snødybde',
   snowFresh24hLabel: 'Nysnø (24 t)',
@@ -392,7 +464,7 @@ const NO: RiskGaugeStrings = {
       case 'iso_cross': return `Frysegrensen (~${v ?? '—'} m) krysser rutens høydespenn.`;
       case 'flat_light': return 'Lave skyer eller tåke på snø gir flatt lys (whiteout).';
       case 'canine_thermal': return 'Krevende temperatur for trekkhunder (IFSS / °F+%H).';
-      case 'wet_slip': return `Fukt eller tidligere regn${v !== undefined ? ` (${v}%)` : ''}: glatt.`;
+      case 'wet_slip': return `Fukt / vått føre${v !== undefined ? ` (RH ${v}%)` : ''}: avhenger av regn og lys.`;
       case 'low_vis': return `Redusert sikt${v !== undefined ? ` (~${v} m)` : ''}: følg GPS nøye.`;
       case 'wind_cold': return `Sterk vind eller kulde${v !== undefined ? ` (~${v} km/h)` : ''}.`;
       case 'darkness': return `Lite naturlys${v !== undefined ? ` (${v}%)` : ''}: bruk hodelykt.`;
@@ -416,6 +488,23 @@ const FR: RiskGaugeStrings = {
   zoomDisclaimer: 'Estimation indicative des conditions physiques. La décision finale vous appartient toujours.',
   daylightRiskNote: 'Évaluation de jour : basée uniquement sur le terrain, la météo et la mer (sans facteurs nocturnes ni frontale).',
   twilightRiskNote: 'Crépuscule civil : lumière résiduelle ; risque lié au terrain, à la météo et à la tombée de la nuit.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'Pas de pluie récente : rosée légère possible sur herbe ou roche lisse.'
+        : h === 'mud_patchy'
+          ? 'Pluie récente : flaques ou boue ponctuelles possibles.'
+          : h === 'mud_widespread'
+            ? 'Cumul de pluie notable : sol très humide, flaques et boue étendue.'
+            : h === 'rain_active'
+              ? 'Pluie active : sol mouillé et glissant en général.'
+              : h === 'ice_patchy'
+                ? 'Verglas ponctuel probable à l’ombre ou dans les flaques.'
+                : 'Glace ou croûte étendue possible après humidité/neige et gel.';
+    return lowLight
+      ? `${base} De nuit avec peu de lumière, ces zones se repèrent moins bien à temps.`
+      : base;
+  },
   freezingLevelLabel: 'Isotherme 0 °C',
   snowDepthLabel: 'Hauteur de neige',
   snowFresh24hLabel: 'Neige fraîche (24 h)',
@@ -479,7 +568,7 @@ const FR: RiskGaugeStrings = {
       case 'iso_cross': return `L’isotherme 0 °C (~${v ?? '—'} m) traverse les altitudes de la trace.`;
       case 'flat_light': return 'Nuages bas ou brouillard sur neige : perte du relief (jour blanc).';
       case 'canine_thermal': return 'Plage thermique exigeante pour chiens (IFSS / °F+%H).';
-      case 'wet_slip': return `Humidité ou pluie${v !== undefined ? ` (${v}%)` : ''} : risque de glissade.`;
+      case 'wet_slip': return `Humidité / sol humide${v !== undefined ? ` (HR ${v}%)` : ''} : varie selon pluie et lumière.`;
       case 'low_vis': return `Visibilité réduite${v !== undefined ? ` (~${v} m)` : ''} : attention à l’orientation.`;
       case 'wind_cold': return `Vent fort ou froid${v !== undefined ? ` (~${v} km/h)` : ''}.`;
       case 'darkness': return `Lumière naturelle faible${v !== undefined ? ` (${v}%)` : ''} : frontale prête.`;
@@ -503,6 +592,23 @@ const DE: RiskGaugeStrings = {
   zoomDisclaimer: 'Unverbindliche Schätzung physischer Bedingungen. Die letzte Entscheidung liegt bei dir.',
   daylightRiskNote: 'Tagesbewertung: basiert nur auf Gelände, Wetter und Meer (ohne Nachtfaktoren oder Stirnlampe).',
   twilightRiskNote: 'Bürgerliche Dämmerung: Resttageslicht; Risiko durch Gelände, Wetter und Einbruch der Nacht.',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? 'Kein aktueller Regen: leichter Tau auf Gras oder glattem Fels möglich.'
+        : h === 'mud_patchy'
+          ? 'Regen in letzten 24 h: punktuelle Pfützen oder Matsch möglich.'
+          : h === 'mud_widespread'
+            ? 'Viel Regen in letzten 24 h: nasser Boden, Pfützen und verbreitet Matsch.'
+            : h === 'rain_active'
+              ? 'Aktiver Regen: durchgehend nasser, rutschiger Untergrund.'
+              : h === 'ice_patchy'
+                ? 'Punktuelle Eisglätte an Schattenstellen oder Pfützen wahrscheinlich.'
+                : 'Verbreitet Eis oder Harsch möglich nach Nässe/Schnee und Frost.';
+    return lowLight
+      ? `${base} Bei schwachem Nachtlicht sind rutschige Stellen schwerer rechtzeitig erkennbar.`
+      : base;
+  },
   freezingLevelLabel: 'Nullgradgrenze',
   snowDepthLabel: 'Schneehöhe',
   snowFresh24hLabel: 'Neuschnee (24 h)',
@@ -566,7 +672,7 @@ const DE: RiskGaugeStrings = {
       case 'iso_cross': return `Nullgradgrenze (~${v ?? '—'} m) schneidet die Route.`;
       case 'flat_light': return 'Tiefe Wolken/Nebel über Schnee nehmen Kontrast (Whiteout).';
       case 'canine_thermal': return 'Anspruchsvoller Bereich für Schlittenhunde (IFSS / °F+%H).';
-      case 'wet_slip': return `Nässe oder Regen${v !== undefined ? ` (${v}%)` : ''}: Rutschgefahr.`;
+      case 'wet_slip': return `Feuchte / nasser Boden${v !== undefined ? ` (rF ${v}%)` : ''}: abhängig von Regen und Licht.`;
       case 'low_vis': return `Eingeschränkte Sicht${v !== undefined ? ` (~${v} m)` : ''}.`;
       case 'wind_cold': return `Starker Wind oder Kälte${v !== undefined ? ` (~${v} km/h)` : ''}.`;
       case 'darkness': return `Wenig Naturlicht${v !== undefined ? ` (${v}%)` : ''}: Stirnlampe bereithalten.`;
@@ -590,6 +696,23 @@ const ZH: RiskGaugeStrings = {
   zoomDisclaimer: '物理条件的参考估算，最终决策始终由您本人做出。',
   daylightRiskNote: '日间评估：仅基于地形、天气与海况（不含夜间或头灯因素）。',
   twilightRiskNote: '民用晨昏蒙影：仍有余光；风险主要由地形、天气及入夜过渡决定。',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? '近期无降雨：草地或光滑岩石可能仅有轻微露水。'
+        : h === 'mud_patchy'
+          ? '近期有雨：局部可能有积水或泥泞。'
+          : h === 'mud_widespread'
+            ? '累计雨量较多：路面湿透，积水与泥泞较普遍。'
+            : h === 'rain_active'
+              ? '正在降雨：整体路面湿滑。'
+              : h === 'ice_patchy'
+                ? '背阴处或水洼可能出现局部暗冰。'
+                : '前期湿润或积雪遇冻，可能大范围结冰或形成冰壳。';
+    return lowLight
+      ? `${base} 夜间光线较弱时更难提前发现并绕开。`
+      : base;
+  },
   freezingLevelLabel: '零度层高度',
   snowDepthLabel: '积雪深度',
   snowFresh24hLabel: '新增积雪 (24h)',
@@ -653,7 +776,7 @@ const ZH: RiskGaugeStrings = {
       case 'iso_cross': return `零度层（~${v ?? '—'} m）穿过路线海拔区间。`;
       case 'flat_light': return '雪地低云或大雾会消除地形起伏（白化现象）。';
       case 'canine_thermal': return '雪橇犬温度条件偏严苛（IFSS / °F+%H 参考）。';
-      case 'wet_slip': return `潮湿或前期降雨${v !== undefined ? ` (${v}%)` : ''}：谨防滑倒。`;
+      case 'wet_slip': return `潮湿/湿地${v !== undefined ? `（湿度 ${v}%）` : ''}：视前期降雨与光线而定。`;
       case 'low_vis': return `能见度降低${v !== undefined ? ` (~${v} m)` : ''}。`;
       case 'wind_cold': return `强风或低温${v !== undefined ? ` (~${v} km/h)` : ''}。`;
       case 'darkness': return `自然光较弱${v !== undefined ? ` (${v}%)` : ''}：请备好头灯。`;
@@ -677,6 +800,23 @@ const JA: RiskGaugeStrings = {
   zoomDisclaimer: '物理条件の参考推定です。最終判断は常にユーザーご自身が行ってください。',
   daylightRiskNote: '昼間の評価：地形・気象・海況のみに基づきます（夜間要因やヘッドライトは含みません）。',
   twilightRiskNote: '薄明：残光あり。地形・気象と日没後の移行を中心に評価します。',
+  surfaceHintNote: (h, lowLight) => {
+    const base =
+      h === 'dew'
+        ? '直近の雨なし：草地や滑らかな岩に軽い夜露が出る程度です。'
+        : h === 'mud_patchy'
+          ? '直近の雨あり：部分的な水たまりやぬかるみに注意。'
+          : h === 'mud_widespread'
+            ? 'まとまった雨量：全体的にぬかるみや水たまりが多い見込み。'
+            : h === 'rain_active'
+              ? '降雨中：路面全体が濡れて滑りやすい状態です。'
+              : h === 'ice_patchy'
+                ? '日陰や水たまりで部分的な凍結が起きやすい状態です。'
+                : '以前の湿り気や積雪が凍結し、広範囲の氷やクラストになる恐れ。';
+    return lowLight
+      ? `${base} 夜間の暗がりでは見分けて避けるのが難しくなります。`
+      : base;
+  },
   freezingLevelLabel: '0℃ 高度',
   snowDepthLabel: '積雪深',
   snowFresh24hLabel: '新雪 (24時間)',
@@ -740,7 +880,7 @@ const JA: RiskGaugeStrings = {
       case 'iso_cross': return `0℃高度 (~${v ?? '—'} m) がルート標高帯と交差します。`;
       case 'flat_light': return '雪面の低雲・霧により起伏が見えにくいホワイトアウト状態。';
       case 'canine_thermal': return 'そり犬にとって厳しい温度帯（IFSS / °F+%H 目安）。';
-      case 'wet_slip': return `湿気・降雨${v !== undefined ? ` (${v}%)` : ''}：滑落注意。`;
+      case 'wet_slip': return `湿気・湿った路面${v !== undefined ? `（湿度 ${v}%）` : ''}：雨量と明るさ次第で注意。`;
       case 'low_vis': return `視程低下${v !== undefined ? ` (~${v} m)` : ''}。`;
       case 'wind_cold': return `強風または低温${v !== undefined ? ` (~${v} km/h)` : ''}。`;
       case 'darkness': return `自然光が低い${v !== undefined ? ` (${v}%)` : ''}：ライト準備を。`;

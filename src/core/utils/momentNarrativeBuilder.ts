@@ -9,7 +9,9 @@
 import { getActiveLanguage } from '@/core/i18n/activeLanguage';
 import { getV12Strings } from '@/core/i18n/v12Strings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
+import { getRiskGaugeStrings } from '@/core/i18n/riskGaugeStrings';
 import type { AppLanguage } from '@/core/i18n/translations';
+import type { SurfaceSlipHint } from '@/core/utils/activityRiskMatrix';
 import {
   calculateFeelsLikeC,
   formatTemperature,
@@ -815,6 +817,10 @@ export function buildMomentNarrative(
   evaluation: HourlyMoonEvaluation,
   units: Pick<UserSettings, 'temperatureUnit' | 'windUnit'>,
   lang: AppLanguage = getActiveLanguage(),
+  extra?: {
+    readonly surfaceHint?: SurfaceSlipHint;
+    readonly lowLightSlipCaveat?: boolean;
+  },
 ): MomentNarrative {
   const L = LOCALE_STRINGS[lang] ?? LOCALE_STRINGS.es;
   const { moon, weather, score, breakdown, daytimeVisibility } = evaluation;
@@ -1049,7 +1055,14 @@ export function buildMomentNarrative(
     }
   }
 
-  const summary = `${skySentence} ${tempPart} ${windPart}.${rainRiskPart}${headlampSentence}`;
+  const surfaceNote =
+    extra?.surfaceHint && !(extra.surfaceHint === 'rain_active' && hasAnyPrecipEvent)
+      ? ` ${getRiskGaugeStrings(lang).surfaceHintNote(extra.surfaceHint, extra.lowLightSlipCaveat)}`
+      : extra?.surfaceHint === 'rain_active' && extra.lowLightSlipCaveat
+        ? ` ${getRiskGaugeStrings(lang).surfaceHintNote('rain_active', true)}`
+        : '';
+
+  const summary = `${skySentence} ${tempPart} ${windPart}.${rainRiskPart}${surfaceNote}${headlampSentence}`;
 
   // 3. Chips compactos de equipo y seguridad (máximo 3 para mantener limpieza visual)
   const chips: string[] = [];

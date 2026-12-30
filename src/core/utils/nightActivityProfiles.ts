@@ -159,6 +159,7 @@ export function computeRefreezeAssessment(params: {
   readonly past24hMaxTempC?: number | null;
   readonly past24hPrecipMm?: number | null;
   readonly soilTemp0cmC?: number | null;
+  readonly snowDepthM?: number | null;
   readonly freezingLevelHeightM?: number | null;
   readonly modelElevationM?: number | null;
   readonly routeMinElevationM?: number | null;
@@ -170,6 +171,7 @@ export function computeRefreezeAssessment(params: {
     past24hMaxTempC = null,
     past24hPrecipMm = 0,
     soilTemp0cmC = null,
+    snowDepthM = null,
     freezingLevelHeightM = null,
     modelElevationM = null,
     routeMinElevationM = null,
@@ -195,17 +197,25 @@ export function computeRefreezeAssessment(params: {
     }
   }
 
-  // 1) Re-helado clásico: deshielo / humedad / lluvia previa + caída bajo 0 °C ahora
-  const hadThawOrWet =
-    (typeof past24hMaxTempC === 'number' && past24hMaxTempC >= 1.5) ||
-    (typeof soilTemp0cmC === 'number' && soilTemp0cmC > 0.2) ||
+  // 1) Re-helado clásico: exige humedad real (lluvia previa, nieve, humedad alta o suelo húmedo)
+  //    Evita disparar «peligro de hielo azul» en noches de invierno secas sin agua ni nieve.
+  const hasRealMoisture =
     (typeof past24hPrecipMm === 'number' && past24hPrecipMm >= 0.8) ||
-    (typeof currentHumidityPct === 'number' && currentHumidityPct >= 85);
+    (typeof snowDepthM === 'number' && snowDepthM >= 0.03) ||
+    (typeof currentHumidityPct === 'number' && currentHumidityPct >= 80);
+  const hadThawWithMoisture =
+    typeof past24hMaxTempC === 'number' &&
+    past24hMaxTempC >= 1.5 &&
+    ((typeof currentHumidityPct === 'number' && currentHumidityPct >= 70) ||
+      (typeof soilTemp0cmC === 'number' && soilTemp0cmC > 0.2));
+  const hadThawOrWet = hasRealMoisture || hadThawWithMoisture;
 
   if (currentTempC <= 0 && hadThawOrWet) {
+    const heavyMoisture =
+      (past24hPrecipMm ?? 0) >= 1.5 || (snowDepthM ?? 0) >= 0.05;
     return {
       kind: 'refreeze',
-      level: currentTempC <= -2 || (past24hPrecipMm ?? 0) >= 1.5 ? 'danger' : 'caution',
+      level: currentTempC <= -2 && heavyMoisture ? 'danger' : 'caution',
       summitTempC,
       freezingLevelHeightM: freezingLevelHeightM ?? undefined,
     };

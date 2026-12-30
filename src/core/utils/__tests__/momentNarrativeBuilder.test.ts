@@ -151,4 +151,24 @@ describe('MomentNarrativeBuilder (condiciones textuales autónomas sin IA)', () 
     expect(outEn.summary.toLowerCase()).not.toContain('headlamp');
     expect(outEn.gearChips.some((c) => c.toLowerCase().includes('headlamp'))).toBe(false);
   });
+
+  it('añade matices de barro/hielo y avisa si de noche cuesta ver zonas resbaladizas', () => {
+    const ev = calculateMoonWalkingScore(
+      makeMoon({ altitudeDeg: 10, illuminationPercent: 25, illuminationFraction: 0.25 }),
+      makeWeather({ cloudsPercent: 60, relativeHumidityPercent: 86 }),
+    );
+    const mudNight = buildMomentNarrative(ev, units, 'es', {
+      surfaceHint: 'mud_patchy',
+      lowLightSlipCaveat: true,
+    });
+    expect(mudNight.summary).toContain('barro puntual');
+    expect(mudNight.summary).toContain('poca luz');
+
+    const iceDay = buildMomentNarrative(ev, units, 'es', {
+      surfaceHint: 'ice_patchy',
+      lowLightSlipCaveat: false,
+    });
+    expect(iceDay.summary).toContain('Hielo puntual');
+    expect(iceDay.summary).not.toContain('poca luz');
+  });
 });

@@ -393,4 +393,79 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
     expect(dayGpx.items.some((i) => i.kind === 'headlamp_required')).toBe(false);
     expect(dayGpx.items.some((i) => i.kind === 'below_min_light')).toBe(false);
   });
+
+  it('weights dew vs patchy/widespread mud vs dry freeze and scales wet_slip by daylight vs night visibility', () => {
+    const common = {
+      targetActivity: 'trail_running' as const,
+      snowActive: false,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: 12,
+      feelsLikeC: 12,
+      windMs: 1.5,
+      visibilityM: 15_000,
+      cloudsPct: 15,
+      precipMm: 0,
+    };
+
+    // Rocío puro de noche (HR 92 %, 0 mm lluvia): leve (info <= 10 pts), NO alerta grave
+    const dewNight = evaluateInstantActivityRisk({
+      ...common,
+      humidityPct: 92,
+      past24hPrecipMm: 0,
+      groundLightPct: 8,
+      sunAltitudeDeg: -22,
+    });
+    expect(dewNight.surfaceHint).toBe('dew');
+    const dewFactor = dewNight.factors.find((f) => f.id === 'wet_slip');
+    expect(dewFactor?.severity).toBe('info');
+    expect(dewFactor?.points ?? 0).toBeLessThanOrEqual(10);
+
+    // Mismo rocío de día: 0 pts (se ve perfectamente)
+    const dewDay = evaluateInstantActivityRisk({
+      ...common,
+      humidityPct: 92,
+      past24hPrecipMm: 0,
+      groundLightPct: 0,
+      sunAltitudeDeg: 25,
+    });
+    expect(dewDay.factors.some((f) => f.id === 'wet_slip')).toBe(false);
+
+    // Lluvia reciente (barro puntual 3 mm): mucho menor riesgo de día que en noche oscura
+    const mudDay = evaluateInstantActivityRisk({
+      ...common,
+      humidityPct: 78,
+      past24hPrecipMm: 3,
+      groundLightPct: 0,
+      sunAltitudeDeg: 25,
+    });
+    const mudNight = evaluateInstantActivityRisk({
+      ...common,
+      humidityPct: 78,
+      past24hPrecipMm: 3,
+      groundLightPct: 5,
+      sunAltitudeDeg: -22,
+    });
+    expect(mudDay.surfaceHint).toBe('mud_patchy');
+    expect(mudNight.surfaceHint).toBe('mud_patchy');
+    expect(mudNight.lowLightSlipCaveat).toBe(true);
+    expect((mudNight.factors.find((f) => f.id === 'wet_slip')?.points ?? 0)).toBeGreaterThan(
+      mudDay.factors.find((f) => f.id === 'wet_slip')?.points ?? 0,
+    );
+
+    // Invierno seco (-3 °C, HR 45 %, 0 lluvia, 0 nieve, máx previa 3 °C): NO debe disparar refreeze peligroso
+    const dryFreeze = evaluateInstantActivityRisk({
+      ...common,
+      targetActivity: 'ski_touring',
+      tempC: -3,
+      feelsLikeC: -5,
+      humidityPct: 45,
+      past24hMaxTempC: 3,
+      past24hPrecipMm: 0,
+      snowDepthM: 0,
+      groundLightPct: 70,
+      sunAltitudeDeg: -20,
+    });
+    expect(dryFreeze.factors.some((f) => f.id === 'refreeze')).toBe(false);
+  });
 });
