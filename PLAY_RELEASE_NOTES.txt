@@ -1,36 +1,36 @@
 <es-ES>
 - Inicio más limpio: Modo Sencillo por defecto (alertas críticas activas) y brújula compacta.
 - Selector en 3 pestañas: Tierra, Nieve y Mar; «Aquí donde estoy» gratis con autorefresco en vivo.
-- Riesgo diurno corregido: de día solo evalúa terreno, meteo y mar (sin oscuridad ni pedir frontal).
-- Nueva actividad Náutica / Kayak y nieve más precisa (cm, 24 h y aviso sin nieve).
+- Riesgo afinado: sin frontal de día y mejor cálculo de rocío, barro, hielo y humedad (HR).
+- Ajustes simplificados: respaldo automático del sistema de tus preferencias y lugares.
 </es-ES>
 <ca>
 - Inici més net: Mode Senzill per defecte (alertes crítiques actives) i brúixola compacta.
 - Selector en 3 pestanyes: Terra, Neu i Mar; «Aquí on soc» gratuït amb autorefresc en directe.
-- Risc diürn corregit: de dia només avalua terreny, meteo i mar (sense foscor ni frontal).
-- Nova activitat Nàutica / Caiac i neu més precisa (cm, 24 h i avís sense neu).
+- Risc afinat: sense frontal de dia i millor càlcul de rosada, fang, gel i humitat (HR).
+- Ajustos simplificats: còpia automàtica del sistema de les preferències i llocs.
 </ca>
 <de-DE>
-- Schlichterer Start: Einfach-Modus als Standard (kritische Warnungen aktiv) & kompakter Kompass.
+- Schlichterer Start: Einfach-Modus als Standard (Warnungen aktiv) & kompakter Kompass.
 - 3 Tabs: Land, Schnee & Meer; „Wo ich gerade bin“ gratis mit Live-Auto-Update.
-- Tagesrisiko korrigiert: tagsüber nur Gelände, Wetter & Meer (ohne Dunkelheit/Stirnlampe).
-- Neu: Boot / Kajak & genauere Schneewerte (cm, 24 h).
+- Risiko verfeinert: tagsüber ohne Stirnlampe, bessere Tau-/Matsch-/Eis-Bewertung (rF).
+- Einfachere Einstellungen: automatisches System-Backup für Präferenzen & Orte.
 </de-DE>
 <en-GB>
 - Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
 - 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
-- Daytime risk fixed: daylight uses terrain, weather & sea only (no darkness or headlamp prompt).
-- New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
+- Refined risk: no headlamp in daylight and better dew, mud, ice & humidity (RH) physics.
+- Simpler Settings: automatic OS backup for your preferences & saved places.
 </en-GB>
 <en-US>
 - Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
 - 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
-- Daytime risk fixed: daylight uses terrain, weather & sea only (no darkness or headlamp prompt).
-- New Sea / Kayak activity & honest snow data (cm, 24h & no-snow notice).
+- Refined risk: no headlamp in daylight and better dew, mud, ice & humidity (RH) physics.
+- Simpler Settings: automatic OS backup for your preferences & saved places.
 </en-US>
 <fr-FR>
-- Accueil épuré : Mode Simple par défaut (alertes critiques actives) et boussole compacte.
+- Accueil épuré : Mode Simple par défaut (alertes actives) et boussole compacte.
 - 3 onglets : Terre, Neige et Mer ; « Là où je suis » gratuit avec suivi GPS en direct.
-- Risque diurne corrigé : de jour, terrain, météo et mer uniquement (sans obscurité ni frontale).
-- Nouvelle activité Nautisme / Kayak et neige plus précise (cm, 24 h).
+- Risque affiné : sans frontale de jour et meilleur calcul rosée, boue, glace (HR).
+- Réglages simplifiés : sauvegarde système automatique des préférences et lieux.
 </fr-FR>

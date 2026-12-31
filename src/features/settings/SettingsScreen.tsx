@@ -32,7 +32,6 @@ import {
 } from '@/core/entitlements';
 import { SUPPORTED_LANGUAGES, useI18n } from '@/core/i18n';
 import { getGpxBacktrackStrings } from '@/core/i18n/gpxBacktrackStrings';
-import { CloudSyncCard } from './CloudSyncCard';
 import { getSolarSafetyStrings } from '@/core/i18n/solarSafetyStrings';
 import { getV17Strings } from '@/core/i18n/v17Strings';
 import { getV18Strings } from '@/core/i18n/v18Strings';
@@ -115,11 +114,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [activityOptInOpen, setActivityOptInOpen] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [gpxHelpOpen, setGpxHelpOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [statusBarWidgetsOpen, setStatusBarWidgetsOpen] = useState(false);
   const [gpxCustomInput, setGpxCustomInput] = useState<string>('');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onAndroidBack = (e: Event) => {
+      if (statusBarWidgetsOpen) {
+        e.preventDefault();
+        setStatusBarWidgetsOpen(false);
+        return;
+      }
+      if (privacyModalOpen) {
+        e.preventDefault();
+        setPrivacyModalOpen(false);
+        return;
+      }
       if (gpxHelpOpen) {
         e.preventDefault();
         setGpxHelpOpen(false);
@@ -150,9 +161,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         setConnectivityHelpOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (statusBarWidgetsOpen) setStatusBarWidgetsOpen(false);
+      else if (privacyModalOpen) setPrivacyModalOpen(false);
+    };
     window.addEventListener('mw-android-back', onAndroidBack);
-    return () => window.removeEventListener('mw-android-back', onAndroidBack);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mw-android-back', onAndroidBack);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [
+    statusBarWidgetsOpen,
+    privacyModalOpen,
     gpxHelpOpen,
     activityOptInOpen,
     solarSafetyGuideOpen,
@@ -515,9 +537,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         )}
       </GlassCard>
-
-      {/* Sincronización en la nube (Pro · Cloudflare D1 · código privado MW-XXXX) */}
-      <CloudSyncCard />
 
       {/* 2. Selector de Idioma (compacto desplegable para no saturar Ajustes) */}
       <GlassCard padding="md">
@@ -1686,358 +1705,431 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       )}
 
-      {/* 2.4 & 2.5 Barra Fija Superior de 1 línea y Widgets (solo Android / Web) */}
-      {Capacitor.getPlatform() !== 'ios' && (
-      <GlassCard padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <Smartphone size={15} color="var(--mw-gold)" />
-          <span className="mw-display" style={{ fontSize: '15px', fontWeight: 700 }}>
-            {v12.statusBarTitle}
-          </span>
-          {!isPro && <ProBadge compact />}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.statusBarLabel}</div>
-            <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
-              {v12.statusBarDesc}
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isPro && settings.persistentStatusBarEnabled}
-            onClick={() => void handleTogglePersistentBar()}
-            style={{
-              minWidth: '52px',
-              height: '30px',
-              borderRadius: '9999px',
-              border: '1px solid var(--mw-border)',
-              background:
-                isPro && settings.persistentStatusBarEnabled
-                  ? 'var(--mw-gold)'
-                  : 'var(--mw-surface-subtle)',
-              padding: '3px',
-              display: 'flex',
-              justifyContent:
-                isPro && settings.persistentStatusBarEnabled ? 'flex-end' : 'flex-start',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <span
+      {/* Tarjeta agrupada compacta: guías, ayuda, seguridad, privacidad y barra/widgets */}
+      <GlassCard padding="none" className="mw-fold-span-all">
+        <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '20px' }}>
+          {[
+            {
+              key: 'night-guide',
+              icon: <Compass size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />,
+              label: v20.guideRowTitle,
+              onClick: () => setNightGuideOpen(true),
+            },
+            {
+              key: 'connectivity-help',
+              icon: <Link2 size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />,
+              label: v17.helpRowTitle,
+              onClick: () => setConnectivityHelpOpen(true),
+            },
+            {
+              key: 'safety',
+              icon: <ShieldAlert size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />,
+              label: v18.safetySettingsTitle,
+              onClick: () => setSafetyModalOpen(true),
+            },
+            {
+              key: 'solar-safety',
+              icon: (
+                <Sun
+                  size={16}
+                  color={nightVision ? 'var(--mw-gold)' : '#FBBF24'}
+                  style={{ flexShrink: 0 }}
+                />
+              ),
+              label: solarSafety.docRowTitle,
+              onClick: () => setSolarSafetyGuideOpen(true),
+            },
+            {
+              key: 'privacy',
+              icon: <ShieldCheck size={16} color="var(--mw-silver)" style={{ flexShrink: 0 }} />,
+              label: t.settings.privacyTitle,
+              onClick: () => setPrivacyModalOpen(true),
+            },
+            ...(Capacitor.getPlatform() !== 'ios'
+              ? [
+                  {
+                    key: 'status-bar-widgets',
+                    icon: <Smartphone size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />,
+                    label: v12.statusBarTitle,
+                    badge: !isPro ? <ProBadge compact /> : null,
+                    onClick: () => setStatusBarWidgetsOpen(true),
+                  },
+                ]
+              : []),
+          ].map((item, idx, list) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
               style={{
-                width: 22,
-                height: 22,
-                borderRadius: '9999px',
-                background:
-                  isPro && settings.persistentStatusBarEnabled
-                    ? '#000000'
-                    : 'var(--mw-text-secondary)',
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '13px 16px',
+                minHeight: '46px',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: idx < list.length - 1 ? '1px solid var(--mw-border)' : 'none',
+                color: 'inherit',
+                cursor: 'pointer',
+                textAlign: 'left',
               }}
-            />
-          </button>
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                {item.icon}
+                <span
+                  className="mw-display"
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {item.label}
+                </span>
+                {'badge' in item && item.badge ? item.badge : null}
+              </span>
+              <ChevronRight size={16} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
+            </button>
+          ))}
         </div>
+      </GlassCard>
 
-        {/* Vista previa gráfica fiel de la nueva barra superior Android */}
+      {/* Modal ficha: Privacidad y Caché */}
+      {privacyModalOpen && (
         <div
-          className="mw-tabular"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.settings.privacyTitle}
+          onClick={() => setPrivacyModalOpen(false)}
           style={{
-            marginTop: '10px',
-            padding: '9px 11px',
-            borderRadius: '12px',
-            background: nightVision
-              ? '#090102'
-              : 'linear-gradient(90deg, #071127 0%, #0E1D3F 50%, #071127 100%)',
-            border: '1px solid var(--mw-border-hero)',
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
+            justifyContent: 'center',
+            padding: '16px',
+            background: nightVision ? 'rgba(0,0,0,0.92)' : 'rgba(3,8,22,0.82)',
+            backdropFilter: 'blur(8px)',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-            <span style={{ fontSize: '19px', lineHeight: 1 }}>{liveBarPreview.emoji}</span>
-            <span style={{ fontSize: '10.5px', fontWeight: 800, color: 'var(--mw-gold)', marginTop: '2px' }}>
-              {liveBarPreview.score}/100
-            </span>
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {liveBarPreview.winRange}
-            </div>
-            <div style={{ fontSize: '10.5px', color: 'var(--mw-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {liveBarPreview.meta}
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, fontSize: '10.5px', fontWeight: 700 }}>
-            <span style={{ color: 'var(--mw-gold)' }}>↑ {liveBarPreview.riseStr}</span>
-            <span style={{ color: 'var(--mw-text-secondary)' }}>↓ {liveBarPreview.setStr}</span>
-          </div>
-        </div>
-        <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '6px' }}>
-          {v12.widgetHint}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
-          <button
-            type="button"
-            onClick={() => void handlePinWidget('compact')}
+          <div
+            onClick={(e) => e.stopPropagation()}
             style={{
-              padding: '8px 10px',
-              borderRadius: '11px',
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              borderRadius: '20px',
+              padding: '18px',
+              background: nightVision ? '#0B0102' : 'var(--mw-surface-solid, #0F172A)',
               border: '1px solid var(--mw-border-hero)',
-              background: 'var(--mw-gold-soft)',
-              color: 'var(--mw-gold)',
-              fontSize: '11.5px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
             }}
           >
-            {v12.pinWidgetCompactBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handlePinWidget('card')}
-            style={{
-              padding: '8px 10px',
-              borderRadius: '11px',
-              border: '1px solid var(--mw-border-hero)',
-              background: 'var(--mw-gold-soft)',
-              color: 'var(--mw-gold)',
-              fontSize: '11.5px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              textAlign: 'center',
-            }}
-          >
-            {v12.pinWidgetCardBtn}
-          </button>
-        </div>
-
-        {widgetPinFeedback && (
-          <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', marginTop: '7px', lineHeight: 1.35 }}>
-            {widgetPinFeedback === 'requested'
-              ? v12.pinWidgetRequested
-              : widgetPinFeedback === 'web'
-                ? v12.pinWidgetWebOnly
-                : v12.pinWidgetUnsupported}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <ShieldCheck size={16} color="var(--mw-silver)" style={{ flexShrink: 0 }} />
+                <span className="mw-display" style={{ fontSize: '15.5px', fontWeight: 700 }}>
+                  {t.settings.privacyTitle}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(false)}
+                aria-label={v17.helpCloseBtn}
+                style={{
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  borderRadius: '9999px',
+                  width: '30px',
+                  height: '30px',
+                  cursor: 'pointer',
+                  fontSize: '15px',
+                  flexShrink: 0,
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '12.5px',
+                lineHeight: 1.5,
+                color: 'var(--mw-text-secondary)',
+              }}
+            >
+              {t.settings.privacyDesc}
+            </p>
+            <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--mw-text-muted)', lineHeight: 1.45 }}>
+              Weather data:{' '}
+              <a
+                href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
+              >
+                MET Norway (CC BY 4.0)
+              </a>
+              {' · '}
+              <a
+                href={MW_NIGHT_NAMESPACE}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
+              >
+                {np.specLinkLabel}
+              </a>
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+              <a
+                href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.13 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+                title={solarSafety.supportDesc}
+              >
+                <Mail size={13} />
+                <span>{solarSafety.supportEmailBtn}</span>
+              </a>
+              <button
+                type="button"
+                onClick={handleClearCache}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface)',
+                  color: 'var(--mw-text-secondary)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Trash2 size={13} />
+                <span>{cacheClearedMsg ? t.settings.cacheCleared : t.settings.clearCacheBtn}</span>
+              </button>
+            </div>
           </div>
-        )}
-      </GlassCard>
+        </div>
       )}
 
-      {/* Guía de iniciación nocturna (10 consejos prácticos) */}
-      <GlassCard padding="md" onClick={() => setNightGuideOpen(true)}>
+      {/* Modal ficha: Barra Fija Superior y Widgets (solo Android / Web) */}
+      {statusBarWidgetsOpen && Capacitor.getPlatform() !== 'ios' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={v12.statusBarTitle}
+          onClick={() => setStatusBarWidgetsOpen(false)}
           style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
+            justifyContent: 'center',
+            padding: '16px',
+            background: nightVision ? 'rgba(0,0,0,0.92)' : 'rgba(3,8,22,0.82)',
+            backdropFilter: 'blur(8px)',
           }}
         >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Compass size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                {v20.guideRowTitle}
-              </span>
-            </div>
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: '12px',
-                lineHeight: 1.4,
-                color: 'var(--mw-text-secondary)',
-              }}
-            >
-              {v20.guideRowDesc}
-            </p>
-          </div>
-          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
-        </div>
-      </GlassCard>
-
-      {/* Ayuda de conectividad e integraciones (desplegable popup multiidioma con scroll) */}
-      <GlassCard padding="md" onClick={() => setConnectivityHelpOpen(true)}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Link2 size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                {v17.helpRowTitle}
-              </span>
-            </div>
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: '12px',
-                lineHeight: 1.4,
-                color: 'var(--mw-text-secondary)',
-              }}
-            >
-              {v17.helpRowDesc}
-            </p>
-          </div>
-          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
-        </div>
-      </GlassCard>
-
-      {/* Aviso legal y seguridad nocturna permanente */}
-      <GlassCard padding="md" onClick={() => setSafetyModalOpen(true)}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShieldAlert size={15} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
-              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                {v18.safetySettingsTitle}
-              </span>
-            </div>
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: '12px',
-                lineHeight: 1.4,
-                color: 'var(--mw-text-secondary)',
-              }}
-            >
-              {v18.safetySettingsDesc}
-            </p>
-          </div>
-          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
-        </div>
-      </GlassCard>
-
-      {/* Seguridad ocular y avisos solares (guía dedicada) */}
-      <GlassCard padding="md" onClick={() => setSolarSafetyGuideOpen(true)}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Sun size={15} color={nightVision ? 'var(--mw-gold)' : '#FBBF24'} style={{ flexShrink: 0 }} />
-              <span className="mw-display" style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                {solarSafety.docRowTitle}
-              </span>
-            </div>
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: '12px',
-                lineHeight: 1.4,
-                color: 'var(--mw-text-secondary)',
-              }}
-            >
-              {solarSafety.docRowDesc}
-            </p>
-          </div>
-          <ChevronRight size={17} color="var(--mw-text-secondary)" style={{ flexShrink: 0 }} />
-        </div>
-      </GlassCard>
-
-      {/* Privacidad y Caché */}
-      <GlassCard variant="subtle" padding="md">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-          <ShieldCheck size={15} color="var(--mw-silver)" />
-          <span className="mw-display" style={{ fontSize: '14px', fontWeight: 700 }}>
-            {t.settings.privacyTitle}
-          </span>
-        </div>
-        <p
-          style={{
-            margin: '0 0 8px',
-            fontSize: '12px',
-            lineHeight: 1.45,
-            color: 'var(--mw-text-secondary)',
-          }}
-        >
-          {t.settings.privacyDesc}
-        </p>
-        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--mw-text-muted)' }}>
-          Weather data:{' '}
-          <a
-            href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
-          >
-            MET Norway (CC BY 4.0)
-          </a>
-          {' · '}
-          <a
-            href={MW_NIGHT_NAMESPACE}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'var(--mw-gold)', textDecoration: 'underline' }}
-          >
-            {np.specLinkLabel}
-          </a>
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <a
-            href={`mailto:alvarvaillo@gmail.com?subject=${encodeURIComponent(solarSafety.supportEmailSubject)}&body=${encodeURIComponent(`\n\n---\nMoonWalker v1.2.13 · ${lang.toUpperCase()} · ${Capacitor.getPlatform()}\n`)}`}
+          <div
+            onClick={(e) => e.stopPropagation()}
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '10px',
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              borderRadius: '20px',
+              padding: '18px',
+              background: nightVision ? '#0B0102' : 'var(--mw-surface-solid, #0F172A)',
               border: '1px solid var(--mw-border-hero)',
-              background: 'var(--mw-gold-soft)',
-              color: 'var(--mw-gold)',
-              fontSize: '12px',
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
-            title={solarSafety.supportDesc}
-          >
-            <Mail size={13} />
-            <span>{solarSafety.supportEmailBtn}</span>
-          </a>
-          <button
-            type="button"
-            onClick={handleClearCache}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '10px',
-              border: '1px solid var(--mw-border)',
-              background: 'var(--mw-surface)',
-              color: 'var(--mw-text-secondary)',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
             }}
           >
-            <Trash2 size={13} />
-            <span>{cacheClearedMsg ? t.settings.cacheCleared : t.settings.clearCacheBtn}</span>
-          </button>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <Smartphone size={16} color="var(--mw-gold)" style={{ flexShrink: 0 }} />
+                <span className="mw-display" style={{ fontSize: '15.5px', fontWeight: 700 }}>
+                  {v12.statusBarTitle}
+                </span>
+                {!isPro && <ProBadge compact />}
+              </span>
+              <button
+                type="button"
+                onClick={() => setStatusBarWidgetsOpen(false)}
+                aria-label={v17.helpCloseBtn}
+                style={{
+                  border: '1px solid var(--mw-border)',
+                  background: 'var(--mw-surface-subtle)',
+                  color: 'var(--mw-text-primary)',
+                  borderRadius: '9999px',
+                  width: '30px',
+                  height: '30px',
+                  cursor: 'pointer',
+                  fontSize: '15px',
+                  flexShrink: 0,
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 600 }}>{v12.statusBarLabel}</div>
+                <div style={{ fontSize: '11.5px', color: 'var(--mw-text-secondary)', marginTop: '2px' }}>
+                  {v12.statusBarDesc}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPro && settings.persistentStatusBarEnabled}
+                onClick={() => void handleTogglePersistentBar()}
+                style={{
+                  minWidth: '52px',
+                  height: '30px',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--mw-border)',
+                  background:
+                    isPro && settings.persistentStatusBarEnabled
+                      ? 'var(--mw-gold)'
+                      : 'var(--mw-surface-subtle)',
+                  padding: '3px',
+                  display: 'flex',
+                  justifyContent:
+                    isPro && settings.persistentStatusBarEnabled ? 'flex-end' : 'flex-start',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '9999px',
+                    background:
+                      isPro && settings.persistentStatusBarEnabled
+                        ? '#000000'
+                        : 'var(--mw-text-secondary)',
+                  }}
+                />
+              </button>
+            </div>
+
+            {/* Vista previa gráfica fiel de la barra superior Android */}
+            <div
+              className="mw-tabular"
+              style={{
+                padding: '9px 11px',
+                borderRadius: '12px',
+                background: nightVision
+                  ? '#090102'
+                  : 'linear-gradient(90deg, #071127 0%, #0E1D3F 50%, #071127 100%)',
+                border: '1px solid var(--mw-border-hero)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                <span style={{ fontSize: '19px', lineHeight: 1 }}>{liveBarPreview.emoji}</span>
+                <span style={{ fontSize: '10.5px', fontWeight: 800, color: 'var(--mw-gold)', marginTop: '2px' }}>
+                  {liveBarPreview.score}/100
+                </span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {liveBarPreview.winRange}
+                </div>
+                <div style={{ fontSize: '10.5px', color: 'var(--mw-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {liveBarPreview.meta}
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, fontSize: '10.5px', fontWeight: 700 }}>
+                <span style={{ color: 'var(--mw-gold)' }}>↑ {liveBarPreview.riseStr}</span>
+                <span style={{ color: 'var(--mw-text-secondary)' }}>↓ {liveBarPreview.setStr}</span>
+              </div>
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)' }}>
+              {v12.widgetHint}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => void handlePinWidget('compact')}
+                style={{
+                  padding: '9px 10px',
+                  borderRadius: '11px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                {v12.pinWidgetCompactBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePinWidget('card')}
+                style={{
+                  padding: '9px 10px',
+                  borderRadius: '11px',
+                  border: '1px solid var(--mw-border-hero)',
+                  background: 'var(--mw-gold-soft)',
+                  color: 'var(--mw-gold)',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                {v12.pinWidgetCardBtn}
+              </button>
+            </div>
+
+            {widgetPinFeedback && (
+              <div style={{ fontSize: '11.5px', color: 'var(--mw-gold)', lineHeight: 1.35 }}>
+                {widgetPinFeedback === 'requested'
+                  ? v12.pinWidgetRequested
+                  : widgetPinFeedback === 'web'
+                    ? v12.pinWidgetWebOnly
+                    : v12.pinWidgetUnsupported}
+              </div>
+            )}
+          </div>
         </div>
-      </GlassCard>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2px', gridColumn: '1 / -1' }}>
         <button

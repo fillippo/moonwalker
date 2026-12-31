@@ -14,7 +14,7 @@ import UserNotifications
 /// - Precisión real de brújula (CLHeading → `mw-compass-accuracy`)
 /// - Nivel de batería real (UIDevice → `mw-battery-level`)
 /// - Ubicación bajo demanda (`getCurrentLocation` + CLGeocoder)
-/// - Respaldo local de configuración (UserDefaults) y compartir tarjetas/GPX/ICS
+/// - Respaldo selectivo de preferencias (UserDefaults + NSUbiquitousKeyValueStore iCloud) y compartir tarjetas/GPX/ICS
 @objc(MoonWalkerNativePlugin)
 public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     public let identifier = "MoonWalkerNativePlugin"
@@ -177,13 +177,28 @@ public class MoonWalkerNativePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationMana
     @objc func saveAppConfig(_ call: CAPPluginCall) {
         if let json = call.getString("json"), !json.isEmpty {
             UserDefaults.standard.set(json, forKey: Self.configKey)
+            // Sincroniza preferencias portables con iCloud Key-Value Store (si la capability iCloud está activa)
+            if json.utf8.count <= 250_000 {
+                let kv = NSUbiquitousKeyValueStore.default
+                kv.set(json, forKey: Self.configKey)
+                kv.synchronize()
+            }
         }
         call.resolve(["saved": true])
     }
 
     @objc func loadAppConfig(_ call: CAPPluginCall) {
-        let json = UserDefaults.standard.string(forKey: Self.configKey) ?? ""
-        call.resolve(["json": json])
+        if let local = UserDefaults.standard.string(forKey: Self.configKey), !local.isEmpty {
+            call.resolve(["json": local])
+            return
+        }
+        let kv = NSUbiquitousKeyValueStore.default
+        kv.synchronize()
+        let cloud = kv.string(forKey: Self.configKey) ?? ""
+        if !cloud.isEmpty {
+            UserDefaults.standard.set(cloud, forKey: Self.configKey)
+        }
+        call.resolve(["json": cloud])
     }
 
     @objc func openBatterySettings(_ call: CAPPluginCall) {

@@ -14,6 +14,11 @@ import {
   loadNativeAppConfigBackup,
   saveNativeAppConfigBackup,
 } from '@/core/native/moonWalkerNative';
+import {
+  extractSyncPayload,
+  type CloudSyncPayload,
+  type SyncableSettings,
+} from '@/core/utils/cloudSync';
 import type { GpxSlopeSummary, GpxTrackPoint } from '@/core/utils/gpxParser';
 import type { MwNightProfile } from '@/core/utils/gpxNightProfile';
 import type { NightActivityId } from '@/core/utils/nightActivityProfiles';
@@ -315,12 +320,132 @@ function loadPersisted(): PersistedSlice {
   }
 }
 
+const PORTABLE_SETTINGS_KEYS: readonly (keyof SyncableSettings)[] = [
+  'language',
+  'temperatureUnit',
+  'windUnit',
+  'twilightThresholdDeg',
+  'terrainMode',
+  'nightActivityId',
+  'nightIntensity',
+  'nightExperience',
+  'snowCoverEnabled',
+  'celestialEvents',
+  'notificationsEnabled',
+  'notificationScoreThreshold',
+  'ephemerisNotificationsEnabled',
+  'forecastViewMode',
+  'collapsedHomeBlocks',
+  'simplifiedHomeCards',
+  'gpxBacktrackCleanupMeters',
+  'activitySupportRadarEnabled',
+  'activityForestAlertsEnabled',
+  'activityPreferredMode',
+  'wristTorchBrightnessPercent',
+  'wristTorchOnlyDuringActivity',
+];
+
+/**
+ * Serializa únicamente preferencias portables y ubicaciones guardadas para el respaldo
+ * automático del SO (Android Auto Backup / iOS iCloud KVS), excluyendo estado legal,
+ * permisos del SO, compras Pro y modo rojo OLED temporal.
+ */
+export function buildPortableNativeBackupJson(slice: PersistedSlice): string {
+  return JSON.stringify(extractSyncPayload(slice));
+}
+
+/**
+ * Restaura una copia nativa (formato portable v1 o JSON heredado) aplicando una lista blanca
+ * estricta para no reintroducir aceptaciones legales, permisos del SO ni estado OLED previo.
+ */
+export function parsePortableNativeBackupJson(
+  raw: string,
+  defaults: PersistedSlice,
+): PersistedSlice | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<CloudSyncPayload & PersistedSlice>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const isPortableV1 = parsed.schemaVersion === 1;
+    if (!isPortableV1 && !parsed.onboardingCompleted) return null;
+
+    const savedLocations =
+      Array.isArray(parsed.savedLocations) && parsed.savedLocations.length > 0
+        ? parsed.savedLocations.map((loc) => ({
+            ...loc,
+            name: sanitizeStoredEntityText(loc.name),
+            region: sanitizeStoredEntityText(loc.region),
+          }))
+        : defaults.savedLocations;
+    const selectedLocationId = savedLocations.some((l) => l.id === parsed.selectedLocationId)
+      ? (parsed.selectedLocationId as string)
+      : savedLocations[0].id;
+    const plannedDurationMinutes =
+      typeof parsed.plannedDurationMinutes === 'number' &&
+      parsed.plannedDurationMinutes >= 30 &&
+      parsed.plannedDurationMinutes <= 480
+        ? parsed.plannedDurationMinutes
+        : DEFAULT_ROUTE_DURATION_MINUTES;
+
+    const safeSettings: Record<string, unknown> = {};
+    const rawSettings = parsed.settings as Record<string, unknown> | undefined;
+    if (rawSettings && typeof rawSettings === 'object') {
+      for (const key of PORTABLE_SETTINGS_KEYS) {
+        if (rawSettings[key] !== undefined) {
+          safeSettings[key] = rawSettings[key];
+        }
+      }
+    }
+
+    const mergedLanguage = isSupportedLanguage(safeSettings.language)
+      ? safeSettings.language
+      : defaults.settings.language;
+
+    return {
+      onboardingCompleted: true,
+      savedLocations,
+      selectedLocationId,
+      plannedDurationMinutes,
+      settings: {
+        ...defaults.settings,
+        ...(safeSettings as Partial<SyncableSettings>),
+        celestialEvents: {
+          ...DEFAULT_CELESTIAL_PREFS,
+          ...((safeSettings.celestialEvents as Partial<CelestialEventPrefs> | undefined) ?? {}),
+        },
+        collapsedHomeBlocks: {
+          ...DEFAULT_COLLAPSED_HOME_BLOCKS,
+          ...((safeSettings.collapsedHomeBlocks as Partial<HomeCollapsedBlocks> | undefined) ?? {}),
+        },
+        simplifiedHomeCards: {
+          ...DEFAULT_SIMPLIFIED_HOME_CARDS,
+          ...((safeSettings.simplifiedHomeCards as Partial<HomeSimplifiedCards> | undefined) ?? {}),
+        },
+        language: mergedLanguage,
+        // Estado propio de cada instalación/dispositivo: nunca restaurado desde backup
+        welcomeTourCompleted: true,
+        safetyDisclaimerAcceptedVersion: null,
+        safetyDisclaimerAcceptedAtUtcMs: null,
+        activityRadarDisclaimerAcceptedAtUtcMs: null,
+        nightVisionMode: false,
+        autoNightVisionAtDusk: false,
+        persistentStatusBarEnabled: false,
+        wristTorchGestureEnabled: false,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 function persistState(slice: PersistedSlice): void {
   if (typeof window === 'undefined') return;
   try {
     const json = JSON.stringify(slice);
     window.localStorage.setItem(STORAGE_KEY, json);
-    void saveNativeAppConfigBackup(json);
+    // Evita sobrescribir una copia restaurada por el SO antes de completar la hidratación inicial
+    if (slice.onboardingCompleted) {
+      void saveNativeAppConfigBackup(buildPortableNativeBackupJson(slice));
+    }
     localChangeListener?.();
   } catch {
     // Ignorar si localStorage está restringido
@@ -800,34 +925,31 @@ export function isTodayIso(dateIso: string): boolean {
 }
 
 /**
- * Restaura ubicación y configuración básica desde Android SharedPreferences si localStorage
- * fue limpiado al actualizar la APK o WebView.
+ * Restaura ubicación y preferencias portables desde el respaldo nativo del SO
+ * (Android Auto Backup SharedPreferences / iOS iCloud KVS o UserDefaults) cuando
+ * localStorage está vacío tras reinstalar o cambiar de dispositivo en el mismo ecosistema.
  */
 export async function hydrateStateFromNativeBackup(): Promise<void> {
   const current = useMoonWalkerStore.getState();
   if (current.onboardingCompleted) return;
   const raw = await loadNativeAppConfigBackup();
   if (!raw) return;
-  try {
-    const restored = parsePersistedJson(raw, getDefaultPersistedSlice());
-    if (!restored.onboardingCompleted) return;
-    setActiveLanguage(restored.settings.language);
-    applyLanguageToDocument(restored.settings.language);
-    useMoonWalkerStore.setState({
-      onboardingCompleted: restored.onboardingCompleted,
-      savedLocations: restored.savedLocations,
-      selectedLocationId: restored.selectedLocationId,
-      plannedDurationMinutes: restored.plannedDurationMinutes,
-      settings: restored.settings,
-    });
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
-      } catch {
-        // ignore
-      }
+  const restored = parsePortableNativeBackupJson(raw, getDefaultPersistedSlice());
+  if (!restored) return;
+  setActiveLanguage(restored.settings.language);
+  applyLanguageToDocument(restored.settings.language);
+  useMoonWalkerStore.setState({
+    onboardingCompleted: restored.onboardingCompleted,
+    savedLocations: restored.savedLocations,
+    selectedLocationId: restored.selectedLocationId,
+    plannedDurationMinutes: restored.plannedDurationMinutes,
+    settings: restored.settings,
+  });
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+    } catch {
+      // ignore
     }
-  } catch {
-    // JSON inválido -> ignorar
   }
 }
