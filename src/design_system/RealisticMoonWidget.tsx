@@ -73,6 +73,7 @@ const CLOUD_H = MOON_CLOUD_H;
 
 let cachedProceduralAlbedo: Uint8ClampedArray | null = null;
 let cachedCloudDensity: Float32Array | null = null;
+let cachedCirrusDensity: Float32Array | null = null;
 
 /** Semillas deterministas de partículas de lluvia/nieve (cero allocs por frame) */
 interface PrecipParticle {
@@ -133,33 +134,30 @@ const SKY_STARS: readonly SkyStar[] = Array.from({ length: 64 }, (_, i) => {
 });
 
 /**
- * Aplica un difuminado suave y simétrico en los 4 bordes de un rectángulo (Propuesta A)
- * para integrar el cielo atmosférico y las nubes en la tarjeta sin cortes rectos ni forma circular.
+ * Aplica un difuminado elíptico suave y sin esquinas visibles para integrar el cielo
+ * atmosférico, los cirros y las nubes en la tarjeta sin bordes rectangulares ni cortes bruscos.
  */
 function applySoftRectFeatherMask(
   targetCtx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  featherXRatio = 0.145,
-  featherYRatio = 0.16,
+  _featherXRatio = 0.145,
+  _featherYRatio = 0.16,
 ): void {
+  targetCtx.save();
   targetCtx.globalCompositeOperation = 'destination-in';
-
-  const maskX = targetCtx.createLinearGradient(0, 0, w, 0);
-  maskX.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  maskX.addColorStop(featherXRatio, 'rgba(0, 0, 0, 1)');
-  maskX.addColorStop(1 - featherXRatio, 'rgba(0, 0, 0, 1)');
-  maskX.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  targetCtx.fillStyle = maskX;
-  targetCtx.fillRect(0, 0, w, h);
-
-  const maskY = targetCtx.createLinearGradient(0, 0, 0, h);
-  maskY.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  maskY.addColorStop(featherYRatio, 'rgba(0, 0, 0, 1)');
-  maskY.addColorStop(1 - featherYRatio, 'rgba(0, 0, 0, 1)');
-  maskY.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  targetCtx.fillStyle = maskY;
-  targetCtx.fillRect(0, 0, w, h);
+  // Máscara radial elíptica centrada que cae suavemente a 0 antes del borde exterior
+  targetCtx.translate(w * 0.5, h * 0.5);
+  targetCtx.scale(Math.max(1, w * 0.5), Math.max(1, h * 0.5));
+  const mask = targetCtx.createRadialGradient(0, 0, 0.34, 0, 0, 1.0);
+  mask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  mask.addColorStop(0.55, 'rgba(0, 0, 0, 0.96)');
+  mask.addColorStop(0.76, 'rgba(0, 0, 0, 0.62)');
+  mask.addColorStop(0.90, 'rgba(0, 0, 0, 0.18)');
+  mask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  targetCtx.fillStyle = mask;
+  targetCtx.fillRect(-1.05, -1.05, 2.1, 2.1);
+  targetCtx.restore();
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -371,22 +369,139 @@ function getSeamlessCloudDensity(): Float32Array {
   const field = new Float32Array(CLOUD_W * CLOUD_H);
   for (let y = 0; y < CLOUD_H; y += 1) {
     const ny = y / CLOUD_H;
-    const vertFade = Math.sin(ny * Math.PI);
+    const vertFade = Math.pow(Math.sin(ny * Math.PI), 0.75);
 
     for (let x = 0; x < CLOUD_W; x += 1) {
       const nx = x / CLOUD_W;
-      const n1 = tileableNoiseX(nx * 4, ny * 6.5 + 1.3, 4);
-      const n2 = tileableNoiseX(nx * 8 + 1.7, ny * 13.0 + 4.1, 8);
-      const n3 = tileableNoiseX(nx * 16 + 3.1, ny * 26.0 + 8.7, 16);
-      const n4 = tileableNoiseX(nx * 32 + 5.9, ny * 48.0 + 2.4, 32);
+      // Ligero domain warping periódico en X para romper formas geométricas y dar bordes algodonosos
+      const warpX = (tileableNoiseX(nx * 2 + 3.7, ny * 3.1 + 0.9, 2) - 0.5) * 0.14;
+      const warpY = (tileableNoiseX(nx * 2 + 9.2, ny * 3.1 + 5.4, 2) - 0.5) * 0.12;
+      const wx = ((nx + warpX) % 1 + 1) % 1;
+      const wy = Math.max(0, Math.min(1, ny + warpY));
 
-      const raw = n1 * 0.5 + n2 * 0.28 + n3 * 0.14 + n4 * 0.08;
-      field[y * CLOUD_W + x] = Math.max(0, Math.min(1, raw * (0.45 + 0.55 * vertFade)));
+      const n1 = tileableNoiseX(wx * 4, wy * 6.5 + 1.3, 4);
+      const n2 = tileableNoiseX(wx * 8 + 1.7, wy * 13.0 + 4.1, 8);
+      const n3 = tileableNoiseX(wx * 16 + 3.1, wy * 26.0 + 8.7, 16);
+      const n4 = tileableNoiseX(wx * 32 + 5.9, wy * 48.0 + 2.4, 32);
+
+      const raw = n1 * 0.48 + n2 * 0.28 + n3 * 0.15 + n4 * 0.09;
+      field[y * CLOUD_W + x] = Math.max(0, Math.min(1, raw * (0.42 + 0.58 * vertFade)));
     }
   }
 
   cachedCloudDensity = field;
   return field;
+}
+
+/**
+ * Campo procedural periódico de cirros fibrosos ("mare's tails" / cirrus fibratus):
+ * estira el ruido horizontalmente y le aplica domain warping en 2 ejes con crestas finas
+ * para producir velos de cristales de hielo orgánicos en lugar de elipses planas.
+ */
+function getSeamlessCirrusDensity(): Float32Array {
+  if (cachedCirrusDensity) return cachedCirrusDensity;
+
+  const field = new Float32Array(CLOUD_W * CLOUD_H);
+  for (let y = 0; y < CLOUD_H; y += 1) {
+    const ny = y / CLOUD_H;
+    const vertFade = Math.pow(Math.sin(ny * Math.PI), 0.9);
+
+    for (let x = 0; x < CLOUD_W; x += 1) {
+      const nx = x / CLOUD_W;
+      // Dos campos de curvatura lentos para simular cizalladura del viento en altura
+      const wx1 = (tileableNoiseX(nx * 2 + 1.3, ny * 2.8 + 2.1, 2) - 0.5) * 0.18;
+      const wy1 = (tileableNoiseX(nx * 2 + 7.4, ny * 3.2 + 0.5, 2) - 0.5) * 0.16;
+      const shear = ny * 0.14;
+      const wx = (((nx + wx1 + shear) % 1) + 1) % 1;
+      const wy = Math.max(0, Math.min(1, ny + wy1));
+
+      // Filamentos largos y finos (alta relación de aspecto horizontal)
+      const f1 = tileableNoiseX(wx * 3, wy * 11.0 + 1.7, 3);
+      const f2 = tileableNoiseX(wx * 6 + 2.9, wy * 22.0 + 5.3, 6);
+      const f3 = tileableNoiseX(wx * 12 + 5.1, wy * 38.0 + 9.4, 12);
+
+      // Envolvente de parches amplios para dejar cielos estrellados despejados entre los velos
+      const macroMask = smoothstep(
+        0.34,
+        0.74,
+        tileableNoiseX(wx * 2 + 4.8, wy * 4.2 + 3.6, 2),
+      );
+
+      // Crestas fibrosas ("ridged noise") suaves + velo translúcido secundario
+      const ridge1 = Math.pow(Math.max(0, 1 - Math.abs(f1 * 2 - 1)), 2.4);
+      const ridge2 = Math.pow(Math.max(0, 1 - Math.abs(f2 * 2 - 1)), 2.0);
+      const wisps = (ridge1 * 0.58 + ridge2 * 0.28 + f3 * 0.14) * macroMask;
+
+      field[y * CLOUD_W + x] = Math.max(0, Math.min(1, wisps * vertFade));
+    }
+  }
+
+  cachedCirrusDensity = field;
+  return field;
+}
+
+function buildCirrusLayerCanvas(
+  targetCanvas: HTMLCanvasElement,
+  cirrusFactor: number,
+  illumination: number,
+  nightVision: boolean,
+  daylightFactor: number,
+  twilightFactor: number,
+): void {
+  const ctx = targetCanvas.getContext('2d');
+  if (!ctx) return;
+
+  const density = getSeamlessCirrusDensity();
+  const img = ctx.createImageData(CLOUD_W, CLOUD_H);
+  const out = img.data;
+
+  // Escala suave según cobertura real de cirros (ej. 47% -> velos finos semitransparentes)
+  const cf = clamp01(cirrusFactor);
+  const threshold = 0.28 - cf * 0.16;
+  const maxAlpha = nightVision
+    ? 0.16 + cf * 0.22
+    : daylightFactor > 0.35
+      ? 0.28 + cf * 0.36
+      : 0.16 + cf * 0.28;
+
+  for (let y = 0; y < CLOUD_H; y += 1) {
+    for (let x = 0; x < CLOUD_W; x += 1) {
+      const i = y * CLOUD_W + x;
+      const d = density[i];
+      const mask = smoothstep(threshold, 0.72, d);
+      if (mask <= 0.004) continue;
+
+      const idx = i * 4;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (nightVision) {
+        r = 152 + mask * 34;
+        g = 38 + mask * 10;
+        b = 36 + mask * 10;
+      } else {
+        const lumBoost = 0.35 + 0.65 * Math.max(illumination * 0.75, daylightFactor);
+        const nightR = 132 + mask * 58 * lumBoost;
+        const nightG = 152 + mask * 62 * lumBoost;
+        const nightB = 192 + mask * 54 * lumBoost;
+        const dayR = 236 + mask * 18;
+        const dayG = 242 + mask * 13;
+        const dayB = 252 + mask * 3;
+        const twR = 222;
+        const twG = 198;
+        const twB = 192;
+        r = lerp(lerp(nightR, twR, twilightFactor * 0.55), dayR, daylightFactor);
+        g = lerp(lerp(nightG, twG, twilightFactor * 0.55), dayG, daylightFactor);
+        b = lerp(lerp(nightB, twB, twilightFactor * 0.55), dayB, daylightFactor);
+      }
+
+      out[idx] = Math.max(0, Math.min(255, Math.round(r)));
+      out[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      out[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      out[idx + 3] = Math.max(0, Math.min(255, Math.round(mask * maxAlpha * 255)));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 }
 
 export function getProceduralLunarAlbedo(): Uint8ClampedArray {
@@ -780,11 +895,13 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
   const shadedSphereRef = useRef<HTMLCanvasElement | null>(null);
   const moonCompositeRef = useRef<HTMLCanvasElement | null>(null);
   const cloudLayerRef = useRef<HTMLCanvasElement | null>(null);
+  const cirrusLayerRef = useRef<HTMLCanvasElement | null>(null);
   const skyBufferRef = useRef<HTMLCanvasElement | null>(null);
   const atmosphereBufferRef = useRef<HTMLCanvasElement | null>(null);
 
   const lastShadedKeyRef = useRef<string>('');
   const lastCloudKeyRef = useRef<string>('');
+  const lastCirrusKeyRef = useRef<string>('');
   const animTimeRef = useRef<number>(0);
 
   const [photoAlbedo, setPhotoAlbedo] = useState<Uint8ClampedArray | null>(null);
@@ -1027,6 +1144,27 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           twilightFactor,
         );
         lastCloudKeyRef.current = cloudKey;
+      }
+    }
+
+    if (hasCirrus) {
+      if (!cirrusLayerRef.current) {
+        const c = document.createElement('canvas');
+        c.width = CLOUD_W;
+        c.height = CLOUD_H;
+        cirrusLayerRef.current = c;
+      }
+      const cirrusKey = `${Math.round(cirrusFactor * 20)}_${Math.round(illumination * 10)}_${nightVision ? 'nv' : 'std'}_${Math.round(daylightFactor * 6)}_${Math.round(twilightFactor * 4)}`;
+      if (lastCirrusKeyRef.current !== cirrusKey) {
+        buildCirrusLayerCanvas(
+          cirrusLayerRef.current,
+          cirrusFactor,
+          illumination,
+          nightVision,
+          daylightFactor,
+          twilightFactor,
+        );
+        lastCirrusKeyRef.current = cirrusKey;
       }
     }
 
@@ -1488,43 +1626,22 @@ export const RealisticMoonWidget: React.FC<RealisticMoonWidgetProps> = ({
           aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           aCtx.clearRect(0, 0, totalW, totalH);
 
-          // Capa 3A: Cirros altos (velos finos, translúcidos y estirados con leve halo de cristales de hielo)
-          if (hasCirrus) {
-            const cirrusDrift = (tSec * cloudDriftSpeed * 0.35) % (totalW * 1.4);
-            const bandCount = Math.max(3, Math.round(3 + cirrusFactor * 4));
+          // Capa 3A: Cirros altos fibrosos (textura domain-warped periódica con doble parallax)
+          if (hasCirrus && cirrusLayerRef.current) {
+            const tileW = Math.max(totalW * 1.45, size * 2.1);
+            const tileH = Math.max(totalH * 0.96, size * 1.15);
+            const cirrusDrift1 = ((tSec * cloudDriftSpeed * 0.32) % tileW + tileW) % tileW;
+            const cirrusDrift2 = ((tSec * cloudDriftSpeed * 0.50 + tileW * 0.42) % tileW + tileW) % tileW;
+            const cyOff1 = (totalH - tileH) * 0.5 - totalH * 0.04;
+            const cyOff2 = (totalH - tileH) * 0.5 + totalH * 0.07;
             aCtx.save();
-            for (let i = 0; i < bandCount; i += 1) {
-              const fracY = 0.16 + (i / Math.max(1, bandCount - 1)) * 0.68;
-              const yBand = totalH * fracY + Math.sin(i * 2.1) * 4;
-              const bandH = Math.max(5, totalH * (0.06 + (i % 2) * 0.032));
-              const alphaBase =
-                cirrusFactor * (nightVision ? 0.22 : daylightFactor > 0.35 ? 0.42 : 0.32) *
-                (0.75 + 0.25 * Math.sin(i * 1.7));
-              const xShift = ((cirrusDrift * (0.7 + (i % 3) * 0.22) + i * 37) % (totalW * 1.3)) - totalW * 0.25;
-              const wispW = totalW * (0.85 + (i % 2) * 0.35);
-              const wispGrad = aCtx.createLinearGradient(xShift, yBand, xShift + wispW, yBand);
-              const rgb = nightVision
-                ? '165, 44, 42'
-                : daylightFactor > 0.35
-                  ? '242, 247, 255'
-                  : '198, 214, 240';
-              wispGrad.addColorStop(0, `rgba(${rgb}, 0)`);
-              wispGrad.addColorStop(0.28, `rgba(${rgb}, ${alphaBase.toFixed(3)})`);
-              wispGrad.addColorStop(0.55, `rgba(${rgb}, ${(alphaBase * 0.85).toFixed(3)})`);
-              wispGrad.addColorStop(0.82, `rgba(${rgb}, ${(alphaBase * 0.4).toFixed(3)})`);
-              wispGrad.addColorStop(1, `rgba(${rgb}, 0)`);
-              aCtx.fillStyle = wispGrad;
-              aCtx.beginPath();
-              aCtx.ellipse(
-                xShift + wispW * 0.5,
-                yBand,
-                wispW * 0.5,
-                bandH * 0.65,
-                -0.06,
-                0,
-                Math.PI * 2,
-              );
-              aCtx.fill();
+            aCtx.globalAlpha = 0.88;
+            aCtx.drawImage(cirrusLayerRef.current, -cirrusDrift1, cyOff1, tileW, tileH);
+            aCtx.drawImage(cirrusLayerRef.current, tileW - cirrusDrift1, cyOff1, tileW, tileH);
+            if (cirrusFactor >= 0.25) {
+              aCtx.globalAlpha = Math.min(0.62, 0.20 + cirrusFactor * 0.42);
+              aCtx.drawImage(cirrusLayerRef.current, -cirrusDrift2, cyOff2, tileW * 1.18, tileH * 0.88);
+              aCtx.drawImage(cirrusLayerRef.current, tileW * 1.18 - cirrusDrift2, cyOff2, tileW * 1.18, tileH * 0.88);
             }
             // Sutil halo circular de cirros alrededor de la Luna iluminada
             if (illumination > 0.18 && !isSolarEclipseActive) {
