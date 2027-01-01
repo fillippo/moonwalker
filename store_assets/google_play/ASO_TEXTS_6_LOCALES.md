@@ -1,173 +1,199 @@
-# MoonWalker — Textos ASO de Posicionamiento Serio para Google Play Console (6 Idiomas)
+# MoonWalker — Textos ASO para Google Play Console (6 Idiomas)
 
-Posicionamiento renovado (**`MoonWalker: Guía Nocturna`** · **Opción A**): equilibrio entre **planificación con datos reales** y **visión escotópica nocturna** (blanco y negro, sin deslumbramientos, conexión en paz). Actualizado para **`v1.2.8` (build `22`)** con precios reales (**3,99 €/año** o **11,99 € pago único vitalicio**). Todos los campos respetan estrictamente los límites de Google Play (**Título ≤ 30 car.**, **Descripción breve ≤ 80 car.**, **Descripción completa ≤ 4.000 car.**).
+Posicionamiento renovado (**`MoonWalker: Guía Nocturna`** · **v1.2.13 · build 27**):
+- **Enfoque:** primero **clima nocturno hora a hora, Luna y estrellas** — sin asustar con jerga técnica en el primer vistazo.
+- **Terminología oficial:** **`Sencillo` / `Detallado`** para la interfaz (evitar *«Básico / Avanzado»* para no confundirlo con el plan gratuito).
+- **Precios referencia Android/Web:** **`3,99 €/año`** o **`11,99 € pago único vitalicio`** (para App Store ver `IOS_LAUNCH_CHECKLIST.md`).
+- Todos los campos respetan estrictamente Google Play (**Título ≤ 30 car.**, **Descripción breve ≤ 80 car.**, **Descripción completa ≤ 4.000 car.**).
 
 ---
 
 ## 🇪🇸 Español (`es-ES`)
 
-- **Título (25/30):**
+- **Título:**
   `MoonWalker: Guía Nocturna`
-- **Descripción breve (76/80):**
-  `Datos lunares, clima y GPX para actividades nocturnas sin deslumbrarte.`
+- **Descripción breve:**
+  `Luna, estrellas y meteo nocturna hora a hora: conoce cuándo salir sin frontal.`
 - **Descripción completa:**
   ```text
-  MoonWalker une dos pilares: conocer la Luna y sus efemérides, y planificar tus actividades nocturnas con datos reales. Calcula la luz natural del cielo, la meteorología oficial hora a hora y el apoyo de frontal necesario en cada tramo.
+  Conoce si esta noche merece la pena salir, a qué hora y cuánto frontal necesitarás. MoonWalker te muestra de un vistazo la previsión meteorológica nocturna hora a hora, las condiciones para ver la Luna y las estrellas, y la mejor franja para disfrutar del aire libre sin complicaciones.
 
-  Tus ojos aún conservan una visión nocturna en blanco y negro (visión escotópica) —herencia de los mamíferos que aprendieron a moverse en la oscuridad y de milenios de trashumancia humana bajo la Luna— que despierta tras ~20 minutos sin deslumbramientos. MoonWalker es un aliado discreto para disfrutar esa conexión en paz y con rigor.
+  Tus ojos conservan una visión nocturna en blanco y negro (visión escotópica) —herencia de milenios de trashumancia humana bajo la Luna— que despierta tras ~20 minutos sin deslumbramientos. MoonWalker es un aliado discreto para vivir esa experiencia en paz y con rigor.
 
-  ━━━ VERSIÓN BASE · GRATIS Y SIN ANUNCIOS ━━━
-  Una herramienta completa desde el primer minuto, sin cuentas ni rastreadores (adaptada a móviles, plegables Foldables y tablets):
+  ━━━ TÚ ELIGES: MODO SENCILLO O DETALLADO ━━━
+  • Modo Sencillo (por defecto): Luna, puntuación clara (0–100), mejor hora, iconos de nubes y lluvia (☁/💧), temperatura con sensación térmica y brújula en palabras sencillas (Alta/Media/Baja · Norte/Sur). Alertas críticas siempre activas.
+  • Modo Detallado (1 toque): presión atmosférica (hPa) con tendencia a 3 h, punto de rocío, cirros/niebla por capas, barra de riesgo ponderada y sobreiluminación por nieve o reflejo marino.
 
-  • Puntuación nocturna (0–100) y Ventana Óptima™: cruza luz natural (Luna + estrellas + crepúsculo), nubes, cirros, niebla, visibilidad, lluvia y viento.
-  • Simulador 24h y Visor Lunar fiel: scroll libre sin límite de tiempo, fase e inclinación real, atmósfera por capas, eclipses solares/lunares (incl. 2 de agosto de 2027) y nubes/lluvia/nieve.
-  • 3 perfiles nocturnos reales: Senderismo, Trineos/Nieve (radar por velocidad, viento aparente y alertas térmicas caninas) y Estrellas y Aurora (cielo oscuro + índice Kp/OVATION NOAA en vivo).
-  • Seguimiento .gpx 100 % offline + vista Ruta 2D: importa rutas desde Wikiloc, Komoot, AllTrails o Garmin; ve tramo hecho, por delante, migas propias, peligros y bosque a escala real, giros bruscos y aviso si avanzas al revés.
-  • Estándar abierto mw:night-v1: guarda tus recorridos con luz real, clima, valoración y avisos para otras condiciones.
-  • Efemérides y seguridad en montaña: 2 próximas efemérides gratis con fichas, «Cómo llegar» (Maps/OsmAnd), aviso de GPS congelado y envío SOS de ubicación en 1 toque.
-  • Pruebas diarias gratuitas de Rojo OLED (15 min/día), Brújula 3D y Calendario mensual.
+  ━━━ SE ADAPTA A TU ACTIVIDAD (TIERRA · NIEVE · MAR) ━━━
+  Cambia de actividad en cualquier momento desde 3 pestañas claras: senderismo, trail running, estrellas y auroras (NOAA Kp/OVATION), esquí de travesía, trineos sobre nieve y náutica/kayak nocturno. Cada una pondera sus propios riesgos, avisos y condiciones de luz.
+
+  ━━━ GRATIS Y SIN ANUNCIOS ━━━
+  • «Aquí donde estoy» gratis para todos con ubicación actual y autorefresco inteligente.
+  • Simulador 24 h y Visor Lunar fiel: fase, inclinación real, eclipses solares y lunares (incl. 2 de agosto de 2027), lluvia, nieve y niebla.
+  • 2 próximas efemérides con fichas, seguimiento .gpx 100 % offline + vista Ruta 2D (Wikiloc, Komoot, AllTrails, Garmin) y estándar abierto mw:night-v1.
+  • Aviso de GPS congelado, envío SOS de ubicación en 1 toque y pruebas diarias gratuitas de Rojo OLED, Brújula 3D y Calendario mensual.
+  • Respaldo automático del sistema de tus preferencias y lugares guardados, sin cuentas ni registro.
 
   ━━━ MOONWALKER PRO · 3,99 €/AÑO O 11,99 € PAGO ÚNICO ━━━
-  • Análisis de bosque por tercios, pendientes clave y limpieza automática de idas y vueltas erróneas (.gpx).
-  • Relieve real automático (DEM 30 m): detecta crestas que ocultan la Luna en tu valle o cumbre.
-  • Filtro Rojo OLED (#000) ilimitado para proteger tu visión escotópica + linterna con 3 giros suaves de muñeca (con modo solo durante una actividad iniciada) e intensidad por Volumen +/−.
-  • Calendario mensual ilimitado, Radar «Próxima Noche Mágica», previsión 7 días y ventanas futuras en el simulador de 5 días.
-  • Efemérides completas (2–10 años) + suscripción webcal:// (Google/Apple Calendar), lugares ilimitados, Stories 9:16 y Widgets Android.
+  • Previsión completa de 7 días, Calendario mensual ilimitado, Radar «Próxima Noche Mágica» y ventanas futuras en el simulador de 5 días.
+  • Relieve real automático (DEM 30 m), análisis de bosque por tercios, pendientes clave y limpieza de idas y vueltas erróneas (.gpx).
+  • Filtro Rojo OLED (#000) ilimitado + linterna con gesto de muñeca (con modo solo en actividad) e intensidad por Volumen +/−.
+  • Efemérides completas (2–10 años) + suscripción webcal:// (Google/Apple Calendar), lugares ilimitados, tarjetas Stories 9:16 y Widgets Android.
 
-  Sin anuncios. Sin registro obligatorio. 8 idiomas. Diseñada para la oscuridad real.
+  Sin anuncios. Sin cuentas. 8 idiomas. Estimaciones orientativas: la decisión final de salida y equipo es siempre tuya.
   ```
 
 ---
 
 ## Català (`ca`)
 
-- **Títol (25/30):**
+- **Títol:**
   `MoonWalker: Guia Nocturna`
-- **Descripció breu (75/80):**
-  `Dades lunars, clima i GPX per a activitats nocturnes sense enlluernar-te.`
+- **Descripció breu:**
+  `Lluna, estrelles i meteo nocturna hora a hora: coneix quan sortir sense frontal.`
 - **Descripció completa:**
   ```text
-  MoonWalker uneix dos pilars: conèixer la Lluna i les seves efemèrides, i planificar les activitats nocturnes amb dades reals. Calcula la llum natural del cel, la meteorologia oficial hora a hora i el suport de frontal necessari a cada tram.
+  Coneix si aquesta nit val la pena sortir, a quina hora i quant frontal necessitaràs. MoonWalker et mostra d’un cop d’ull la previsió meteorològica nocturna hora a hora, les condicions per veure la Lluna i les estrelles, i la millor franja per gaudir de l’aire lliure sense complicacions.
 
-  Els teus ulls encara conserven una visió nocturna en blanc i negre (visió escotòpica) —herència dels mamífers que van aprendre a moure’s en la foscor i de mil·lennis de transhumància humana sota la Lluna— que desperta després de ~20 minuts sense enlluernar-te. MoonWalker és un aliat discret per gaudir d’aquesta connexió en pau i amb rigor.
+  Els teus ulls conserven una visió nocturna en blanc i negre (visió escotòpica) —herència de mil·lennis de transhumància humana sota la Lluna— que desperta després de ~20 minuts sense enlluernar-te. MoonWalker és un aliat discret per viure aquesta experiència en pau i amb rigor.
 
-  ━━━ VERSIÓ BÀSICA · GRATIS I SENSE ANUNCIS ━━━
-  • Puntuació nocturna (0–100) i Finestra Òptima™ amb desglossament real de llum natural i guia de frontal.
-  • Simulador 24 h lliure i Visor Lunar fidel: fase, atmosfera real, eclipsis (incl. 2 d’agost de 2027), núvols, boira, pluja i neu.
-  • 3 perfils nocturns: Senderisme, Trineus/Neu (radar per velocitat, vent aparent i alertes canines) i Estrelles i Aurora (Kp/OVATION NOAA).
-  • Seguiment .gpx 100 % offline + vista Ruta 2D: tram fet, per davant, molles pròpies, perills i bosc a escala real, girs bruscos i avís de sentit invers.
-  • Estàndard obert mw:night-v1 per desar i compartir metadades nocturnes, 2 efemèrides gratis, avís de GPS congelat i SOS GPS en 1 toc.
-  • Proves diàries gratuïtes de Vermell OLED (15 min/dia), Brúixola 3D i Calendari mensual.
+  ━━━ TU TRIES: MODE SENZILL O DETALLAT ━━━
+  • Mode Senzill (per defecte): Lluna, puntuació clara (0–100), millor hora, icones de núvols i pluja (☁/💧), temperatura amb sensació tèrmica i brúixola en paraules senzilles. Alertes crítiques sempre actives.
+  • Mode Detallat (1 toc): pressió atmosfèrica (hPa) amb tendència de 3 h, punt de rosada, cirrus/boira per capes, barra de risc ponderada i sobrel·luminació per neu o reflex marí.
+
+  ━━━ S’ADAPTA A LA TEVA ACTIVITAT (TERRA · NEU · MAR) ━━━
+  Tria entre senderisme, trail running, estrelles i aurores (NOAA Kp/OVATION), esquí de muntanya, trineus sobre neu i nàutica/caiac nocturn des de 3 pestanyes clares.
+
+  ━━━ GRATIS I SENSE ANUNCIS ━━━
+  • «Aquí on soc» gratuït per a tothom amb autorefresc intel·ligent en directe.
+  • Simulador 24 h i Visor Lunar fidel: fase, inclinació real, eclipsis (incl. 2 d’agost de 2027), pluja, neu i boira.
+  • 2 properes efemèrides amb fitxes, seguiment .gpx 100 % offline + vista Ruta 2D i estàndard obert mw:night-v1.
+  • Avís de GPS congelat, SOS en 1 toc, proves diàries de Vermell OLED / Brúixola 3D / Calendari mensual i còpia automàtica del sistema sense comptes.
 
   ━━━ MOONWALKER PRO · 3,99 €/ANY O 11,99 € PAGAMENT ÚNIC ━━━
-  • Bosc per terços, pendents clau i neteja d’anades i tornades errònies (.gpx).
-  • Relleu real automàtic (DEM 30 m), previsió 7 dies i finestres futures al simulador de 5 dies.
-  • Vermell OLED (#000) il·limitat + llanterna amb 3 girs suaus de canell (mode només en activitat).
-  • Calendari mensual il·limitat, Radar «Pròxima Nit Màgica», Efemèrides completes (2–10 anys) + webcal://, llocs il·limitats i Widgets Android.
+  • Previsió 7 dies, Calendari mensual il·limitat, Radar «Pròxima Nit Màgica» i simulador de 5 dies.
+  • Relleu real automàtic (DEM 30 m), anàlisi de bosc/pendents i neteja d’anades i tornades errònies (.gpx).
+  • Vermell OLED (#000) il·limitat + llanterna amb gest de canell (mode només en activitat).
+  • Efemèrides completes (2–10 anys) + webcal://, llocs il·limitats, Stories 9:16 i Widgets Android.
 
-  Sense anuncis. 100 % privada. 8 idiomes.
+  Sense anuncis. Sense registre. 8 idiomes. Estimacions orientatives: la decisió final sempre és teva.
   ```
 
 ---
 
 ## 🇺🇸 English (`en-US`)
 
-- **Title (23/30):**
+- **Title:**
   `MoonWalker: Night Guide`
-- **Short description (76/80):**
-  `Moonlight data, weather & offline GPX for night activities without glare.`
+- **Short description:**
+  `Moon, stars & hourly night weather: know when to go out without a headlamp.`
 - **Full description:**
   ```text
-  MoonWalker unites two pillars: understanding the Moon and its ephemerides, and planning night activities with real data. It calculates true natural skylight, official hourly weather, and the headlamp support you need on each stretch.
+  Know if tonight is worth going out, what time to go, and how much headlamp light you will need. MoonWalker gives you an instant look at hourly night weather, Moon and stargazing conditions, and the best window to enjoy the outdoors without guesswork.
 
-  Your eyes still retain remarkable black-and-white night vision (scotopic vision)—a legacy of ancestral mammals that adapted to darkness and millennia of human movement under the Moon—which awakens after ~20 minutes without glare. MoonWalker is a quiet ally to experience that connection in peace and precision.
+  Your eyes still retain natural black-and-white night vision (scotopic vision)—shaped by millennia of human movement under the Moon—which awakens after ~20 minutes without glare. MoonWalker is a quiet companion to experience that calm with real data.
 
-  ━━━ FREE & AD-FREE (BASIC PLAN) ━━━
-  • Night Score (0–100) & Optimal Window™: blends natural light (Moon + stars + twilight), clouds, cirrus, fog, visibility, rain, and wind.
-  • Unlimited 24h Simulator & Hyper-Realistic Moon Viewer: true phase, tilt, atmospheric layers, local solar/lunar eclipses (incl. Aug 2, 2027), rain, and snow.
-  • 3 real night profiles: Hiking, Sled/Snow (speed-scaled radar, wind chill & canine advisories), and Stars & Aurora (dark-sky score + live NOAA Kp/OVATION).
-  • Offline .gpx tracking + 2D Route view: import from AllTrails, Wikiloc, Komoot, or Garmin; see done vs. ahead trail, breadcrumbs, hazards & forest at true scale, sharp-turn alerts, and reverse-direction prompts.
-  • Open mw:night-v1 standard to record and share real night conditions, 2 free upcoming ephemerides, stale GPS warning, and 1-tap SOS location share.
-  • Free daily trials of OLED Red Night Vision (15 min/day), Live 3D Compass, and Monthly Calendar.
+  ━━━ YOUR CHOICE: SIMPLE OR DETAILED MODE ━━━
+  • Simple Mode (default): Moon view, clear 0–100 score, best window, unmistakable cloud/rain icons (☁/💧), wind-chill temperature, and plain-word compass guidance. Critical alerts stay active.
+  • Detailed Mode (1 tap): sea-level pressure (hPa) with 3-hour trend, dew point, layered cirrus/fog breakdown, weighted risk bar, and snow/water moonlight reflection bonus.
+
+  ━━━ ADAPTS TO YOUR ACTIVITY (LAND · SNOW · SEA) ━━━
+  Switch cleanly across 3 tabs: hiking, trail running, stars & aurora (live NOAA Kp/OVATION), ski touring, snow sledding/mushing, and night kayaking/boating—each with its own risk weighting and advisories.
+
+  ━━━ FREE & AD-FREE ━━━
+  • Free "Where I am now" live location with smart foreground auto-refresh.
+  • Unlimited 24h Simulator & realistic Moon Viewer: true phase, tilt, local solar & lunar eclipses (incl. Aug 2, 2027), rain, snow, and fog.
+  • 2 free upcoming ephemerides, offline .gpx tracking + 2D Route view (AllTrails, Wikiloc, Komoot, Garmin), and open mw:night-v1 standard.
+  • Stale GPS warning, 1-tap SOS location share, daily trials of OLED Red / 3D Compass / Monthly Calendar, and automatic OS backup with no account needed.
 
   ━━━ MOONWALKER PRO · €3.99/YEAR OR €11.99 LIFETIME ━━━
-  • Canopy thirds, key slopes & automatic .gpx backtrack/spur cleanup.
-  • Real 30m DEM terrain mask, 7-day forecast, Unlimited Monthly Calendar, Magic Night Radar & 5-day future windows.
-  • Unlimited OLED Red (#000) to preserve scotopic vision + gentle 3-twist wrist flashlight (with activity-only mode) & Volume +/− dimming.
+  • 7-day forecast, unlimited Monthly Calendar, Magic Night Radar & 5-day simulator windows.
+  • Real 30m DEM terrain mask, canopy thirds, key slopes & automatic .gpx backtrack cleanup.
+  • Unlimited OLED Red (#000) + wrist-twist flashlight (activity-only mode) & Volume +/− dimming.
   • Full 10-year Ephemerides Finder + live webcal:// calendar sync, unlimited places, 9:16 share cards & Android Widgets.
 
-  Zero ads. Zero tracking. Offline astronomy. 8 languages.
+  Zero ads. Zero accounts. 8 languages. Estimates are advisory; final outing and gear decisions are always yours.
   ```
 
 ---
 
 ## 🇬🇧 English (`en-GB`)
 
-- **Title (23/30):**
+- **Title:**
   `MoonWalker: Night Guide`
-- **Short description (76/80):**
-  `Moonlight data, weather & offline GPX for night activities without glare.`
+- **Short description:**
+  `Moon, stars & hourly night weather: know when to go out without a headtorch.`
 - **Full description:**
-  *(Same text as `en-US` with British spelling: `optimised`, `customised`, `favourite`, `metres` — ready to paste directly into `en-GB`.)*
+  *(Same text as `en-US` with British wording: `headtorch`, `favourite`, `metres` — ready to paste directly into `en-GB`.)*
 
 ---
 
 ## 🇫🇷 Français (`fr-FR`)
 
-- **Titre (26/30):**
+- **Titre:**
   `MoonWalker: Guide Nocturne`
-- **Description courte (78/80):**
-  `Données lunaires, météo et GPX pour vos activités nocturnes sans éblouir.`
+- **Description courte:**
+  `Lune, étoiles et météo de nuit : sachez quand sortir sans lampe frontale.`
 - **Description complète:**
   ```text
-  MoonWalker réunit deux piliers : connaître la Lune et ses éphémérides, et planifier vos activités nocturnes avec des données réelles. L’app calcule la lumière naturelle du ciel, la météo officielle heure par heure et le besoin de lampe frontale.
+  Sachez si ce soir vaut la peine de sortir, à quelle heure et quel éclairage frontal prévoir. MoonWalker affiche en un coup d’œil la météo nocturne heure par heure, les conditions d’observation de la Lune et des étoiles, et le meilleur créneau pour profiter du plein air simplement.
 
-  Vos yeux conservent une vision nocturne en noir et blanc (vision scotopique) — héritage des mammifères nocturnes et de millénaires de déplacements humains sous la Lune — qui s’éveille après ~20 minutes sans éblouissement. MoonWalker est un allié discret pour vivre cette connexion en paix et avec rigueur.
+  Vos yeux conservent une vision nocturne en noir et blanc (vision scotopique) — héritage de millénaires de déplacements humains sous la Lune — qui s’éveille après ~20 minutes sans éblouissement. MoonWalker est un allié discret pour vivre ce moment en toute sérénité.
 
-  ━━━ VERSION BASIQUE · GRATUITE ET SANS PUB ━━━
-  • Note nocturne (0–100) et Fenêtre Optimale™ avec détail de lumière naturelle et guide frontale.
-  • Simulateur 24 h libre et Viseur Lunaire fidèle : phase, crépuscule réel, éclipses (dont 2 août 2027), nuages, brouillard, pluie et neige.
-  • 3 profils nocturnes : Randonnée, Traîneau/Neige (radar adaptatif, vent ressenti et avis canins) et Étoiles & Aurores (Kp/OVATION NOAA).
-  • Suivi .gpx 100 % hors ligne + vue Tracé 2D : chemin fait, à venir, vos traces, dangers et forêt à l’échelle, virages serrés et alerte de contresens.
-  • Standard ouvert mw:night-v1, 2 éphémérides gratuites, alerte GPS figé et SOS localisation en 1 geste.
-  • Essais quotidiens gratuits : Rouge OLED (15 min/j), Boussole 3D et Calendrier mensuel.
+  ━━━ AU CHOIX : MODE SIMPLE OU DÉTAILLÉ ━━━
+  • Mode Simple (par défaut) : Lune, score clair (0–100), meilleur créneau, icônes nuages/pluie (☁/💧), température ressentie et boussole en mots simples. Alertes critiques toujours actives.
+  • Mode Détaillé (1 geste) : pression atmosphérique (hPa) avec tendance 3 h, point de rosée, cirrus/brouillard par couches, barre de risque pondérée et réflexion neige/mer.
+
+  ━━━ ADAPTÉ À VOTRE ACTIVITÉ (TERRE · NEIGE · MER) ━━━
+  3 onglets clairs : randonnée, trail, étoiles & aurores (NOAA Kp/OVATION), ski de randonnée, traîneau/neige et nautisme/kayak nocturne.
+
+  ━━━ GRATUIT ET SANS PUB ━━━
+  • « Là où je suis » gratuit avec suivi GPS intelligent en direct.
+  • Simulateur 24 h et Viseur Lunaire fidèle : phase, inclinaison réelle, éclipses (dont 2 août 2027), pluie, neige et brouillard.
+  • 2 éphémérides gratuites, suivi .gpx 100 % hors ligne + vue Tracé 2D, standard ouvert mw:night-v1.
+  • Alerte GPS figé, SOS en 1 geste, essais quotidiens Rouge OLED / Boussole 3D / Calendrier mensuel et sauvegarde système automatique sans compte.
 
   ━━━ MOONWALKER PRO · 3,99 €/AN OU 11,99 € À VIE ━━━
-  • Analyse forêt/pentes et nettoyage des allers-retours erronés (.gpx).
-  • Relief réel automatique (DEM 30 m), prévisions 7 jours et fenêtres futures sur 5 jours.
-  • Rouge OLED (#000) illimité + lampe par 3 rotations douces du poignet (mode activité seule).
-  • Calendrier mensuel illimité, Radar « Prochaine Nuit Magique », Éphémérides 2–10 ans + webcal://, lieux illimités et Widgets Android.
+  • Prévisions 7 jours, Calendrier mensuel illimité, Radar « Prochaine Nuit Magique » et simulateur 5 jours.
+  • Relief réel automatique (DEM 30 m), analyse forêt/pentes et nettoyage des détours erronés (.gpx).
+  • Rouge OLED (#000) illimité + lampe par geste du poignet (mode activité seule).
+  • Éphémérides 2–10 ans + webcal://, lieux illimités, Stories 9:16 et Widgets Android.
 
-  Zéro pub. Zéro pistage. 8 langues.
+  Zéro pub. Zéro compte. 8 langues. Estimations indicatives : la décision finale vous appartient toujours.
   ```
 
 ---
 
 ## 🇩🇪 Deutsch (`de-DE`)
 
-- **Titel (23/30):**
+- **Titel:**
   `MoonWalker: Nacht-Guide`
-- **Kurzbeschreibung (79/80):**
-  `Monddaten, Wetter & Offline-GPX für Nachtaktivitäten ohne Blendung.`
+- **Kurzbeschreibung:**
+  `Mond, Sterne & Nachtwetter stündlich: wisse, wann du ohne Lampe loskannst.`
 - **Vollständige Beschreibung:**
   ```text
-  MoonWalker vereint zwei Säulen: den Mond und seine Ephemeriden verstehen sowie nächtliche Aktivitäten mit echten Daten planen. Die App berechnet das natürliche Himmelslicht, offizielles Stundenwetter und den nötigen Stirnlampeneinsatz.
+  Erfahre auf einen Blick, ob sich der heutige Abend lohnt, wann die beste Zeit ist und wie viel Stirnlampe du brauchst. MoonWalker zeigt dir stündliches Nachtwetter, Bedingungen für Mond und Sterne sowie das ideale Zeitfenster – ganz ohne Ballast.
 
-  Deine Augen besitzen noch immer ein erstaunliches Schwarz-Weiß-Nachtsehen (skotopisches Sehen) – ein Erbe nachtaktiver Säugetiere und jahrtausendealter Wanderungen unter dem Mond –, das nach ~20 Minuten ohne Blendung erwacht. MoonWalker ist ein diskreter Begleiter, um diese Ruhe fundiert zu erleben.
+  Deine Augen besitzen noch immer ein natürliches Schwarz-Weiß-Nachtsehen (skotopisches Sehen) – ein Erbe jahrtausendealter Wanderungen unter dem Mond –, das nach ~20 Minuten ohne Blendung erwacht. MoonWalker begleitet dich dabei ruhig und verlässlich.
 
-  ━━━ BASIS-VERSION · KOSTENLOS & WERBEFREI ━━━
-  • Wertung (0–100) & Optimales Fenster™ mit realem Naturlicht und Stirnlampen-Hinweis.
-  • Freier 24-Std.-Simulator & Mond-Visier: Phase, echte Dämmerung, Finsternisse (inkl. 2. Aug. 2027), Wolken, Nebel, Regen & Schnee.
-  • 3 Nachtprofile: Wandern, Schlitten/Schnee (Tempo-Radar, Windchill, Hundewarnungen) & Sterne/Aurora (NOAA Kp/OVATION).
-  • Offline-.gpx-Tracking + 2D-Routenansicht: erledigter & kommender Weg, eigene Spur, Gefahren & Wald im Maßstab, Kurven- & Umkehrhinweise.
-  • Offener Standard mw:night-v1, 2 Gratis-Ephemeriden, GPS-Stillstandswarnung & 1-Tipp-SOS.
-  • Tägliche Gratis-Tests: OLED-Rotlicht (15 Min./Tag), 3D-Kompass & Monatskalender.
+  ━━━ DEINE WAHL: EINFACH- ODER DETAIL-MODUS ━━━
+  • Einfach-Modus (Standard): Mond, klare Wertung (0–100), bestes Fenster, eindeutige Wolken-/Regensymbole (☁/💧), gefühlte Temperatur & Kompass in einfachen Worten. Kritische Warnungen bleiben aktiv.
+  • Detail-Modus (1 Tipp): Luftdruck (hPa) mit 3-Std.-Trend, Taupunkt, Cirrus/Nebel nach Schichten, gewichtete Risikoleiste sowie Schnee-/Wasser-Reflexion.
+
+  ━━━ PASSEND ZU DEINER AKTIVITÄT (LAND · SCHNEE · MEER) ━━━
+  3 klare Tabs: Wandern, Trailrunning, Sterne & Aurora (NOAA Kp/OVATION), Skitouren, Schlitten/Schnee sowie Nacht-Kajak/Boot.
+
+  ━━━ KOSTENLOS & WERBEFREI ━━━
+  • Kostenloses „Wo ich gerade bin“ mit intelligentem Live-Auto-Update.
+  • Freier 24-Std.-Simulator & Mond-Visier: Phase, echte Neigung, Finsternisse (inkl. 2. Aug. 2027), Regen, Schnee & Nebel.
+  • 2 Gratis-Ephemeriden, Offline-.gpx-Tracking + 2D-Routenansicht und offener Standard mw:night-v1.
+  • GPS-Stillstandswarnung, 1-Tipp-SOS, tägliche Tests für OLED-Rotlicht / 3D-Kompass / Monatskalender & automatisches System-Backup ohne Konto.
 
   ━━━ MOONWALKER PRO · 3,99 €/JAHR ODER 11,99 € EINMALIG ━━━
-  • Wald-/Steigungsanalyse & automatische Bereinigung von .gpx-Umwegen.
-  • Echtes 30-m-Geländerelief (DEM), 7-Tage-Prognose & künftige Fenster im 5-Tage-Simulator.
-  • Unbegrenztes OLED-Rotlicht (#000) + sanfte 3-Dreh-Taschenlampe (auch nur bei Aktivität).
-  • Unbegrenzter Monatskalender, „Magische Nacht“-Radar, 10-Jahres-Ephemeriden + webcal://, unbegrenzte Orte & Android-Widgets.
+  • 7-Tage-Prognose, unbegrenzter Monatskalender, „Magische Nacht“-Radar & 5-Tage-Simulator.
+  • Echtes 30-m-Geländerelief (DEM), Wald-/Steigungsanalyse & Bereinigung von .gpx-Umwegen.
+  • Unbegrenztes OLED-Rotlicht (#000) + Handgelenk-Taschenlampe (auch nur bei Aktivität).
+  • 10-Jahres-Ephemeriden + webcal://, unbegrenzte Orte, 9:16-Karten & Android-Widgets.
 
-  Keine Werbung. Kein Tracking. 8 Sprachen.
+  Keine Werbung. Kein Konto. 8 Sprachen. Orientierungswerte: Die endgültige Entscheidung liegt immer bei dir.
   ```
