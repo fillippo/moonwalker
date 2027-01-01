@@ -118,6 +118,10 @@ export interface WeatherData {
   readonly feelsLikeC?: number;
   /** Humedad relativa del aire (0 a 100 %) */
   readonly relativeHumidityPercent?: number;
+  /** Punto de rocío en °C (MET Norway `dew_point_temperature`) */
+  readonly dewPointC?: number;
+  /** Presión atmosférica a nivel del mar en hPa (MET Norway `air_pressure_at_sea_level`) */
+  readonly pressureHpa?: number;
   /** Velocidad del viento en m/s */
   readonly windSpeedMs: number;
   /** Dirección meteorológica desde la que sopla el viento (0°=N, 90°=E, 180°=S, 270°=O) */

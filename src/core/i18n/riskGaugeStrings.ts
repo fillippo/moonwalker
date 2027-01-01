@@ -130,6 +130,7 @@ const ES: RiskGaugeStrings = {
       case 'wet_slip': return 'Firme resbaladizo';
       case 'low_vis': return 'Baja visibilidad';
       case 'wind_cold': return `Viento ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Presión ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return 'Poca luz natural';
       case 'severe_weather': return 'Clima severo';
       case 'no_weather': return 'Sin meteo · precaución';
@@ -151,6 +152,7 @@ const ES: RiskGaugeStrings = {
       case 'wet_slip': return `Humedad / firme húmedo${v !== undefined ? ` (HR ${v}%)` : ''}: riesgo variable según luz y lluvia previa.`;
       case 'low_vis': return `Visibilidad reducida${v !== undefined ? ` (~${v} m)` : ''}: precaución en orientación.`;
       case 'wind_cold': return `Viento o frío intenso${v !== undefined ? ` (~${v} km/h)` : ''}: mayor pérdida térmica.`;
+      case 'pressure_drop': return `Caída rápida de presión${v !== undefined ? ` (${v} hPa/3h)` : ''}: posible llegada de frente o cambio de viento.`;
       case 'darkness': return `Luz natural baja${v !== undefined ? ` (${v}%)` : ''}: lleva frontal listo.`;
       case 'severe_weather': return 'Tormenta, nieve intensa o lluvia helada detectada en la previsión.';
       case 'no_weather': return 'Sin datos meteorológicos reales: precaución por falta de información.';
@@ -233,6 +235,7 @@ const CA: RiskGaugeStrings = {
       case 'wet_slip': return 'Terreny relliscós';
       case 'low_vis': return 'Baixa visibilitat';
       case 'wind_cold': return `Vent ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Pressió ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return 'Poca llum natural';
       case 'severe_weather': return 'Temps sever';
       case 'no_weather': return 'Sense meteo · precaució';
@@ -254,6 +257,7 @@ const CA: RiskGaugeStrings = {
       case 'wet_slip': return `Humitat / terreny humit${v !== undefined ? ` (HR ${v}%)` : ''}: risc variable segons llum i pluja prèvia.`;
       case 'low_vis': return `Visibilitat reduïda${v !== undefined ? ` (~${v} m)` : ''}: precaució en orientació.`;
       case 'wind_cold': return `Vent o fred intens${v !== undefined ? ` (~${v} km/h)` : ''}: més pèrdua tèrmica.`;
+      case 'pressure_drop': return `Baixada ràpida de pressió${v !== undefined ? ` (${v} hPa/3h)` : ''}: possible canvi de temps o vent.`;
       case 'darkness': return `Llum natural baixa${v !== undefined ? ` (${v}%)` : ''}: porta frontal preparat.`;
       case 'severe_weather': return 'Tempesta, neu intensa o pluja gelada detectada.';
       case 'no_weather': return 'Sense dades meteorològiques reals: precaució per manca d’informació.';
@@ -342,6 +346,7 @@ const EN: RiskGaugeStrings = {
       case 'wet_slip': return 'Slippery trail';
       case 'low_vis': return 'Low visibility';
       case 'wind_cold': return `Wind ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Pressure ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return 'Low natural light';
       case 'severe_weather': return 'Severe weather';
       case 'no_weather': return 'No weather · caution';
@@ -363,6 +368,7 @@ const EN: RiskGaugeStrings = {
       case 'wet_slip': return `Moisture / damp ground${v !== undefined ? ` (RH ${v}%)` : ''}: depends on prior rain and light.`;
       case 'low_vis': return `Reduced visibility${v !== undefined ? ` (~${v} m)` : ''}: watch navigation.`;
       case 'wind_cold': return `Strong wind or cold${v !== undefined ? ` (~${v} km/h)` : ''}: faster heat loss.`;
+      case 'pressure_drop': return `Rapid pressure drop${v !== undefined ? ` (${v} hPa/3h)` : ''}: possible approaching front or wind shift.`;
       case 'darkness': return `Low natural light${v !== undefined ? ` (${v}%)` : ''}: keep headlamp ready.`;
       case 'severe_weather': return 'Storm, heavy snow, or freezing rain in forecast.';
       case 'no_weather': return 'No real weather data available: precaution due to missing information.';
@@ -446,6 +452,7 @@ const NO: RiskGaugeStrings = {
       case 'wet_slip': return 'Glatt føre';
       case 'low_vis': return 'Dårlig sikt';
       case 'wind_cold': return `Vind ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Trykk ${v !== undefined ? `${v} hPa/3t` : '↘'}`;
       case 'darkness': return 'Lite naturlys';
       case 'severe_weather': return 'Alvorlig vær';
       case 'no_weather': return 'Uten værdata · varsom';
@@ -467,6 +474,7 @@ const NO: RiskGaugeStrings = {
       case 'wet_slip': return `Fukt / vått føre${v !== undefined ? ` (RH ${v}%)` : ''}: avhenger av regn og lys.`;
       case 'low_vis': return `Redusert sikt${v !== undefined ? ` (~${v} m)` : ''}: følg GPS nøye.`;
       case 'wind_cold': return `Sterk vind eller kulde${v !== undefined ? ` (~${v} km/h)` : ''}.`;
+      case 'pressure_drop': return `Raskt trykkfall${v !== undefined ? ` (${v} hPa/3t)` : ''}: mulig væromslag eller vindskifte.`;
       case 'darkness': return `Lite naturlys${v !== undefined ? ` (${v}%)` : ''}: bruk hodelykt.`;
       case 'severe_weather': return 'Uvær, kraftig snøfall eller underkjølt regn.';
       case 'no_weather': return 'Ingen ferske værdata: varsomhet ved manglende informasjon.';
@@ -550,6 +558,7 @@ const FR: RiskGaugeStrings = {
       case 'wet_slip': return 'Sol glissant';
       case 'low_vis': return 'Faible visibilité';
       case 'wind_cold': return `Vent ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Pression ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return 'Faible lumière';
       case 'severe_weather': return 'Météo sévère';
       case 'no_weather': return 'Sans météo · prudence';
@@ -571,6 +580,7 @@ const FR: RiskGaugeStrings = {
       case 'wet_slip': return `Humidité / sol humide${v !== undefined ? ` (HR ${v}%)` : ''} : varie selon pluie et lumière.`;
       case 'low_vis': return `Visibilité réduite${v !== undefined ? ` (~${v} m)` : ''} : attention à l’orientation.`;
       case 'wind_cold': return `Vent fort ou froid${v !== undefined ? ` (~${v} km/h)` : ''}.`;
+      case 'pressure_drop': return `Baisse rapide de pression${v !== undefined ? ` (${v} hPa/3h)` : ''}: changement de temps ou vent possible.`;
       case 'darkness': return `Lumière naturelle faible${v !== undefined ? ` (${v}%)` : ''} : frontale prête.`;
       case 'severe_weather': return 'Orage, neige forte ou pluie verglaçante prévue.';
       case 'no_weather': return 'Aucune météo réelle : prudence par manque de données.';
@@ -654,6 +664,7 @@ const DE: RiskGaugeStrings = {
       case 'wet_slip': return 'Rutschiger Weg';
       case 'low_vis': return 'Geringe Sicht';
       case 'wind_cold': return `Wind ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `Druck ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return 'Wenig Naturlicht';
       case 'severe_weather': return 'Unwetter';
       case 'no_weather': return 'Ohne Wetter · Vorsicht';
@@ -675,6 +686,7 @@ const DE: RiskGaugeStrings = {
       case 'wet_slip': return `Feuchte / nasser Boden${v !== undefined ? ` (rF ${v}%)` : ''}: abhängig von Regen und Licht.`;
       case 'low_vis': return `Eingeschränkte Sicht${v !== undefined ? ` (~${v} m)` : ''}.`;
       case 'wind_cold': return `Starker Wind oder Kälte${v !== undefined ? ` (~${v} km/h)` : ''}.`;
+      case 'pressure_drop': return `Rascher Druckabfall${v !== undefined ? ` (${v} hPa/3h)` : ''}: möglicher Wetterumschwung oder Winddrehung.`;
       case 'darkness': return `Wenig Naturlicht${v !== undefined ? ` (${v}%)` : ''}: Stirnlampe bereithalten.`;
       case 'severe_weather': return 'Sturm, starker Schneefall oder Eisregen gemeldet.';
       case 'no_weather': return 'Fehlende Wetterdaten: Vorsicht aufgrund begrenzter Informationen.';
@@ -758,6 +770,7 @@ const ZH: RiskGaugeStrings = {
       case 'wet_slip': return '路面湿滑';
       case 'low_vis': return '能见度低';
       case 'wind_cold': return `风速 ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `气压 ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return '自然光不足';
       case 'severe_weather': return '恶劣天气';
       case 'no_weather': return '无天气 · 谨慎';
@@ -779,6 +792,7 @@ const ZH: RiskGaugeStrings = {
       case 'wet_slip': return `潮湿/湿地${v !== undefined ? `（湿度 ${v}%）` : ''}：视前期降雨与光线而定。`;
       case 'low_vis': return `能见度降低${v !== undefined ? ` (~${v} m)` : ''}。`;
       case 'wind_cold': return `强风或低温${v !== undefined ? ` (~${v} km/h)` : ''}。`;
+      case 'pressure_drop': return `气压快速下降${v !== undefined ? ` (${v} hPa/3h)` : ''}：可能有锋面或阵风变化。`;
       case 'darkness': return `自然光较弱${v !== undefined ? ` (${v}%)` : ''}：请备好头灯。`;
       case 'severe_weather': return '预报有雷暴、强降雪或冻雨。';
       case 'no_weather': return '缺少实时天气数据：请谨慎判断。';
@@ -862,6 +876,7 @@ const JA: RiskGaugeStrings = {
       case 'wet_slip': return '滑りやすい路面';
       case 'low_vis': return '視界不良';
       case 'wind_cold': return `風 ${v ?? '—'} km/h`;
+      case 'pressure_drop': return `気圧 ${v !== undefined ? `${v} hPa/3h` : '↘'}`;
       case 'darkness': return '自然光不足';
       case 'severe_weather': return '悪天候';
       case 'no_weather': return '気象なし · 注意';
@@ -883,6 +898,7 @@ const JA: RiskGaugeStrings = {
       case 'wet_slip': return `湿気・湿った路面${v !== undefined ? `（湿度 ${v}%）` : ''}：雨量と明るさ次第で注意。`;
       case 'low_vis': return `視程低下${v !== undefined ? ` (~${v} m)` : ''}。`;
       case 'wind_cold': return `強風または低温${v !== undefined ? ` (~${v} km/h)` : ''}。`;
+      case 'pressure_drop': return `気圧が急降下${v !== undefined ? ` (${v} hPa/3h)` : ''}：天気や風の変化に注意。`;
       case 'darkness': return `自然光が低い${v !== undefined ? ` (${v}%)` : ''}：ライト準備を。`;
       case 'severe_weather': return '嵐・大雪・着氷性降雨の予報あり。';
       case 'no_weather': return '実測気象データ不足のため安全側で注意表示中。';

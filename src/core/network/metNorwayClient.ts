@@ -25,6 +25,8 @@ export interface MetNorwayInstantDetails {
   cloud_area_fraction_high?: number;
   fog_area_fraction?: number;
   relative_humidity?: number;
+  dew_point_temperature?: number;
+  air_pressure_at_sea_level?: number;
   wind_speed?: number;
   wind_from_direction?: number;
 }
@@ -272,6 +274,8 @@ interface ParsedRawBlock {
   temperatureC: number;
   windSpeedMs: number;
   relativeHumidityPercent?: number;
+  dewPointC?: number;
+  pressureHpa?: number;
   windFromDirectionDeg?: number;
 }
 
@@ -330,6 +334,18 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       typeof instant.relative_humidity === 'number' && Number.isFinite(instant.relative_humidity)
         ? Math.max(0, Math.min(100, Math.round(instant.relative_humidity)))
         : undefined;
+    const dewPointC =
+      typeof instant.dew_point_temperature === 'number' &&
+      Number.isFinite(instant.dew_point_temperature)
+        ? Number(instant.dew_point_temperature.toFixed(1))
+        : undefined;
+    const pressureHpa =
+      typeof instant.air_pressure_at_sea_level === 'number' &&
+      Number.isFinite(instant.air_pressure_at_sea_level) &&
+      instant.air_pressure_at_sea_level >= 850 &&
+      instant.air_pressure_at_sea_level <= 1100
+        ? Number(instant.air_pressure_at_sea_level.toFixed(1))
+        : undefined;
     const windFromDirectionDeg =
       typeof instant.wind_from_direction === 'number' && Number.isFinite(instant.wind_from_direction)
         ? Math.round(((instant.wind_from_direction % 360) + 360) % 360)
@@ -365,6 +381,8 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       temperatureC,
       windSpeedMs,
       relativeHumidityPercent,
+      dewPointC,
+      pressureHpa,
       windFromDirectionDeg,
     });
   }
@@ -381,6 +399,8 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
     temperatureC: number;
     windSpeedMs: number;
     relativeHumidityPercent?: number;
+    dewPointC?: number;
+    pressureHpa?: number;
     windFromDirectionDeg?: number;
     precipitationMm: number;
     precipitationProbabilityPercent: number;
@@ -419,6 +439,8 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
       temperatureC: p.temperatureC,
       feelsLikeC,
       relativeHumidityPercent: p.relativeHumidityPercent,
+      dewPointC: p.dewPointC,
+      pressureHpa: p.pressureHpa,
       windSpeedMs: p.windSpeedMs,
       windFromDirectionDeg: p.windFromDirectionDeg,
       precipitationProbabilityPercent: p.precipitationProbabilityPercent,
@@ -490,6 +512,14 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
           Math.max(0, curr.windSpeedMs + (next.windSpeedMs - curr.windSpeedMs) * frac).toFixed(1),
         );
         const hourRh = lerpOpt(curr.relativeHumidityPercent, next.relativeHumidityPercent, frac);
+        const hourDew =
+          typeof curr.dewPointC === 'number' && typeof next.dewPointC === 'number'
+            ? Number((curr.dewPointC + (next.dewPointC - curr.dewPointC) * frac).toFixed(1))
+            : curr.dewPointC ?? next.dewPointC;
+        const hourPressure =
+          typeof curr.pressureHpa === 'number' && typeof next.pressureHpa === 'number'
+            ? Number((curr.pressureHpa + (next.pressureHpa - curr.pressureHpa) * frac).toFixed(1))
+            : curr.pressureHpa ?? next.pressureHpa;
         const hourWindDir =
           typeof curr.windFromDirectionDeg === 'number' && typeof next.windFromDirectionDeg === 'number'
             ? lerpAngleDeg(curr.windFromDirectionDeg, next.windFromDirectionDeg, frac)
@@ -520,6 +550,8 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
             temperatureC: hourTemp,
             windSpeedMs: hourWind,
             relativeHumidityPercent: hourRh,
+            dewPointC: hourDew,
+            pressureHpa: hourPressure,
             windFromDirectionDeg: hourWindDir,
             precipitationMm: hourMm,
             precipitationProbabilityPercent: hourPop,
@@ -547,6 +579,8 @@ export function parseMetNorwayForecast(raw: MetNorwayForecastResponse): WeatherD
           temperatureC: curr.temperatureC,
           windSpeedMs: curr.windSpeedMs,
           relativeHumidityPercent: curr.relativeHumidityPercent,
+          dewPointC: curr.dewPointC,
+          pressureHpa: curr.pressureHpa,
           windFromDirectionDeg: curr.windFromDirectionDeg,
           precipitationMm,
           precipitationProbabilityPercent,

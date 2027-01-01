@@ -127,7 +127,9 @@ import {
   useDeviceCompass,
 } from '@/core/utils/useDeviceCompass';
 import {
+  computePressureTrend3hHpa,
   createAstronomicalReferenceWeather,
+  getPressureTrendArrow,
   interpolateWeatherAt,
 } from '@/core/utils/weatherInterpolator';
 import { getEffectivePrecipitationType } from '@/core/utils/precipitationPhysics';
@@ -1449,6 +1451,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, [extendedEvaluations, current.timestampUtcMs]);
 
+  const pressureTrend3hHpa = useMemo(
+    () =>
+      computePressureTrend3hHpa(
+        extendedEvaluations,
+        current.timestampUtcMs,
+        current.weather.pressureHpa,
+      ),
+    [extendedEvaluations, current.timestampUtcMs, current.weather.pressureHpa],
+  );
+
   const instantRisk = useMemo(
     () =>
       evaluateInstantActivityRisk({
@@ -1489,6 +1501,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         slopeSummary: linkedRoute?.slopeSummary ?? null,
         avalancheDangerLevel:
           avalancheSnap?.status === 'active' ? avalancheSnap.dangerLevel : null,
+        pressureTrend3hHpa,
         marineWaveHeightM: marineAtCurrent.status === 'active' ? (marineAtCurrent.waveHeightM ?? null) : null,
         marineWavePeriodS: marineAtCurrent.status === 'active' ? (marineAtCurrent.wavePeriodS ?? null) : null,
         marineSeaTempC: marineAtCurrent.status === 'active' ? (marineAtCurrent.seaSurfaceTempC ?? null) : null,
@@ -1505,6 +1518,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       snowAtCurrent,
       linkedRoute,
       avalancheSnap,
+      pressureTrend3hHpa,
       marineAtCurrent,
     ],
   );
@@ -1926,6 +1940,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           label: v12.airClarityLabel,
           value: airClarityValue,
         },
+        ...(hasRealWeatherNow && typeof current.weather.pressureHpa === 'number'
+          ? [
+              {
+                label: v22.pressureLabel,
+                value: (() => {
+                  const pRounded = Math.round(current.weather.pressureHpa);
+                  const arrow = getPressureTrendArrow(pressureTrend3hHpa);
+                  if (pressureTrend3hHpa === null) return `${pRounded} hPa`;
+                  const trendText =
+                    pressureTrend3hHpa <= -3.5
+                      ? v22.pressureTrendRapidDrop
+                      : pressureTrend3hHpa <= -2.0
+                        ? v22.pressureTrendFalling
+                        : pressureTrend3hHpa >= 2.0
+                          ? v22.pressureTrendRising
+                          : v22.pressureTrendSteady;
+                  const deltaStr = `${pressureTrend3hHpa > 0 ? '+' : ''}${pressureTrend3hHpa.toFixed(1)}`;
+                  return `${pRounded} hPa ${arrow} (${deltaStr}) · ${trendText}`;
+                })(),
+              },
+            ]
+          : []),
         {
           label: capitalizeWord(t.common.lightShort),
           value: `${current.moon.illuminationPercent}%`,
@@ -2076,8 +2112,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               },
             ]
           : []),
+        ...(hasRealWeatherNow && typeof current.weather.dewPointC === 'number'
+          ? [
+              {
+                label: v22.dewPointLabel,
+                value: formatTemperature(current.weather.dewPointC, settings.temperatureUnit),
+              },
+            ]
+          : []),
       ],
-      bodyText: hasRealWeatherNow ? undefined : v12.astroOnlyNote,
+      bodyText: !hasRealWeatherNow
+        ? v12.astroOnlyNote
+        : typeof current.weather.dewPointC === 'number' &&
+            current.weather.temperatureC - current.weather.dewPointC <= 2.0
+          ? v22.dewPointCondensationNote
+          : undefined,
     });
   };
 
@@ -3941,8 +3990,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     {simpleSimulator ? (
                       <>
-                        {discLitPrefix ? `${discLitPrefix} · ` : ''}
-                        {lightDisplayStr} ·{' '}
+                        {discLitPrefix || `${current.moon.illuminationPercent}%`}
+                        {' · '}
                         {!hasRealNow
                           ? '—'
                           : atm.isFogDominant
@@ -4556,6 +4605,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           height={200}
           temperatureUnit={settings.temperatureUnit}
           showFeelsLike={true}
+          simpleAxis={simpleSimulator}
+          horizonLabel={v22.horizonWord}
           latitudeDeg={location.latitude}
           longitudeDeg={location.longitude}
           selectedSolarEclipseState={currentSolarEclipseState}
@@ -5098,20 +5149,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.3vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
                     <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAltitude}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-text-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      {formatAltitudeDeg(moonAlt)}{simpleCompass ? '' : ` · ${trendText}`}
+                      {simpleCompass
+                        ? moonAlt <= 0
+                          ? v22.moonAltSimpleBelow
+                          : moonAlt < 20
+                            ? v22.moonAltSimpleLow
+                            : moonAlt < 45
+                              ? v22.moonAltSimpleMid
+                              : v22.moonAltSimpleHigh
+                        : `${formatAltitudeDeg(moonAlt)} · ${trendText}`}
                     </strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(12px, 3.3vw, 13.5px)' : 'clamp(11px, 3vw, 12px)' }}>
                     <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.moonAzimuth}</span>
                     <strong className="mw-tabular" style={{ color: 'var(--mw-gold)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      {formatAzimuth(current.moon.position.azimuthDeg, lang)}
+                      {simpleCompass
+                        ? v22.cardinalsFull[
+                            Math.round((((current.moon.position.azimuthDeg % 360) + 360) % 360) / 45) % 8
+                          ]
+                        : formatAzimuth(current.moon.position.azimuthDeg, lang)}
                     </strong>
                   </div>
                   {effectiveHeadingDeg !== null && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: simpleCompass ? 'clamp(11.5px, 3.2vw, 13px)' : 'clamp(11px, 3vw, 12px)' }}>
                       <span style={{ color: 'var(--mw-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.home.phoneHeading}</span>
                       <strong className="mw-tabular" style={{ color: nightVision ? 'var(--mw-gold)' : '#38BDF8', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {formatAzimuth(effectiveHeadingDeg, lang)}
+                        {simpleCompass
+                          ? v22.cardinalsFull[
+                              Math.round((((effectiveHeadingDeg % 360) + 360) % 360) / 45) % 8
+                            ]
+                          : formatAzimuth(effectiveHeadingDeg, lang)}
                       </strong>
                     </div>
                   )}
@@ -5661,7 +5728,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {t.home.riseSet}
               </span>
             </span>
-            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
+            {!simpleMetrics && <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />}
           </div>
           <div
             className="mw-display mw-tabular"
@@ -5743,7 +5810,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {v12.visibilityCardTitle}
               </span>
             </span>
-            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
+            {!simpleMetrics && <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />}
           </div>
           <div
             className="mw-display mw-tabular"
@@ -5767,17 +5834,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   : v12.skyStateNight}
           </div>
           {!simpleMetrics && (
-          <div style={{ fontSize: '11px', color: 'var(--mw-text-muted)', marginTop: '2px' }}>
-            {t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
-            {current.weather.hasRealWeather !== false
-              ? ` · ${
-                  current.weather.visibilityMeters < 4000
-                    ? `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`
-                    : current.weather.visibilityMeters < 10_000
-                      ? v12.airClarityHaze
-                      : v12.airClarityClear
-                }`
-              : ''}
+          <div
+            className="mw-tabular"
+            style={{
+              fontSize: '11px',
+              color: 'var(--mw-text-muted)',
+              marginTop: '2px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {current.weather.hasRealWeather !== false &&
+            typeof current.weather.pressureHpa === 'number'
+              ? (() => {
+                  const pVal = Math.round(current.weather.pressureHpa);
+                  const arrow = getPressureTrendArrow(pressureTrend3hHpa);
+                  const delta =
+                    pressureTrend3hHpa !== null && Math.abs(pressureTrend3hHpa) >= 2
+                      ? ` (${pressureTrend3hHpa > 0 ? '+' : ''}${Math.round(pressureTrend3hHpa)})`
+                      : '';
+                  return `${pVal} hPa${arrow ? ` ${arrow}` : ''}${delta}`;
+                })()
+              : current.weather.hasRealWeather !== false
+                ? current.weather.visibilityMeters < 4000
+                  ? `${(current.weather.visibilityMeters / 1000).toFixed(1)} km`
+                  : current.weather.visibilityMeters < 10_000
+                    ? v12.airClarityHaze
+                    : v12.airClarityClear
+                : t.home.sunAt(formatAltitudeDeg(current.moon.sunAltitudeDeg))}
           </div>
           )}
         </GlassCard>
@@ -5799,7 +5884,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {t.home.cloudsRain}
               </span>
             </span>
-            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
+            {!simpleMetrics && <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />}
           </div>
           {(() => {
             const hasReal = current.weather.hasRealWeather !== false;
@@ -5834,8 +5919,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   {!hasReal
                     ? '—'
                     : atm.isFogDominant
-                      ? `🌫 ${atm.fogPercent}% · ${pop}%`
-                      : `${atm.nonFogCloudsPercent}% · ${pop}%`}
+                      ? `🌫 ${atm.fogPercent}% · 💧 ${pop}%`
+                      : simpleMetrics
+                        ? `☁ ${atm.nonFogCloudsPercent}% · 💧 ${pop}%`
+                        : `${atm.nonFogCloudsPercent}% · ${pop}%`}
                 </div>
                 {!simpleMetrics && (
                   <div
@@ -5873,7 +5960,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {t.home.tempWind}
               </span>
             </span>
-            <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />
+            {!simpleMetrics && <ZoomIn size={11} style={{ opacity: 0.45, flexShrink: 0 }} />}
           </div>
           <div
             className="mw-display mw-tabular"

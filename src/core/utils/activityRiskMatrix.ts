@@ -523,6 +523,7 @@ export type InstantRiskFactorId =
   | 'wet_slip'
   | 'low_vis'
   | 'wind_cold'
+  | 'pressure_drop'
   | 'darkness'
   | 'severe_weather'
   | 'no_weather';
@@ -608,6 +609,8 @@ export function evaluateInstantActivityRisk(params: {
   readonly slopeSummary?: GpxSlopeSummary | null;
   /** Grado oficial de aludes (1..5) si el servicio regional público está disponible */
   readonly avalancheDangerLevel?: 1 | 2 | 3 | 4 | 5 | null;
+  /** Tendencia barométrica a 3 h en hPa (negativa = bajada; ≤ -3,5 hPa/3h activa aviso discreto) */
+  readonly pressureTrend3hHpa?: number | null;
   /** Datos marinos (solo usados en `marine_night` cuando hay cobertura marítima real) */
   readonly marineWaveHeightM?: number | null;
   readonly marineWavePeriodS?: number | null;
@@ -645,6 +648,7 @@ export function evaluateInstantActivityRisk(params: {
     routeMaxElevationM = null,
     slopeSummary = null,
     avalancheDangerLevel = null,
+    pressureTrend3hHpa = null,
     marineWaveHeightM = null,
     marineWavePeriodS = null,
     marineSeaTempC = null,
@@ -989,6 +993,22 @@ export function evaluateInstantActivityRisk(params: {
       points: pts,
       severity: pts >= 32 ? 'danger' : 'warn',
       value: Math.round(windKmh),
+    });
+  }
+
+  // 9) Caída barométrica rápida (≤ -3,5 hPa / 3 h): señal temprana de frente o cambio de viento
+  if (typeof pressureTrend3hHpa === 'number' && Number.isFinite(pressureTrend3hHpa) && pressureTrend3hHpa <= -3.5) {
+    const isExposedSport =
+      targetActivity === 'marine_night' ||
+      targetActivity === 'ski_touring' ||
+      targetActivity === 'mushing_snow';
+    const basePts = pressureTrend3hHpa <= -5.5 ? 22 : 14;
+    const pts = Math.round(basePts * (isExposedSport ? 1.25 : 1.0) * mult);
+    factors.push({
+      id: 'pressure_drop',
+      points: pts,
+      severity: pressureTrend3hHpa <= -5.5 ? 'warn' : 'info',
+      value: Number(pressureTrend3hHpa.toFixed(1)),
     });
   }
 

@@ -1,36 +1,36 @@
 <es-ES>
-- Inicio más limpio: Modo Sencillo por defecto (alertas críticas activas) y brújula compacta.
-- Selector en 3 pestañas: Tierra, Nieve y Mar; «Aquí donde estoy» gratis con autorefresco en vivo.
-- Riesgo afinado: sin frontal de día y mejor cálculo de rocío, barro, hielo y humedad (HR).
-- Ajustes simplificados: respaldo automático del sistema de tus preferencias y lugares.
+- Modo Sencillo más claro: Luna y brújula en palabras sencillas, iconos ☁/💧 y horizonte limpio.
+- Modo Detallado más útil: presión (hPa) con tendencia 3 h y punto de rocío gratis (MET Norway).
+- Selector Tierra, Nieve y Mar; «Aquí donde estoy» gratis con autorefresco en vivo.
+- Riesgo afinado (sin frontal de día; rocío, barro, hielo y HR) y Ajustes simplificados con respaldo del sistema.
 </es-ES>
 <ca>
-- Inici més net: Mode Senzill per defecte (alertes crítiques actives) i brúixola compacta.
-- Selector en 3 pestanyes: Terra, Neu i Mar; «Aquí on soc» gratuït amb autorefresc en directe.
-- Risc afinat: sense frontal de dia i millor càlcul de rosada, fang, gel i humitat (HR).
-- Ajustos simplificats: còpia automàtica del sistema de les preferències i llocs.
+- Mode Senzill més clar: Lluna i brúixola en paraules senzilles, icones ☁/💧 i horitzó net.
+- Mode Detallat més útil: pressió (hPa) amb tendència 3 h i punt de rosada gratis (MET Norway).
+- Selector Terra, Neu i Mar; «Aquí on soc» gratuït amb autorefresc en directe.
+- Risc afinat (sense frontal de dia; rosada, fang, gel i HR) i Ajustos simplificats amb còpia del sistema.
 </ca>
 <de-DE>
-- Schlichterer Start: Einfach-Modus als Standard (Warnungen aktiv) & kompakter Kompass.
-- 3 Tabs: Land, Schnee & Meer; „Wo ich gerade bin“ gratis mit Live-Auto-Update.
-- Risiko verfeinert: tagsüber ohne Stirnlampe, bessere Tau-/Matsch-/Eis-Bewertung (rF).
-- Einfachere Einstellungen: automatisches System-Backup für Präferenzen & Orte.
+- Einfach-Modus klarer: Mond & Kompass in einfachen Worten, ☁/💧-Symbole & ruhiger Horizont.
+- Detail-Modus stärker: Luftdruck (hPa) mit 3-h-Trend & Taupunkt gratis (MET Norway).
+- Tabs Land, Schnee & Meer; „Wo ich gerade bin“ gratis mit Live-Auto-Update.
+- Risiko verfeinert (tagsüber ohne Stirnlampe; Tau/Matsch/Eis, rF) & vereinfachte Einstellungen.
 </de-DE>
 <en-GB>
-- Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
-- 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
-- Refined risk: no headlamp in daylight and better dew, mud, ice & humidity (RH) physics.
-- Simpler Settings: automatic OS backup for your preferences & saved places.
+- Clearer Simple Mode: plain-word Moon & compass, ☁/💧 icons & clean horizon axis.
+- Richer Detailed Mode: pressure (hPa) with 3h trend & dew point free (MET Norway).
+- Land, Snow & Sea tabs; free "Where I am now" with smart live auto-refresh.
+- Refined risk (no daytime headlamp; dew, mud, ice & RH) & simpler Settings with OS backup.
 </en-GB>
 <en-US>
-- Cleaner Home: Simple Mode by default (critical alerts active) & compact compass.
-- 3 tabs: Land, Snow & Sea; free "Where I am now" with smart live auto-refresh.
-- Refined risk: no headlamp in daylight and better dew, mud, ice & humidity (RH) physics.
-- Simpler Settings: automatic OS backup for your preferences & saved places.
+- Clearer Simple Mode: plain-word Moon & compass, ☁/💧 icons & clean horizon axis.
+- Richer Detailed Mode: pressure (hPa) with 3h trend & dew point free (MET Norway).
+- Land, Snow & Sea tabs; free "Where I am now" with smart live auto-refresh.
+- Refined risk (no daytime headlamp; dew, mud, ice & RH) & simpler Settings with OS backup.
 </en-US>
 <fr-FR>
-- Accueil épuré : Mode Simple par défaut (alertes actives) et boussole compacte.
-- 3 onglets : Terre, Neige et Mer ; « Là où je suis » gratuit avec suivi GPS en direct.
-- Risque affiné : sans frontale de jour et meilleur calcul rosée, boue, glace (HR).
-- Réglages simplifiés : sauvegarde système automatique des préférences et lieux.
+- Mode Simple plus clair : Lune et boussole en mots simples, icônes ☁/💧 et horizon épuré.
+- Mode Détaillé enrichi : pression (hPa) + tendance 3 h et point de rosée (MET Norway).
+- Onglets Terre, Neige et Mer ; « Là où je suis » gratuit avec suivi GPS.
+- Risque affiné (sans frontale de jour ; rosée, boue, glace, HR) et Réglages simplifiés.
 </fr-FR>

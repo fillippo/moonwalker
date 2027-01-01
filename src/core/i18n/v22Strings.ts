@@ -17,6 +17,19 @@ export interface V22Strings {
   readonly simpleModeHintDismiss: string;
   readonly modeSimplePill: string;
   readonly modeDetailedPill: string;
+  readonly pressureLabel: string;
+  readonly pressureTrendRapidDrop: string;
+  readonly pressureTrendFalling: string;
+  readonly pressureTrendSteady: string;
+  readonly pressureTrendRising: string;
+  readonly dewPointLabel: string;
+  readonly dewPointCondensationNote: string;
+  readonly moonAltSimpleHigh: string;
+  readonly moonAltSimpleMid: string;
+  readonly moonAltSimpleLow: string;
+  readonly moonAltSimpleBelow: string;
+  readonly cardinalsFull: readonly [string, string, string, string, string, string, string, string];
+  readonly horizonWord: string;
 }
 
 const ES: V22Strings = {
@@ -38,6 +51,19 @@ const ES: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Sencillo',
   modeDetailedPill: 'Detallado',
+  pressureLabel: 'Presión atmosférica',
+  pressureTrendRapidDrop: 'Bajando rápido · posible cambio o viento',
+  pressureTrendFalling: 'Bajando',
+  pressureTrendSteady: 'Estable',
+  pressureTrendRising: 'Subiendo',
+  dewPointLabel: 'Punto de rocío',
+  dewPointCondensationNote: 'Cerca de la temp.: riesgo de rocío, escarcha o empañado de ópticas.',
+  moonAltSimpleHigh: 'Alta',
+  moonAltSimpleMid: 'Media',
+  moonAltSimpleLow: 'Baja',
+  moonAltSimpleBelow: 'Bajo horizonte',
+  cardinalsFull: ['Norte', 'Noreste', 'Este', 'Sureste', 'Sur', 'Suroeste', 'Oeste', 'Noroeste'],
+  horizonWord: 'Horizonte',
 };
 
 const CA: V22Strings = {
@@ -59,6 +85,19 @@ const CA: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Senzill',
   modeDetailedPill: 'Detallat',
+  pressureLabel: 'Pressió atmosfèrica',
+  pressureTrendRapidDrop: 'Baixant ràpid · possible canvi o vent',
+  pressureTrendFalling: 'Baixant',
+  pressureTrendSteady: 'Estable',
+  pressureTrendRising: 'Pujant',
+  dewPointLabel: 'Punt de rosada',
+  dewPointCondensationNote: 'A prop de la temp.: risc de rosada, gebre o òptiques entelades.',
+  moonAltSimpleHigh: 'Alta',
+  moonAltSimpleMid: 'Mitjana',
+  moonAltSimpleLow: 'Baixa',
+  moonAltSimpleBelow: 'Sota horitzó',
+  cardinalsFull: ['Nord', 'Nord-est', 'Est', 'Sud-est', 'Sud', 'Sud-oest', 'Oest', 'Nord-oest'],
+  horizonWord: 'Horitzó',
 };
 
 const EN: V22Strings = {
@@ -80,6 +119,19 @@ const EN: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Simple',
   modeDetailedPill: 'Detailed',
+  pressureLabel: 'Pressure',
+  pressureTrendRapidDrop: 'Falling fast · possible front or wind shift',
+  pressureTrendFalling: 'Falling',
+  pressureTrendSteady: 'Steady',
+  pressureTrendRising: 'Rising',
+  dewPointLabel: 'Dew point',
+  dewPointCondensationNote: 'Close to air temp: dew, frost or lens fogging likely.',
+  moonAltSimpleHigh: 'High',
+  moonAltSimpleMid: 'Mid',
+  moonAltSimpleLow: 'Low',
+  moonAltSimpleBelow: 'Below horizon',
+  cardinalsFull: ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'],
+  horizonWord: 'Horizon',
 };
 
 const FR: V22Strings = {
@@ -101,6 +153,19 @@ const FR: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Simple',
   modeDetailedPill: 'Détaillé',
+  pressureLabel: 'Pression atmosphérique',
+  pressureTrendRapidDrop: 'En baisse rapide · changement ou vent possible',
+  pressureTrendFalling: 'En baisse',
+  pressureTrendSteady: 'Stable',
+  pressureTrendRising: 'En hausse',
+  dewPointLabel: 'Point de rosée',
+  dewPointCondensationNote: 'Proche de la temp. : rosée, givre ou buée probables.',
+  moonAltSimpleHigh: 'Haute',
+  moonAltSimpleMid: 'Moyenne',
+  moonAltSimpleLow: 'Basse',
+  moonAltSimpleBelow: 'Sous l’horizon',
+  cardinalsFull: ['Nord', 'Nord-est', 'Est', 'Sud-est', 'Sud', 'Sud-ouest', 'Ouest', 'Nord-ouest'],
+  horizonWord: 'Horizon',
 };
 
 const DE: V22Strings = {
@@ -122,6 +187,19 @@ const DE: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Einfach',
   modeDetailedPill: 'Detail',
+  pressureLabel: 'Luftdruck',
+  pressureTrendRapidDrop: 'Rasch fallend · Wetter- oder Windwechsel möglich',
+  pressureTrendFalling: 'Fallend',
+  pressureTrendSteady: 'Stabil',
+  pressureTrendRising: 'Steigend',
+  dewPointLabel: 'Taupunkt',
+  dewPointCondensationNote: 'Nahe Lufttemp.: Tau, Reif oder beschlagene Optik möglich.',
+  moonAltSimpleHigh: 'Hoch',
+  moonAltSimpleMid: 'Mittel',
+  moonAltSimpleLow: 'Tief',
+  moonAltSimpleBelow: 'Unter Horizont',
+  cardinalsFull: ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'],
+  horizonWord: 'Horizont',
 };
 
 const NO: V22Strings = {
@@ -143,6 +221,19 @@ const NO: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'Enkel',
   modeDetailedPill: 'Detalj',
+  pressureLabel: 'Lufttrykk',
+  pressureTrendRapidDrop: 'Faller raskt · mulig væromslag eller vind',
+  pressureTrendFalling: 'Fallende',
+  pressureTrendSteady: 'Stabilt',
+  pressureTrendRising: 'Stigende',
+  dewPointLabel: 'Duggpunkt',
+  dewPointCondensationNote: 'Nær lufttemp.: risiko for dugg, rim eller dugg på optikk.',
+  moonAltSimpleHigh: 'Høy',
+  moonAltSimpleMid: 'Middels',
+  moonAltSimpleLow: 'Lav',
+  moonAltSimpleBelow: 'Under horisont',
+  cardinalsFull: ['Nord', 'Nordøst', 'Øst', 'Sørøst', 'Sør', 'Sørvest', 'Vest', 'Nordvest'],
+  horizonWord: 'Horisont',
 };
 
 const ZH: V22Strings = {
@@ -163,6 +254,19 @@ const ZH: V22Strings = {
   simpleModeHintDismiss: '知道了',
   modeSimplePill: '精简',
   modeDetailedPill: '详细',
+  pressureLabel: '气压',
+  pressureTrendRapidDrop: '快速下降 · 可能有变天或阵风',
+  pressureTrendFalling: '下降',
+  pressureTrendSteady: '平稳',
+  pressureTrendRising: '上升',
+  dewPointLabel: '露点',
+  dewPointCondensationNote: '接近气温：易出现露水、结霜或镜头起雾。',
+  moonAltSimpleHigh: '高',
+  moonAltSimpleMid: '中',
+  moonAltSimpleLow: '低',
+  moonAltSimpleBelow: '地平线下',
+  cardinalsFull: ['北', '东北', '东', '东南', '南', '西南', '西', '西北'],
+  horizonWord: '地平线',
 };
 
 const JA: V22Strings = {
@@ -183,6 +287,19 @@ const JA: V22Strings = {
   simpleModeHintDismiss: 'OK',
   modeSimplePill: 'シンプル',
   modeDetailedPill: '詳細',
+  pressureLabel: '気圧',
+  pressureTrendRapidDrop: '急降下中 · 天気や風の変化に注意',
+  pressureTrendFalling: '低下',
+  pressureTrendSteady: '安定',
+  pressureTrendRising: '上昇',
+  dewPointLabel: '露点温度',
+  dewPointCondensationNote: '気温に近い状態：結露・霜・レンズ曇りに注意。',
+  moonAltSimpleHigh: '高い',
+  moonAltSimpleMid: '中くらい',
+  moonAltSimpleLow: '低い',
+  moonAltSimpleBelow: '地平線下',
+  cardinalsFull: ['北', '北東', '東', '南東', '南', '南西', '西', '北西'],
+  horizonWord: '地平線',
 };
 
 const V22_MAP: Record<AppLanguage, V22Strings> = {

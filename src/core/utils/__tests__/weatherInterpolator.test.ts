@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { interpolateWeatherAt } from '@/core/utils/weatherInterpolator';
+import {
+  computePressureTrend3hHpa,
+  getPressureTrendArrow,
+  interpolateWeatherAt,
+} from '@/core/utils/weatherInterpolator';
 import type { WeatherData } from '@/domain/models';
 
 const HOUR_0 = Date.UTC(2025, 0, 15, 20, 0, 0);
@@ -83,5 +87,54 @@ describe('WeatherInterpolator (interpolación lineal a 15 minutos)', () => {
 
     const inRange = interpolateWeatherAt(sample, HOUR_0 + 30 * 60_000);
     expect(inRange.weather.hasRealWeather).toBe(true);
+  });
+
+  it('interpola pressureHpa y dewPointC y calcula tendencia barométrica 3 h', () => {
+    const sample: WeatherData[] = [
+      {
+        timestampUtcMs: HOUR_0,
+        cloudsPercent: 10,
+        visibilityMeters: 18_000,
+        temperatureC: 10,
+        dewPointC: 6.0,
+        pressureHpa: 1018.0,
+        windSpeedMs: 2,
+        precipitationProbabilityPercent: 0,
+        precipitationMm: 0,
+        weatherCode: 1,
+        severity: 'clear',
+        isSevereWeather: false,
+        isInterpolated: false,
+        hasRealWeather: true,
+      },
+      {
+        timestampUtcMs: HOUR_0 + 3 * HOUR_MS,
+        cloudsPercent: 40,
+        visibilityMeters: 12_000,
+        temperatureC: 8,
+        dewPointC: 7.0,
+        pressureHpa: 1014.0,
+        windSpeedMs: 5,
+        precipitationProbabilityPercent: 20,
+        precipitationMm: 0,
+        weatherCode: 2,
+        severity: 'partly_cloudy',
+        isSevereWeather: false,
+        isInterpolated: false,
+        hasRealWeather: true,
+      },
+    ];
+
+    const mid = interpolateWeatherAt(sample, HOUR_0 + 1.5 * HOUR_MS);
+    expect(mid.weather.pressureHpa).toBe(1016.0);
+    expect(mid.weather.dewPointC).toBe(6.5);
+
+    const series = sample.map((weather) => ({ timestampUtcMs: weather.timestampUtcMs, weather }));
+    const trend = computePressureTrend3hHpa(series, HOUR_0 + 3 * HOUR_MS, 1014.0);
+    expect(trend).toBe(-4.0);
+    expect(getPressureTrendArrow(trend)).toBe('↘');
+    expect(getPressureTrendArrow(0.5)).toBe('→');
+    expect(getPressureTrendArrow(2.5)).toBe('↗');
+    expect(computePressureTrend3hHpa(series, HOUR_0, 1018.0)).toBeNull();
   });
 });

@@ -21,6 +21,8 @@ describe('metNorwayClient (MET Norway Locationforecast 2.0)', () => {
                   cloud_area_fraction: 12.6,
                   fog_area_fraction: 0,
                   relative_humidity: 68,
+                  dew_point_temperature: 2.8,
+                  air_pressure_at_sea_level: 1018.4,
                   wind_speed: 2.3,
                 },
               },
@@ -65,6 +67,8 @@ describe('metNorwayClient (MET Norway Locationforecast 2.0)', () => {
     expect(parsed[0]).toMatchObject({
       cloudsPercent: 13,
       temperatureC: 8.4,
+      dewPointC: 2.8,
+      pressureHpa: 1018.4,
       windSpeedMs: 2.3,
       precipitationMm: 0,
       precipitationProbabilityPercent: 4,

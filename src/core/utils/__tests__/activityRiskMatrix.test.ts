@@ -468,4 +468,38 @@ describe('mw:night-v1 Risk Matrix v1.0', () => {
     });
     expect(dryFreeze.factors.some((f) => f.id === 'refreeze')).toBe(false);
   });
+
+  it('adds a discrete pressure_drop advisory only on rapid barometric drops (<= -3.5 hPa/3h)', () => {
+    const base = {
+      targetActivity: 'hiking' as const,
+      snowActive: false,
+      hasRealWeather: true,
+      isSevereWeather: false,
+      tempC: 12,
+      feelsLikeC: 12,
+      windMs: 2,
+      humidityPct: 60,
+      visibilityM: 18_000,
+      cloudsPct: 15,
+      precipMm: 0,
+      groundLightPct: 80,
+      sunAltitudeDeg: -20,
+    };
+    const steady = evaluateInstantActivityRisk({ ...base, pressureTrend3hHpa: -1.5 });
+    expect(steady.factors.some((f) => f.id === 'pressure_drop')).toBe(false);
+
+    const dropInfo = evaluateInstantActivityRisk({ ...base, pressureTrend3hHpa: -4.0 });
+    const fInfo = dropInfo.factors.find((f) => f.id === 'pressure_drop');
+    expect(fInfo?.severity).toBe('info');
+    expect(dropInfo.percent).toBeLessThan(25);
+
+    const marineDrop = evaluateInstantActivityRisk({
+      ...base,
+      targetActivity: 'marine_night',
+      pressureTrend3hHpa: -6.0,
+    });
+    const fMarine = marineDrop.factors.find((f) => f.id === 'pressure_drop');
+    expect(fMarine?.severity).toBe('warn');
+    expect(fMarine?.points ?? 0).toBeGreaterThan(fInfo?.points ?? 0);
+  });
 });

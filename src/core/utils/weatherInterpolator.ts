@@ -153,6 +153,14 @@ export function interpolateWeatherAt(
   const temperatureC = Number(lerp(p0.temperatureC, p1.temperatureC, alpha).toFixed(1));
   const windSpeedMs = Number(lerp(p0.windSpeedMs, p1.windSpeedMs, alpha).toFixed(1));
   const relativeHumidityPercent = lerpOptPercent(p0.relativeHumidityPercent, p1.relativeHumidityPercent);
+  const dewPointC =
+    typeof p0.dewPointC === 'number' && typeof p1.dewPointC === 'number'
+      ? Number(lerp(p0.dewPointC, p1.dewPointC, alpha).toFixed(1))
+      : p0.dewPointC ?? p1.dewPointC;
+  const pressureHpa =
+    typeof p0.pressureHpa === 'number' && typeof p1.pressureHpa === 'number'
+      ? Number(lerp(p0.pressureHpa, p1.pressureHpa, alpha).toFixed(1))
+      : p0.pressureHpa ?? p1.pressureHpa;
   const cloudLowPercent = lerpOptPercent(p0.cloudLowPercent, p1.cloudLowPercent);
   const cloudMediumPercent = lerpOptPercent(p0.cloudMediumPercent, p1.cloudMediumPercent);
   const cloudHighPercent = lerpOptPercent(p0.cloudHighPercent, p1.cloudHighPercent);
@@ -197,6 +205,8 @@ export function interpolateWeatherAt(
       temperatureC,
       feelsLikeC,
       relativeHumidityPercent,
+      ...(typeof dewPointC === 'number' ? { dewPointC } : {}),
+      ...(typeof pressureHpa === 'number' ? { pressureHpa } : {}),
       windSpeedMs,
       windFromDirectionDeg,
       precipitationProbabilityPercent,
@@ -225,4 +235,50 @@ export function interpolateWeatherAt(
           : {}),
     },
   };
+}
+
+/**
+ * Calcula la tendencia barométrica a 3 h (`P(t) - P(t - 3 h)`) en hPa sobre una serie
+ * ordenada cronológicamente. Devuelve `null` si no existe muestra real ~3 h antes.
+ */
+export function computePressureTrend3hHpa(
+  series: readonly {
+    readonly timestampUtcMs: number;
+    readonly weather: { readonly pressureHpa?: number; readonly hasRealWeather?: boolean };
+  }[],
+  targetUtcMs: number,
+  currentPressureHpa: number | undefined,
+): number | null {
+  if (typeof currentPressureHpa !== 'number' || !Number.isFinite(currentPressureHpa)) {
+    return null;
+  }
+  const THREE_H_MS = 3 * 3_600_000;
+  const MIN_LOOKBACK_MS = 2 * 3_600_000;
+  const MAX_LOOKBACK_MS = 4 * 3_600_000;
+  const idealTs = targetUtcMs - THREE_H_MS;
+
+  let bestDeltaMs = Number.POSITIVE_INFINITY;
+  let bestPastPressure: number | null = null;
+  for (let i = 0; i < series.length; i += 1) {
+    const e = series[i];
+    const ageMs = targetUtcMs - e.timestampUtcMs;
+    if (ageMs < MIN_LOOKBACK_MS || ageMs > MAX_LOOKBACK_MS) continue;
+    if (e.weather.hasRealWeather === false) continue;
+    const p = e.weather.pressureHpa;
+    if (typeof p !== 'number' || !Number.isFinite(p)) continue;
+    const delta = Math.abs(e.timestampUtcMs - idealTs);
+    if (delta < bestDeltaMs) {
+      bestDeltaMs = delta;
+      bestPastPressure = p;
+    }
+  }
+  if (bestPastPressure === null) return null;
+  return Number((currentPressureHpa - bestPastPressure).toFixed(1));
+}
+
+export function getPressureTrendArrow(trend3hHpa: number | null): '↗' | '→' | '↘' | '' {
+  if (typeof trend3hHpa !== 'number' || !Number.isFinite(trend3hHpa)) return '';
+  if (trend3hHpa <= -2.0) return '↘';
+  if (trend3hHpa >= 2.0) return '↗';
+  return '→';
 }

@@ -44,6 +44,9 @@ export interface MoonArcVisualizerProps {
   temperatureUnit?: UserSettings['temperatureUnit'];
   /** Muestra sensación térmica (ST nº) junto a la temperatura en la burbuja HUD (también en Modo Sencillo) */
   showFeelsLike?: boolean;
+  /** En Modo Sencillo oculta los grados del eje Y (+60°/+30°/-30°) y etiqueta el horizonte con texto */
+  simpleAxis?: boolean;
+  horizonLabel?: string;
   /** Coordenadas del observador para evaluar proximidad solar sobre la curva diurna */
   latitudeDeg?: number;
   longitudeDeg?: number;
@@ -180,6 +183,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
   height = 224,
   temperatureUnit: temperatureUnitProp,
   showFeelsLike = true,
+  simpleAxis = false,
+  horizonLabel,
   latitudeDeg: latitudeDegProp,
   longitudeDeg: longitudeDegProp,
   selectedSolarEclipseState = null,
@@ -1028,6 +1033,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     ctx.shadowColor = nightVision ? 'rgba(0, 0, 0, 0.92)' : 'rgba(5, 11, 26, 0.88)';
     ctx.shadowBlur = 4;
     for (const alt of guideAlts) {
+      if (simpleAxis) continue;
       const gy = yOf(alt);
       const nearTop = gy - plotTop < 12;
       ctx.textBaseline = nearTop ? 'top' : 'bottom';
@@ -1038,7 +1044,7 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     }
     ctx.textBaseline = 'bottom';
     ctx.fillStyle = nightVision ? 'rgba(224, 96, 96, 0.88)' : 'rgba(241, 245, 249, 0.86)';
-    ctx.fillText('0°', plotLeft + 5, horizonY - 2);
+    ctx.fillText(simpleAxis && horizonLabel ? horizonLabel : '0°', plotLeft + 5, horizonY - 2);
     ctx.restore();
 
     ctx.strokeStyle = nightVision
@@ -1465,6 +1471,8 @@ export const MoonArcVisualizer: React.FC<MoonArcVisualizerProps> = ({
     width,
     temperatureUnit,
     showFeelsLike,
+    simpleAxis,
+    horizonLabel,
     effLatitude,
     effLongitude,
     selectedSolarEclipseState,
